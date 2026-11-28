@@ -35,21 +35,21 @@ Read these before Step 1; they define the model you build:
 
 ## Output
 
-All under `docs/event-model/<domain>/` in the repository:
+Two artifacts, so the model lives where the user can view, share and comment on it:
 
-- the board, with `board.md` as `BOARD.md` describes;
-- `model.md`: the inventory (events, commands, views, automations, translations, slices), each with fields, drift status and evidence;
-- `findings.md`: one entry per finding, each with a type, the evidence on each side, and a question for the user where one is needed. Types:
-  - *drift*: spec and code disagree, or only one has it;
-  - *gap*: an information completeness failure;
-  - *smell*: a `CHECKLIST.md` item;
-  - *question*: a business rule neither source settles;
-  - *term*: a candidate glossary term with its competing names (the glossary itself is settled with the user in the workshop).
+- **Board**, titled `Event model: <domain> (as-is)`, as `BOARD.md` describes.
+- **Model document**, titled `Event model: <domain>, inventory and findings`: a Docs artifact when Artifact lists that type, otherwise a Markdown page published as an artifact. Its header is the board's pointer (`BOARD.md`). Two sections:
+  - *Inventory*: events, commands, views, automations, translations and slices, each with fields, drift status and evidence.
+  - *Findings*: one entry per finding, with a type, the evidence on each side, and a question for the user where one is needed. Types: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure), *smell* (a `CHECKLIST.md` item), *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
+
+To find them again on a rerun, have Artifact list artifacts matching those titles.
+
+When the session can't publish artifacts, say so at the scope check and propose the same content as files under `docs/event-model/<domain>/` (the board as a local HTML file per `BOARD.md`, `model.md`, `findings.md`). Use files once the user agrees.
 
 ## Steps
 
 0. **Scope.** Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the argument matches several domains or none, list the candidates you found and ask which one.
-   Show the user the scope (spec files, changes, code paths, what sits just outside the boundary) and ask them to confirm. From here on, run unattended.
+   Check that Artifact can publish here (list its types: is there a Whiteboard, a Docs type?). Show the user the scope (spec files, changes, code paths, what sits just outside the boundary) and where the output will go, and ask them to confirm. From here on, run unattended.
    *Done when:* the user has confirmed the scope.
 1. **Harvest.** Dispatch two read-only Explore subagents in parallel, each told the scope and the evidence format, each returning an inventory:
    - **Specs:** every Requirement and Scenario in scope; the commands implied by WHEN clauses, the facts implied by THEN clauses, the views implied by what users see; ADDED / MODIFIED / REMOVED requirements from active changes, tagged with the change.
@@ -64,9 +64,9 @@ All under `docs/event-model/<domain>/` in the repository:
    *Done when:* every slice has GWT from a scenario or a test, or a *gap* finding saying it has none.
 5. **Check.** Run the information completeness rule and the critique checklist over the whole model.
    *Done when:* every untraced field is a *gap*, and every checklist hit is a *smell*.
-6. **Write out.** Create or update the board (following `BOARD.md`), `model.md` and `findings.md`. On a rerun for the same domain, update them in place, keep findings the user already answered, and mark what changed since the last run.
-   *Done when:* every board card has a drift tag and evidence in `model.md`, and every finding has a type and evidence.
+6. **Publish.** Create or update the board (following `BOARD.md`) and the model document. On a rerun for the same domain, update both in place, keep findings the user already answered, and mark what changed since the last run.
+   *Done when:* both are published, every board card has a drift tag and evidence in the inventory, and every finding has a type and evidence.
 
 ## Report
 
-End with a short summary: the counts per drift status, the number of findings per type, the 3-5 findings that matter most, and the next step. Suggest running `event-modeling-workshop` on this domain to settle the findings.
+End with a short summary and the links to both artifacts: the counts per drift status, the number of findings per type, the 3-5 findings that matter most, and the next step. Suggest running `event-modeling-workshop` on this domain to settle the findings.

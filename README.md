@@ -25,7 +25,7 @@ They work as a pair: extract the as-is model of a domain, then run the workshop 
 
 - The first word is the domain or module; anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
 - Every element carries **evidence** (`path:line` or an OpenSpec requirement/scenario) and a **drift status**: `both`, `spec-only`, `code-only`, or `pending` (in an active OpenSpec change).
-- Output in `docs/event-model/<domain>/`: the board, `model.md` (inventory) and `findings.md` (drift, gaps, smells, questions, candidate terms). It makes no business decisions; those go to the workshop.
+- Output as two artifacts: the board `Event model: <domain> (as-is)` and a document `Event model: <domain>, inventory and findings` (drift, gaps, smells, questions, candidate terms). Only when artifacts can't be published does it propose files under `docs/event-model/<domain>/` instead. It makes no business decisions; those go to the workshop.
 
 ## Install (Claude Code)
 
@@ -60,8 +60,8 @@ Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when
 
 The board kind is picked when the board is created:
 
-- **Whiteboard artifact** (Claude apps: claude.ai, desktop): a canvas you can also edit directly.
-- **HTML artifact** (fallback, for example Claude Code in the terminal): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place. Its source lives next to `board.md`. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing artifacts from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
+- **Whiteboard artifact** wherever the Whiteboard type is available (claude.ai, the desktop app, and Claude Code): a canvas you can also edit directly.
+- **HTML artifact** (fallback when no Whiteboard type is available): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing any artifact from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
 - **Without artifacts**, the board stays a local HTML file you open in a browser.
 
 ## Layout

@@ -47,7 +47,7 @@ If the plugin is missing, do the same work inline and mention once that installi
 
 The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or `docs/event-model/<domain>/` when the workshop covers one domain, or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps. Ask once at setup if it's unclear.
 
-- **`board.md`:** as [`BOARD.md`](../../reference/BOARD.md) describes.
+- **`board.md`:** the board's pointer, as [`BOARD.md`](../../reference/BOARD.md) describes.
 - **Log:** one section per session with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
 
 ## Session protocol
@@ -109,7 +109,7 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. If `event-model-from-code` already produced a model for this scope, build on its board, turn its `findings.md` questions into open questions, and put its drift items on the agenda. Otherwise create the board. Show the roadmap.
+0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. If `event-model-from-code` already published a model for this scope (artifacts titled `Event model: <domain> …`), build on its board, turn the questions in its model document into open questions, and put its drift items on the agenda. Otherwise create the board. Show the roadmap.
    *Done when:* the board, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorm events** in the past tense, well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes from each external system, cancellations, expiries, recovery; a minimum count scaled to the scope.

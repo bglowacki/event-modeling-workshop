@@ -1,6 +1,6 @@
 # HTML board
 
-The fallback board, for sessions where Artifact lists no Whiteboard type (typically Claude Code in the terminal). One self-contained HTML page, published as an artifact and republished in place after each agreed step.
+The fallback board, for sessions where Artifact lists no Whiteboard type. One self-contained HTML page, published as an artifact and republished in place after each agreed step.
 
 ## Build it
 
@@ -11,9 +11,8 @@ The fallback board, for sessions where Artifact lists no Whiteboard type (typica
 
 ## Keep it in step
 
-- The source file `board.html` lives next to `board.md`, which records its path and the artifact URL.
 - Republish to the same artifact URL after each agreed step, so open views update in place.
-- Before editing, compare the source file with the published artifact. If the source is missing or older, read the artifact back and restore the source from it first.
+- The published artifact is the source: read it back before each edit, and treat any local copy as scratch.
 
 ## No artifacts at all
 
