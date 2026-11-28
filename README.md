@@ -38,6 +38,10 @@ The skill picks the board kind at setup:
 
 Ask Claude to start an Event Modeling workshop for your system, or invoke the skill by name. On the first session, it runs setup: scope, actors, external systems, collaboration mode, where the record lives, and the board.
 
+## Editing the skill
+
+The skill's own vocabulary (step, session, assumption, decision, reversal, knock-on check, …) is defined in [`CONTEXT.md`](./CONTEXT.md). Use those terms when changing `SKILL.md`.
+
 ## License
 
 MIT

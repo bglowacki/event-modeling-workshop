@@ -58,14 +58,16 @@ Otherwise keep them as claude.ai Project docs (`CONTEXT.md`, `adr/NNNN-*.md`, `m
   - **Step / settled decisions:** what was covered and decided.
   - **Inventory:** events, commands, views and slices.
   - **Recurring mistakes:** patterns to watch for.
-  - **Open questions:** sharp questions still unanswered, each marked *ask user*, *research* or *questionnaire*.
+  - **Open questions:** sharp questions still unanswered, each with `raised: S<n>` and who can answer it (*user*, *research*, *someone else*).
+  - **Assumptions:** each with the session it was made in and *unconfirmed*, *confirmed* or *rejected*.
+  - **Reversals:** each with the decision it reverses and the knock-on fixes.
   - **Not yet specified:** areas you can see coming but can't phrase as a question yet.
   - **Out of scope:** what was ruled out and why. Items there don't come back unless the scope changes.
   - **Next step.**
 
 ## Session protocol
 
-**Start:** read `board.md`, the log, `CONTEXT.md` and any ADRs, then the current board. Call `domain-modeling`. In 3-5 lines, state where we are, which decisions stand, which questions are open and what this session's step is.
+**Start:** read `board.md`, the log, `CONTEXT.md` and any ADRs, then the current board. Call `domain-modeling`. In 3-5 lines, state where we are on the roadmap, which decisions stand, which assumptions await confirmation, which questions are open (asking them again, and escalating any open for 2 sessions), and what this session's step is.
 **Done when:** the user confirms the step for this session.
 
 **End:** summarize what was settled, the open questions and the next step. Write the log section, update the glossary and ADRs, and check the board matches. Suggest any user-run skill that is now due.
@@ -80,34 +82,75 @@ Otherwise keep them as claude.ai Project docs (`CONTEXT.md`, `adr/NNNN-*.md`, `m
 ## The step loop
 
 1. **Frame** the step in 2-4 lines: its goal, its completion criterion and the rules that apply.
-2. **Elicit** the user's proposal (or present your draft in Pair mode).
+2. **Elicit** with an exercise brief: a coverage list (from the step's coverage hint), a minimum where it makes sense ("at least 30 events"), the checklist rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, present your draft against the same brief.
 3. **Critique** against the checklist. Number the findings, each with the rule it breaks and a fix.
-4. **Grill** the business questions exposed (`grilling`). Send factual questions to `research`.
+4. **Grill** the business questions exposed (`grilling`). Send factual questions to `research`. If an unanswered question blocks the step, follow "Assumptions"; if an answer contradicts a recorded decision, follow "Reversals".
 5. **Converge** until the user agrees. In Coach mode, show your reference version and compare.
 6. **Draw** the agreed result on the board incrementally.
 7. **Record** glossary terms, ADRs and log entries.
 
+## Open questions, assumptions and reversals
+
+### Open questions
+
+- Log each one with `raised: S<n>` (the session it was raised in) and who can answer it: *user*, *research* or *someone else*.
+- At every session start, ask the still-open questions again, briefly.
+- Once a question has been open for 2 sessions, stop just asking: suggest `/to-questionnaire` if someone else holds the answer, or ask the user to decide now (offering your recommendation).
+
+### Assumptions
+
+An assumption is a provisional answer to an open question that blocks the current step. It overrides `grilling`'s "wait for answers" for that question only.
+
+- Make one only when the question blocks the step and the user hasn't answered it. Never make one for a decision that would need an ADR (hard to reverse, surprising, a real trade-off): park the question and model around it.
+- Content: your recommended answer from the grilling round. If another option is cheaper to undo, assume that one instead and say why in one line.
+- Mark it on the board as a grey dashed note, `ASSUMED (S<n>): …`, and in the log as *unconfirmed*. Say it out loud: "I'm assuming X for now; object if not."
+- When the user confirms or rejects it, it becomes a decision (log or ADR); remove the board note and fix anything built on a rejected assumption.
+
+### Reversals
+
+When an answer contradicts a recorded decision:
+
+1. Name the decision being reversed (what it said, which session) and get the user's explicit confirmation.
+2. Update the board, and add a log entry `reverses <decision> (S<n>)`. Mark an affected ADR as superseded and write the new one if it still qualifies.
+3. Run a **knock-on check**: list every event, view, GWT spec and business error that depended on the old decision, and fix each one. A new business error needs its proving Given event, for example.
+
+## Roadmap
+
+At Setup, show the roadmap: the steps below, in order, with a session estimate based on the scope (number of screens, external systems and automations). Baseline: steps 0-2 one session each; 3-6 about two sessions together; 7-8 one or two; 9-10 one or two; 11 optional. Update the estimate in the log when the scope changes.
+
+Two steps may be merged when the later step's completion criterion is already met by the earlier one's output (for example, one detailed screen covering several storyboard screens). Record the merge in the log.
+
 ## Workshop steps and completion criteria
 
-0. **Setup:** pick the scope, actors, external systems, goal, a first guess at lanes, a collaboration mode and where the record lives. Create the board as "The board" describes.
-   *Done when:* the board exists, `board.md` and the log exist, and the scope and the out-of-scope list are written down.
-1. **Brainstorm events** in the past tense, pushing well beyond the happy path: failures, external changes, cancellations, expiries, recovery.
+Each step's *Coverage* line feeds its exercise brief.
+
+0. **Setup:** pick the scope, actors, external systems, goal, a first guess at lanes, a collaboration mode and where the record lives. Create the board as "The board" describes. Show the roadmap.
+   *Done when:* the board exists, `board.md` and the log exist, the scope and the out-of-scope list are written down, and the user has seen the roadmap with its session estimate.
+1. **Brainstorm events** in the past tense, pushing well beyond the happy path.
+   *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes coming from each external system, cancellations, expiries and recovery. Ask for a minimum count scaled to the scope.
    *Done when:* every external system has its change events listed, every success event has a failure partner or a written reason it can't fail, and each name is settled in the glossary.
 2. **Plot the timeline:** order the events left to right as a story, remove duplicates and merge synonyms. Grill the business rules this exposes.
+   *Coverage:* one plausible life of the main actor from first contact to the messy ending; mark gaps with `???` and check each neighbour pair ("could B happen without A before it?").
    *Done when:* the board shows one ordered story, the grilling frontier is empty or parked as open questions, and qualifying decisions have ADRs.
 3. **Storyboard:** place wireframes in time for every screen.
+   *Coverage:* every screen in scope and every state it can be in (empty, in progress, failed, withdrawn…), with the fields shown and the actions offered. Plain field lists are fine.
    *Done when:* every user-facing interaction in scope has a wireframe in its column, and every field on it is listed.
 4. **Inputs (commands)** in the imperative, with their fields.
+   *Coverage:* every action on every wireframe, plus every command an automation or translation sends, each with its business errors.
    *Done when:* every event is produced by a command, a translation or an automation, and every command has a trigger (UI or ⚙).
 5. **Outputs (views)**, each defined as "event → effect on view", not as a list of columns.
+   *Coverage:* every wireframe and every automation's todo list.
    *Done when:* every wireframe field and every automation input is fed by a view.
 6. **Information completeness check.**
    *Done when:* every view field traces back to an event, every event field traces back to a command, an external event or an automation, and each gap is fixed or logged as an open question.
 7. **Swimlanes and external systems:** split lanes per context (Conway's law). External facts go in their own lanes; webhooks and integrations use the translation pattern. Research external behaviour.
+   *Coverage:* every external system, every inbound event type from it, and what we send out to it.
    *Done when:* every external event goes through a translation, duplicate and out-of-order deliveries are handled, and the context map (if there is more than one context) lists the events passing between contexts.
 8. **Automations:** a todo-list view, the ⚙ worker, a command and its result events, with failures, retries, timeouts and compensation. Prototype any rule that is still uncertain.
+   *Coverage:* for each automation: what adds to and removes from its todo list, the success path, each failure (retryable or not), the timeout and the compensation.
    *Done when:* every automation shows its todo view, its exit conditions and its failure path, and no rule is left as "we'll see".
 9. **Slicing:** each slice is one pattern instance and one independent, estimable, testable unit. Frame and number them (S01…).
+   *Coverage:* every element on the board.
    *Done when:* every element on the board belongs to exactly one slice and the dependencies between slices are noted.
 10. **GWT specs per slice:**
     - State change: Given events, When command, Then events or an error. Every business error needs a Given event that proves it. Idempotent repeats are no-ops.
@@ -163,7 +206,7 @@ Pick the board kind once, at setup, and record it in `board.md`:
 
 - Time runs left to right, one column per moment.
 - Rows from top to bottom: UI and automations, commands and views, then events, in a swimlane per system or context (external systems get their own lanes).
-- Colors: event orange, command blue, view green, UI white, automation grey with ⚙, open question red/pink.
+- Colors: event orange, command blue, view green, UI white, automation grey with ⚙, open question red/pink, assumption grey dashed (`ASSUMED (S<n>): …`).
 - Names: events in the past tense, commands in the imperative, views as nouns, all matching `CONTEXT.md`.
 - Slices are numbered frames (S01…), with their GWT specs placed next to them.
 
@@ -173,4 +216,4 @@ Pick the board kind once, at setup, and record it in `board.md`:
 - For an HTML board, if the source file is missing or older than the published version, read the artifact back and restore the source from it before editing.
 - Batch edits so the board changes once per agreed step.
 - A publicly shared artifact may be read-only for you. If so, say so, create a new working board seeded from it, and update `board.md` with the new canonical link and the superseded one.
-- Keep open questions visible on the board until they're resolved, then move the decision to the log or an ADR.
+- Keep open questions and assumptions visible on the board until they're resolved, then move the decision to the log or an ADR.

@@ -1,0 +1,73 @@
+# Event Modeling Workshop
+
+The vocabulary of the event-modeling-workshop skill: how a collaborative Event Modeling workshop is run, recorded and drawn.
+
+## Process
+
+**Workshop**:
+The whole collaborative effort of modeling one system, from Setup to code, spread over many sessions.
+_Avoid_: project, course
+
+**Session**:
+One sitting of the workshop, normally covering one step, opened and closed by the session protocol.
+_Avoid_: module, lesson
+
+**Step**:
+One stage of the workshop (Setup, Brainstorm events … Model → code), finished only when its completion criterion is met.
+_Avoid_: phase, module
+
+**Completion criterion**:
+The checkable "done when" condition that closes a step.
+_Avoid_: goal, exit condition
+
+**Roadmap**:
+The ordered list of steps, with a session estimate derived from the scope, shown at Setup.
+_Avoid_: curriculum, plan
+
+**Exercise brief**:
+What the user is asked to produce in a step: coverage list, minimum, the rules it will be checked against and an answer-format example.
+_Avoid_: prompt, task
+
+**Collaboration mode**:
+Who drafts and who critiques: Coach, Pair or Scribe.
+_Avoid_: style, role
+
+## Decisions and questions
+
+**Open question**:
+A business question that needs the user's (or someone else's) answer, logged with the session it was raised in.
+_Avoid_: hotspot, TODO
+
+**Assumption**:
+A provisional answer to a blocking open question, used to keep modeling, marked on the board and in the log until the user confirms or rejects it. Never made for an ADR-worthy decision.
+_Avoid_: guess, placeholder, provisional decision
+
+**Decision**:
+An answer the user has confirmed; recorded in the log, or as an ADR when it is hard to reverse, surprising and a real trade-off.
+_Avoid_: rule, agreement
+
+**Reversal**:
+A new decision that contradicts a recorded one; it must name the decision it replaces and be followed by a knock-on check.
+_Avoid_: change, update
+
+**Knock-on check**:
+After a reversal, finding every event, view, GWT spec and business error that depended on the old decision, and fixing each one.
+_Avoid_: impact analysis
+
+## Model and record
+
+**Board**:
+The single canvas artifact holding the model (a Whiteboard, or an HTML artifact as fallback), edited incrementally, never redrawn.
+_Avoid_: diagram, canvas file
+
+**Slice**:
+One pattern instance on the board; an independent, estimable, testable unit of work, numbered S01….
+_Avoid_: feature, story, ticket
+
+**Log**:
+The per-session written record: decisions, inventory, recurring mistakes, open questions, not yet specified, out of scope, next step.
+_Avoid_: progress log, notes
+
+**Record**:
+The board pointer, log, glossary and ADRs together.
+_Avoid_: docs, state
