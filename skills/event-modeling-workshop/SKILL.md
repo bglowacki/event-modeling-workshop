@@ -25,7 +25,7 @@ This skill composes skills from the `mattpocock-skills` plugin. Some you call yo
 | Skill | Who runs it | Used for |
 |---|---|---|
 | `grilling` | you | Business-question rounds (every step, mainly Step 2) |
-| `domain-modeling` | you | Glossary (`CONTEXT.md`), context map, ADRs (every step) |
+| `domain-modeling` | you | Glossary (`GLOSSARY.md`), context map, ADRs (every step) |
 | `research` | you (background agent) | Facts about external systems (Step 7, anytime) |
 | `prototype` (logic branch) | you | State or automation questions you can't settle on paper (Step 8) |
 | `tdd` | you | GWT specs turned into tests (Step 11) |
@@ -47,11 +47,11 @@ If the plugin isn't installed, do the same work inline using the descriptions be
 ## Where the record lives
 
 If the session has the system's repository or working folder, write the record there, next to the code:
-- `CONTEXT.md` (or `CONTEXT-MAP.md` plus a `CONTEXT.md` per context, once Step 7 splits lanes into contexts) and `docs/adr/`, in the format `domain-modeling` defines;
+- `GLOSSARY.md` (or `GLOSSARY-MAP.md` plus a `GLOSSARY.md` per context, once Step 7 splits lanes into contexts) and `docs/adr/`, in the format `domain-modeling` defines;
 - `docs/event-model/log.md` and `docs/event-model/board.md`;
 - `docs/event-model/board.html` when the board is an HTML artifact (see "The board").
 
-Otherwise keep them as claude.ai Project docs (`CONTEXT.md`, `adr/NNNN-*.md`, `model-log.md`, `board.md`) or local markdown files the user keeps. Ask once at setup if it's unclear.
+Otherwise keep them as claude.ai Project docs (`GLOSSARY.md`, `adr/NNNN-*.md`, `model-log.md`, `board.md`) or local markdown files the user keeps. Ask once at setup if it's unclear.
 
 - `board.md`: the board kind (Whiteboard or HTML), the canonical artifact URL, the source file path for an HTML board, and any superseded boards and why.
 - Log: one section per session, with these headings:
@@ -67,7 +67,7 @@ Otherwise keep them as claude.ai Project docs (`CONTEXT.md`, `adr/NNNN-*.md`, `m
 
 ## Session protocol
 
-**Start:** read `board.md`, the log, `CONTEXT.md` and any ADRs, then the current board. Call `domain-modeling`. In 3-5 lines, state where we are on the roadmap, which decisions stand, which assumptions await confirmation, which questions are open (asking them again, and escalating any open for 2 sessions), and what this session's step is.
+**Start:** read `board.md`, the log, `GLOSSARY.md` and any ADRs, then the current board. Call `domain-modeling`. In 3-5 lines, state where we are on the roadmap, which decisions stand, which assumptions await confirmation, which questions are open (asking them again, and escalating any open for 2 sessions), and what this session's step is.
 **Done when:** the user confirms the step for this session.
 
 **End:** summarize what was settled, the open questions and the next step. Write the log section, update the glossary and ADRs, and check the board matches. Suggest any user-run skill that is now due.
@@ -185,7 +185,7 @@ Flag each of these by name:
 - Happy path only: a success event with no failure partner.
 - Distinct external causes merged into one event. Prefer separate events with a shared reaction.
 - External facts drawn in our lane, or decisions depending directly on external state instead of on our translated events.
-- Name collisions, or names that contradict `CONTEXT.md`.
+- Name collisions, or names that contradict `GLOSSARY.md`.
 - Business errors not proven by a prior event.
 - Aggregate- or table-first thinking (aggregates may return later as an implementation detail of a consistency boundary).
 
@@ -207,7 +207,7 @@ Pick the board kind once, at setup, and record it in `board.md`:
 - Time runs left to right, one column per moment.
 - Rows from top to bottom: UI and automations, commands and views, then events, in a swimlane per system or context (external systems get their own lanes).
 - Colors: event orange, command blue, view green, UI white, automation grey with ⚙, open question red/pink, assumption grey dashed (`ASSUMED (S<n>): …`).
-- Names: events in the past tense, commands in the imperative, views as nouns, all matching `CONTEXT.md`.
+- Names: events in the past tense, commands in the imperative, views as nouns, all matching `GLOSSARY.md`.
 - Slices are numbered frames (S01…), with their GWT specs placed next to them.
 
 ## Board hygiene

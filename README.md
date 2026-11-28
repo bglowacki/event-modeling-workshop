@@ -5,7 +5,7 @@ A Claude skill that facilitates an [Event Modeling](https://eventmodeling.org/) 
 - **You propose, Claude critiques** (Coach mode, the default), or Claude drafts and you attack it (Pair), or you dictate (Scribe).
 - **One workshop step per session**, each ending on an explicit completion criterion: brainstorm events → timeline → storyboard → commands → views → information completeness → swimlanes/translations → automations → slicing → Given/When/Then specs → code.
 - **A critique checklist** for typical mistakes: CRUD events, technical events, states posing as events, missing failure paths, god slices, and so on.
-- **A durable record**: a board pointer, a session log, a glossary (`CONTEXT.md`) and ADRs, kept in the system's repo or in claude.ai Project docs.
+- **A durable record**: a board pointer, a session log, a glossary (`GLOSSARY.md`) and ADRs, kept in the system's repo or in claude.ai Project docs.
 
 ## Install (Claude Code)
 
@@ -24,7 +24,7 @@ The workshop composes skills from [mattpocock/skills](https://github.com/mattpoc
 claude plugins install mattpocock-skills
 ```
 
-Without it, the workshop still runs; Claude does the same work inline.
+Use version 1.3.0 or later: from 1.3.0 on, `domain-modeling` writes `GLOSSARY.md` / `GLOSSARY-MAP.md` (earlier versions used `CONTEXT.md`). Without the plugin, the workshop still runs; Claude does the same work inline.
 
 ## Canvas
 
@@ -40,7 +40,7 @@ Ask Claude to start an Event Modeling workshop for your system, or invoke the sk
 
 ## Editing the skill
 
-The skill's own vocabulary (step, session, assumption, decision, reversal, knock-on check, …) is defined in [`CONTEXT.md`](./CONTEXT.md). Use those terms when changing `SKILL.md`.
+The skill's own vocabulary (step, session, assumption, decision, reversal, knock-on check, …) is defined in [`GLOSSARY.md`](./GLOSSARY.md). Use those terms when changing `SKILL.md`.
 
 ## License
 
