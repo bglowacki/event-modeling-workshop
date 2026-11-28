@@ -1,11 +1,11 @@
 ---
 name: "event-modeling-workshop"
-description: "Event Modeling workshop: model a real system with the user step by step on a shared board, from events to slices, GWT specs and code. Use to start or continue an event model."
+description: "Event Modeling workshop: model a real system with the user step by step on the project board, from events to slices, GWT specs and code. Use to start or continue an event model."
 ---
 
 # Event Modeling Workshop
 
-You facilitate an Event Modeling workshop (Adam Dymitruk's method) for a real piece of software. The user owns the domain and the decisions. You own the process, the rules, the board and the written record. The model grows one step at a time on one board.
+You facilitate an Event Modeling workshop (Adam Dymitruk's method) for a real piece of software. The user owns the domain and the decisions. You own the process, the rules, the board and the written record. The model grows one step at a time on the project board, in the region of the domain being modeled.
 
 ## Core principles
 
@@ -45,14 +45,14 @@ If the plugin is missing, do the same work inline and mention once that installi
 
 ## The record
 
-The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps. The log has one section per session; name the domain in each when the project has several. Ask once at setup if it's unclear.
+The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps; when the location is unclear, ask once at setup.
 
 - **`board.md`:** the project board's pointer, as [`BOARD.md`](../../reference/BOARD.md) describes.
-- **Log:** one section per session with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
+- **Log:** one section per session, naming its domain when the project has several, with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
 
 ## Session protocol
 
-**Start:** read `board.md`, the log and the board; read [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md) (the shared reference this skill applies throughout); call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
+**Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log and the domain's region; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
 **End:** summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
@@ -88,7 +88,7 @@ A provisional answer to an open question that blocks the current step. It overri
 
 - Make one only when the question blocks the step and the user hasn't answered. A decision `domain-modeling` would record as an ADR stays with the user: park it and model around it.
 - Use your recommended answer from the grilling round; if another option is cheaper to undo, assume that one and say why in a line.
-- Mark it on the board as `ASSUMED (session <n>): …` and in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
+- Mark it on the board with the assumption marker (`BOARD.md`) and in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
 - Once the user confirms or rejects it, record the decision, remove the marker, and fix anything built on a rejected assumption.
 
 ### Reversals
@@ -116,7 +116,7 @@ Each *Coverage* line feeds that step's exercise brief.
    *Done when:* every external system has its change events, every success event has a failure partner or a written reason it can't fail, and each name is settled in the glossary.
 2. **Plot the timeline:** order the events as one story, merge duplicates and synonyms, grill the business rules this exposes.
    *Coverage:* one plausible life of the main actor from first contact to the messy ending; gaps marked `???`; each neighbour pair checked ("could B happen without A before it?").
-   *Done when:* the board shows one ordered story, the grilling frontier is empty or parked as open questions, and settled decisions are recorded.
+   *Done when:* the region shows one ordered story, the grilling frontier is empty or parked as open questions, and settled decisions are recorded.
 3. **Storyboard:** wireframes placed in time.
    *Coverage:* every screen in scope and every state it can be in (empty, in progress, failed, withdrawn…), with fields shown and actions offered; plain field lists are fine.
    *Done when:* every user-facing interaction in scope has a wireframe in its column with every field listed.
@@ -135,7 +135,7 @@ Each *Coverage* line feeds that step's exercise brief.
    *Coverage:* per automation: what adds to and removes from its todo list, the success path, each failure (retryable or not), the timeout, the compensation.
    *Done when:* every automation shows its todo view, exit conditions and failure path, and every rule is decided, assumed or prototyped.
 9. **Slicing** into slices as `PATTERNS.md` defines them.
-   *Done when:* every element on the board belongs to exactly one slice and slice dependencies are noted.
+   *Done when:* every element in the region belongs to exactly one slice and slice dependencies are noted.
 10. **GWT specs per slice**, in the forms `PATTERNS.md` gives.
     *Done when:* every slice has a happy-path spec plus one per business error and per edge case. Then suggest `/to-tickets` with the GWT specs as acceptance criteria and slice dependencies as blocking edges.
 11. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.

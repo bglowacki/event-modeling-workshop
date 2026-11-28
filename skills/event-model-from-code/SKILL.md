@@ -43,22 +43,25 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
-- On the board, each card carries a corner tag with its status (`both`, `spec-only`, `code-only`, `pending: <change>`) next to the colors from `BOARD.md`, and its evidence in the card's text or note.
+- On the board, each card shows its status and evidence as a drift tag (`BOARD.md`).
 
 ## Output
 
-Everything goes onto the **project board** (`BOARD.md`), in this domain's region (labelled with the domain name, for example **Source Control**):
+Everything goes onto the **project board**, in this domain's region (`BOARD.md`):
 
 - the timeline, lanes and slices, every card with its drift tag and evidence;
 - the GWT specs beside their slices;
-- a **Findings** frame inside the region, one note per finding: its type, the evidence on each side, and a question for the user where one is needed. Types: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure), *smell* (a `CHECKLIST.md` item), *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
+- the region's **Findings frame**: one note per finding, with its type, the evidence on each side, and a question for the user where one is needed. Types: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure), *smell* (a `CHECKLIST.md` item), *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
 
 When the session can't publish artifacts, say so at the scope check and propose the HTML board as a local file (`BOARD.md` → `HTML-BOARD.md`). Use it once the user agrees.
 
 ## Steps
 
-0. **Scope.** Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the argument matches several domains or none, list the candidates you found and ask which one. Then survey the knowledge sources (see above) for the domain.
-   Find the project board as `BOARD.md` describes, and check whether this domain already has a region on it. Show the user the scope (spec files, changes, code paths, the supporting sources found, what sits just outside the boundary), any index worth building, and the board and region the output will go to, and ask them to confirm. From here on, run unattended.
+0. **Scope.**
+   - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the argument matches several domains or none, list the candidates you found and ask which one.
+   - Survey the knowledge sources for the domain.
+   - Find the project board as `BOARD.md` describes, and check whether this domain already has a region on it.
+   - Show the user the scope (spec files, changes, code paths, the supporting sources found, what sits just outside the boundary), any index worth building, and the board and region the output will go to, and ask them to confirm. From here on, run unattended.
    *Done when:* the user has confirmed the scope and the project board.
 1. **Harvest.** Dispatch read-only Explore subagents in parallel, each told the scope and the evidence format, each returning an inventory:
    - **Specs:** every Requirement and Scenario in scope; the commands implied by WHEN clauses, the facts implied by THEN clauses, the views implied by what users see; ADDED / MODIFIED / REMOVED requirements from active changes, tagged with the change.

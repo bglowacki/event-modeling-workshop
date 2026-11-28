@@ -32,6 +32,8 @@ Chosen once, when the board is created:
 - Time runs left to right, one column per moment.
 - Rows top to bottom: UI and automations, commands and views, events, in a swimlane per system or context; external systems get their own lanes.
 - Colors: event orange, command blue, view green, UI white, automation grey with ⚙, open question red/pink, assumption grey dashed (`ASSUMED (session <n>): …`).
+- **Drift tags** (from `event-model-from-code`): a corner tag on a card with its status, `both`, `spec-only`, `code-only` or `pending: <change>`, and its evidence in the card's text or note.
+- **Findings frame**: one frame per region, one note per finding with its type, evidence and question.
 - Names: events in the past tense, commands in the imperative, views as nouns, all matching the glossary.
 - Slices are numbered frames with their GWT specs beside them.
 
