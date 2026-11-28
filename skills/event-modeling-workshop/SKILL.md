@@ -39,20 +39,20 @@ If the plugin is missing, do the same work inline and mention once that installi
   - In Step 7, tell it the contexts the lanes were split into, so it can split the glossary if it needs to.
   - Decisions it doesn't make into an ADR go in the log.
   - With no repository (for example a claude.ai Project), keep its files as Project docs under the names it would use.
-- **`research`:** dispatch it in the background for questions about external behaviour (webhook semantics, ordering, redelivery, API limits) and keep working on the rest. Link its findings from the log.
+- **`research`:** dispatch it in the background for questions about external behaviour (webhook semantics, ordering, redelivery, API limits) and keep working on the rest. Link its results file from the log.
 - **`prototype`:** for an automation or state rule (ordering, concurrency, cancel-in-flight, retries) that discussion hasn't settled, build a click-through demo labelled with the model's event and command names. Link it from the log and fold the verdict into the board.
 - **`tdd`:** each GWT spec becomes one test at an agreed seam: the command handler of a state-change slice, the projection of a state-view slice, the todo-to-command step of an automation. Agree the seams with the user first.
 
 ## The record
 
-The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps. Ask once at setup if it's unclear.
+The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or `docs/event-model/<domain>/` when the workshop covers one domain, or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps. Ask once at setup if it's unclear.
 
-- **`board.md`:** the board kind, the canonical artifact URL, and any superseded boards with the reason.
+- **`board.md`:** as [`BOARD.md`](../../reference/BOARD.md) describes.
 - **Log:** one section per session with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
 
 ## Session protocol
 
-**Start:** read `board.md`, the log and the board; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
+**Start:** read `board.md`, the log and the board; read [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md) (the shared reference this skill applies throughout); call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
 **End:** summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
@@ -67,8 +67,8 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 ## The step loop
 
 1. **Frame** the step in 2-4 lines: its goal, its completion criterion and the rules that apply.
-2. **Elicit** with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the checklist rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
-3. **Critique** against the checklist: numbered findings, each with the rule it breaks and a fix.
+2. **Elicit** with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
+3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
 6. **Draw** the agreed result on the board.
@@ -109,7 +109,7 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. Create the board (see "The board") and show the roadmap.
+0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. If `event-model-from-code` already produced a model for this scope, build on its board, turn its `findings.md` questions into open questions, and put its drift items on the agenda. Otherwise create the board. Show the roadmap.
    *Done when:* the board, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorm events** in the past tense, well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes from each external system, cancellations, expiries, recovery; a minimum count scaled to the scope.
@@ -126,66 +126,19 @@ Each *Coverage* line feeds that step's exercise brief.
 5. **Outputs (views)**, each defined as "event → effect on view".
    *Coverage:* every wireframe and every automation's todo list.
    *Done when:* every wireframe field and every automation input is fed by a view.
-6. **Information completeness check.**
-   *Done when:* every view field traces back to an event, every event field to a command, an external event or an automation, and each gap is fixed or logged as an open question.
+6. **Information completeness check** (the rule in `PATTERNS.md`).
+   *Done when:* every field traces back as the rule requires, and each gap is fixed or logged as an open question.
 7. **Swimlanes and external systems:** lanes per context (Conway's law); external facts in their own lanes; webhooks and integrations through the translation pattern.
    *Coverage:* every external system, every inbound event type from it, and what we send out to it.
    *Done when:* every external event goes through a translation, duplicate and out-of-order deliveries are handled, and the events passing between contexts are listed.
 8. **Automations:** todo-list view, ⚙ worker, command and result events, with failures, retries, timeouts and compensation.
    *Coverage:* per automation: what adds to and removes from its todo list, the success path, each failure (retryable or not), the timeout, the compensation.
    *Done when:* every automation shows its todo view, exit conditions and failure path, and every rule is decided, assumed or prototyped.
-9. **Slicing:** each slice is one pattern instance, one independent, estimable, testable unit, framed and numbered (S01…).
+9. **Slicing** into slices as `PATTERNS.md` defines them.
    *Done when:* every element on the board belongs to exactly one slice and slice dependencies are noted.
-10. **GWT specs per slice:**
-    - State change: Given events, When command, Then events or an error. Every business error has a Given event that proves it. Idempotent repeats are no-ops.
-    - State view: Given events, Then view. There is no When.
-    - Automation and translation: Given a todo state or external event, Then the command issued.
+10. **GWT specs per slice**, in the forms `PATTERNS.md` gives.
     *Done when:* every slice has a happy-path spec plus one per business error and per edge case. Then suggest `/to-tickets` with the GWT specs as acceptance criteria and slice dependencies as blocking edges.
 11. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.
     *Done when:* the agreed slices have passing tests derived from their GWT specs.
 
 A final pass hunts edge cases: duplicate or out-of-order deliveries, renames, revocation, immutability, concurrent changes. Each becomes a GWT spec, a recorded decision or an open question.
-
-## The 4 patterns
-
-- **State change:** UI → command → event(s).
-- **State view:** events → view → UI or automation.
-- **Automation:** events → todo view → ⚙ → command → events.
-- **Translation:** external event → ⚙ (dedupe, map IDs) → our command → our event, or a no-op.
-
-## Critique checklist
-
-Flag each by name:
-
-- CRUD events (`XUpdated`, `XChanged`, `XSet`, `XConfigured`): ask what the actor actually did.
-- Technical events (`WebhookReceived`, `RowInserted`) or vague verbs (`Synced`, `Processed`, `Pulled`).
-- States posing as events (`Unavailable`, `Invalid`).
-- Commands named like events, and events named like commands.
-- Events with no consumer; views with no source.
-- Events that copy the command instead of serving their consumers.
-- Timestamps and IDs treated as business concepts (they're metadata or identifiers).
-- A read creating a fact.
-- God slices and god commands.
-- Happy path only: a success event with no failure partner.
-- Distinct external causes merged into one event (prefer separate events with a shared reaction).
-- External facts drawn in our lane, or decisions resting on external state instead of our translated events.
-- Name collisions, or names that contradict the glossary.
-- Business errors with no proving event.
-- Aggregate- or table-first thinking (aggregates may return later as the implementation of a consistency boundary).
-
-## The board
-
-**Kind**, chosen once at setup and recorded in `board.md`: a Whiteboard when Artifact lists that type (Claude apps; the user can also edit it directly), created from the type with the instructions it returns. Otherwise an HTML board: read [`HTML-BOARD.md`](HTML-BOARD.md) before creating or editing one.
-
-**Conventions:**
-- Time runs left to right, one column per moment.
-- Rows top to bottom: UI and automations, commands and views, events, in a swimlane per system or context; external systems get their own lanes.
-- Colors: event orange, command blue, view green, UI white, automation grey with ⚙, open question red/pink, assumption grey dashed (`ASSUMED (S<n>): …`).
-- Names: events in the past tense, commands in the imperative, views as nouns, all matching the glossary.
-- Slices are numbered frames (S01…) with their GWT specs beside them.
-
-**Hygiene:**
-- Read the board before every edit, then add to it incrementally; redraw only when the user asks.
-- One batch of edits per agreed step.
-- If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and update `board.md` with the new canonical link and the superseded one.
-- Open questions and assumptions stay visible until resolved; then record the decision and remove the marker.

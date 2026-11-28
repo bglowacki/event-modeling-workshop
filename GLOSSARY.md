@@ -1,6 +1,6 @@
 # Event Modeling Workshop
 
-The vocabulary of the event-modeling-workshop skill: how a collaborative Event Modeling workshop is run, recorded and drawn.
+The vocabulary of this plugin's skills: how an Event Modeling workshop is run, recorded and drawn, and how an as-is model is extracted from specs and code.
 
 ## Process
 
@@ -71,3 +71,22 @@ _Avoid_: progress log, notes
 **Record**:
 The board pointer, log, glossary and ADRs together.
 _Avoid_: docs, state
+
+## Extraction (event-model-from-code)
+
+**As-is model**:
+The event model of one domain as its specs and code describe it today, extracted without business decisions.
+_Avoid_: current state, reverse model
+
+**Evidence**:
+The location an element was found at: a code location (`path:line`, symbol) or an OpenSpec requirement or scenario.
+_Avoid_: source, proof
+
+**Drift**:
+Disagreement between specs and code about an element; each element has one drift status: both, spec-only, code-only or pending.
+_Avoid_: mismatch, inconsistency
+
+**Finding**:
+One recorded result of an extraction that needs the user: a drift, gap, smell, question or candidate term.
+_Avoid_: issue, problem, todo
+

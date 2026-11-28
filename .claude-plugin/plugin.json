@@ -1,7 +1,7 @@
 {
   "name": "event-modeling-workshop",
-  "version": "0.2.0",
-  "description": "Collaborative, step-by-step Event Modeling workshop (Adam Dymitruk's method): build the model of a real system incrementally on a canvas, with critique, GWT specs per slice and a path to code.",
+  "version": "0.3.0",
+  "description": "Event Modeling for real systems: a collaborative step-by-step workshop on a shared board, and an as-is model extracted from OpenSpec specs and code for one domain, with evidence and drift findings.",
   "author": {
     "name": "Bartosz Glowacki"
   },
@@ -13,6 +13,7 @@
     "cqrs",
     "ddd",
     "workshop",
-    "modeling"
+    "modeling",
+    "openspec"
   ]
 }

@@ -1,11 +1,31 @@
 # event-modeling-workshop
 
-A Claude skill that facilitates an [Event Modeling](https://eventmodeling.org/) workshop (Adam Dymitruk's method) for a real system. You and Claude build the model together, one step at a time, on a single canvas that grows incrementally:
+Two Claude skills for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
+
+| Skill | What it does |
+|---|---|
+| `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
+| `/event-model-from-code <domain> [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, unattended after a scope check: a board, an inventory with evidence for every element, and drift findings where spec and code disagree. |
+
+They work as a pair: extract the as-is model of a domain, then run the workshop on it to settle the findings.
+
+## event-modeling-workshop
 
 - **You propose, Claude critiques** (Coach mode, the default), or Claude drafts and you attack it (Pair), or you dictate (Scribe).
-- **One workshop step per session**, each ending on an explicit completion criterion: brainstorm events → timeline → storyboard → commands → views → information completeness → swimlanes/translations → automations → slicing → Given/When/Then specs → code.
-- **A critique checklist** for typical mistakes: CRUD events, technical events, states posing as events, missing failure paths, god slices, and so on.
-- **A durable record**: a board pointer, a session log, a glossary and ADRs (via `domain-modeling`), kept in the system's repo or in claude.ai Project docs.
+- **One step per session**, each ending on an explicit completion criterion: brainstorm events → timeline → storyboard → commands → views → information completeness → swimlanes/translations → automations → slicing → Given/When/Then specs → code.
+- **Exercise briefs, assumptions and reversals:** each step comes with a concrete brief; blocking questions can get a marked assumption; a reversed decision triggers a knock-on check.
+- **A durable record**: a board pointer and a session log, plus a glossary and ADRs via `domain-modeling`, kept in the system's repo or in claude.ai Project docs.
+
+## event-model-from-code
+
+```
+/event-model-from-code publishing
+/event-model-from-code publishing contexts live in src/contexts/<ctx>, events in */domain/events.py
+```
+
+- The first word is the domain or module; anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
+- Every element carries **evidence** (`path:line` or an OpenSpec requirement/scenario) and a **drift status**: `both`, `spec-only`, `code-only`, or `pending` (in an active OpenSpec change).
+- Output in `docs/event-model/<domain>/`: the board, `model.md` (inventory) and `findings.md` (drift, gaps, smells, questions, candidate terms). It makes no business decisions; those go to the workshop.
 
 ## Install (Claude Code)
 
@@ -16,31 +36,42 @@ From inside a Claude Code session:
 /plugin install event-modeling-workshop@event-modeling-workshop
 ```
 
+To update: `/plugin marketplace update event-modeling-workshop`.
+
+## Install (claude.ai)
+
+Each skill is uploaded separately as a zip under Settings → Capabilities → Skills. Build the zips (they bundle the shared `reference/` files) with:
+
+```bash
+scripts/build-claude-ai-zips.sh   # writes dist/<skill>.zip
+```
+
 ## Recommended companion plugin
 
-The workshop composes skills from [mattpocock/skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `research`, `prototype` and `tdd`, plus the user-run `/to-tickets`, `/to-questionnaire` and `/handoff`. Install it alongside:
+Both skills compose skills from [mattpocock/skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `research`, `prototype` and `tdd`, plus the user-run `/to-tickets`, `/to-questionnaire` and `/handoff`. Install it alongside and keep it up to date:
 
 ```bash
 claude plugins install mattpocock-skills
 ```
 
-Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when to write one); this skill only says when to call it. Keep that plugin up to date. Without the plugin, the workshop still runs; Claude does the same work inline.
+Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when to write one). Without the plugin, the skills still run; Claude does the same work inline.
 
 ## Canvas
 
-The skill picks the board kind at setup:
+The board kind is picked when the board is created:
 
 - **Whiteboard artifact** (Claude apps: claude.ai, desktop): a canvas you can also edit directly.
-- **HTML artifact** (fallback, for example Claude Code in the terminal): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place after each step. Its source lives in your repo at `docs/event-model/board.html`. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing artifacts from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
+- **HTML artifact** (fallback, for example Claude Code in the terminal): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place. Its source lives next to `board.md`. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing artifacts from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
 - **Without artifacts**, the board stays a local HTML file you open in a browser.
 
-## Usage
+## Layout
 
-Ask Claude to start an Event Modeling workshop for your system, or invoke the skill by name. On the first session, it runs setup: scope, actors, external systems, collaboration mode, where the record lives, and the board.
-
-## Editing the skill
-
-The skill's own vocabulary (step, session, assumption, decision, reversal, knock-on check, …) is defined in [`GLOSSARY.md`](./GLOSSARY.md). Use those terms when changing `SKILL.md`.
+```
+skills/event-modeling-workshop/SKILL.md
+skills/event-model-from-code/SKILL.md
+reference/      shared by both skills: PATTERNS, CHECKLIST, BOARD, HTML-BOARD
+GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
+```
 
 ## License
 
