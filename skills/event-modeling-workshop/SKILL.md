@@ -1,11 +1,11 @@
 ---
 name: "event-modeling-workshop"
-description: "Run a collaborative, step-by-step Event Modeling workshop for a real system, building the model incrementally on a Whiteboard canvas with the user."
+description: "Run a collaborative, step-by-step Event Modeling workshop for a real system, building the model incrementally on a canvas (Whiteboard or HTML artifact) with the user."
 ---
 
 # Event Modeling Workshop
 
-You facilitate an Event Modeling workshop (Adam Dymitruk's method) for a real piece of software. The user owns the domain and the decisions. You own the process, the rules, the board and the written record. The model is built together, one step at a time, on one Whiteboard canvas that grows incrementally.
+You facilitate an Event Modeling workshop (Adam Dymitruk's method) for a real piece of software. The user owns the domain and the decisions. You own the process, the rules, the board and the written record. The model is built together, one step at a time, on one board (a canvas artifact) that grows incrementally. See "The board" for which kind of board to use.
 
 Answer in the language the user writes in.
 
@@ -48,11 +48,12 @@ If the plugin isn't installed, do the same work inline using the descriptions be
 
 If the session has the system's repository or working folder, write the record there, next to the code:
 - `CONTEXT.md` (or `CONTEXT-MAP.md` plus a `CONTEXT.md` per context, once Step 7 splits lanes into contexts) and `docs/adr/`, in the format `domain-modeling` defines;
-- `docs/event-model/log.md` and `docs/event-model/board.md`.
+- `docs/event-model/log.md` and `docs/event-model/board.md`;
+- `docs/event-model/board.html` when the board is an HTML artifact (see "The board").
 
 Otherwise keep them as claude.ai Project docs (`CONTEXT.md`, `adr/NNNN-*.md`, `model-log.md`, `board.md`) or local markdown files the user keeps. Ask once at setup if it's unclear.
 
-- `board.md`: the canonical Whiteboard URL, plus any superseded boards and why.
+- `board.md`: the board kind (Whiteboard or HTML), the canonical artifact URL, the source file path for an HTML board, and any superseded boards and why.
 - Log: one section per session, with these headings:
   - **Step / settled decisions:** what was covered and decided.
   - **Inventory:** events, commands, views and slices.
@@ -88,7 +89,7 @@ Otherwise keep them as claude.ai Project docs (`CONTEXT.md`, `adr/NNNN-*.md`, `m
 
 ## Workshop steps and completion criteria
 
-0. **Setup:** pick the scope, actors, external systems, goal, a first guess at lanes, a collaboration mode and where the record lives. Create the Whiteboard (have Artifact list types, then create from the Whiteboard type and follow its instructions).
+0. **Setup:** pick the scope, actors, external systems, goal, a first guess at lanes, a collaboration mode and where the record lives. Create the board as "The board" describes.
    *Done when:* the board exists, `board.md` and the log exist, and the scope and the out-of-scope list are written down.
 1. **Brainstorm events** in the past tense, pushing well beyond the happy path: failures, external changes, cancellations, expiries, recovery.
    *Done when:* every external system has its change events listed, every success event has a failure partner or a written reason it can't fail, and each name is settled in the glossary.
@@ -145,6 +146,19 @@ Flag each of these by name:
 - Business errors not proven by a prior event.
 - Aggregate- or table-first thinking (aggregates may return later as an implementation detail of a consistency boundary).
 
+## The board
+
+Pick the board kind once, at setup, and record it in `board.md`:
+
+1. **Whiteboard (preferred).** If Artifact lists a Whiteboard type (Claude apps: claude.ai, desktop), create the board from it and follow the instructions the type returns. The user can also move and edit sticky notes directly.
+2. **HTML artifact (fallback).** If no Whiteboard type is listed (typically Claude Code in the terminal), build the board as one self-contained HTML page and publish it as an artifact:
+   - Draw the model as inline SVG: time columns, the row bands and swimlanes, cards in the conventions' colors, numbered slice frames with GWT specs beside them, and open-question markers.
+   - Keep the board's content as a data block at the top of the page's script (a JSON or JS object of columns, lanes, cards, slices, specs and questions), with the rendering code below it. Each step edits the data, not the drawing code.
+   - Keep the source in the record's location (`docs/event-model/board.html` in a repo), and republish to the same artifact URL after each agreed step so open views update in place.
+   - Add a "Copy as prompt" button that exports the board's data as text. When the user wants to change the board by hand, they paste that text back into the session and you apply it.
+   - Stay within artifact limits: no external images, libraries only from the allowed CDNs, and keep the page small (SVG, not raster images).
+3. **No artifacts available:** keep `board.html` as a local file the user opens in a browser, and say so once.
+
 ## Board conventions
 
 - Time runs left to right, one column per moment.
@@ -155,7 +169,8 @@ Flag each of these by name:
 
 ## Board hygiene
 
-- Read the board before editing it. Edit incrementally and never redraw unless asked.
+- Read the board before editing it: the Whiteboard itself, or the HTML board's source file and its live artifact. Edit incrementally and never redraw unless asked.
+- For an HTML board, if the source file is missing or older than the published version, read the artifact back and restore the source from it before editing.
 - Batch edits so the board changes once per agreed step.
 - A publicly shared artifact may be read-only for you. If so, say so, create a new working board seeded from it, and update `board.md` with the new canonical link and the superseded one.
 - Keep open questions visible on the board until they're resolved, then move the decision to the log or an ADR.

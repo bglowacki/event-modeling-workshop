@@ -28,7 +28,11 @@ Without it, the workshop still runs; Claude does the same work inline.
 
 ## Canvas
 
-The skill draws the model on a **Whiteboard** artifact, which is available in the Claude apps (claude.ai / desktop). Where no Whiteboard is available, ask Claude to keep the board in another format, such as a Mermaid or HTML page, or a Miro/FigJam connector if you have one.
+The skill picks the board kind at setup:
+
+- **Whiteboard artifact** (Claude apps: claude.ai, desktop): a canvas you can also edit directly.
+- **HTML artifact** (fallback, for example Claude Code in the terminal): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place after each step. Its source lives in your repo at `docs/event-model/board.html`. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing artifacts from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
+- **Without artifacts**, the board stays a local HTML file you open in a browser.
 
 ## Usage
 
