@@ -26,7 +26,7 @@ They work as a pair: extract the as-is model of a domain, then run the workshop 
 - The first word is the domain or module; anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
 - It also uses **supporting sources** it finds: docs, ADRs, API/message contracts, schemas, event catalogs, an existing code knowledge graph (e.g. graphify's `graphify-out/`), and connected wiki or tracker tools. They add evidence and questions but never decide drift.
 - Every element carries **evidence** (`path:line` or an OpenSpec requirement/scenario) and a **drift status**: `both`, `spec-only`, `code-only`, or `pending` (in an active OpenSpec change).
-- Output as two artifacts: the board `Event model: <domain> (as-is)` and a document `Event model: <domain>, inventory and findings` (drift, gaps, smells, questions, candidate terms). Only when artifacts can't be published does it propose files under `docs/event-model/<domain>/` instead. It makes no business decisions; those go to the workshop.
+- Output goes onto the **project board**, in the domain's region (named after the domain, e.g. **Source Control**): cards with drift tags and evidence, GWT specs, and a Findings frame (drift, gaps, smells, questions, candidate terms). Only when artifacts can't be published does it propose a local HTML board instead. It makes no business decisions; those go to the workshop.
 
 ## Install (Claude Code)
 
@@ -59,7 +59,7 @@ Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when
 
 ## Canvas
 
-The board kind is picked when the board is created:
+Both skills share **one project board** per project (`Event model: <project>`), found through its pointer `board.md` or by searching your artifacts, and created only when none exists. Each domain gets one region on it, named after the domain alone (e.g. **Source Control**), shared by both skills. The board kind is picked when the board is created:
 
 - **Whiteboard artifact** wherever the Whiteboard type is available (claude.ai, the desktop app, and Claude Code): a canvas you can also edit directly.
 - **HTML artifact** (fallback when no Whiteboard type is available): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing any artifact from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).

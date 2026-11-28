@@ -56,12 +56,16 @@ _Avoid_: impact analysis
 
 ## Model and record
 
-**Board**:
-The single canvas artifact holding the model (a Whiteboard, or an HTML artifact as fallback), edited incrementally, never redrawn.
-_Avoid_: diagram, canvas file
+**Project board**:
+The single canvas artifact holding a project's whole event model (a Whiteboard, or an HTML artifact as fallback), found through its pointer `board.md`; edited incrementally, never redrawn.
+_Avoid_: diagram, canvas file, per-domain board
+
+**Region**:
+One domain's frame on the project board, labelled with the domain name alone (**Source Control**), holding its timeline, lanes, slices, specs, questions and findings; shared by the workshop and extraction.
+_Avoid_: section, area, sub-board
 
 **Slice**:
-One pattern instance on the board; an independent, estimable, testable unit of work, numbered S01….
+One pattern instance on the board; an independent, estimable, testable unit of work, numbered with a domain prefix (`PUB-S01`).
 _Avoid_: feature, story, ticket
 
 **Log**:
@@ -69,7 +73,7 @@ The per-session written record: decisions, inventory, recurring mistakes, open q
 _Avoid_: progress log, notes
 
 **Record**:
-The board pointer, log, glossary and ADRs together.
+The project board's pointer, the log, the glossary and the ADRs together.
 _Avoid_: docs, state
 
 ## Extraction (event-model-from-code)

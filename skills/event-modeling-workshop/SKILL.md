@@ -45,9 +45,9 @@ If the plugin is missing, do the same work inline and mention once that installi
 
 ## The record
 
-The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or `docs/event-model/<domain>/` when the workshop covers one domain, or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps. Ask once at setup if it's unclear.
+The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps. The log has one section per session; name the domain in each when the project has several. Ask once at setup if it's unclear.
 
-- **`board.md`:** the board's pointer, as [`BOARD.md`](../../reference/BOARD.md) describes.
+- **`board.md`:** the project board's pointer, as [`BOARD.md`](../../reference/BOARD.md) describes.
 - **Log:** one section per session with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
 
 ## Session protocol
@@ -78,7 +78,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 
 ### Open questions
 
-- Log each with `raised: S<n>` and who can answer it: *user*, *research* or *someone else*.
+- Log each with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
 - At every session start, ask the still-open ones again, briefly.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
@@ -88,7 +88,7 @@ A provisional answer to an open question that blocks the current step. It overri
 
 - Make one only when the question blocks the step and the user hasn't answered. A decision `domain-modeling` would record as an ADR stays with the user: park it and model around it.
 - Use your recommended answer from the grilling round; if another option is cheaper to undo, assume that one and say why in a line.
-- Mark it on the board as `ASSUMED (S<n>): …` and in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
+- Mark it on the board as `ASSUMED (session <n>): …` and in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
 - Once the user confirms or rejects it, record the decision, remove the marker, and fix anything built on a rejected assumption.
 
 ### Reversals
@@ -96,7 +96,7 @@ A provisional answer to an open question that blocks the current step. It overri
 When an answer contradicts a recorded decision:
 
 1. Name the decision being reversed (what it said, which session) and get the user's explicit confirmation.
-2. Update the board and log `reverses <decision> (S<n>)`. If an ADR is affected, have `domain-modeling` supersede it.
+2. Update the board and log `reverses <decision> (session <n>)`. If an ADR is affected, have `domain-modeling` supersede it.
 3. Run the **knock-on check**: list every event, view, GWT spec and business error that depended on the old decision, and fix each one. A new business error needs its proving Given event, for example.
 
 ## Roadmap
@@ -109,8 +109,8 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. If `event-model-from-code` already published a model for this scope (artifacts titled `Event model: <domain> …`), build on its board, turn the questions in its model document into open questions, and put its drift items on the agenda. Otherwise create the board. Show the roadmap.
-   *Done when:* the board, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
+0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region holds an extraction from `event-model-from-code` (cards with drift tags, a Findings frame), build on it: its question findings become open questions and its drift findings go on the agenda. Show the roadmap.
+   *Done when:* the project board has this domain's region, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorm events** in the past tense, well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes from each external system, cancellations, expiries, recovery; a minimum count scaled to the scope.
    *Done when:* every external system has its change events, every success event has a failure partner or a written reason it can't fail, and each name is settled in the glossary.
