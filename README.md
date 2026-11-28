@@ -24,6 +24,7 @@ They work as a pair: extract the as-is model of a domain, then run the workshop 
 ```
 
 - The first word is the domain or module; anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
+- It also uses **supporting sources** it finds: docs, ADRs, API/message contracts, schemas, event catalogs, an existing code knowledge graph (e.g. graphify's `graphify-out/`), and connected wiki or tracker tools. They add evidence and questions but never decide drift.
 - Every element carries **evidence** (`path:line` or an OpenSpec requirement/scenario) and a **drift status**: `both`, `spec-only`, `code-only`, or `pending` (in an active OpenSpec change).
 - Output as two artifacts: the board `Event model: <domain> (as-is)` and a document `Event model: <domain>, inventory and findings` (drift, gaps, smells, questions, candidate terms). Only when artifacts can't be published does it propose files under `docs/event-model/<domain>/` instead. It makes no business decisions; those go to the workshop.
 

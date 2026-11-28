@@ -79,8 +79,12 @@ The event model of one domain as its specs and code describe it today, extracted
 _Avoid_: current state, reverse model
 
 **Evidence**:
-The location an element was found at: a code location (`path:line`, symbol) or an OpenSpec requirement or scenario.
+The location an element was found at: a code location (`path:line`, symbol), an OpenSpec requirement or scenario, or a supporting source.
 _Avoid_: source, proof
+
+**Supporting source**:
+Any knowledge source other than specs and code (docs, ADRs, contracts, schemas, code knowledge graphs, wikis, trackers); it adds evidence and questions but never sets drift status.
+_Avoid_: secondary source, context
 
 **Drift**:
 Disagreement between specs and code about an element; each element has one drift status: both, spec-only, code-only or pending.
