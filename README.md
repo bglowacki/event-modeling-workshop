@@ -62,7 +62,7 @@ Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when
 
 ## Canvas
 
-Both skills share **one project board** per project (`Event model: <project>`), found through its pointer `board.md` or by searching your artifacts, and created only when none exists. Each domain gets one region on it, named after the domain alone (e.g. **Source Control**), shared by both skills. The board kind is picked when the board is created:
+Both skills share **one project board** per project (`Event model: <project>`), found through its pointer `board.md` or by searching your artifacts, and created only when none exists. Each domain gets one region on it, named after the domain alone (e.g. **Source Control**), shared by both skills. Every mark has one fixed look, set in `reference/BOARD.md`: the method's own colors (orange events, blue commands, green views, wireframe screens, ⚙ automations) plus fixed styles for the extras (pink `!` hotspots, yellow `?` open questions, grey assumptions, lavender drift tags, white GWT cards). Each board carries a legend of all of them under its title. The board kind is picked when the board is created:
 
 - **Whiteboard artifact** wherever the Whiteboard type is available (claude.ai, the desktop app, and Claude Code): a canvas you can also edit directly.
 - **HTML artifact** (fallback when no Whiteboard type is available): the model drawn as SVG on one self-contained page, published to a claude.ai URL and republished in place. A "Copy as prompt" button exports the board so your hand edits can go back into the session. Publishing any artifact from Claude Code needs a claude.ai login (`/login`) on a Pro, Max, Team or Enterprise plan; see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).

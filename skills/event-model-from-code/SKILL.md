@@ -84,7 +84,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
    *Done when:* the stage file's completion criterion is met.
-4. **Record.** Mark the stage done in the pointer's region entry, with the date.
+4. **Record.** Put the stage's 3-5 findings that matter most on the board as hotspots (`BOARD.md`), each beside the card it concerns. Mark the stage done in the pointer's region entry, with the date.
    *Done when:* the pointer shows the stage as done.
 
 For `all`, repeat steps 3 and 4 for each remaining stage in order, each meeting its own criterion before the next begins.
