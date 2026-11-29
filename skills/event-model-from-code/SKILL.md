@@ -16,7 +16,7 @@ Every element you draw carries **evidence**; every disagreement between the sour
 `$ARGUMENTS` is `<domain> [stage | all] [hints]`:
 
 - **domain**: the domain or module name.
-- **stage**: one of the stage names below. Without one, run the next stage not yet done for this domain. `all` runs every remaining stage in order, unattended.
+- **stage**: one of the stage names below. Without one, run the next stage not yet extracted for this domain. `all` runs every remaining stage in order, unattended.
 - **hints**: anything else the user adds (paths, code layout, naming conventions). Use them, and check each against the repo; where a hint and the repo disagree, follow the repo and say so in the findings. Everything else, discover.
 
 ## Stages
@@ -36,7 +36,11 @@ Each stage has its own file in [`stages/`](stages/). Read only the file of the s
 | 9 | `slices` | `stages/09-slices.md` | 9. Slicing |
 | 10 | `gwt` | `stages/10-gwt.md` | 10. GWT specs |
 
-A stage builds on the ones before it. When the requested stage's prerequisites are missing from the region (neither extracted nor modeled in a workshop), list them and ask whether to run them first.
+A stage builds on the ones before it, so it passes a **review gate** first: the stage before it must be *reviewed* (in the pointer), meaning the user went through it in the matching `event-modeling-workshop` step. A stage the region already holds from a workshop counts as reviewed.
+
+- When the previous stage is only *extracted*, say so, and offer two ways on: review it in the workshop first, or skip the gate for this run. Run only once the user picks one.
+- `all` skips the gates by design: its stages end *extracted*, each waiting for review.
+- When earlier stages are missing altogether, list them and ask whether to run them first.
 
 ## Shared reference
 
@@ -66,29 +70,43 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
-- **Findings** go in the region's Findings frame (`BOARD.md`), one note each, with a type, the evidence on each side, the stage that raised it, and a question for the user where one is needed. Types: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure), *smell* (a `CHECKLIST.md` item), *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
+- **Findings** are drawn as problem or question notes and anchored where they belong (`BOARD.md` → "Anchoring"), each with its id, the stage that raised it, and its evidence refs. Types:
+  - problems: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something missing), *smell* (a `CHECKLIST.md` item);
+  - questions: *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
+- **Severity**, for every problem: *broken* (behavior lost or wrong: a missing failure path, specified behavior absent from the code, a screen field nothing feeds, inbound messages with no deduplication), *drift* (the sources disagree but the behavior works), *naming* (a smell in names alone).
+
+### What makes a finding
+
+- **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `repository.archived` in `src/**`"). File a finding only with that evidence in hand.
+- **No quota.** File every finding the evidence supports, and only those. A stage with no findings is a good result; report it as one.
+- **Stable.** On a rerun, match each finding to an existing note for the same element and type, and keep its id and wording unless the evidence changed. New findings take the next number after the highest one in the pointer. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.
 
 ## A run
 
-1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region and its entry in the pointer: the confirmed scope and the stages done.
-   *Done when:* you know the board, the region (or that it's new), the scope (or that there is none yet) and the stage to run.
+1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region and its entry in the pointer: the confirmed scope, the stage states and the highest finding number.
+   *Done when:* you know the board, the region (or that it's new), the scope (or that there is none yet), the stage to run, and that its review gate is passed or the user chose to skip it.
 2. **Scope check**, on the domain's first run, or when the hints change the scope:
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
    - Survey the knowledge sources for the domain.
    - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the stage (or stages, for `all`) about to run. Ask them to confirm, then record the scope in the pointer.
    On later runs, show the recorded scope in one line and continue.
    *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
-3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises. Where the region already holds work for this stage (a workshop model or an earlier run):
+3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises, each anchored. Where the region already holds work for this stage (a workshop model or an earlier run):
    - add drift tags and evidence to the matching cards, and add the missing ones;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
    *Done when:* the stage file's completion criterion is met.
-4. **Record.** Put the stage's 3-5 findings that matter most on the board as hotspots (`BOARD.md`), each beside the card it concerns. Mark the stage done in the pointer's region entry, with the date.
-   *Done when:* the pointer shows the stage as done.
+4. **Record.** Mark the stage *extracted* in the pointer's region entry and in the region's status strip, with the date, and store the highest finding number.
+   *Done when:* the pointer and the status strip both show the stage as *extracted*.
 
 For `all`, repeat steps 3 and 4 for each remaining stage in order, each meeting its own criterion before the next begins.
 
 ## Report
 
-End each run with the link to the project board, what this stage added (counts per drift status, findings per type), the 3-5 findings that matter most, and the next step: review this stage in `event-modeling-workshop` (its matching step), then run the next stage.
+End each run with, in this order:
+
+1. the link to the project board;
+2. what the stage added: counts per drift status;
+3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its id and one line; the unchanged ones as a count; the resolved ones by id. When there are no new findings, say so in one line;
+4. the next step: review this stage in the matching `event-modeling-workshop` step, which passes the gate for the next stage.

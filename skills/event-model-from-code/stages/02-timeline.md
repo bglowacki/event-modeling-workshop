@@ -12,6 +12,6 @@ The order in which the domain's facts happen, as one story.
 - Check each neighbouring pair: could the later event happen without the earlier one? A required fact with no event is a *gap*. An order the specs and code disagree on is a *drift*.
 - Business rules the order exposes that neither source settles become *questions*.
 
-**Draw** the events into columns, left to right, in the region. Mark gaps with `???`.
+**Draw** the events into columns, left to right, in the region. Each missing fact gets a placeholder card in its column, with its *gap* note anchored to it (`BOARD.md`).
 
 **Done when:** every event sits in a column, every neighbouring pair has been checked, and every gap and ordering conflict is a finding.

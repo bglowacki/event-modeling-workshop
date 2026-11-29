@@ -9,7 +9,7 @@ Work the system does by itself.
 
 **Reconcile**
 - Draw each automation as todo view → ⚙ → command → result events; take what adds to and removes from the todo list from the code.
-- Each failure path (retryable or not), timeout and compensation the code handles becomes events and cards. One the code lacks is a *gap*; one the specs require and the code lacks is a *drift*.
+- Each failure path (retryable or not), timeout and compensation the code handles becomes events and cards. One the code lacks is a *gap*, anchored to a placeholder where the missing event belongs; one the specs require and the code lacks is a *drift*.
 
 **Draw** automations in the automation row, with their todo views.
 

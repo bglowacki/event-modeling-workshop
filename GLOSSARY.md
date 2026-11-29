@@ -72,11 +72,27 @@ _Avoid_: color scheme, style
 The one key under the board's title showing a sample of every mark in the notation.
 _Avoid_: key, caption
 
-**Hotspot**:
-A pink `!` note beside a card, marking a problem that needs the user's attention.
-_Avoid_: flag, warning, red sticky
+**Problem**:
+A pink `!` note anchored to the card it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
+_Avoid_: hotspot, flag, warning
 
+**Anchoring**:
+Placing a problem, open question or assumption beside the card it concerns, with an arrow and a shared group, so they move together.
+_Avoid_: linking, pinning
 
+**Placeholder**:
+A dashed `???` card where something missing belongs, so the finding about it has a place on the timeline.
+_Avoid_: stub, ghost card
+
+**Status strip**:
+The row of stage boxes at the top of each region, showing each extraction stage as not started, extracted or reviewed, plus the region's open counts.
+_Avoid_: progress bar, dashboard
+
+**Review gate**:
+The rule that an extraction stage starts only after the stage before it was reviewed in the workshop, unless the user skips it.
+_Avoid_: checkpoint, approval
+
+**Slice**:
 One pattern instance on the board; an independent, estimable, testable unit of work, numbered with a domain prefix (`PUB-S01`).
 _Avoid_: feature, story, ticket
 
@@ -111,6 +127,6 @@ Disagreement between specs and code about an element; each element has one drift
 _Avoid_: mismatch, inconsistency
 
 **Finding**:
-One recorded result of an extraction that needs the user: a drift, gap, smell, question or candidate term.
+One evidence-backed result that needs the user, with a stable id (`PUB-F07`): a problem (drift, gap, smell) or a question (question, candidate term).
 _Avoid_: issue, problem, todo
 

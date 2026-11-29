@@ -6,7 +6,9 @@ One canvas artifact per project holds the whole event model: every domain, every
 
 Before creating anything, find the project board, in this order:
 
-1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records the board kind, the canonical artifact URL, any superseded boards with the reason, and one entry per region: the domain, its confirmed extraction scope, and the extraction stages done, with dates.
+1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records:
+   - the board kind, the canonical artifact URL, and any superseded boards with the reason;
+   - one entry per region: the domain, its short code (`PUB`), its confirmed extraction scope, the highest finding number used, and each extraction stage's state (*extracted* or *reviewed*, with dates).
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it and write the pointer. Several, or an unclear one: show them to the user and ask which one is the project board.
 3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), draw the legend under the title, and write the pointer.
 
@@ -21,11 +23,19 @@ Chosen once, when the board is created:
 
 ## Regions
 
-- A region is a labelled frame for one domain, holding its timeline, lanes, slices, GWT specs, questions and findings. Its label is the domain's name and nothing else, written the way people say it: **Source Control**, **Widget Publishing**.
+- A region is a labelled frame for one domain. Its label is the domain's name and nothing else, written the way people say it: **Source Control**, **Widget Publishing**.
 - One region per domain: the workshop and `event-model-from-code` both work in the same one.
-- Prefix slice numbers with a short domain code (`PUB-S01`), so slices stay unique across the board.
+- Each region has a short domain code (`PUB`), used to number its slices (`PUB-S01`) and findings (`PUB-F01`).
 - Work happens inside one region. Links to other domains are drawn at the region's edge, as external lanes or translations pointing to the other region.
 - Add a new region beside the existing ones, and list it in the pointer.
+
+### Layout
+
+Every region has the same layout, top to bottom:
+
+1. **Status strip**: one box per extraction stage in stage order (`events` … `gwt`), each showing *not started*, *extracted* or *reviewed*, followed by the counts of open problems, open questions and assumptions in the region.
+2. **Timeline**: time left to right, one column per moment; lanes top to bottom: screens and automations, then commands and views, then events, then one lane per external system. Slice frames and their GWT specs sit on the timeline.
+3. **Findings frame**: only the notes about no single element (see "Anchoring").
 
 ## Notation
 
@@ -47,14 +57,25 @@ Every mark on the board has exactly one look, the same on every board, region an
 
 | Mark | On the board | Whiteboard element | HTML board |
 |---|---|---|---|
-| Hotspot: a problem that needs attention | pink note with `!`, beside the card it concerns, with an arrow to it | `shape`, `kind: "rounded"`, `color: "#F783AC"`, text starting with `! ` | fill `#F783AC`, `!` |
-| Open question | yellow note with `?` | `shape`, `kind: "rounded"`, `color: "#FFE066"`, text starting with `? ` | fill `#FFE066`, `?` |
-| Assumption | grey note, `ASSUMED (session <n>): …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"` | fill `#DEE2E6` |
-| Drift tag | small lavender pill on the card's corner, text `both`, `spec-only`, `code-only` or `pending: <change>` | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
+| Problem | pink note: `! PUB-F07 (<severity>) <type>: <one line>`, then a line of evidence refs | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text |
+| Open question | yellow note: `? PUB-F08 <one line>`, then a line of evidence refs when it has any | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text |
+| Assumption | grey note: `ASSUMED (session <n>): …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text |
+| Placeholder: something missing | dashed card `???` with what should be there, in the lane and column it belongs to | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "ink"`, text starting with `??? ` | no fill, dashed black outline |
+| Drift tag | small lavender pill on the card's corner: `both`, `spec-only`, `code-only` or `pending: <change>` | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
 | GWT spec | white card, left-aligned text, beside its slice | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
-| Finding (in the Findings frame) | plain text, starting with its type: `drift:`, `gap:`, `smell:`, `question:`, `term:` | `text`, `size: "small"` | plain text |
+| Status strip box | small box per stage, text = stage and state | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"` | no fill, thin outline, small text |
 
-No other colors appear on the board. Use a mark for what its row says and nothing else: a hotspot is never a question, and an event is never pink.
+No other colors appear on the board. Use a mark for what its row says and nothing else: a problem is never a question, and an event is never pink.
+
+## Anchoring
+
+Every problem, open question and assumption is about something, and sits on it:
+
+- **About an element:** place the note beside that card, draw an arrow from the note to the card, and put the note, the card and the arrow in one group, so they move together. On a Whiteboard, give them a shared new id in `groups`, keeping any groups the card already has; on an HTML board, give the note the card's id as its anchor.
+- **About something missing:** draw a placeholder card where the missing element belongs, and anchor the note to the placeholder.
+- **About no single element** (the domain as a whole, a concept named differently everywhere): put the note in the region's Findings frame.
+
+A note's id (`PUB-F07`) stays the same for the note's whole life, through every rerun and session, and is never reused.
 
 ## Legend
 
@@ -64,15 +85,12 @@ This notation is the key the user asked for, so it takes precedence over a board
 
 ## Conventions
 
-- Time runs left to right, one column per moment.
-- Rows top to bottom: UI and automations, commands and views, events, in a swimlane per system or context; external systems get their own lanes.
 - **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows; the card's evidence goes in its text.
-- **Findings frame**: one frame per region, holding its findings in the notation's finding style, each with its evidence and question.
 - Names: events in the past tense, commands in the imperative, views as nouns, all matching the glossary.
 
 ## Hygiene
 
 - Read the board before every edit, then add to it incrementally; redraw only when the user asks.
-- One batch of edits per agreed step or run, inside one region.
+- One batch of edits per agreed step or run, inside one region, ending with the status strip updated.
 - If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and update the pointer with the new canonical link and the superseded one.
-- Open questions and assumptions stay visible until resolved; then record the decision and remove the marker.
+- A resolved problem, question or assumption: record the decision, then remove its note (and any placeholder it alone needed).

@@ -72,13 +72,13 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
 6. **Draw** the agreed result on the board.
-7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log.
+7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. When the step reviewed an extraction stage, mark that stage *reviewed* in the pointer and the status strip (`BOARD.md`): this opens the gate for the next stage. Each finding the user settled becomes a decision, and its note comes off the board.
 
 ## Open questions, assumptions and reversals
 
 ### Open questions
 
-- Log each with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
+- Give each an id from the region's finding numbers (`PUB-F08`, see `BOARD.md`), draw it as an open-question note anchored to what it's about, raise the pointer's highest finding number, and log it with its id, `raised: session <n>`, and who can answer it: *user*, *research* or *someone else*.
 - At every session start, ask the still-open ones again, briefly.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
@@ -88,7 +88,7 @@ A provisional answer to an open question that blocks the current step. It overri
 
 - Make one only when the question blocks the step and the user hasn't answered. A decision `domain-modeling` would record as an ADR stays with the user: park it and model around it.
 - Use your recommended answer from the grilling round; if another option is cheaper to undo, assume that one and say why in a line.
-- Mark it on the board with the assumption marker (`BOARD.md`) and in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
+- Draw it as an assumption note anchored where its question sits (`BOARD.md`), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
 - Once the user confirms or rejects it, record the decision, remove the marker, and fix anything built on a rejected assumption.
 
 ### Reversals
