@@ -65,12 +65,12 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 ## Evidence, drift and findings
 
 - **Evidence:** a code location (`path:line`, symbol name), an OpenSpec location (`openspec/specs/<capability>/spec.md` → `Requirement: …` / `Scenario: …`), or a supporting source (doc path, wiki URL, schema file, graph node). Tests count as code evidence. Evidence decides what you draw and file, and it's listed in the run's report.
-- **Drift status**, one per element, shown on its card as a drift tag (`BOARD.md`):
+- **Drift status**, one per element, kept for the run's report and never drawn on the board:
   - **both**: in a spec and in the code;
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
-- **Findings** are drawn as problem or question notes, written in the model's terms, and anchored where they belong (`BOARD.md` → "Anchoring"). A naming finding names both sides ("the implementation calls this *RepositoryUpdated*"). Types:
+- **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and anchored where they belong (`BOARD.md` → "Anchoring"). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
   - problems: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something missing), *smell* (a `CHECKLIST.md` item);
   - questions: *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
 - **Severity**, for every problem: *broken* (behavior lost or wrong: a missing failure path, specified behavior absent from the code, a screen field nothing feeds, inbound messages with no deduplication), *drift* (the sources disagree but the behavior works), *naming* (a smell in names alone).
@@ -92,7 +92,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
    On later runs, show the recorded scope in one line and continue.
    *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
 3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises, each anchored. Where the region already holds work for this stage (a workshop model or an earlier run):
-   - add drift tags to the matching cards, and add the missing ones;
+   - match the existing cards, and add the missing ones;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
@@ -107,6 +107,6 @@ For `all`, repeat steps 3 and 4 for each remaining stage in order, each meeting 
 End each run with, in this order:
 
 1. the link to the project board;
-2. what the stage added: counts per drift status;
+2. what the stage added: its elements, with counts per drift status;
 3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
 4. the next step: review this stage in the matching `event-modeling-workshop` step, which passes the gate for the next stage.

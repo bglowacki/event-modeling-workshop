@@ -12,6 +12,6 @@ The business facts the domain records. Everything later builds on this list, so 
 - Name each event in the past tense, by `CHECKLIST.md`. When the code's name breaks a rule (`RepositoryUpdated`), name the card well and file a naming *smell* that gives both names.
 - Failure facts count: a caught error that is logged, retried or reported is a candidate failure event.
 
-**Draw** the events in the region's events row, unordered for now (the timeline is the next stage), each with its drift tag.
+**Draw** the events in the region's events row, unordered for now (the timeline is the next stage).
 
 **Done when:** every publisher, persisted fact and THEN clause in scope maps to an event card, every event has a drift status, and every naming problem is a *smell*.

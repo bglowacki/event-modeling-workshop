@@ -109,7 +109,7 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region holds an extraction from `event-model-from-code` (cards with drift tags, a Findings frame), build on it: its question findings become open questions, its drift findings go on the agenda, and the roadmap can interleave the two (extract a stage, then review it in the matching step). Show the roadmap.
+0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the pointer shows extraction stages for this region (from `event-model-from-code`), build on them: its question findings become open questions, its drift findings go on the agenda, and the roadmap can interleave the two (extract a stage, then review it in the matching step). Show the roadmap.
    *Done when:* the project board has this domain's region, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorm events** in the past tense, well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes from each external system, cancellations, expiries, recovery; a minimum count scaled to the scope.
