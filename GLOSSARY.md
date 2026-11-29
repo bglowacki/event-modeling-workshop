@@ -93,7 +93,7 @@ The rule that an extraction stage starts only after the stage before it was revi
 _Avoid_: checkpoint, approval
 
 **Slice**:
-One pattern instance on the board; an independent, estimable, testable unit of work, numbered with a domain prefix (`PUB-S01`).
+One pattern instance on the board; an independent, estimable, testable unit of work, named after what it does (**Enable repository**).
 _Avoid_: feature, story, ticket
 
 **Log**:
@@ -115,7 +115,7 @@ One part of an extraction, mirroring one workshop step (events, timeline, … GW
 _Avoid_: phase, pass
 
 **Evidence**:
-The location an element was found at: a code location (`path:line`, symbol), an OpenSpec requirement or scenario, or a supporting source.
+Where an element or finding was found: a code location, an OpenSpec requirement or scenario, or a supporting source; listed in the run's report, never on the board.
 _Avoid_: source, proof
 
 **Supporting source**:
@@ -127,6 +127,6 @@ Disagreement between specs and code about an element; each element has one drift
 _Avoid_: mismatch, inconsistency
 
 **Finding**:
-One evidence-backed result that needs the user, with a stable id (`PUB-F07`): a problem (drift, gap, smell) or a question (question, candidate term).
+One evidence-backed result that needs the user, written in the model's terms and anchored on the board: a problem (drift, gap, smell) or a question (question, candidate term).
 _Avoid_: issue, problem, todo
 

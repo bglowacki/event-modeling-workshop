@@ -9,7 +9,7 @@ The building blocks every event model is made of, the GWT form each slice is spe
 - **Automation:** events → todo view → ⚙ → command → events.
 - **Translation:** external event → ⚙ (dedupe, map IDs) → our command → our event, or a no-op.
 
-A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed and numbered on the board (`PUB-S01`…, see `BOARD.md`).
+A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed on the board and named after what it does (**Enable repository**).
 
 ## GWT per slice
 

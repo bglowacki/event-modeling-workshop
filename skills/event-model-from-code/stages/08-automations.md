@@ -13,4 +13,4 @@ Work the system does by itself.
 
 **Draw** automations in the automation row, with their todo views.
 
-**Done when:** every background worker in scope is an automation with its todo view, exit conditions and failure path, each with evidence.
+**Done when:** every background worker in scope is an automation with its todo view, exit conditions and failure path.

@@ -13,4 +13,4 @@ The user-facing screens, placed in time. When the domain has no UI code and no s
 
 **Draw** each wireframe in the UI row, in the column where the user meets it.
 
-**Done when:** every screen in scope has a wireframe in its column with its fields and actions, each with evidence.
+**Done when:** every screen in scope has a wireframe in its column with its fields and actions.

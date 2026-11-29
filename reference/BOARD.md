@@ -2,13 +2,15 @@
 
 One canvas artifact per project holds the whole event model: every domain, every workshop session, every extraction. Each domain lives in its own **region** on it. Everything either skill draws goes onto this board.
 
+**The board shows the model, in the model's own language.** The model is the source of truth and the code is one implementation of it; they link by **name**: the code uses the names on the board. So every card and note reads as plain domain language, and carries no file paths, line numbers, symbol references or codes and numbers made up by the skills.
+
 ## Finding it
 
 Before creating anything, find the project board, in this order:
 
 1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records:
    - the board kind, the canonical artifact URL, and any superseded boards with the reason;
-   - one entry per region: the domain, its short code (`PUB`), its confirmed extraction scope, the highest finding number used, and each extraction stage's state (*extracted* or *reviewed*, with dates).
+   - one entry per region: the domain, its confirmed extraction scope, and each extraction stage's state (*extracted* or *reviewed*, with dates).
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it and write the pointer. Several, or an unclear one: show them to the user and ask which one is the project board.
 3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), draw the legend under the title, and write the pointer.
 
@@ -25,7 +27,6 @@ Chosen once, when the board is created:
 
 - A region is a labelled frame for one domain. Its label is the domain's name and nothing else, written the way people say it: **Source Control**, **Widget Publishing**.
 - One region per domain: the workshop and `event-model-from-code` both work in the same one.
-- Each region has a short domain code (`PUB`), used to number its slices (`PUB-S01`) and findings (`PUB-F01`).
 - Work happens inside one region. Links to other domains are drawn at the region's edge, as external lanes or translations pointing to the other region.
 - Add a new region beside the existing ones, and list it in the pointer.
 
@@ -51,15 +52,15 @@ Every mark on the board has exactly one look, the same on every board, region an
 | Screen | black-and-white wireframe | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline |
 | Automation, translation | `⚙` and its name | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, text starting with `⚙` | no fill, black outline, `⚙` |
 | External system | its own swimlane | `container` titled with the system's name | labelled lane band |
-| Slice | numbered frame | `container` titled `PUB-S01 …` | dashed outline, title |
+| Slice | frame named after what it does (**Enable repository**) | `container` titled with that name | dashed outline, title |
 
 **The extras** (the workshop's and extraction's own marks):
 
 | Mark | On the board | Whiteboard element | HTML board |
 |---|---|---|---|
-| Problem | pink note: `! PUB-F07 (<severity>) <type>: <one line>`, then a line of evidence refs | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text |
-| Open question | yellow note: `? PUB-F08 <one line>`, then a line of evidence refs when it has any | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text |
-| Assumption | grey note: `ASSUMED (session <n>): …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text |
+| Problem | pink note: `! <Severity>: <one sentence>`, for example `! Broken: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text |
+| Open question | yellow note: `? <the question>`, for example `? Is a suspended installation a withdrawal?` | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text |
+| Assumption | grey note: `Assumed: …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text |
 | Placeholder: something missing | dashed card `???` with what should be there, in the lane and column it belongs to | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "ink"`, text starting with `??? ` | no fill, dashed black outline |
 | Drift tag | small lavender pill on the card's corner: `both`, `spec-only`, `code-only` or `pending: <change>` | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
 | GWT spec | white card, left-aligned text, beside its slice | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
@@ -75,7 +76,7 @@ Every problem, open question and assumption is about something, and sits on it:
 - **About something missing:** draw a placeholder card where the missing element belongs, and anchor the note to the placeholder.
 - **About no single element** (the domain as a whole, a concept named differently everywhere): put the note in the region's Findings frame.
 
-A note's id (`PUB-F07`) stays the same for the note's whole life, through every rerun and session, and is never reused.
+A note is recognized by what it's anchored to and what it says: a later session or rerun finds it there and updates it in place.
 
 ## Legend
 
@@ -85,7 +86,7 @@ This notation is the key the user asked for, so it takes precedence over a board
 
 ## Conventions
 
-- **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows; the card's evidence goes in its text.
+- **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows.
 - Names: events in the past tense, commands in the imperative, views as nouns, all matching the glossary.
 
 ## Hygiene

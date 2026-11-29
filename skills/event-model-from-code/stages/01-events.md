@@ -8,10 +8,10 @@ The business facts the domain records. Everything later builds on this list, so 
 - **Supporting sources:** event catalogs, AsyncAPI and message contracts, event names in docs and wikis.
 
 **Reconcile**
-- Match by meaning, not by name alone; one card per fact, with every piece of evidence for it.
-- Name each event in the past tense, by `CHECKLIST.md`. When the code's name breaks a rule (`RepositoryUpdated`), keep it as evidence, propose a better name, and file a *smell*.
+- Match by meaning, not by name alone; one card per fact, its evidence kept for the report.
+- Name each event in the past tense, by `CHECKLIST.md`. When the code's name breaks a rule (`RepositoryUpdated`), name the card well and file a naming *smell* that gives both names.
 - Failure facts count: a caught error that is logged, retried or reported is a candidate failure event.
 
 **Draw** the events in the region's events row, unordered for now (the timeline is the next stage), each with its drift tag.
 
-**Done when:** every publisher, persisted fact and THEN clause in scope maps to an event card with evidence, every event has a drift status, and every naming problem is a *smell*.
+**Done when:** every publisher, persisted fact and THEN clause in scope maps to an event card, every event has a drift status, and every naming problem is a *smell*.

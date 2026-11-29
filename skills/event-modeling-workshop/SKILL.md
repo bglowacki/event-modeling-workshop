@@ -78,7 +78,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 
 ### Open questions
 
-- Give each an id from the region's finding numbers (`PUB-F08`, see `BOARD.md`), draw it as an open-question note anchored to what it's about, raise the pointer's highest finding number, and log it with its id, `raised: session <n>`, and who can answer it: *user*, *research* or *someone else*.
+- Draw each as an open-question note anchored to what it's about (`BOARD.md`), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
 - At every session start, ask the still-open ones again, briefly.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
