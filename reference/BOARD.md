@@ -71,17 +71,29 @@ No other colors appear on the board. Use a mark for what its row says and nothin
 
 Every problem, open question and assumption is about something, and sits on it:
 
-- **About an element:** place the note beside that card, draw an arrow from the note to the card, and put the note, the card and the arrow in one group, so they move together. On a Whiteboard, give them a shared new id in `groups`, keeping any groups the card already has; on an HTML board, give the note the card's id as its anchor.
+- **About an element:** place the note directly next to that card (24 units away, above or below it, never in a separate row), draw a short arrow from the note to the card, and put the note, the card and the arrow in one group, so they move together. On a Whiteboard, give them a shared new id in `groups`, keeping any groups the card already has; on an HTML board, give the note the card's id as its anchor.
 - **About something missing:** draw a placeholder card where the missing element belongs, and anchor the note to the placeholder.
 - **About no single element** (the domain as a whole, a concept named differently everywhere): put the note in the region's Findings frame.
 
 A note is recognized by what it's anchored to and what it says: a later session or rerun finds it there and updates it in place.
 
+## Writing cards and notes
+
+People read the board at a glance, so every word on it is in the model's language and short:
+
+- **Cards** carry the element's name. From the commands stage on, a command or event card may add its key fields, one short line each.
+- **Notes** are one sentence of at most 15 words: the problem, or the question, as it matters to the business. `! Broken: archiving a repository doesn't withdraw its widgets` · `? Count deprecated key use per attempt or per saved write?`
+- **Questions** ask for the business decision underneath, never about the mechanism (transactions, retries, counters, rollbacks); the mechanism goes in the report.
+- **Related findings on one element** become one note.
+- The detail behind a note (what each source says, the evidence, the rule it breaks) goes in the run's report or the session log.
+
 ## Legend
 
 The board carries one **legend**, directly under its title: one sample of every mark in both tables, drawn exactly as in the table, each with its name beside it, in table order. Create it with the board. When a board has no legend, or one that disagrees with these tables, add or correct it in the same batch as your other edits.
 
-This notation is the key the user asked for, so it takes precedence over a board type's own default limits on colors or marks. A region drawn in other colors gets one offer to recolor it to this notation; recolor only once the user agrees.
+This notation is the key the user asked for, so it takes precedence over a board type's own default limits on colors or marks.
+
+A region drawn under older rules (other colors, source references or codes on cards, long notes, notes far from their cards) gets one offer to bring it in line with this file: strip what the board no longer carries, shorten the notes, and move each note next to its card. Change it only once the user agrees.
 
 ## Conventions
 

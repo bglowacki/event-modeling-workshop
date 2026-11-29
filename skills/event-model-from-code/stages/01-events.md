@@ -11,6 +11,7 @@ The business facts the domain records. Everything later builds on this list, so 
 - Match by meaning, not by name alone; one card per fact, its evidence kept for the report.
 - Name each event in the past tense, by `CHECKLIST.md`. When the code's name breaks a rule (`RepositoryUpdated`), name the card well and file a naming *smell* that gives both names.
 - Failure facts count: a caught error that is logged, retried or reported is a candidate failure event.
+- Telemetry is not an event: logs, metrics, traces and alerts the system emits about itself (a deprecation counter, a latency metric) stay off the board, unless the business reacts to them as a fact. List what you left out in the report.
 
 **Draw** the events in the region's events row, unordered for now (the timeline is the next stage).
 
