@@ -1,31 +1,54 @@
 ---
 name: "event-model-from-code"
-description: "Event model from OpenSpec specs, code and other knowledge sources, for one domain: an as-is region on the project board, with evidence per element and drift findings."
-argument-hint: "<domain or module> [hints: paths, layout, naming]"
+description: "Event model from OpenSpec specs, code and other knowledge sources, for one domain, one stage per run (events, timeline, … GWT): an as-is region on the project board with evidence and drift findings."
+argument-hint: "<domain> [stage | all] [hints: paths, layout, naming]"
 disable-model-invocation: true
 ---
 
 # Event model from code
 
-Reverse-engineer the **as-is** event model of one domain from two primary sources, the OpenSpec specs (what the system should do) and the code (what it does), helped by every other knowledge source you can find. Every element you draw carries **evidence**; every disagreement between the sources is **drift**, reported as a finding for the user to settle, typically in an `event-modeling-workshop` session.
+Reverse-engineer the **as-is** event model of one domain from two primary sources, the OpenSpec specs (what the system should do) and the code (what it does), helped by every other knowledge source you can find. The model is built **one stage per run**, in the same order as the `event-modeling-workshop` steps, so each stage can be reviewed before the next one builds on it.
 
-You make no business decisions here. Where the sources conflict, are silent, or look wrong, you write a finding.
+Every element you draw carries **evidence**; every disagreement between the sources is **drift**, reported as a finding for the user to settle. You make no business decisions here: where the sources conflict, are silent, or look wrong, you write a finding.
 
 ## Input
 
-`$ARGUMENTS` holds the domain or module name, optionally followed by hints from the user: paths, the code layout, naming conventions, anything else about the repo. Use the hints, and check each against the repo; where a hint and the repo disagree, follow the repo and say so in the findings. Everything else, discover.
+`$ARGUMENTS` is `<domain> [stage | all] [hints]`:
+
+- **domain**: the domain or module name.
+- **stage**: one of the stage names below. Without one, run the next stage not yet done for this domain. `all` runs every remaining stage in order, unattended.
+- **hints**: anything else the user adds (paths, code layout, naming conventions). Use them, and check each against the repo; where a hint and the repo disagree, follow the repo and say so in the findings. Everything else, discover.
+
+## Stages
+
+Each stage has its own file in [`stages/`](stages/). Read only the file of the stage you are running.
+
+| # | Stage | File | Workshop step it mirrors |
+|---|---|---|---|
+| 1 | `events` | `stages/01-events.md` | 1. Brainstorm events |
+| 2 | `timeline` | `stages/02-timeline.md` | 2. Plot the timeline |
+| 3 | `screens` | `stages/03-screens.md` | 3. Storyboard |
+| 4 | `commands` | `stages/04-commands.md` | 4. Inputs |
+| 5 | `views` | `stages/05-views.md` | 5. Outputs |
+| 6 | `completeness` | `stages/06-completeness.md` | 6. Information completeness |
+| 7 | `lanes` | `stages/07-lanes.md` | 7. Swimlanes and external systems |
+| 8 | `automations` | `stages/08-automations.md` | 8. Automations |
+| 9 | `slices` | `stages/09-slices.md` | 9. Slicing |
+| 10 | `gwt` | `stages/10-gwt.md` | 10. GWT specs |
+
+A stage builds on the ones before it. When the requested stage's prerequisites are missing from the region (neither extracted nor modeled in a workshop), list them and ask whether to run them first.
 
 ## Shared reference
 
-Read these first; they define the model you build:
+They define the model you build; step 1 of every run reads them:
 
 - [`PATTERNS.md`](../../reference/PATTERNS.md): the 4 patterns, slices, GWT forms, information completeness.
 - [`CHECKLIST.md`](../../reference/CHECKLIST.md): the critique checklist.
-- [`BOARD.md`](../../reference/BOARD.md): finding the project board, regions, conventions, hygiene.
+- [`BOARD.md`](../../reference/BOARD.md): finding the project board, regions, the pointer, conventions, hygiene.
 
 ## Knowledge sources
 
-Beyond specs and code, look for whatever else holds knowledge about the domain, and use what you find:
+Beyond specs and code, look for whatever else holds knowledge about the domain:
 
 - **In the repository:** READMEs and `docs/`, ADRs, glossaries, layout notes in `AGENTS.md`, API and message contracts (OpenAPI, AsyncAPI, protobuf, JSON Schema), event catalogs, database schemas and migrations, diagrams.
 - **Code knowledge graphs:** an existing graph from a tool such as graphify (`graphify-out/` with its report and graph file) or a similar index. Read its report, and query it (or its CLI, if installed) for callers, publishers and paths between symbols before grepping by hand.
@@ -35,55 +58,37 @@ These are **supporting sources**: they explain intent and history, and they ofte
 
 When a tool is installed but has no index yet (graphify with no graph, say), offer to build one at the scope check; building it is the user's call.
 
-## Evidence and drift
+## Evidence, drift and findings
 
 - **Evidence:** a code location (`path:line`, symbol name), an OpenSpec location (`openspec/specs/<capability>/spec.md` → `Requirement: …` / `Scenario: …`), or a supporting source (doc path, wiki URL, schema file, graph node). Tests count as code evidence.
-- **Drift status**, one per element:
+- **Drift status**, one per element, shown on its card as a drift tag (`BOARD.md`):
   - **both**: in a spec and in the code;
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
-- On the board, each card shows its status and evidence as a drift tag (`BOARD.md`).
+- **Findings** go in the region's Findings frame (`BOARD.md`), one note each, with a type, the evidence on each side, the stage that raised it, and a question for the user where one is needed. Types: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure), *smell* (a `CHECKLIST.md` item), *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
 
-## Output
+## A run
 
-Everything goes onto the **project board**, in this domain's region (`BOARD.md`):
-
-- the timeline, lanes and slices, every card with its drift tag and evidence;
-- the GWT specs beside their slices;
-- the region's **Findings frame**: one note per finding, with its type, the evidence on each side, and a question for the user where one is needed. Types: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure), *smell* (a `CHECKLIST.md` item), *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
-
-When the session can't publish artifacts, say so at the scope check and propose the HTML board as a local file (`BOARD.md` → `HTML-BOARD.md`). Use it once the user agrees.
-
-## Steps
-
-0. **Scope.**
-   - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the argument matches several domains or none, list the candidates you found and ask which one.
+1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region and its entry in the pointer: the confirmed scope and the stages done.
+   *Done when:* you know the board, the region (or that it's new), the scope (or that there is none yet) and the stage to run.
+2. **Scope check**, on the domain's first run, or when the hints change the scope:
+   - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
    - Survey the knowledge sources for the domain.
-   - Find the project board as `BOARD.md` describes, and check whether this domain already has a region on it.
-   - Show the user the scope (spec files, changes, code paths, the supporting sources found, what sits just outside the boundary), any index worth building, and the board and region the output will go to, and ask them to confirm. From here on, run unattended.
-   *Done when:* the user has confirmed the scope and the project board.
-1. **Harvest.** Dispatch read-only Explore subagents in parallel, each told the scope and the evidence format, each returning an inventory:
-   - **Specs:** every Requirement and Scenario in scope; the commands implied by WHEN clauses, the facts implied by THEN clauses, the views implied by what users see; ADDED / MODIFIED / REMOVED requirements from active changes, tagged with the change.
-   - **Code:** event types and everything that publishes or persists them; command handlers, endpoints and CLI entry points; read models, projections and queries; subscribers, process managers, schedulers and webhook handlers; tests that exercise them.
-   - **Supporting sources:** the confirmed docs, contracts, schemas, graph and connected tools: named concepts, events and messages, flows, past decisions.
-   If subagents are unavailable, do the passes yourself, one after the other.
-   *Done when:* every handler, publisher, subscriber, projection and spec scenario in scope appears in an inventory with evidence, and every confirmed supporting source has been read.
-2. **Reconcile.** Match spec elements to code elements by meaning, not by name alone, and give each element its drift status. Attach supporting-source evidence where it matches, and file the *question* and *drift* findings it raises. Name elements by the critique checklist's rules; when the code's name breaks one (`RepositoryUpdated`), keep the code name as evidence, propose a better name, and file a *smell*.
-   *Done when:* every element has exactly one drift status, and every mismatch is a *drift* finding.
-3. **Assemble.** Place the elements on a timeline, in lanes, and in slices per `PATTERNS.md`. Anything outside the domain appears only at the boundary, as an external lane or a translation.
-   *Done when:* every element sits in a column, a lane and exactly one slice.
-4. **GWT.** For each slice, write GWT from its OpenSpec scenarios (WHEN → When, THEN → Then, preconditions → Given events) and from its tests.
-   *Done when:* every slice has GWT from a scenario or a test, or a *gap* finding saying it has none.
-5. **Check.** Run the information completeness rule and the critique checklist over the assembled model.
-   *Done when:* every untraced field is a *gap*, and every checklist hit is a *smell* (one per hit, merged with the naming smells from Step 2).
-6. **Publish.** Draw into the domain's region on the project board (following `BOARD.md`), creating the region if it's new, and list it in the pointer. When the region already holds work (a workshop model or an earlier run):
+   - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the stage (or stages, for `all`) about to run. Ask them to confirm, then record the scope in the pointer.
+   On later runs, show the recorded scope in one line and continue.
+   *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
+3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises. Where the region already holds work for this stage (a workshop model or an earlier run):
    - add drift tags and evidence to the matching cards, and add the missing ones;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
-   *Done when:* the region is on the board, every card has a drift tag and evidence, every finding note has a type and evidence, and the pointer lists the region.
+   *Done when:* the stage file's completion criterion is met.
+4. **Record.** Mark the stage done in the pointer's region entry, with the date.
+   *Done when:* the pointer shows the stage as done.
+
+For `all`, repeat steps 3 and 4 for each remaining stage in order, each meeting its own criterion before the next begins.
 
 ## Report
 
-End with a short summary and the link to the project board: the counts per drift status, the number of findings per type, the 3-5 findings that matter most, and the next step. Suggest running `event-modeling-workshop` on this domain to settle the findings.
+End each run with the link to the project board, what this stage added (counts per drift status, findings per type), the 3-5 findings that matter most, and the next step: review this stage in `event-modeling-workshop` (its matching step), then run the next stage.

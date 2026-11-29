@@ -67,7 +67,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 ## The step loop
 
 1. **Frame** the step in 2-4 lines: its goal, its completion criterion and the rules that apply.
-2. **Elicit** with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
+2. **Elicit.** When `event-model-from-code` has run this step's stage for the region (the pointer lists the stages done), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise, elicit with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
 3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
@@ -109,7 +109,7 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region holds an extraction from `event-model-from-code` (cards with drift tags, a Findings frame), build on it: its question findings become open questions and its drift findings go on the agenda. Show the roadmap.
+0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region holds an extraction from `event-model-from-code` (cards with drift tags, a Findings frame), build on it: its question findings become open questions, its drift findings go on the agenda, and the roadmap can interleave the two (extract a stage, then review it in the matching step). Show the roadmap.
    *Done when:* the project board has this domain's region, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorm events** in the past tense, well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes from each external system, cancellations, expiries, recovery; a minimum count scaled to the scope.

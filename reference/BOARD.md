@@ -6,7 +6,7 @@ One canvas artifact per project holds the whole event model: every domain, every
 
 Before creating anything, find the project board, in this order:
 
-1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records the board kind, the canonical artifact URL, the regions on the board, and any superseded boards with the reason.
+1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records the board kind, the canonical artifact URL, any superseded boards with the reason, and one entry per region: the domain, its confirmed extraction scope, and the extraction stages done, with dates.
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it and write the pointer. Several, or an unclear one: show them to the user and ask which one is the project board.
 3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), and write the pointer.
 

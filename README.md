@@ -5,9 +5,9 @@ Two Claude skills for [Event Modeling](https://eventmodeling.org/) (Adam Dymitru
 | Skill | What it does |
 |---|---|
 | `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
-| `/event-model-from-code <domain> [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, unattended after a scope check: a board, an inventory with evidence for every element, and drift findings where spec and code disagree. |
+| `/event-model-from-code <domain> [stage \| all] [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, **one stage per run** (events, timeline, screens, … GWT), with evidence for every element and drift findings where spec and code disagree. |
 
-They work as a pair: extract the as-is model of a domain, then run the workshop on it to settle the findings.
+They work as a pair, stage by stage: extract a stage, review it in the matching workshop step, then extract the next.
 
 ## event-modeling-workshop
 
@@ -19,11 +19,14 @@ They work as a pair: extract the as-is model of a domain, then run the workshop 
 ## event-model-from-code
 
 ```
-/event-model-from-code publishing
-/event-model-from-code publishing contexts live in src/contexts/<ctx>, events in */domain/events.py
+/event-model-from-code source-control                # next stage not done yet
+/event-model-from-code source-control events         # a specific stage
+/event-model-from-code source-control all            # every remaining stage, unattended
+/event-model-from-code source-control commands contexts live in src/contexts/<ctx>
 ```
 
-- The first word is the domain or module; anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
+- The first word is the domain or module; then an optional stage (or `all`); anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
+- **Stages** mirror the workshop steps: `events` → `timeline` → `screens` → `commands` → `views` → `completeness` → `lanes` → `automations` → `slices` → `gwt`. Each run does one stage and stops, so mistakes are caught before later stages build on them. The first run checks the scope with you; the board's pointer records the scope and the stages done.
 - It also uses **supporting sources** it finds: docs, ADRs, API/message contracts, schemas, event catalogs, an existing code knowledge graph (e.g. graphify's `graphify-out/`), and connected wiki or tracker tools. They add evidence and questions but never decide drift.
 - Every element carries **evidence** (`path:line` or an OpenSpec requirement/scenario) and a **drift status**: `both`, `spec-only`, `code-only`, or `pending` (in an active OpenSpec change).
 - Output goes onto the **project board**, in the domain's region (named after the domain, e.g. **Source Control**): cards with drift tags and evidence, GWT specs, and a Findings frame (drift, gaps, smells, questions, candidate terms). Only when artifacts can't be published does it propose a local HTML board instead. It makes no business decisions; those go to the workshop.
@@ -70,6 +73,7 @@ Both skills share **one project board** per project (`Event model: <project>`), 
 ```
 skills/event-modeling-workshop/SKILL.md
 skills/event-model-from-code/SKILL.md
+skills/event-model-from-code/stages/   one file per extraction stage
 reference/      shared by both skills: PATTERNS, CHECKLIST, BOARD, HTML-BOARD
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 ```

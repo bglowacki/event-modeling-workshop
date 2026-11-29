@@ -82,6 +82,10 @@ _Avoid_: docs, state
 The event model of one domain as its specs and code describe it today, extracted without business decisions.
 _Avoid_: current state, reverse model
 
+**Stage**:
+One part of an extraction, mirroring one workshop step (events, timeline, … GWT); one stage per run, recorded in the pointer when done.
+_Avoid_: phase, pass
+
 **Evidence**:
 The location an element was found at: a code location (`path:line`, symbol), an OpenSpec requirement or scenario, or a supporting source.
 _Avoid_: source, proof
