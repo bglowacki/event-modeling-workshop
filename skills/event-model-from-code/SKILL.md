@@ -65,7 +65,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 ## Evidence, drift and findings
 
 - **Evidence:** a code location (`path:line`, symbol name), an OpenSpec location (`openspec/specs/<capability>/spec.md` → `Requirement: …` / `Scenario: …`), or a supporting source (doc path, wiki URL, schema file, graph node). Tests count as code evidence. Evidence decides what you draw and file, and it's listed in the run's report.
-- **Drift status**, one per element, kept for the run's report and never drawn on the board:
+- **Drift status**, one per element, shown on its card as a drift tag (`BOARD.md`), the status word alone; which spec, change or code it rests on goes in the report:
   - **both**: in a spec and in the code;
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
@@ -92,7 +92,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
    On later runs, show the recorded scope in one line and continue.
    *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
 3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises, each anchored. Where the region already holds work for this stage (a workshop model or an earlier run):
-   - match the existing cards, and add the missing ones;
+   - add drift tags to the matching cards, and add the missing ones;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.

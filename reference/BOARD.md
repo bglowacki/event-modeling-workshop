@@ -2,7 +2,7 @@
 
 One canvas artifact per project holds the whole event model: every domain, every workshop session, every extraction. Each domain lives in its own **region** on it. Everything either skill draws goes onto this board.
 
-**The board shows the model, in the model's own language.** The model is the source of truth; specs, code and docs describe or implement it, and they link to it by **name**: they use the names on the board. So every card and note reads as plain domain language, and carries no reference to any source (no spec, change, file, line, symbol, doc or wiki page, and no status saying which source has what) and no codes or numbers made up by the skills. Sources and drift belong in the skills' reports and records.
+**The board shows the model, in the model's own language.** The model is the source of truth; specs, code and docs describe or implement it, and they link to it by **name**: they use the names on the board. So every card and note reads as plain domain language, and carries no reference to any source (no spec, change, file, line, symbol, doc or wiki page) and no codes or numbers made up by the skills. The one exception is the drift tag, a single status word. Sources and evidence belong in the skills' reports and records.
 
 ## Finding it
 
@@ -61,6 +61,7 @@ Every mark on the board has exactly one look, the same on every board, region an
 | Problem | pink note: `! <Severity>: <one sentence>`, for example `! Broken: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text |
 | Open question | yellow note: `? <the question>`, for example `? Is a suspended installation a withdrawal?` | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text |
 | Assumption | grey note: `Assumed: …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text |
+| Drift tag | small lavender pill on the card's corner, one word: `both`, `spec-only`, `code-only` or `pending` | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
 | Placeholder: something missing | dashed card `???` with what should be there, in the lane and column it belongs to | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "ink"`, text starting with `??? ` | no fill, dashed black outline |
 | GWT spec | white card, left-aligned text, beside its slice | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
 | Status strip box | small box per stage, text = stage and state | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"` | no fill, thin outline, small text |
@@ -97,6 +98,7 @@ A region drawn under older rules (other colors, source references or codes on ca
 
 ## Conventions
 
+- **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows, and say nothing more than their status word.
 - Names: events in the past tense, commands in the imperative, views as nouns, all matching the glossary.
 
 ## Hygiene

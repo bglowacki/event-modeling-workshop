@@ -13,6 +13,6 @@ The business facts the domain records. Everything later builds on this list, so 
 - Failure facts count: a caught error that is logged, retried or reported is a candidate failure event.
 - Telemetry is not an event: logs, metrics, traces and alerts the system emits about itself (a deprecation counter, a latency metric) stay off the board, unless the business reacts to them as a fact. List what you left out in the report.
 
-**Draw** the events in the region's events row, unordered for now (the timeline is the next stage).
+**Draw** the events in the region's events row, unordered for now (the timeline is the next stage), each with its drift tag.
 
 **Done when:** every publisher, persisted fact and THEN clause in scope maps to an event card, every event has a drift status, and every naming problem is a *smell*.

@@ -123,7 +123,7 @@ Any knowledge source other than specs and code (docs, ADRs, contracts, schemas, 
 _Avoid_: secondary source, context
 
 **Drift**:
-Disagreement between specs and code about an element; each element has one drift status (both, spec-only, code-only or pending), kept in the extraction's report, never on the board.
+Disagreement between specs and code about an element; each element has one drift status (both, spec-only, code-only or pending), shown on each card as a one-word drift tag, with its evidence in the extraction's report.
 _Avoid_: mismatch, inconsistency
 
 **Finding**:
