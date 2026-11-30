@@ -10,6 +10,7 @@ Before creating anything, find the project board, in this order:
 
 1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records:
    - the board kind, the canonical artifact URL, and any superseded boards with the reason;
+   - the project's implementation language and its class-naming convention (Python: PascalCase);
    - one entry per region: the domain, its confirmed extraction scope, and each extraction stage's state (*extracted* or *reviewed*, with dates).
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it and write the pointer. Several, or an unclear one: show them to the user and ask which one is the project board.
 3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), draw the legend under the title, and write the pointer.
@@ -99,7 +100,8 @@ A region drawn under older rules (other colors, source references or codes on ca
 ## Conventions
 
 - **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows, and say nothing more than their status word.
-- Names: events in the past tense, commands in the imperative, views as nouns, all matching the glossary.
+- **Names** of events, commands and views are written exactly as the implementation language names a class, so each card's name is the name of its class in the code: in Python, `UserRegistered`, `RegisterUser`, `UserList`. Events in the past tense, commands in the imperative, views as nouns, all matching the glossary. Screens and slices keep plain names for people (**Registration form**, **Register user**).
+- The language comes from the pointer. When it isn't recorded yet, take it from the repository (the language most of the domain's code is written in) or ask the user, and record it.
 
 ## Hygiene
 

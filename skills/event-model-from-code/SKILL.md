@@ -87,7 +87,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
    *Done when:* you know the board, the region (or that it's new), the scope (or that there is none yet), the stage to run, and that its review gate is passed or the user chose to skip it.
 2. **Scope check**, on the domain's first run, or when the hints change the scope:
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
-   - Survey the knowledge sources for the domain.
+   - Survey the knowledge sources for the domain, and note the implementation language for the pointer (`BOARD.md` → names).
    - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the stage (or stages, for `all`) about to run. Ask them to confirm, then record the scope in the pointer.
    On later runs, show the recorded scope in one line and continue.
    *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
