@@ -36,7 +36,7 @@ Each stage has its own file in [`stages/`](stages/). Read only the file of the s
 | 9 | `slices` | `stages/09-slices.md` | 9. Slicing |
 | 10 | `gwt` | `stages/10-gwt.md` | 10. GWT specs |
 
-A stage builds on the ones before it, so it passes a **review gate** first: the stage before it must be *reviewed* (in the pointer), meaning the user went through it in the matching `event-modeling-workshop` step. A stage the region already holds from a workshop counts as reviewed.
+A stage builds on the ones before it, so it passes a **review gate** first: the stage before it must be *reviewed* (in the region's status strip), meaning the user went through it in the matching `event-modeling-workshop` step. A stage the region already holds from a workshop counts as reviewed.
 
 - When the previous stage is only *extracted*, say so, and offer two ways on: review it in the workshop first, or skip the gate for this run. Run only once the user picks one.
 - `all` skips the gates by design: its stages end *extracted*, each waiting for review.
@@ -48,7 +48,7 @@ They define the model you build; step 1 of every run reads them:
 
 - [`PATTERNS.md`](../../reference/PATTERNS.md): the 4 patterns, slices, GWT forms, information completeness.
 - [`CHECKLIST.md`](../../reference/CHECKLIST.md): the critique checklist.
-- [`BOARD.md`](../../reference/BOARD.md): finding the project board, regions, the pointer, conventions, hygiene.
+- [`BOARD.md`](../../reference/BOARD.md): finding the project board, its own state, regions, layout, notation, hygiene.
 
 ## Knowledge sources
 
@@ -83,24 +83,23 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 
 ## A run
 
-A run produces exactly three things: edits to the project board, an update to its pointer (`board.md`), and the report in chat. Harvest results, evidence and drafts stay in the conversation, so there are no other files, documents or artifacts to keep in sync.
+A run produces exactly two things: edits to the project board, and the report in chat. It writes nothing to the repository or anywhere else: harvest results, evidence and drafts stay in the conversation.
 
-1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region and its entry in the pointer: the confirmed scope and the stage states.
-   *Done when:* you know the board, the region (or that it's new), the scope (or that there is none yet), the stage to run, and that its review gate is passed or the user chose to skip it.
-2. **Scope check**, on the domain's first run, or when the hints change the scope:
+1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region; its status strip gives the stage states.
+   *Done when:* you know the board, the region (or that it's new), the stage to run, and that its review gate is passed or the user chose to skip it.
+2. **Scope check**, on every run (the scope isn't stored, so each run resolves it again):
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
-   - Survey the knowledge sources for the domain, and note the implementation language for the pointer (`BOARD.md` → names).
-   - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the stage (or stages, for `all`) about to run. Ask them to confirm, then record the scope in the pointer.
-   On later runs, show the recorded scope in one line and continue.
-   *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
+   - Survey the knowledge sources for the domain, and note the implementation language for the board's header line (`BOARD.md`).
+   - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the stage (or stages, for `all`) about to run. Ask them to confirm. When the region already has extracted stages, show the scope in one line instead, and ask only if it changed.
+   *Done when:* the scope is confirmed. From here on, the run is unattended.
 3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises, each in its place. Where the region already holds work for this stage (a workshop model or an earlier run):
    - add drift tags to the matching cards, and add the missing ones;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
    *Done when:* the stage file's completion criterion is met.
-4. **Record.** Mark the stage *extracted* in the pointer's region entry and in the region's status strip, with the date.
-   *Done when:* the pointer and the status strip both show the stage as *extracted*.
+4. **Record.** Mark the stage *extracted* in the region's status strip, with the date.
+   *Done when:* the status strip shows the stage as *extracted*.
 
 For `all`, repeat steps 3 and 4 for each remaining stage in order, each meeting its own criterion before the next begins.
 

@@ -8,12 +8,14 @@ One canvas artifact per project holds the whole event model: every domain, every
 
 Before creating anything, find the project board, in this order:
 
-1. **Pointer:** `board.md` in the system's repository (`docs/event-model/board.md`) or in the claude.ai Project's docs. It records:
-   - the board kind, the canonical artifact URL, and any superseded boards with the reason;
-   - the project's implementation language and its class-naming convention (Python: PascalCase);
-   - one entry per region: the domain, its confirmed extraction scope, and each extraction stage's state (*extracted* or *reviewed*, with dates).
-2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it and write the pointer. Several, or an unclear one: show them to the user and ask which one is the project board.
-3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), draw the legend under the title, and write the pointer.
+1. **A link** the user gives.
+2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it. Several, or an unclear one: show them to the user and ask which one is the project board.
+3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), and draw the header line and the legend under the title.
+
+The board carries its own state, so nothing about it is stored anywhere else:
+
+- **Header line**, directly under the title: the implementation language (`Implementation language: Python`), and, when the board replaces an earlier one, that board's title.
+- **Status strips**: each region's extraction stages and their states.
 
 Boards made for a single domain earlier (for example `Event model: Source Control (as-is)`) are candidates to merge: offer to move their content into that domain's region and record them as superseded.
 
@@ -29,13 +31,13 @@ Chosen once, when the board is created:
 - A region is a labelled frame for one domain. Its label is the domain's name and nothing else, written the way people say it: **Source Control**, **Widget Publishing**.
 - One region per domain: the workshop and `event-model-from-code` both work in the same one.
 - Work happens inside one region. Links to other domains are drawn at the region's edge, as external lanes or translations pointing to the other region.
-- Add a new region beside the existing ones, and list it in the pointer.
+- Add a new region beside the existing ones.
 
 ### Layout
 
 The model reads like a comic strip: left to right, one moment per column, one straight timeline with no branching. Every region has the same rows, top to bottom, and every element sits in its row:
 
-1. **Status strip**: one box per extraction stage in stage order (`events` … `gwt`), each showing *not started*, *extracted* or *reviewed*, followed by the counts of open problems, open questions and assumptions in the region.
+1. **Status strip**: one box per extraction stage in stage order (`events` … `gwt`), each showing *not started*, *extracted* or *reviewed* with its date, followed by the counts of open problems, open questions and assumptions in the region.
 2. **Screens and automations**: wireframes and `⚙` processors. Screens never stack above one another: one screen per column.
 3. **Commands and read models**: blue and green notes.
 4. **Events**: orange notes; below them, one lane per external system for its events.
@@ -112,11 +114,11 @@ A region drawn under older rules (other colors, source references or codes on ca
 
 - **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows, only on cards that deviate, and say nothing more than their status word.
 - **Names** of events, commands and views are written exactly as the implementation language names a class, so each card's name is the name of its class in the code: in Python, `UserRegistered`, `RegisterUser`, `UserList`. Events in the past tense, commands in the imperative, views as nouns, all matching the glossary. Screens and slices keep plain names for people (**Registration form**, **Register user**).
-- The language comes from the pointer. When it isn't recorded yet, take it from the repository (the language most of the domain's code is written in) or ask the user, and record it.
+- The language comes from the board's header line. When it isn't there yet, take it from the repository (the language most of the domain's code is written in) or ask the user, and add it.
 
 ## Hygiene
 
 - Read the board before every edit, then add to it incrementally; redraw only when the user asks.
 - One batch of edits per agreed step or run, inside one region, ending with the status strip updated.
-- If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and update the pointer with the new canonical link and the superseded one.
+- If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and name the board it replaces in the new board's header line.
 - A resolved problem, question or assumption: record the decision, then remove its note (and any placeholder it alone needed).

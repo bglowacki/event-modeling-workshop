@@ -45,11 +45,10 @@ If the plugin is missing, do the same work inline and mention once that installi
 
 ## The record
 
-A session writes to the project board, its pointer, the log, and (through `domain-modeling`) the glossary and ADRs; the rest of the session lives in the conversation.
+A session writes to the project board, the log, and (through `domain-modeling`) the glossary and ADRs; the rest of the session lives in the conversation.
 
-The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps; when the location is unclear, ask once at setup.
+The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`), or else in claude.ai Project docs (`model-log.md`) or local files the user keeps; when the location is unclear, ask once at setup.
 
-- **`board.md`:** the project board's pointer, as [`BOARD.md`](../../reference/BOARD.md) describes.
 - **Log:** one section per session, naming its domain when the project has several, with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
 
 ## Session protocol
@@ -69,12 +68,12 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 ## The step loop
 
 1. **Frame** the step in 2-4 lines: its goal, its completion criterion and the rules that apply.
-2. **Elicit.** When `event-model-from-code` has run this step's stage for the region (the pointer lists the stages done), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise, elicit with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
+2. **Elicit.** When `event-model-from-code` has run this step's stage for the region (the region's status strip shows it), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise, elicit with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
 3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
 6. **Draw** the agreed result on the board.
-7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. When the step reviewed an extraction stage, mark that stage *reviewed* in the pointer and the status strip (`BOARD.md`): this opens the gate for the next stage. Each finding the user settled becomes a decision, and its note comes off the board.
+7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. When the step reviewed an extraction stage, mark that stage *reviewed* in the region's status strip (`BOARD.md`): this opens the gate for the next stage. Each finding the user settled becomes a decision, and its note comes off the board.
 
 ## Open questions, assumptions and reversals
 
@@ -111,8 +110,8 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives, and the implementation language (it sets how names are written, `BOARD.md`). Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the pointer shows extraction stages for this region (from `event-model-from-code`), build on them: its question findings become open questions, its drift findings go on the agenda, and the roadmap can interleave the two (extract a stage, then review it in the matching step). Show the roadmap.
-   *Done when:* the project board has this domain's region, `board.md` and the log exist, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
+0. **Setup:** scope, actors, external systems, goal, a first guess at lanes, collaboration mode, where the record lives, and the implementation language (it sets how names are written, `BOARD.md`). Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region's status strip shows extraction stages (from `event-model-from-code`), build on them: its question findings become open questions, its drift findings go on the agenda, and the roadmap can interleave the two (extract a stage, then review it in the matching step). Show the roadmap.
+   *Done when:* the project board has this domain's region, the log exists, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorm events** in the past tense, well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes from each external system, cancellations, expiries, recovery; a minimum count scaled to the scope.
    *Done when:* every external system has its change events, every success event has a failure partner or a written reason it can't fail, and each name is settled in the glossary.
