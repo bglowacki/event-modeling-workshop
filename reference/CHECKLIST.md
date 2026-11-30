@@ -28,6 +28,9 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **No source:** a read model no event feeds, or fewer arrows than its spec's Given lists.
 - **Screen without read model:** a screen showing data no read model provides.
 - **Untraced field:** a read model field no event field supplies.
+- **State-split view:** one read model split into several slices by screen or screen state (completed vs failed); it is one slice with scenarios.
+- **Arrows on a repeat:** event arrows drawn to a repeat of a read model instead of only to its own slice.
+- **Live call as building block:** an unstored call to an outside system drawn as a command or a read model, or as a silent placeholder, instead of asking whether its outcome is a fact.
 
 ## Processors
 

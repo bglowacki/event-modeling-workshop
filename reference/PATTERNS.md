@@ -18,9 +18,10 @@ The building blocks every event model is made of, the four patterns that connect
 
 A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed on the board and named after the state change it makes or the view it shows (**Enable repository**).
 
-- **One slice per command or read model**, whatever triggers it. When several triggers lead to the same command, they are scenarios of that one slice, and for an automation they are what fills its todo list.
+- **One slice per command or read model**, whatever triggers it or shows it. When several triggers lead to the same command, they are scenarios of that one slice, and for an automation they are what fills its todo list. When a screen has several states (completed, failed), they are wireframe variants and scenarios of one slice, not slices of their own.
 - **One processor, drawn once** per job, whatever feeds it.
-- **Repeating is allowed, splitting is not:** the same command can appear again later on the timeline when the story needs that beat; it is still the same slice, with the same name.
+- **Repeating is allowed, splitting is not:** the same command or read model can appear again later on the timeline when the story needs that beat; it is still the same slice, with the same name.
+- **A live call is not a building block:** a call to an outside system whose result isn't stored (a connection test, a price lookup) is neither a command nor a read model. Whether its outcome is a fact worth recording is a business question: if it is, model it as a command and an event (`TestConnection` → `ConnectionTested`) with a read model; if not, it stays off the model, as a note on its screen.
 
 ## GWT scenarios
 

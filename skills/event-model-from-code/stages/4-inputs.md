@@ -9,6 +9,7 @@ What triggers each state change: commands, sent by a screen or by a processor (`
 
 **Reconcile**
 - Name commands in the imperative; a handler named after a CRUD operation or an event gets a better name and a *smell*.
+- A live call to an outside system whose result isn't stored (a connection test) is not a command: file the *question* from `PATTERNS.md` instead.
 - A handler that only reads is not a command: it belongs to a read model in Identify Outputs. When it has a side effect that matters (a hold, a usage count), that side effect is its own event.
 - Each outside event gets its translation: the outside event in its lane → ⚙ → our command. A trigger drawn as a screen for an outside system is wrong; draw the translation instead.
 - One slice per command, whatever triggers it: when several triggers (configure, enable, push, resync) lead to the same command, draw the command once and make the triggers its scenarios. When they go through a processor, they all feed one todo list, and the processor is drawn once.

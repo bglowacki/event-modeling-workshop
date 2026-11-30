@@ -8,7 +8,7 @@ The screens, placed in time above the events, in one swimlane per user role, wit
 - **Supporting sources:** design files, screenshots or UI descriptions in docs and wikis.
 
 **Reconcile**
-- One wireframe per screen state that matters to the model (empty, in progress, failed…), with its fields and actions.
+- One wireframe per screen state that matters to the model (empty, in progress, failed…), with its fields and actions. A screen's states are variants within one slice, never slices of their own.
 - One swimlane per user role that uses the domain, named after it (**Admin**, **Customer**). Only people get screens: an outside system (a repository, a webhook sender) has none, its facts are events in its own lane.
 - A screen or field in one source only is a *drift*.
 

@@ -8,7 +8,8 @@ What reads the stored events: read models (views) for every screen and every pro
 - **Supporting sources:** report or dashboard descriptions, query APIs.
 
 **Reconcile**
-- Define each read model as "event → effect on view", taken from the projection code where it exists, and draw an arrow from every event that feeds it (`BOARD.md`).
+- Define each read model as "event → effect on view", taken from the projection code where it exists. Give it one slice, whatever screens or screen states show it, with an arrow from every event that feeds it; every later reader gets a repeat of its card (`BOARD.md`).
+- A screen that shows the result of a live call to an outside system, with nothing stored, has no read model to find: file a *question* asking whether the outcome is a fact worth recording (`PATTERNS.md`), and leave it at that.
 - Every screen reads a read model. A screen whose code reads data directly gets the read model it implies, with a *gap* finding.
 - Every processor reads a todo-list read model: what adds an item, what takes it off. A processor whose code has no such list gets the todo list it implies and a *gap* finding; one with no condition at all is not an automation (`PATTERNS.md`).
 - Trace every field: each screen and processor field back to a read model and an event, each event field back to a command, an outside system or a processor. An untraced field is a *gap*; a field the code fills from somewhere the model doesn't show (a direct database read, a call to another service) is a *gap* too, naming the hidden source.

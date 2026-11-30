@@ -51,7 +51,8 @@ Below the timeline, outside the swimlanes, sit the skills' own additions; they a
 
 - **A slice is a vertical column** (or a few adjacent ones): a state change reads screen → command → event straight down; a state view reads events → read model → the next screen.
 - **Arrows connect neighbours only:** within a slice, or from one column to the next. An arrow never crosses another column, a lane it doesn't connect, or another arrow.
-- **Read models are the exception:** every event that feeds a read model has an arrow to it, so the arrows match its specs. Place the read model right after the last event that feeds it, and route arrows from earlier events along the bottom edge of the events lane.
+- **Read models are the exception, once:** in a read model's own slice, every event that feeds it has an arrow to it, so the arrows match its specs. Place that slice right after the last event that feeds it.
+- **Later uses are repeats:** every later screen or processor that reads the same read model gets a repeat of its card in its own column, with the same name and one short arrow up to the reader, and no event arrows. The repeat belongs to the read model's one slice.
 - An automation sits in the column after its todo list's last feeding event: events → todo list → ⚙ → command. A translation sits in the column after the outside event it reacts to: outside event → ⚙ → command.
 
 ### Other domains
