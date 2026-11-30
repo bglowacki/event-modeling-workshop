@@ -21,6 +21,9 @@ A **slice** is one pattern instance: one independent, estimable, testable unit o
 - **One slice per command or read model**, whatever triggers it or shows it. When several triggers lead to the same command, they are scenarios of that one slice, and for an automation they are what fills its todo list. When a screen has several states (completed, failed), they are wireframe variants and scenarios of one slice, not slices of their own.
 - **One processor, drawn once** per job, whatever feeds it.
 - **Repeating is allowed, splitting is not:** the same command or read model can appear again later on the timeline when the story needs that beat; it is still the same slice, with the same name.
+- **A repeat is identical:** a repeated command shows the same command and every event it can produce, exactly as in its slice; a repeated read model is the same card. Outcomes are never spread across repeats (created here, failed there): that is splitting under one name. Which outcome happens when is said by the scenarios.
+- **A todo list is named after what it holds** (`SourcesAwaitingConnectorSync`), as a read model class would be, even when the code keeps that state inside a saga, process manager or service; that class's name goes into a naming note.
+- **Every trigger of a processor goes through its todo list:** each event that gives the processor work feeds the todo list, and the only arrow into the processor comes from that list.
 - **A live call is not a building block:** a call to an outside system whose result isn't stored (a connection test, a price lookup) is neither a command nor a read model. Whether its outcome is a fact worth recording is a business question: if it is, model it as a command and an event (`TestConnection` → `ConnectionTested`) with a read model; if not, it stays off the model, as a note on its screen.
 
 ## GWT scenarios

@@ -22,6 +22,7 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Named like an event,** or an event named like a command.
 - **God command:** one command doing several state changes a person would name separately.
 - **Unproven error:** a business error with no prior event that proves it.
+- **Vague command:** a command with a vague verb (`SyncFromRegistry`, `ProcessPush`, `HandleUpdate`) that hides which state change it makes.
 
 ## Read models
 
@@ -30,11 +31,14 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Untraced field:** a read model field no event field supplies.
 - **State-split view:** one read model split into several slices by screen or screen state (completed vs failed); it is one slice with scenarios.
 - **Arrows on a repeat:** event arrows drawn to a repeat of a read model instead of only to its own slice.
+- **Class-named read model:** a read model or todo list named after the class that keeps its state (`SourceChangeSyncSaga`, `ConnectorSyncService`) instead of what it holds (`SourcesAwaitingConnectorSync`).
 - **Live call as building block:** an unstored call to an outside system drawn as a command or a read model, or as a silent placeholder, instead of asking whether its outcome is a fact.
 
 ## Processors
 
 - **No todo list:** a processor that reads no todo-list read model.
+- **Bypassed todo list:** an event wired straight into a processor that has a todo list; every trigger feeds the list, and the only arrow into the processor comes from it.
+- **Unexplained trigger:** a processor whose input comes from off-screen or from nothing on the board, such as a reaction to an outside system's response with no event and translation for that response.
 - **Business logic in the processor:** decisions that belong in a command's rules.
 - **Class-named processor:** a processor named after a class (`ConnectorSyncService`) instead of its job (**Sync connectors from registry**).
 - **Two levels for one trigger:** one cause modeled twice, at different granularities (a coarse command and per-item commands for the same push).
@@ -59,6 +63,7 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **God slice:** one slice holding several state changes.
 - **Trigger × outcome slicing:** the same command and event split into several slices by what triggered them; the triggers belong in scenarios and the todo list.
 - **Duplicated processor:** the same ⚙ drawn more than once, as separate slices.
+- **Uneven repeats:** repeats of one command or read model showing different elements, such as outcome events spread across repeats; every repeat is identical to its slice.
 - **Trigger in a slice name:** a slice named after its trigger ("Create on push") instead of its state change (**Create connector**).
 - **Orphan element:** an element in no slice.
 - **Idle lane:** a lane whose owner has work in the domain but no slice for it.

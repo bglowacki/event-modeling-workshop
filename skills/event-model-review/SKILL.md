@@ -26,7 +26,8 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 2. **Review.** Dispatch a **fresh** `event-model-reviewer` agent (from this plugin; it may be listed as `event-modeling-workshop:event-model-reviewer`), giving it the board link, the region, the steps in scope and, when the model came from code, the repository root. Use a new reviewer on every pass, never one that has already seen this region: its independence is the point.
    - When that agent type isn't available, dispatch a general-purpose agent with the reviewer's instructions (`agents/event-model-reviewer.md`, in this plugin or in this skill's folder) as its brief, with `${CLAUDE_PLUGIN_ROOT}/reference/` pointing to the folder that holds `PATTERNS.md`.
    - When no subagents are available at all, review inline by the same instructions, and say in the report that the review was not independent.
-   *Done when:* the reviewer's report is in.
+   - A report without its **Sweep** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish the sweep.
+   *Done when:* the reviewer's report, with a complete sweep, is in.
 3. **Fix.** Unless the run is *report-only*:
    - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch;
    - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes), each one sentence in domain language;
