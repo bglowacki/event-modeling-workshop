@@ -45,6 +45,8 @@ If the plugin is missing, do the same work inline and mention once that installi
 
 ## The record
 
+A session writes to the project board, its pointer, the log, and (through `domain-modeling`) the glossary and ADRs; the rest of the session lives in the conversation.
+
 The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`, `board.md`), or else in claude.ai Project docs (`model-log.md`, `board.md`) or local files the user keeps; when the location is unclear, ask once at setup.
 
 - **`board.md`:** the project board's pointer, as [`BOARD.md`](../../reference/BOARD.md) describes.

@@ -83,6 +83,8 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 
 ## A run
 
+A run produces exactly three things: edits to the project board, an update to its pointer (`board.md`), and the report in chat. Harvest results, evidence and drafts stay in the conversation, so there are no other files, documents or artifacts to keep in sync.
+
 1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region and its entry in the pointer: the confirmed scope and the stage states.
    *Done when:* you know the board, the region (or that it's new), the scope (or that there is none yet), the stage to run, and that its review gate is passed or the user chose to skip it.
 2. **Scope check**, on the domain's first run, or when the hints change the scope:
