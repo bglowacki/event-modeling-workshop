@@ -26,6 +26,7 @@ Some you call with the Skill tool; the user-run ones you announce at the moment 
 | `research` | you (background) | Facts about external systems |
 | `prototype` (logic branch) | you | State or automation rules still uncertain after discussion |
 | `tdd` | you | GWT specs turned into tests (step 8, Model → code) |
+| `event-model-review` (this plugin) | you | A rule check of the region, report-only, at the end of each step |
 | `/to-tickets` | user | Slices turned into tickets (after step 7, Elaborate Scenarios) |
 | `/to-questionnaire` | user | Open questions only someone else can answer |
 | `/handoff` | user | Moving to a separate prototype or code session |
@@ -56,7 +57,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 **Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log and the domain's region; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
-**End:** summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
+**End:** run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
 *Done when:* the record and the board agree, and every decision made this session is in one of them.
 
 ## Collaboration modes (ask once, at setup)
@@ -130,7 +131,7 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
 6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations.
    *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
    *Done when:* every event sits in its part's lane, every outside event goes through a translation (with duplicate and out-of-order deliveries handled), and the events passing between parts are listed.
-7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one read model, in the forms `PATTERNS.md` gives, on the slice's spec card.
+7. **Elaborate Scenarios:** Given/When/Then scenarios, one per card, each tied to exactly one command or one read model, in the forms `PATTERNS.md` gives, in the specs area under the slice, with a field card per command, event and read model.
    *Done when:* every command and read model has a happy-path spec plus one per business error and per edge case. Then suggest `/to-tickets`, with each slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
 8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.
    *Done when:* the agreed slices have passing tests derived from their GWT specs.

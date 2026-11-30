@@ -9,10 +9,14 @@ What triggers each state change: commands, sent by a screen or by a processor (`
 
 **Reconcile**
 - Name commands in the imperative; a handler named after a CRUD operation or an event gets a better name and a *smell*.
+- A handler that only reads is not a command: it belongs to a read model in Identify Outputs. When it has a side effect that matters (a hold, a usage count), that side effect is its own event.
+- Each outside event gets its translation: the outside event in its lane → ⚙ → our command. A trigger drawn as a screen for an outside system is wrong; draw the translation instead.
+- Model each trigger at one level: when the code has a coarse command and per-item commands for the same cause, draw the level that records the business facts and file a *smell* for the other.
+- Name each processor after its job (**⚙ Sync connectors from registry**), never after its class.
 - Link each command to its trigger (a screen's action or a processor) and to the event(s) it produces.
 - Each business error needs a proving event; one without is a *gap*.
 - Each failure path, timeout and compensation a processor handles becomes events and cards. One the code lacks is a *gap*, with a placeholder where the missing event belongs; one the specs require and the code lacks is a *drift*.
 
-**Draw** commands between the top lanes and the events, in the column of their slice, under their trigger and above their events. Processors go in the top band, in a lane named after the system that runs them, in the column after the event that triggers them. Fields and business errors go on the slice's spec card.
+**Draw** commands between the top lanes and the events, in the column of their slice, under their trigger and above their events. Processors go in the top band, in a lane named after the system that runs them, in the column after the event that triggers them. Fields go on the command's field card; business errors become scenarios in Elaborate Scenarios.
 
 **Done when:** every state-changing entry point and every processor in scope has its command card with trigger and resulting events, and every event is produced by a command (or that is a *gap*).

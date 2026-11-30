@@ -1,0 +1,51 @@
+---
+name: "event-model-review"
+description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after event-model-from-code or a workshop step."
+argument-hint: "<domain> [report-only]"
+---
+
+# Event model review
+
+Review one domain's region on the project board against Event Modeling's rules, with an independent reviewer, then fix what can be fixed and review again, until no fixable violation remains. Business decisions are never made here: they become open questions for the user.
+
+## Input
+
+`$ARGUMENTS` is `<domain> [report-only]`:
+
+- **domain**: the region to review.
+- **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
+
+## The rules
+
+The reviewer checks against the shared reference: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Read them too, before the first fix.
+
+## The loop
+
+1. **Locate.** Find the project board as `BOARD.md` describes and read the region; its status strip gives the steps in scope (every step *extracted* or *reviewed*).
+   *Done when:* you know the board, the region and the steps in scope.
+2. **Review.** Dispatch a **fresh** `event-model-reviewer` agent (from this plugin; it may be listed as `event-modeling-workshop:event-model-reviewer`), giving it the board link, the region, the steps in scope and, when the model came from code, the repository root. Use a new reviewer on every pass, never one that has already seen this region: its independence is the point.
+   - When that agent type isn't available, dispatch a general-purpose agent with the reviewer's instructions (`agents/event-model-reviewer.md`, in this plugin or in this skill's folder) as its brief, with `${CLAUDE_PLUGIN_ROOT}/reference/` pointing to the folder that holds `PATTERNS.md`.
+   - When no subagents are available at all, review inline by the same instructions, and say in the report that the review was not independent.
+   *Done when:* the reviewer's report is in.
+3. **Fix.** Unless the run is *report-only*:
+   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch;
+   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes), each one sentence in domain language;
+   - update the status strip's counts.
+   *Done when:* every violation of the pass is fixed or noted.
+4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. Stop early, and list what's left as **stuck**, when:
+   - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold);
+   - five passes have run.
+
+## What the loop writes
+
+The board only: fixes, notes and status-strip counts. Nothing goes to the repository or anywhere else.
+
+## Report
+
+End with, in this order:
+
+1. the link to the project board;
+2. the passes run, and the verdict of the last one;
+3. the fixes applied, counted per rule;
+4. the notes added: questions for the user, and as-is design problems, each as its one line from the board;
+5. anything **stuck**, with the rule, where, and why it didn't hold.

@@ -1,22 +1,31 @@
 # Event Modeling patterns
 
-The building blocks every event model is made of, the GWT form each slice is specified in, and the information completeness rule.
+The building blocks every event model is made of, the four patterns that connect them, the GWT form each is specified in, and the information completeness rule.
+
+## Building blocks
+
+- **Command:** an intention to change the system's state, with its parameters. A request that only reads is never a command.
+- **Event:** a business fact that changed the system's state and was stored.
+- **Read model (view):** a query that reads, interprets and curates what events already recorded, for a screen, a report or a processor.
+- **Trigger:** what starts a state change: a person through a screen, or a processor (`⚙`).
 
 ## The 4 patterns
 
-- **State change:** UI → command → event(s).
-- **State view:** events → view → UI or automation.
-- **Automation:** events → todo view → ⚙ → command → events.
-- **Translation:** external event → ⚙ (dedupe, map IDs) → our command → our event, or a no-op.
+- **State change:** screen → command → event(s).
+- **State view:** event(s) → read model → screen (or a processor's todo list).
+- **Automation:** event(s) → todo-list read model → ⚙ → command → event(s). The processor holds no business logic: it reads its todo list and sends one command per item; the resulting event takes the item off the list. Without a todo list, it is not an automation: it is one command producing several events.
+- **Translation:** event(s) from one outside system → ⚙ → our command → our event(s), or a no-op. A translation reads from one outside system only, and deals with duplicates and ID mapping on the way in.
 
 A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed on the board and named after what it does (**Enable repository**).
 
-## GWT per slice
+## GWT scenarios
 
-- **State change:** Given events, When command, Then events or an error. Every business error has a Given event that proves it. Idempotent repeats are no-ops.
-- **State view:** Given events, Then view. There is no When.
-- **Automation and translation:** Given a todo state or external event, Then the command issued.
+One scenario per card, always in the order Given, When, Then, each tied to exactly one command or one read model, with concrete values:
+
+- **State change:** Given events, When command, Then events, or Then an error. Each business error is its own scenario, and its Given holds the event that proves it. An idempotent repeat is its own scenario: Then no events.
+- **State view:** Given events, Then the read model's state. There is no When.
+- **Automation and translation:** Given a todo-list state or an outside event, Then the command sent.
 
 ## Information completeness
 
-Every view field traces back to an event. Every event field traces back to a command, an external event or an automation. Each untraced field is a gap.
+Every screen reads a read model, every read model is fed by events, and every event comes from a command or from an outside system. Down to fields: every read model field traces back to an event field, and every event field to a command, an outside system or a processor. Each untraced field is a gap.

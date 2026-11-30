@@ -99,8 +99,10 @@ A run produces exactly two things: edits to the project board, and the report in
    *Done when:* the step file's completion criterion is met.
 4. **Record.** Mark the step *extracted* in the region's status strip, with the date.
    *Done when:* the status strip shows the step as *extracted*.
+5. **Review.** Run the `event-model-review` skill for this domain (with the Skill tool). It reviews the region with an independent reviewer, fixes what needs no business decision, and reviews again until nothing fixable remains; its questions and as-is problems join this step's findings.
+   *Done when:* the review's loop has ended, clean or with its stuck violations listed.
 
-For `all`, repeat Extract and Record for each remaining step in order, each meeting its own criterion before the next begins.
+For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins.
 
 ## Report
 
@@ -109,4 +111,5 @@ End each run with, in this order:
 1. the link to the project board;
 2. what the step added: its elements, with counts per drift status;
 3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
-4. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one.
+4. the review: passes run, fixes applied per rule, and anything stuck;
+5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one.

@@ -130,3 +130,21 @@ _Avoid_: mismatch, inconsistency
 One evidence-backed result that needs the user, written in the model's terms and placed in the notes area: a problem (drift, gap, smell) or a question (question, candidate term).
 _Avoid_: issue, problem, todo
 
+## Review (event-model-review)
+
+**Review**:
+Checking a region against Event Modeling's rules with an independent reviewer, then fixing and re-reviewing until no fixable violation remains.
+_Avoid_: audit, lint
+
+**Reviewer**:
+A fresh `event-model-reviewer` agent, read-only, that has not seen how the model was built; one per pass.
+_Avoid_: checker, critic
+
+**Violation**:
+One rule broken somewhere in the region, classified as *fixable* (only the drawing or wiring changes), *decision* (needs a business answer) or *as-is* (the model rightly shows a design problem in the system).
+_Avoid_: issue, error
+
+**Stuck**:
+A fixable violation the loop couldn't settle: reported again after its fix, or still open after five passes.
+_Avoid_: blocked, failed
+

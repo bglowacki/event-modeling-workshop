@@ -1,19 +1,70 @@
-# Critique checklist
+# Event Modeling rulebook
 
-Flag each by name, with the rule it breaks and a fix:
+The rules a model is checked against: by the workshop's critique, by `event-model-from-code` while it reconciles, and by `event-model-review`. Each rule has a name to cite. The patterns themselves are in [`PATTERNS.md`](PATTERNS.md); the board's layout and notation are in [`BOARD.md`](BOARD.md).
 
-- CRUD events (`XUpdated`, `XChanged`, `XSet`, `XConfigured`): ask what the actor actually did.
-- Technical events (`WebhookReceived`, `RowInserted`) or vague verbs (`Synced`, `Processed`, `Pulled`).
-- States posing as events (`Unavailable`, `Invalid`).
-- Commands named like events, and events named like commands.
-- Events with no consumer; views with no source.
-- Events that copy the command instead of serving their consumers.
-- Timestamps and IDs treated as business concepts (they're metadata or identifiers).
-- A read creating a fact.
-- God slices and god commands.
-- Happy path only: a success event with no failure partner.
-- Distinct external causes merged into one event (prefer separate events with a shared reaction).
-- External facts drawn in our lane, or decisions resting on external state instead of our translated events.
-- Name collisions, or names that contradict the glossary.
-- Business errors with no proving event.
-- Aggregate- or table-first thinking (aggregates may return later as the implementation of a consistency boundary).
+## Events
+
+- **CRUD event:** `XCreated` / `XUpdated` / `XDeleted`, `XChanged`, `XSet`, `XConfigured`. Ask what the actor actually did.
+- **Grab-bag event:** an event carrying "changed fields" or many optional fields; it usually hides several facts.
+- **Kind-by-field:** one event told apart into kinds by a field (simple vs composite, admin vs imported); usually separate facts.
+- **Technical event:** `WebhookReceived`, `RowInserted`, or a vague verb (`Synced`, `Processed`, `Pulled`).
+- **State, not fact:** `Unavailable`, `Invalid`.
+- **Not a state change:** a read, lookup or telemetry (logs, metrics, alerts) drawn as an event.
+- **Copied command:** an event that mirrors its command instead of serving its consumers.
+- **No consumer:** an event nothing reads.
+- **Happy path only:** a success event with no failure partner.
+- **Merged causes:** distinct outside causes folded into one event (prefer separate events with a shared reaction).
+
+## Commands
+
+- **Read as command:** a request that only reads, drawn as a command; it belongs to a state view. A side effect that matters is its own event.
+- **No trigger:** a command no screen or processor sends.
+- **Named like an event,** or an event named like a command.
+- **God command:** one command doing several state changes a person would name separately.
+- **Unproven error:** a business error with no prior event that proves it.
+
+## Read models
+
+- **No source:** a read model no event feeds, or fewer arrows than its spec's Given lists.
+- **Screen without read model:** a screen showing data no read model provides.
+- **Untraced field:** a read model field no event field supplies.
+
+## Processors
+
+- **No todo list:** a processor that reads no todo-list read model.
+- **Business logic in the processor:** decisions that belong in a command's rules.
+- **Class-named processor:** a processor named after a class (`ConnectorSyncService`) instead of its job (**Sync connectors from registry**).
+- **Two levels for one trigger:** one cause modeled twice, at different granularities (a coarse command and per-item commands for the same push).
+
+## Translations and outside systems
+
+- **Missing translation:** an outside event with no ⚙ → command after it.
+- **Outside system as a screen:** an outside system drawn with wireframes; it has no UI, its facts are events in its own lane.
+- **Outside fact in our lane,** or a decision resting directly on outside state instead of our translated event.
+- **Unguarded inbound:** inbound messages with no duplicate or ordering defence.
+
+## Timeline and slices
+
+- **Effect before cause:** an element placed earlier on the timeline than what causes it.
+- **Branching:** the timeline splits instead of staying one straight story.
+- **God slice:** one slice holding several state changes.
+- **Orphan element:** an element in no slice.
+- **Idle lane:** a lane whose owner has work in the domain but no slice for it.
+
+## Specs
+
+- **Bundled spec:** several scenarios on one card.
+- **Out of order:** a scenario not in Given, When, Then order.
+- **Error as prose:** a business error written as a sentence instead of its own Then-error scenario.
+- **Abstract spec:** no concrete values.
+- **Missing scenario:** a command or read model without its happy path, or a business error without its scenario.
+
+## Language
+
+- **Name collision,** or a name that contradicts the glossary.
+- **Name off the code:** an event, command or read model not written as the implementation language names a class (`BOARD.md`).
+- **Aggregate- or table-first thinking** (aggregates may return later as the implementation of a consistency boundary).
+
+## Sources
+
+The patterns and rules above follow Event Modeling's own descriptions (eventmodeling.org: "What is Event Modeling", the Event Modeling cheat sheet) and practitioner guides (Cratis's event modeling guide, the Confluent "Practical Event Modeling" course, Nebulit's material by Martin Dilger).

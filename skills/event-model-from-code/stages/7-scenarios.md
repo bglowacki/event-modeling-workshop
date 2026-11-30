@@ -8,8 +8,10 @@ Given/When/Then specs, each tied to exactly one command or one read model, in th
 
 **Reconcile**
 - A scenario with no test, or a test with no scenario, is a *drift*.
-- A business error with no spec proving it from a prior event is a *gap*.
+- One scenario per card, in Given, When, Then order, with concrete values; each business error and each idempotent repeat is its own scenario (`PATTERNS.md`).
+- A business error with no scenario proving it from a prior event is a *gap*.
+- Each command, event and read model also gets a field card with its fields.
 
-**Draw** the specs on each slice's spec card, under the slice.
+**Draw** the scenarios and field cards in the specs area, under their slice.
 
 **Done when:** every command and read model has GWT from a scenario or a test (with the happy path and each business error covered), or a *gap* saying what is missing.

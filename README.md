@@ -1,13 +1,14 @@
 # event-modeling-workshop
 
-Two Claude skills for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
+Three Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
 
 | Skill | What it does |
 |---|---|
 | `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
 | `/event-model-from-code <domain> [step \| all] [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, **one Event Modeling step per run** (Brainstorming … Elaborate Scenarios), with drift findings where spec and code disagree and the evidence in each run's report. |
+| `event-model-review <domain> [report-only]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. |
 
-They work as a pair, step by step: extract a step, review it in the matching workshop step, then extract the next.
+They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
 
 ## event-modeling-workshop
 
@@ -75,8 +76,10 @@ Both skills share **one project board** per project (`Event model: <project>`), 
 ```
 skills/event-modeling-workshop/SKILL.md
 skills/event-model-from-code/SKILL.md
-skills/event-model-from-code/stages/   one file per extraction stage
-reference/      shared by both skills: PATTERNS, CHECKLIST, BOARD, HTML-BOARD
+skills/event-model-from-code/stages/   one file per Event Modeling step
+skills/event-model-review/SKILL.md
+agents/event-model-reviewer.md         the independent, read-only reviewer
+reference/      shared by all skills: PATTERNS, CHECKLIST (the rulebook), BOARD, HTML-BOARD
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 ```
 

@@ -9,7 +9,7 @@ The events in one line, as a believable story in order.
 
 **Reconcile**
 - Build one plausible life of the main actor, from first contact to the ending, with failures and outside changes in their place.
-- Check each neighbouring pair: could the later event happen without the earlier one? A required fact with no event is a *gap*. An order the specs and code disagree on is a *drift*.
+- Check each neighbouring pair: could the later event happen without the earlier one? Every effect comes after its cause. A required fact with no event is a *gap*. An order the specs and code disagree on is a *drift*.
 - Business rules the order exposes that neither source settles become *questions*.
 
 **Draw** the events into columns, left to right, in the region. Each missing fact gets a placeholder card in its column, with its *gap* note in the notes area under it (`BOARD.md`).
