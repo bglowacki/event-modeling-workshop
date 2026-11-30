@@ -15,7 +15,7 @@ Before creating anything, find the project board, in this order:
 The board carries its own state, so nothing about it is stored anywhere else:
 
 - **Header line**, directly under the title: the implementation language (`Implementation language: Python`), and, when the board replaces an earlier one, that board's title.
-- **Status strips**: each region's extraction stages and their states.
+- **Status strips**: each region's extracted steps and their states.
 
 Boards made for a single domain earlier (for example `Event model: Source Control (as-is)`) are candidates to merge: offer to move their content into that domain's region and record them as superseded.
 
@@ -35,20 +35,23 @@ Chosen once, when the board is created:
 
 ### Layout
 
-The model reads like a comic strip: left to right, one moment per column, one straight timeline with no branching. Every region has the same rows, top to bottom, and every element sits in its row:
+The model reads like a comic strip: left to right, one moment per column, one straight timeline with no branching. Swimlanes are named after **who or what** they hold, never after a kind of card. Top to bottom:
 
-1. **Status strip**: one box per extraction stage in stage order (`events` … `gwt`), each showing *not started*, *extracted* or *reviewed* with its date, followed by the counts of open problems, open questions and assumptions in the region.
-2. **Screens and automations**: wireframes and `⚙` processors. Screens never stack above one another: one screen per column.
-3. **Commands and read models**: blue and green notes.
-4. **Events**: orange notes; below them, one lane per external system for its events.
+1. **Status strip**: one box per modeling step that `event-model-from-code` extracts, in step order (Brainstorming … Elaborate Scenarios), each showing *not started*, *extracted* or *reviewed* with its date, followed by the counts of open problems, open questions and assumptions in the region.
+2. **People and systems at the top**: one swimlane per user role or outside system that interacts with this one (**Customer**, **Admin**, **GitHub**), holding its wireframes; screens never stack above one another, so one screen per column. Processors (`⚙`) sit up here too, in a lane named after the system that runs them (**Widget Service**).
+3. **Commands and read models**: between the top lanes and the events, in the column of their slice. This band has no lane name.
+4. **Events at the bottom**: until the Apply Conway's Law step, one swimlane named after the domain. From that step on, one swimlane per autonomous part a team can own (**Publishing**, **Source Control**), plus one per external system whose events we receive (**GitHub**).
+
+Below the timeline, outside the swimlanes, sit the skills' own additions; they are areas, not lanes, and carry no lane names:
+
 5. **Notes**: problems, open questions and assumptions, each in the column of the element it concerns (see "Notes").
-6. **Specs**: each slice's GWT cards, with its fields and business errors, under the slice.
+6. **Specs**: each slice's GWT card, with its fields and business errors, under the slice.
 7. **Findings frame**: at the region's end, only the notes about no single element.
 
 ### Slices and arrows
 
 - **A slice is a vertical column** (or a few adjacent ones): a state change reads screen → command → event straight down; a state view reads events → read model → the next screen.
-- **Arrows connect neighbours only:** within a slice, or from one column to the next. An arrow never crosses another column, a row it doesn't connect, or another arrow.
+- **Arrows connect neighbours only:** within a slice, or from one column to the next. An arrow never crosses another column, a lane it doesn't connect, or another arrow.
 - A read model fed by events further back on the timeline gets arrows only from the events beside it; the rest of its sources are listed in its spec's Given, not drawn as long arrows.
 - An automation or translation sits in the column after the event that triggers it, so its arrows stay short too.
 
@@ -65,7 +68,7 @@ Every mark on the board has exactly one look, the same on every board, region an
 | View (read model) | green note | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` |
 | Screen | black-and-white wireframe | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline |
 | Automation, translation | `⚙` and its name | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, text starting with `⚙` | no fill, black outline, `⚙` |
-| External system | its own swimlane | `container` titled with the system's name | labelled lane band |
+| Swimlane | a band named after a user role, an outside system or an autonomous part (**Admin**, **GitHub**, **Publishing**) | `container` titled with that name | labelled lane band |
 | Slice | frame named after what it does (**Enable repository**) | `container` titled with that name | dashed outline, title |
 
 **The extras** (the workshop's and extraction's own marks):
@@ -77,8 +80,8 @@ Every mark on the board has exactly one look, the same on every board, region an
 | Assumption | grey note: `Assumed: …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text |
 | Drift tag | small lavender pill on the card's corner, one word, only when the card deviates: `spec-only`, `code-only` or `pending` (no tag means spec and code agree) | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
 | Placeholder: something missing | dashed card `???` with what should be there, in the lane and column it belongs to | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "ink"`, text starting with `??? ` | no fill, dashed black outline |
-| GWT spec | white card, left-aligned text, in the specs row under its slice: the Given/When/Then, then the fields and business errors | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
-| Status strip box | small box per stage, text = stage and state | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"` | no fill, thin outline, small text |
+| GWT spec | white card, left-aligned text, in the specs area under its slice: the Given/When/Then, then the fields and business errors | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
+| Status strip box | small box per step, text = step and state | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"` | no fill, thin outline, small text |
 
 No other colors appear on the board. Use a mark for what its row says and nothing else: a problem is never a question, and an event is never pink.
 
@@ -86,8 +89,8 @@ No other colors appear on the board. Use a mark for what its row says and nothin
 
 Every problem, open question and assumption is about something, and its place says what:
 
-- **About an element:** in the notes row, in that element's column. The column is the link; draw no arrow. When a column holds several elements with notes, start each note with the element's name (`RepositoryArchived: …`).
-- **About something missing:** draw a placeholder card in the row and column where the missing element belongs, and put the note in the notes row under it.
+- **About an element:** in the notes area, in that element's column. The column is the link; draw no arrow. When a column holds several elements with notes, start each note with the element's name (`RepositoryArchived: …`).
+- **About something missing:** draw a placeholder card in the lane and column where the missing element belongs, and put the note in the notes area under it.
 - **About no single element** (the domain as a whole, a concept named differently everywhere): in the region's Findings frame.
 
 A note is recognized by its column and what it says: a later session or rerun finds it there and updates it in place.
@@ -96,7 +99,7 @@ A note is recognized by its column and what it says: a later session or rerun fi
 
 People read the board at a glance, so every word on it is in the model's language and short:
 
-- **Cards** carry the element's name and nothing else, at every stage. Fields, business errors and a read model's "event → effect" list go in the slice's spec card.
+- **Cards** carry the element's name and nothing else, at every step. Fields, business errors and a read model's "event → effect" list go in the slice's spec card.
 - **Notes** are one sentence of at most 15 words: the problem, or the question, as it matters to the business. `! Broken: archiving a repository doesn't withdraw its widgets` · `? Count deprecated key use per attempt or per saved write?`
 - **Questions** ask for the business decision underneath, never about the mechanism (transactions, retries, counters, rollbacks); the mechanism goes in the report.
 - **Related findings on one element** become one note.
@@ -108,7 +111,7 @@ The board carries one **legend**, directly under its title: one sample of every 
 
 This notation is the key the user asked for, so it takes precedence over a board type's own default limits on colors or marks.
 
-A region drawn under older rules (other colors, source references or codes on cards, text-heavy cards, long notes, notes between the rows, arrows across the board, a tag on every card) gets one offer to be rebuilt in this layout: same model, cards reduced to names, details moved to spec cards, notes moved to the notes row, slices as columns. Rebuild it only once the user agrees, and keep anything a person added by hand.
+A region drawn under older rules (lanes named after kinds of card, other colors, source references or codes on cards, text-heavy cards, long notes, notes between the rows, arrows across the board, a tag on every card) gets one offer to be rebuilt in this layout: same model, lanes named after roles, systems and parts, cards reduced to names, details moved to spec cards, notes moved to the notes area, slices as columns. Rebuild it only once the user agrees, and keep anything a person added by hand.
 
 ## Conventions
 

@@ -5,7 +5,7 @@ The fallback board, for sessions where Artifact lists no Whiteboard type. One se
 ## Build it
 
 - **Data first.** The board's content lives in one data block at the top of the page's script: the legend, then the regions, each with its status strip, columns, lanes, rows, cards (with their drift tags) and placeholders, slices, spec cards, and its notes (problems, open questions, assumptions), each card and note carrying its row and column. The rendering code sits below it. Each batch of edits changes the data; the drawing code stays put.
-- **Draw as inline SVG**, following the conventions in [`BOARD.md`](BOARD.md): the rows and columns of the `BOARD.md` layout, cards in the notation's exact colors, slice frames as columns, short arrows between neighbours only, spec cards in the specs row, and notes in the notes row under their element's column.
+- **Draw as inline SVG**, following the conventions in [`BOARD.md`](BOARD.md): the rows and columns of the `BOARD.md` layout, cards in the notation's exact colors, slice frames as columns, short arrows between neighbours only, spec cards in the specs area, and notes in the notes area under their element's column.
 - **Copy as prompt.** Add a button that exports the board's data as text. When the user wants to change the board by hand, they paste that text into the session and you apply it.
 - **Stay within artifact limits:** images as SVG or data URIs, libraries only from the CDNs artifacts allow, and a small page.
 

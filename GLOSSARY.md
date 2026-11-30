@@ -13,7 +13,7 @@ One sitting of the workshop, normally covering one step, opened and closed by th
 _Avoid_: module, lesson
 
 **Step**:
-One stage of the workshop (Setup, Brainstorm events … Model → code), finished only when its completion criterion is met.
+One step of the workshop: Setup, Event Modeling's seven steps (Brainstorming, The Plot, The Story Board, Identify Inputs, Identify Outputs, Apply Conway's Law, Elaborate Scenarios), then Model → code; finished only when its completion criterion is met.
 _Avoid_: phase, module
 
 **Completion criterion**:
@@ -60,6 +60,10 @@ _Avoid_: impact analysis
 The single canvas artifact holding a project's whole event model (a Whiteboard, or an HTML artifact as fallback), found by its title and carrying its own state (header line, status strips); edited incrementally, never redrawn.
 _Avoid_: diagram, canvas file, per-domain board
 
+**Swimlane**:
+A band on the timeline named after who or what it holds: a user role or outside system at the top, an autonomous part or outside system among the events; never named after a kind of card.
+_Avoid_: row, lane type
+
 **Region**:
 One domain's frame on the project board, labelled with the domain name alone (**Source Control**), holding its timeline, lanes, slices, specs, questions and findings; shared by the workshop and extraction.
 _Avoid_: section, area, sub-board
@@ -73,10 +77,10 @@ The one key under the board's title showing a sample of every mark in the notati
 _Avoid_: key, caption
 
 **Problem**:
-A pink `!` note in the notes row, under the element it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
+A pink `!` note in the notes area, under the element it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
 _Avoid_: hotspot, flag, warning
 
-**Notes row**:
+**Notes area**:
 The row under the events where problems, open questions and assumptions sit, each in the column of the element it concerns; the column is the link.
 _Avoid_: anchoring, pinning
 
@@ -85,11 +89,11 @@ A dashed `???` card where something missing belongs, so the finding about it has
 _Avoid_: stub, ghost card
 
 **Status strip**:
-The row of stage boxes at the top of each region, showing each extraction stage as not started, extracted or reviewed, plus the region's open counts.
+The row of step boxes at the top of each region, showing each of the seven steps as not started, extracted or reviewed, plus the region's open counts.
 _Avoid_: progress bar, dashboard
 
 **Review gate**:
-The rule that an extraction stage starts only after the stage before it was reviewed in the workshop, unless the user skips it.
+The rule that extracting a step starts only after the step before it was reviewed in the workshop, unless the user skips it.
 _Avoid_: checkpoint, approval
 
 **Slice**:
@@ -110,10 +114,6 @@ _Avoid_: docs, state
 The event model of one domain as its specs and code describe it today, extracted without business decisions.
 _Avoid_: current state, reverse model
 
-**Stage**:
-One part of an extraction, mirroring one workshop step (events, timeline, … GWT); one stage per run, shown in the region's status strip.
-_Avoid_: phase, pass
-
 **Evidence**:
 Where an element or finding was found: a code location, an OpenSpec requirement or scenario, or a supporting source; listed in the run's report, never on the board.
 _Avoid_: source, proof
@@ -127,6 +127,6 @@ Disagreement between specs and code about an element; each element has one drift
 _Avoid_: mismatch, inconsistency
 
 **Finding**:
-One evidence-backed result that needs the user, written in the model's terms and placed in the notes row: a problem (drift, gap, smell) or a question (question, candidate term).
+One evidence-backed result that needs the user, written in the model's terms and placed in the notes area: a problem (drift, gap, smell) or a question (question, candidate term).
 _Avoid_: issue, problem, todo
 

@@ -1,0 +1,18 @@
+# Step 4: Identify Inputs
+
+What triggers each state change: commands, sent by a screen or by a processor (`⚙`). A processor that reacts to our own events is an automation; one that reacts to an outside system is a translation.
+
+**Harvest**
+- **Code:** command handlers, API endpoints, CLI commands, message consumers that change state; their input fields; the business errors they raise (validation, state checks). For processors: subscribers that issue commands, process managers and sagas, schedulers, webhook receivers, and their retry, timeout, compensation and dead-letter handling.
+- **Specs:** the intents in WHEN clauses, their inputs and failure scenarios; scenarios where the system acts without a user.
+- **Supporting sources:** OpenAPI operations, request schemas, docs of user actions, runbooks.
+
+**Reconcile**
+- Name commands in the imperative; a handler named after a CRUD operation or an event gets a better name and a *smell*.
+- Link each command to its trigger (a screen's action or a processor) and to the event(s) it produces.
+- Each business error needs a proving event; one without is a *gap*.
+- Each failure path, timeout and compensation a processor handles becomes events and cards. One the code lacks is a *gap*, with a placeholder where the missing event belongs; one the specs require and the code lacks is a *drift*.
+
+**Draw** commands between the top lanes and the events, in the column of their slice, under their trigger and above their events. Processors go in the top band, in a lane named after the system that runs them, in the column after the event that triggers them. Fields and business errors go on the slice's spec card.
+
+**Done when:** every state-changing entry point and every processor in scope has its command card with trigger and resulting events, and every event is produced by a command (or that is a *gap*).
