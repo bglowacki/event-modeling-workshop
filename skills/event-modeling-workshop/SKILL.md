@@ -78,7 +78,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 
 ### Open questions
 
-- Draw each as an open-question note anchored to what it's about (`BOARD.md`), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
+- Draw each as an open-question note in the notes row, under what it's about (`BOARD.md` → Notes), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
 - At every session start, ask the still-open ones again, briefly.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
@@ -88,7 +88,7 @@ A provisional answer to an open question that blocks the current step. It overri
 
 - Make one only when the question blocks the step and the user hasn't answered. A decision `domain-modeling` would record as an ADR stays with the user: park it and model around it.
 - Use your recommended answer from the grilling round; if another option is cheaper to undo, assume that one and say why in a line.
-- Draw it as an assumption note anchored where its question sits (`BOARD.md`), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
+- Draw it as an assumption note in the notes row, where its question sat (`BOARD.md` → Notes), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
 - Once the user confirms or rejects it, record the decision, remove the marker, and fix anything built on a rejected assumption.
 
 ### Reversals

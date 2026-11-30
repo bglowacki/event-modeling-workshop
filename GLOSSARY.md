@@ -73,12 +73,12 @@ The one key under the board's title showing a sample of every mark in the notati
 _Avoid_: key, caption
 
 **Problem**:
-A pink `!` note anchored to the card it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
+A pink `!` note in the notes row, under the element it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
 _Avoid_: hotspot, flag, warning
 
-**Anchoring**:
-Placing a problem, open question or assumption beside the card it concerns, with an arrow and a shared group, so they move together.
-_Avoid_: linking, pinning
+**Notes row**:
+The row under the events where problems, open questions and assumptions sit, each in the column of the element it concerns; the column is the link.
+_Avoid_: anchoring, pinning
 
 **Placeholder**:
 A dashed `???` card where something missing belongs, so the finding about it has a place on the timeline.
@@ -127,6 +127,6 @@ Disagreement between specs and code about an element; each element has one drift
 _Avoid_: mismatch, inconsistency
 
 **Finding**:
-One evidence-backed result that needs the user, written in the model's terms and anchored on the board: a problem (drift, gap, smell) or a question (question, candidate term).
+One evidence-backed result that needs the user, written in the model's terms and placed in the notes row: a problem (drift, gap, smell) or a question (question, candidate term).
 _Avoid_: issue, problem, todo
 

@@ -33,11 +33,22 @@ Chosen once, when the board is created:
 
 ### Layout
 
-Every region has the same layout, top to bottom:
+The model reads like a comic strip: left to right, one moment per column, one straight timeline with no branching. Every region has the same rows, top to bottom, and every element sits in its row:
 
 1. **Status strip**: one box per extraction stage in stage order (`events` … `gwt`), each showing *not started*, *extracted* or *reviewed*, followed by the counts of open problems, open questions and assumptions in the region.
-2. **Timeline**: time left to right, one column per moment; lanes top to bottom: screens and automations, then commands and views, then events, then one lane per external system. Slice frames and their GWT specs sit on the timeline.
-3. **Findings frame**: only the notes about no single element (see "Anchoring").
+2. **Screens and automations**: wireframes and `⚙` processors. Screens never stack above one another: one screen per column.
+3. **Commands and read models**: blue and green notes.
+4. **Events**: orange notes; below them, one lane per external system for its events.
+5. **Notes**: problems, open questions and assumptions, each in the column of the element it concerns (see "Notes").
+6. **Specs**: each slice's GWT cards, with its fields and business errors, under the slice.
+7. **Findings frame**: at the region's end, only the notes about no single element.
+
+### Slices and arrows
+
+- **A slice is a vertical column** (or a few adjacent ones): a state change reads screen → command → event straight down; a state view reads events → read model → the next screen.
+- **Arrows connect neighbours only:** within a slice, or from one column to the next. An arrow never crosses another column, a row it doesn't connect, or another arrow.
+- A read model fed by events further back on the timeline gets arrows only from the events beside it; the rest of its sources are listed in its spec's Given, not drawn as long arrows.
+- An automation or translation sits in the column after the event that triggers it, so its arrows stay short too.
 
 ## Notation
 
@@ -62,28 +73,28 @@ Every mark on the board has exactly one look, the same on every board, region an
 | Problem | pink note: `! <Severity>: <one sentence>`, for example `! Broken: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text |
 | Open question | yellow note: `? <the question>`, for example `? Is a suspended installation a withdrawal?` | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text |
 | Assumption | grey note: `Assumed: …` | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text |
-| Drift tag | small lavender pill on the card's corner, one word: `both`, `spec-only`, `code-only` or `pending` | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
+| Drift tag | small lavender pill on the card's corner, one word, only when the card deviates: `spec-only`, `code-only` or `pending` (no tag means spec and code agree) | `shape`, `kind: "pill"`, `color: "#D0BFFF"`, `size: "small"` | fill `#D0BFFF`, small text |
 | Placeholder: something missing | dashed card `???` with what should be there, in the lane and column it belongs to | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "ink"`, text starting with `??? ` | no fill, dashed black outline |
-| GWT spec | white card, left-aligned text, beside its slice | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
+| GWT spec | white card, left-aligned text, in the specs row under its slice: the Given/When/Then, then the fields and business errors | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline |
 | Status strip box | small box per stage, text = stage and state | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"` | no fill, thin outline, small text |
 
 No other colors appear on the board. Use a mark for what its row says and nothing else: a problem is never a question, and an event is never pink.
 
-## Anchoring
+## Notes
 
-Every problem, open question and assumption is about something, and sits on it:
+Every problem, open question and assumption is about something, and its place says what:
 
-- **About an element:** place the note directly next to that card (24 units away, above or below it, never in a separate row), draw a short arrow from the note to the card, and put the note, the card and the arrow in one group, so they move together. On a Whiteboard, give them a shared new id in `groups`, keeping any groups the card already has; on an HTML board, give the note the card's id as its anchor.
-- **About something missing:** draw a placeholder card where the missing element belongs, and anchor the note to the placeholder.
-- **About no single element** (the domain as a whole, a concept named differently everywhere): put the note in the region's Findings frame.
+- **About an element:** in the notes row, in that element's column. The column is the link; draw no arrow. When a column holds several elements with notes, start each note with the element's name (`RepositoryArchived: …`).
+- **About something missing:** draw a placeholder card in the row and column where the missing element belongs, and put the note in the notes row under it.
+- **About no single element** (the domain as a whole, a concept named differently everywhere): in the region's Findings frame.
 
-A note is recognized by what it's anchored to and what it says: a later session or rerun finds it there and updates it in place.
+A note is recognized by its column and what it says: a later session or rerun finds it there and updates it in place.
 
 ## Writing cards and notes
 
 People read the board at a glance, so every word on it is in the model's language and short:
 
-- **Cards** carry the element's name. From the commands stage on, a command or event card may add its key fields, one short line each.
+- **Cards** carry the element's name and nothing else, at every stage. Fields, business errors and a read model's "event → effect" list go in the slice's spec card.
 - **Notes** are one sentence of at most 15 words: the problem, or the question, as it matters to the business. `! Broken: archiving a repository doesn't withdraw its widgets` · `? Count deprecated key use per attempt or per saved write?`
 - **Questions** ask for the business decision underneath, never about the mechanism (transactions, retries, counters, rollbacks); the mechanism goes in the report.
 - **Related findings on one element** become one note.
@@ -95,11 +106,11 @@ The board carries one **legend**, directly under its title: one sample of every 
 
 This notation is the key the user asked for, so it takes precedence over a board type's own default limits on colors or marks.
 
-A region drawn under older rules (other colors, source references or codes on cards, long notes, notes far from their cards) gets one offer to bring it in line with this file: strip what the board no longer carries, shorten the notes, and move each note next to its card. Change it only once the user agrees.
+A region drawn under older rules (other colors, source references or codes on cards, text-heavy cards, long notes, notes between the rows, arrows across the board, a tag on every card) gets one offer to be rebuilt in this layout: same model, cards reduced to names, details moved to spec cards, notes moved to the notes row, slices as columns. Rebuild it only once the user agrees, and keep anything a person added by hand.
 
 ## Conventions
 
-- **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows, and say nothing more than their status word.
+- **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows, only on cards that deviate, and say nothing more than their status word.
 - **Names** of events, commands and views are written exactly as the implementation language names a class, so each card's name is the name of its class in the code: in Python, `UserRegistered`, `RegisterUser`, `UserList`. Events in the past tense, commands in the imperative, views as nouns, all matching the glossary. Screens and slices keep plain names for people (**Registration form**, **Register user**).
 - The language comes from the pointer. When it isn't recorded yet, take it from the repository (the language most of the domain's code is written in) or ask the user, and record it.
 

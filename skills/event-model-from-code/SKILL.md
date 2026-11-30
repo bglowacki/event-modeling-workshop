@@ -65,12 +65,12 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 ## Evidence, drift and findings
 
 - **Evidence:** a code location (`path:line`, symbol name), an OpenSpec location (`openspec/specs/<capability>/spec.md` → `Requirement: …` / `Scenario: …`), or a supporting source (doc path, wiki URL, schema file, graph node). Tests count as code evidence. Evidence decides what you draw and file, and it's listed in the run's report.
-- **Drift status**, one per element, shown on its card as a drift tag (`BOARD.md`), the status word alone; which spec, change or code it rests on goes in the report:
+- **Drift status**, one per element; a card that deviates (anything but *both*) shows it as a drift tag (`BOARD.md`), the status word alone. Which spec, change or code it rests on goes in the report:
   - **both**: in a spec and in the code;
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
-- **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and anchored where they belong (`BOARD.md` → "Anchoring"). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
+- **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and placed where they belong (`BOARD.md` → "Notes"). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
   - problems: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something missing), *smell* (a `CHECKLIST.md` item);
   - questions: *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
 - **Severity**, for every problem: *broken* (behavior lost or wrong: a missing failure path, specified behavior absent from the code, a screen field nothing feeds, inbound messages with no deduplication), *drift* (the sources disagree but the behavior works), *naming* (a smell in names alone).
@@ -79,7 +79,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 
 - **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `repository.archived` in `src/**`"). File a finding only with that evidence in hand.
 - **No quota.** File every finding the evidence supports, and only those. A stage with no findings is a good result; report it as one.
-- **Stable.** On a rerun, match each finding to the existing note anchored to the same element and saying the same thing, and keep its wording unless the evidence changed. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.
+- **Stable.** On a rerun, match each finding to the existing note in the same column, about the same element and saying the same thing, and keep its wording unless the evidence changed. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.
 
 ## A run
 
@@ -91,7 +91,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
    - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the stage (or stages, for `all`) about to run. Ask them to confirm, then record the scope in the pointer.
    On later runs, show the recorded scope in one line and continue.
    *Done when:* the scope is confirmed and recorded. From here on, the run is unattended.
-3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises, each anchored. Where the region already holds work for this stage (a workshop model or an earlier run):
+3. **Stage.** Read the stage's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the stage's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the stage raises, each in its place. Where the region already holds work for this stage (a workshop model or an earlier run):
    - add drift tags to the matching cards, and add the missing ones;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
