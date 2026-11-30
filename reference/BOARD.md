@@ -30,7 +30,7 @@ Chosen once, when the board is created:
 
 - A region is a labelled frame for one domain. Its label is the domain's name and nothing else, written the way people say it: **Source Control**, **Widget Publishing**.
 - One region per domain: the workshop and `event-model-from-code` both work in the same one.
-- Work happens inside one region. Links to other domains are drawn at the region's edge, as external lanes or translations pointing to the other region.
+- Work happens inside one region. Domains meet only through events: another domain's events reach this region in a lane named after the domain that owns them (see "Other domains").
 - Add a new region beside the existing ones.
 
 ### Layout
@@ -40,7 +40,7 @@ The model reads like a comic strip: left to right, one moment per column, one st
 1. **Status strip**: one box per modeling step that `event-model-from-code` extracts, in step order (Brainstorming … Elaborate Scenarios), each showing *not started*, *extracted* or *reviewed* with its date, followed by the counts of open problems, open questions and assumptions in the region.
 2. **People at the top**: one swimlane per user role (**Customer**, **Admin**), holding its wireframes; screens never stack above one another, so one screen per column. Processors (`⚙`) sit up here too, in a lane named after the system that runs them (**Widget Service**). Outside systems have no screens and no lane up here: their facts are events in their own lanes below.
 3. **Commands and read models**: between the top lanes and the events, in the column of their slice. This band has no lane name.
-4. **Events at the bottom**: our own events in one swimlane named after the domain until the Apply Conway's Law step, then one swimlane per autonomous part a team can own (**Publishing**, **Source Control**). From the first step on, each outside system whose events we receive has its own lane below ours (**GitHub**).
+4. **Events at the bottom**: our own events in one swimlane named after the domain until the Apply Conway's Law step, then one swimlane per autonomous part a team can own (**Publishing**, **Source Control**). From the first step on, below our lanes, each other domain on the project board whose events we react to has a lane named after that domain (**Source Control**), and below those, each outside system whose events we receive (**GitHub**).
 
 Below the timeline, outside the swimlanes, sit the skills' own additions; they are areas, not lanes, and carry no lane names:
 
@@ -53,6 +53,14 @@ Below the timeline, outside the swimlanes, sit the skills' own additions; they a
 - **Arrows connect neighbours only:** within a slice, or from one column to the next. An arrow never crosses another column, a lane it doesn't connect, or another arrow.
 - **Read models are the exception:** every event that feeds a read model has an arrow to it, so the arrows match its specs. Place the read model right after the last event that feeds it, and route arrows from earlier events along the bottom edge of the events lane.
 - An automation sits in the column after its todo list's last feeding event: events → todo list → ⚙ → command. A translation sits in the column after the outside event it reacts to: outside event → ⚙ → command.
+
+### Other domains
+
+Each domain is modeled in its own region, and domains talk only through events:
+
+- **A lane per other domain:** when this domain reacts to another domain's events, those events sit in a lane named after the domain that owns them (**Source Control**), never after a tool, provider or technology (**GitHub Provider**). Lanes for outside systems (real third parties) come below.
+- **Same name in both regions:** the owning domain's region is where an event is modeled and specified; this region shows it under exactly the same name, and adds nothing to it.
+- **Through a translation:** another domain's event reaches this domain only as event → ⚙ → our command, or event → todo list → ⚙ → our command when several such events lead to the same work. It is never wired straight into a command or a read model of ours.
 
 ## Notation
 
@@ -116,7 +124,7 @@ A region drawn under older rules (lanes named after kinds of card, outside syste
 ## Conventions
 
 - **Drift tags** (from `event-model-from-code`) sit on a card's corner as the notation shows, only on cards that deviate, and say nothing more than their status word.
-- **Names** of events, commands and views are written exactly as the implementation language names a class, so each card's name is the name of its class in the code: in Python, `UserRegistered`, `RegisterUser`, `UserList`. Events in the past tense, commands in the imperative, views as nouns, all matching the glossary. Screens, processors and slices keep plain names for people, saying what they are or do (**Registration form**, **⚙ Sync connectors from registry**, **Register user**), never a class name.
+- **Names** of events, commands and views are written exactly as the implementation language names a class, so each card's name is the name of its class in the code: in Python, `UserRegistered`, `RegisterUser`, `UserList`. Events in the past tense, commands in the imperative, views as nouns, all matching the glossary. Screens, processors and slices keep plain names for people, saying what they are or do (**Registration form**, **⚙ Sync connectors from registry**, **Register user**), never a class name. A slice is named after the state change it makes or the view it shows (**Create connector**), never after what triggered it ("Create on push").
 - The language comes from the board's header line. When it isn't there yet, take it from the repository (the language most of the domain's code is written in) or ask the user, and add it.
 
 ## Hygiene

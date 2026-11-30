@@ -27,7 +27,8 @@ Read these first, in full:
 1. **Read the region.** Read every element of the region from the board (for a Whiteboard, the board's elements in its live store; for an HTML board, its data block): lanes, columns, cards, arrows, slices, notes, scenario and field cards.
 2. **Rebuild the model** from what you read: each element with its lane and column, and each arrow as a connection. Note which steps in scope each part belongs to.
 3. **Check relentlessly.** Apply every rule in `CHECKLIST.md`, every pattern chain in `PATTERNS.md`, and the layout and notation of `BOARD.md`, to every element, arrow, slice and scenario within the steps in scope. Trace information completeness field by field. When the repository is given, you may read it (read-only) to decide whether a fix can be derived from it.
-4. **Skip what's already flagged:** a violation that an existing note on the board already raises is not reported again.
+4. **Check other domains:** for each lane holding another domain's events, when that domain's region is on the board, read its events there and compare the names.
+5. **Skip what's already flagged:** a violation that an existing note on the board already raises is not reported again.
 
 *Done when:* every element in scope has been checked against every rule that applies to it.
 

@@ -14,6 +14,6 @@ The events: every fact that changes the domain's state. Everything later builds 
 - Failure facts count: a caught error that is logged, retried or reported is a candidate failure event.
 - Telemetry is not an event: logs, metrics, traces and alerts the system emits about itself (a deprecation counter, a latency metric) stay off the board, unless the business reacts to them as a fact. List what you left out in the report.
 
-**Draw** our events in the region's events lane (named after the domain), and each outside system's events in that system's own lane below, unordered for now (The Plot is next), with a drift tag on those that deviate.
+**Draw** our events in the region's events lane (named after the domain), each other domain's events in a lane named after the domain that owns them (with the same names as in that domain's region, when it's on the board), and each outside system's events in that system's own lane below, unordered for now (The Plot is next), with a drift tag on those that deviate.
 
 **Done when:** every publisher, persisted fact and THEN clause in scope maps to an event card, every event has a drift status, and every naming problem is a *smell*.

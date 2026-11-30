@@ -8,7 +8,7 @@ The events split into swimlanes, one per autonomous part a team can own, plus on
 - **Supporting sources:** context maps, architecture diagrams, team ownership docs, the outside systems' own docs (for delivery and ordering guarantees).
 
 **Reconcile**
-- Split our events into lanes, one per part, named after it (**Publishing**, **Source Control**), never after a kind of card. Outside systems already have their lanes from Brainstorming.
+- Split our events into lanes, one per part, named after it (**Publishing**, **Source Control**), never after a kind of card. Other domains and outside systems already have their lanes from Brainstorming; check each other domain's lane is named after the domain that owns its events.
 - A part that owns work in the domain but has no slice for it gets a *gap* finding.
 - Outside facts sit in their system's lane and reach ours only through a translation.
 - Inbound handling with no deduplication or ordering defence is a *smell*; a guarantee nobody has checked is a *question*.

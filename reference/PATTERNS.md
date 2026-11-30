@@ -16,7 +16,11 @@ The building blocks every event model is made of, the four patterns that connect
 - **Automation:** event(s) → todo-list read model → ⚙ → command → event(s). The processor holds no business logic: it reads its todo list and sends one command per item; the resulting event takes the item off the list. Without a todo list, it is not an automation: it is one command producing several events.
 - **Translation:** event(s) from one outside system → ⚙ → our command → our event(s), or a no-op. A translation reads from one outside system only, and deals with duplicates and ID mapping on the way in.
 
-A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed on the board and named after what it does (**Enable repository**).
+A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed on the board and named after the state change it makes or the view it shows (**Enable repository**).
+
+- **One slice per command or read model**, whatever triggers it. When several triggers lead to the same command, they are scenarios of that one slice, and for an automation they are what fills its todo list.
+- **One processor, drawn once** per job, whatever feeds it.
+- **Repeating is allowed, splitting is not:** the same command can appear again later on the timeline when the story needs that beat; it is still the same slice, with the same name.
 
 ## GWT scenarios
 

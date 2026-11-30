@@ -43,11 +43,20 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Outside fact in our lane,** or a decision resting directly on outside state instead of our translated event.
 - **Unguarded inbound:** inbound messages with no duplicate or ordering defence.
 
+## Other domains
+
+- **Provider-named lane:** another domain's lane named after a tool, provider or technology instead of the domain that owns the events.
+- **Wired straight in:** another domain's event connected directly to our command or read model, with no ⚙ (and no todo list where several events lead to the same work).
+- **Name drift between regions:** another domain's event shown under a different name than in the owning domain's region.
+
 ## Timeline and slices
 
 - **Effect before cause:** an element placed earlier on the timeline than what causes it.
 - **Branching:** the timeline splits instead of staying one straight story.
 - **God slice:** one slice holding several state changes.
+- **Trigger × outcome slicing:** the same command and event split into several slices by what triggered them; the triggers belong in scenarios and the todo list.
+- **Duplicated processor:** the same ⚙ drawn more than once, as separate slices.
+- **Trigger in a slice name:** a slice named after its trigger ("Create on push") instead of its state change (**Create connector**).
 - **Orphan element:** an element in no slice.
 - **Idle lane:** a lane whose owner has work in the domain but no slice for it.
 
