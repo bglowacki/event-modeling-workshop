@@ -123,7 +123,7 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
    *Coverage:* every role, every screen in scope, and every state a screen can be in (empty, in progress, failed, withdrawn…), with its fields and actions.
    *Done when:* every user-facing interaction in scope has a wireframe in its lane, at its moment in the story, and every field on it is listed.
 4. **Identify Inputs:** connect each state change to what triggers it, through a command in the imperative: a screen's action, or a processor (`⚙`) reacting to events (automation) or to an outside system (translation).
-   *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields and business errors, with the failure, retry, timeout and compensation paths of every processor.
+   *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields (written on the card) and business errors, with the failure, retry, timeout and compensation paths of every processor.
    *Done when:* every event comes from a command, and every command has a trigger (a screen or a processor).
 5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. Then check information completeness (`PATTERNS.md`).
    *Coverage:* every wireframe field and every processor input.

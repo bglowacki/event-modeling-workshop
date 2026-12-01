@@ -59,6 +59,10 @@ Every box gets a business-meaningful name first; detail and parameters come afte
 - **Automation:** Given a view of the tasks to do, When the command is launched for each item, Then these events come back. [WEM step 4]
 - **Translation:** usually no spec of its own; the translated values appear as command parameters in the command's specs. [WEM]
 
+## Fields
+
+Every box gets its name first, then its detail and parameters. [CS] A command carries its parameters; an event carries all relevant data; a view carries what it shows. [CS] Wireframes show their fields so every field's origin and destination is visible. [WEM step 3] Events must carry the fields needed for each transition. [WEM]
+
 ## Information completeness
 
 All information needs an origin and a destination: every field a screen shows comes from a view, every view field from an event field, and every event field from a command (that is, from a screen, client state or a processor). A team may skip the check, but then it absorbs the rework. [WEM]

@@ -2,7 +2,7 @@
 
 One canvas artifact per project holds the event models of its domains. The board shows Event Modeling's picture ([`PATTERNS.md`](PATTERNS.md)) and, kept apart from it, the skills' extension marks ([`CHECKLIST.md`](CHECKLIST.md) → Extension). Everything either skill draws goes onto this board.
 
-The model is the source of truth; specs, code and docs link to it by **name**. Cards carry names in the domain's language and no references to sources (no spec, file, line, symbol, doc or wiki page) and no made-up codes. Evidence belongs in the skills' reports and records.
+The model is the source of truth; specs, code and docs link to it by **name**. Cards carry names in the domain's language, and, from Identify Inputs on, their fields (`PATTERNS.md` → Fields); no references to sources (no spec, file, line, symbol, doc or wiki page) and no made-up codes. Evidence belongs in the skills' reports and records.
 
 ## Finding it
 
@@ -40,6 +40,7 @@ Each region shows its model as the method draws it:
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
 - **Connections** follow the patterns: trigger → command → event; event → view → screen or ⚙; source events → view → ⚙ → command for a translation.
 - **Slices:** each pattern instance is a vertical slice through the lanes, framed and named in business terms. A later use of the same command or view is that slice repeated, under the same name.
+- **Fields** sit on the cards themselves, under the name, one per line: commands their parameters, events their data, views what they show, wireframes what they display and take in. Brainstorming and The Plot may use name-only cards; fields are added from Identify Inputs on.
 - **Specs:** each slice's Given/When/Then, one spec per command or view, placed with the slice.
 
 Where exactly things sit is the drawing agent's judgment, made for readability; the method fixes only the above.
@@ -50,10 +51,10 @@ Where exactly things sit is the drawing agent's judgment, made for readability; 
 
 | Element | On the board | Whiteboard element | HTML board | Source |
 |---|---|---|---|---|
-| Trigger: screen | white wireframe | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
-| Command | blue note | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
-| Event | orange note | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
-| View | green note | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
+| Trigger: screen | white wireframe with the fields it shows and takes in | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
+| Command | blue note: name, then its parameters one per line | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
+| Event | orange note: name, then its data one per line | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
+| View | green note: name, then its fields one per line | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
 | Processor | `⚙` and its name | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, text starting with `⚙` | no fill, black outline, `⚙` | [WEM], [CS] |
 | Swimlane | band named after the people, system or part it holds | `container` titled with that name | labelled band | [WEM] |
 | Slice | frame named in business terms | `container` titled with that name | dashed outline, title | [CS], [WEM] |
@@ -67,7 +68,6 @@ Where exactly things sit is the drawing agent's judgment, made for readability; 
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
 | Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <what is missing>` on the timeline, where the missing element belongs | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` | fill `#ADB5BD`, dashed outline | a missing event or command needs its moment in the story to be discussed; it's the one extension mark allowed on the timeline, and it's never drawn like a method element |
-| Field list | tan card `Fields of <Name>:` one field per line, near the element | `shape`, `kind: "rect"`, `color: "#E6CCB2"`, `size: "small"`, `textAlign: "left"` | fill `#E6CCB2`, small text | the completeness check needs the fields written down, and cards carry names only |
 | Status strip | light-grey pills above the region: each extraction step and its state | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
 
 **Every mark looks different from every other.** A plain outlined box with no fill belongs only to the method's screens and processors (a processor's name starts with `⚙`); every extension mark is filled, in a color no method element uses. No other marks or colors appear. Drift status is not marked on cards: it goes in the report, and a deviation the user must settle becomes a problem note.

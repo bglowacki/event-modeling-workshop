@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.0
+- Fields go on the cards themselves, under the name, as the method does ([CS]: name first, then detail and parameters; [WEM]: every field's origin and destination visible). Commands show their parameters, events their data, views their fields, wireframes what they show and take in. From Identify Inputs on; earlier steps may use name-only cards.
+- Removed: the **Field list** extension mark (`Fields of <Name>:` cards) and the "cards carry names only" rule.
+- `PATTERNS.md` gains a cited **Fields** section; the reviewer traces every field on every card.
+
 ## 0.17.2
 - Extension marks no longer look like screens or processors: the `???` placeholder is grey (`#ADB5BD`), field lists are tan (`#E6CCB2`), status-strip steps are light-grey pills (`#DEE2E6`).
 - New notation rule: a plain outlined box with no fill is reserved for screens and processors; every extension mark is filled in a color no method element uses.

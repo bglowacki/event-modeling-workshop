@@ -34,7 +34,7 @@ Report only violations of these rules. A layout you would have drawn differently
    - each view: the events that feed it, and the screens or processors that read it;
    - each processor: the view it reads and the one command it sends;
    - each slice: one command or one view;
-   - each screen and view field: its origin;
+   - each field on a screen, command, event or view card: its origin and destination;
    - each spec: one command or view, in its pattern's form.
    When the repository is given, you may read it (read-only) to decide whether a fix can be derived from it.
 4. **Check the extension:** notes in the notes area below the timeline and never on method elements, a legend laid out as `BOARD.md` → Legend says, no marks or colors outside `BOARD.md` → Notation, and another model's events shown under their own model's names.
