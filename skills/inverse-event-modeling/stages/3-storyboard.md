@@ -13,6 +13,6 @@ The wireframes, placed in time above the events, in swimlanes for the people or 
 - One swimlane per kind of person (or system) using the screens, named as the specs or glossary name them.
 - A screen or field in one source only is a drift.
 
-**Draw** each wireframe, in its lane: the real screenshot when there is one and the board takes images (upload it as the board's asset), scaled to the size of a wireframe; otherwise a small sketch with its title and its few key fields, drawn from the screenshot when there is one, from the code when not. Either way, at the moment in the story where it's used.
+**Draw** each wireframe, in its lane: the real screenshot when there is one and the board takes images (upload it as the board's asset), scaled to the size of a wireframe; otherwise a small sketch with its title, its few key fields and each action as a cyan pill (`BOARD.md` → Notation), drawn from the screenshot when there is one, from the code when not. Either way, at the moment in the story where it's used.
 
 **Done when:** every screen in scope has a wireframe in its lane with its fields and actions.

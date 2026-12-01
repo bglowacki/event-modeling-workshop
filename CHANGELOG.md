@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1
+- **Screen actions as pills:** each button or control on a wireframe is a cyan pill (`#99E9F2`) inside it, labelled with the action, instead of an "Actions:" text line. Identify Inputs links each pill to the command it sends; one that changes no state stays a pill with a question.
+- New rule **Unlinked action** [WEM step 4]: an action that changes state but leads to no command.
+
 ## 0.21.0: from Dilger's Inverse Event Modeling
 Taken from Martin Dilger's article and video *Inverse Event Modeling* (eventmodelers.ai, YouTube `kuXy-_uew8c`).
 - **Workflow by workflow:** the first `inverse-event-modeling` run in a domain is a **survey** that lists the domain's workflows for the user to agree; later runs take one workflow (`/inverse-event-modeling <domain> [workflow] [step | all | drift]`). Workflows sit one after another on the timeline under a plain heading. The status strip has one row per workflow.

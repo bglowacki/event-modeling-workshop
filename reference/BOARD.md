@@ -37,7 +37,7 @@ Each region has three areas, top to bottom: the **blueprint**, the **specs**, an
 ### Blueprint (the method)
 
 - **Time runs left to right**, as one story without branches, along a drawn time axis (`time →`); an alternative workflow appears only when it is core or important.
-- **Top, above the time axis:** the wireframes, small sketches with their title and the few fields that matter to the step, in swimlanes for the people (or systems) using them, labelled at the left; and the processors (`⚙`).
+- **Top, above the time axis:** the wireframes, small sketches with their title, the few fields that matter to the step and their actions as cyan pills (never an "Actions:" text line), in swimlanes for the people (or systems) using them, labelled at the left; and the processors (`⚙`).
 - **Middle:** commands and views, between their triggers and their events.
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
 - **Connections** follow the patterns: trigger → command → event; event → view → screen or ⚙; source events → view → ⚙ → command for a translation.
@@ -73,6 +73,7 @@ Below the specs, one area for the extension's notes, grouped under the name of t
 | Element | On the board | Whiteboard element | HTML board | Source |
 |---|---|---|---|---|
 | Trigger: screen | small white wireframe sketch with its title, or a screenshot of the running system at wireframe size | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
+| Screen action | cyan pill inside its wireframe, labelled with the action (`Create connector`); one per button or control | `shape`, `kind: "pill"`, `color: "#99E9F2"`, `size: "small"`, placed inside the wireframe and grouped with it | fill `#99E9F2`, rounded ends, small text | [WEM step 4] |
 | Command | blue note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
 | Event | orange note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
 | View | green note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
@@ -101,7 +102,7 @@ Problems, open questions and assumptions sit in the **findings** area below the 
 
 One small legend under the board's title, two rows:
 
-- **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI, plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
+- **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI (the UI sample carrying one action pill), plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
 - **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder and status-strip pill, side by side, each with its name underneath.
 
 The second row sits below the first, never beside or on it; the legend's frame holds both with a margin. Add or correct it whenever it's missing or disagrees.
