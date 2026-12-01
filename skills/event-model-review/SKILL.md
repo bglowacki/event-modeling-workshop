@@ -22,7 +22,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
 ## The loop
 
-**Pass cap: 5.** This is the only place the number is set.
+**Pass cap: 5.** This is the only place the number is set. At the cap, the loop asks the user before going on (step 4); it never runs past it silently.
 
 **Live board only.** Every pass, the reviewer's and the fixes alike, reads the board live at the start of that pass. When a pass needs a local copy (an export, say), it goes in a fresh, empty directory made for that pass, and that directory is deleted when the pass ends. Never reuse a copy from an earlier pass or a shared scratch directory.
 
@@ -41,7 +41,13 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
    - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold);
    - every *fixable* violation left is one the loop can't apply unattended (it needs a tool or access this run doesn't have): those are reported as stuck at once, not retried.
-   - the pass cap has been reached. Then the last pass's fixes are still unverified: run one check on the live board (`CHECKLIST.md` → Broken chain and Unreadable board), fix what it finds, and say in the report that the final fixes were checked this way rather than by a full review.
+   - the pass cap has been reached and the user chose to stop (below).
+
+   **At the cap,** when fixable violations remain and none of the stop conditions above applies, show the user where the loop stands: the passes run, how the count of fixable violations changed from pass to pass, and what's left, by rule. Then ask (AskUserQuestion when available, otherwise in plain text):
+   - **Continue** for another 5 passes (the same question comes back at the next cap);
+   - **Stop here**: the last pass's fixes are still unverified, so run one check on the live board (`CHECKLIST.md` → Broken chain and Unreadable board), fix what it finds, and say in the report that the final fixes were checked this way rather than by a full review; what's left is listed as stuck.
+
+   Recommend continuing when the count fell over the last two passes, and stopping when it didn't. In an unattended run (a scheduled run, `inverse-event-modeling ... all`, or after a question went unanswered), don't ask: stop as above and say in the report that the cap was reached.
 
 ## What the loop writes
 

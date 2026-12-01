@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.22.1
+- **Flexible pass cap:** at 5 passes, when fixable violations remain, the review loop shows its progress (fixable count per pass, what's left by rule) and asks whether to continue for another 5 passes or stop. It recommends continuing when the count fell over the last two passes. Unattended runs stop at the cap as before.
+
 ## 0.22.0: feedback from a large extraction (23 slices, ~750 elements)
 - **Wide containers:** the Whiteboard page draws containers at most about 8,000 wide whatever their stored width. Containers wider than 6,400 are drawn as contiguous segments, the first carrying the title; the reviewer flags single containers wider than 8,000.
 - **Areas side by side:** specs sit to the blueprint's right (wrapping into rows), findings under the specs; each area framed with a large title and a wide gap between areas.
