@@ -14,4 +14,4 @@ The events in one line, as a believable story in order.
 
 **Draw** each flow's frame and its events into columns, left to right, placed by `BOARD.md` → "Placement". Each missing fact gets a placeholder card in its column, with its *gap* note in the notes area under it (`BOARD.md`).
 
-**Done when:** every event sits in a flow and a column, every neighbouring pair has been checked, and every gap and ordering conflict is a finding.
+**Done when:** every event sits in a flow and a column, every neighbouring pair has been checked, and every gap and ordering conflict is a finding, and the region's frames are re-fitted and pass the frame check (`BOARD.md` → Placement, steps 5–6).

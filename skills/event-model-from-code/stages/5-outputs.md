@@ -16,4 +16,4 @@ What reads the stored events: read models (views) for every screen and every pro
 
 **Draw** read models between the events and their consumers, in the column of their slice. Its fields go on its field card; its "event → effect" becomes scenarios in Elaborate Scenarios.
 
-**Done when:** every screen and every processor reads a read model, every feeding event reaches its read model or one of its repeats, and every field in the region has been traced, with every failed trace a *gap*.
+**Done when:** every screen and every processor reads a read model, every feeding event reaches its read model or one of its repeats, and every field in the region has been traced, with every failed trace a *gap*, and the region's frames are re-fitted and pass the frame check (`BOARD.md` → Placement, steps 5–6).

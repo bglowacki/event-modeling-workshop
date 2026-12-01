@@ -28,4 +28,4 @@ What triggers each state change: commands, sent by a screen or by a processor (`
 
 **Re-plot:** the triggers found here show what The Plot couldn't: fan-out, several triggers for one command, flows that don't follow from each other. Re-check the flows and their order against them and move events, without leaving placeholders behind.
 
-**Done when:** every sender of every command in scope is drawn as its trigger, every processor has its to-do list and every command it sends, every event is produced by a command or a translation (or that is a *gap* with its search), and the plot has been re-checked.
+**Done when:** every sender of every command in scope is drawn as its trigger, every processor has its to-do list and every command it sends, every event is produced by a command or a translation (or that is a *gap* with its search), and the plot has been re-checked, and the region's frames are re-fitted and pass the frame check (`BOARD.md` → Placement, steps 5–6).

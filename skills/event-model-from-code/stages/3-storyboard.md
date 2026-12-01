@@ -14,4 +14,4 @@ The screens, placed in time above the events, in one swimlane per user role, wit
 
 **Draw** each wireframe in its role's lane, in the column where the user meets it; one screen per column. Frame each state change as its own slice, named after the state change, never after what triggers it.
 
-**Done when:** every screen in scope has a wireframe in its role's lane and its own column, with its fields and actions.
+**Done when:** every screen in scope has a wireframe in its role's lane and its own column, with its fields and actions, and the region's frames are re-fitted and pass the frame check (`BOARD.md` → Placement, steps 5–6).

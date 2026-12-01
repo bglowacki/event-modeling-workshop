@@ -57,6 +57,7 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Provider-named lane:** another domain's lane named after a tool, provider or technology instead of the domain that owns the events.
 - **Wired straight in:** another domain's event connected directly to our command or read model, with no ⚙ (and no todo list where several events lead to the same work).
 - **Name drift between regions:** another domain's event shown under a different name than in the owning domain's region.
+- **Detail on a lane copy:** a drift tag, field card, scenario or note on another domain's event in a lane copy; it belongs in the owning region.
 
 ## Timeline and slices
 
@@ -71,6 +72,7 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Uneven repeats:** repeats of one command or read model showing different elements, such as outcome events spread across repeats; every repeat is identical to its slice.
 - **Trigger in a slice name:** a slice named after its trigger ("Create on push") instead of its state change (**Create connector**).
 - **Context copy:** an event drawn on its own as a flow's starting point or to shorten an arrow; an event appears again only under a repeat of its command.
+- **Frame mismatch:** a lane band, slice frame, flow frame or region frame that fails the frame check (`BOARD.md` → Placement, step 6); always *fixable* by a re-fit.
 - **Orphan element:** an element in no slice, placeholders included.
 - **Broken chain:** a command with no trigger, an event with no command or translation, a read model with a feeding event that reaches neither it nor any of its repeats, or a processor whose sent commands aren't drawn. When the sources name the missing link, drawing it is the fix; a note never stands in for it.
 - **Backward arrow:** an arrow pointing back in time (right to left); see `BOARD.md` → "Ordering".

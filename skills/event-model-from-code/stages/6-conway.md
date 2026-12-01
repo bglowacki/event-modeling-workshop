@@ -16,4 +16,4 @@ The events split into swimlanes, one per autonomous part a team can own, plus on
 
 **Draw** the events into their lanes, keeping their columns.
 
-**Done when:** every event sits in its part's or system's lane, every outside event in scope reaches ours through a translation, and the events crossing between parts and out of the region are listed in the report.
+**Done when:** every event sits in its part's or system's lane, every outside event in scope reaches ours through a translation, and the events crossing between parts and out of the region are listed in the report, and the region's frames are re-fitted and pass the frame check (`BOARD.md` → Placement, steps 5–6).

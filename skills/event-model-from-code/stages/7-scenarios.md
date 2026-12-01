@@ -14,4 +14,4 @@ Given/When/Then specs, each tied to exactly one command or one read model, in th
 
 **Draw** the scenarios and field cards in the specs area, under their slice.
 
-**Done when:** every command and read model has GWT from a scenario or a test (with the happy path and each business error covered), or a *gap* saying what is missing.
+**Done when:** every command and read model has GWT from a scenario or a test (with the happy path and each business error covered), or a *gap* saying what is missing, and the region's frames are re-fitted and pass the frame check (`BOARD.md` → Placement, steps 5–6).

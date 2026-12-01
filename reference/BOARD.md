@@ -10,14 +10,14 @@ Before creating anything, find the project board, in this order:
 
 1. **A link** the user gives.
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it. Several, or an unclear one: show them to the user and ask which one is the project board.
-3. **Create:** only when the first two find nothing. Title it `Event model: <project>`, choose its kind (below), and draw the header line and the legend under the title.
+3. **Create:** only when the first two find nothing. Title it `Event model: <project>` (the project's name, never a domain's, even on the first run for one domain), choose its kind (below), and draw the header line and the legend under the title.
 
 The board carries its own state, so nothing about it is stored anywhere else:
 
 - **Header line**, directly under the title: the implementation language (`Implementation language: Python`), and, when the board replaces an earlier one, that board's title.
 - **Status strips**: each region's extracted steps and their states.
 
-Boards made for a single domain earlier (for example `Event model: Source Control (as-is)`) are candidates to merge: offer to move their content into that domain's region and record them as superseded.
+Boards made for a single domain earlier (for example `Event model: Source Control (as-is)`) are candidates to merge: offer to move their content into that domain's region and record them as superseded. When such a board is the one being reused as the project board, rename it to `Event model: <project>`; domain names appear only on regions.
 
 ## Kind
 
@@ -31,7 +31,8 @@ Chosen once, when the board is created:
 - A region is a labelled frame for one domain. Its label is the domain's name and nothing else, written the way people say it: **Source Control**, **Widget Publishing**.
 - One region per domain: the workshop and `event-model-from-code` both work in the same one.
 - Work happens inside one region. Domains meet only through events: another domain's events reach this region in a lane named after the domain that owns them (see "Other domains").
-- Add a new region beside the existing ones.
+- **Regions are stacked vertically,** aligned left, in the order they were added, with a gap of 400 between one region's frame and the next. Never side by side: one region alone can run to tens of thousands of units wide.
+- A region's frame is the unit that moves. Adding a region places it below the last one and shifts nothing else. When a re-fit changes a region's height, every region below it shifts down (or up) by exactly that change, so the gaps stay as they were.
 
 ### Layout
 
@@ -77,13 +78,24 @@ Positions are computed, not judged, so every step and every agent lays the regio
 2. **Lanes:** a fixed order (the Layout list above): status strip, role lanes, processor lanes, the commands-and-read-models band, our event lanes, other domains' lanes, outside systems' lanes, notes area, specs area.
 3. **Coordinates:** x = region left + 20 + column × 240; each card 200 wide and 80 tall; each lane 120 tall per card stacked in one column, at least one. **One column, one moment:** a column holds at most one trigger (a screen or a ⚙) and one command, or one read model; only the events of that one command stack downwards in its column, in the order they happen. Several commands never share a column, and a slice frame always spans the full height of the timeline (its column through every lane), never a box around one card.
 4. **Write it from the model:** before drawing, list the region's elements with flow, column and lane, then compute the coordinates from that list. Re-layout is the same computation over the whole region, never hand-placed moves.
+5. **Frames are computed too,** from the same element list, right after the cards:
+   - **Lane bands:** y and height from the fixed lane order and the cards stacked in each lane (120 per stacked card, at least one); x = region left + 10, width = the region's inner width, so every band spans the whole region whatever the column count.
+   - **Slice frames:** x = column x − 10, width 220; top = top of the first lane in use, bottom = bottom of the last event lane. Always the full timeline height, never a box around one card.
+   - **Flow frames:** from the first to the last column of the flow; every flow frame in the region has the same y and height, with the bottom at the end of the specs area, so each holds its lanes, notes and specs.
+   - **Region frame:** holds every flow frame and the deepest notes and specs area. The status strip and the legend are placed relative to it.
+6. **Frame check,** on the live board, listing every container, before a step is recorded and in every review:
+   - every lane band has the same x and width, spans the region's inner width, overlaps no other band, and follows the fixed lane order;
+   - every slice frame runs from the top lane to the last event lane, inside the region;
+   - flow frames share y and height, and neither overlap nor leave gaps;
+   - every card and note lies inside its region and its flow frame.
+   A failure is fixed on the spot by a re-fit, never filed as a finding.
 
 ### Other domains
 
 Each domain is modeled in its own region, and domains talk only through events:
 
 - **A lane per other domain:** when this domain reacts to another domain's events, those events sit in a lane named after the domain that owns them (**Source Control**), never after a tool, provider or technology (**GitHub Provider**). Lanes for outside systems (real third parties) come below.
-- **Same name in both regions:** the owning domain's region is where an event is modeled and specified; this region shows it under exactly the same name, and adds nothing to it.
+- **Same name in both regions:** the owning domain's region is the only place an event is modeled, specified and drift-tagged; another region shows it under exactly the same name and adds nothing to it: no drift tag, no field card, no scenario, no note. A drift tag or finding about it belongs on the card in the owning region.
 - **Through a translation:** another domain's event reaches this domain only as event → ⚙ → our command, or event → todo list → ⚙ → our command when several such events lead to the same work. It is never wired straight into a command or a read model of ours.
 
 ## Notation
@@ -155,5 +167,6 @@ A region drawn under older rules (lanes named after kinds of card, outside syste
 
 - Read the live board before every edit, never a copy read earlier, then add to it incrementally; redraw only when the user asks.
 - One batch of edits per agreed step or run, inside one region, ending with the status strip updated.
+- **Re-fit on every structural edit:** an edit that adds or removes a column, a lane or a card in a lane ends with a re-fit in the same batch: recompute every container of the region from the full element list (Placement, step 5) and write every container whose x, y, width or height changed, then shift the regions below by the region's height change. Never resize only the frame being worked on.
 - If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and name the board it replaces in the new board's header line.
 - A resolved problem, question or assumption: record the decision, then remove its note (and any placeholder it alone needed).

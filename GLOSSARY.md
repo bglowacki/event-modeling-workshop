@@ -65,8 +65,12 @@ A band on the timeline named after who or what it holds: a user role or outside 
 _Avoid_: row, lane type
 
 **Region**:
-One domain's frame on the project board, labelled with the domain name alone (**Source Control**), holding its timeline, lanes, slices, specs, questions and findings; shared by the workshop and extraction.
+One domain's frame on the project board, labelled with the domain name alone (**Source Control**), holding its timeline, lanes, slices, specs, questions and findings; shared by the workshop and extraction. Regions are stacked vertically, in the order they were added.
 _Avoid_: section, area, sub-board
+
+**Re-fit**:
+Recomputing every container of a region (lane bands, slice frames, flow frames, the region frame) from its element list after a structural edit, and shifting the regions below by the height change.
+_Avoid_: resize, tidy-up
 
 **Notation**:
 The fixed look of every mark on the board, defined once in `reference/BOARD.md`: the method's building blocks in Event Modeling's colors, plus the extras.
