@@ -85,7 +85,7 @@ The area below a region's timeline where problems, open questions and assumption
 _Avoid_: anchoring, pinning
 
 **Placeholder**:
-A dashed `???` card where something missing belongs, so it can be discussed at its moment in the story; the one extension mark allowed on the timeline.
+A grey `???` card where something missing belongs, so it can be discussed at its moment in the story; the one extension mark allowed on the timeline.
 _Avoid_: stub, ghost card
 
 **Status strip**:

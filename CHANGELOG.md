@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.2
+- Extension marks no longer look like screens or processors: the `???` placeholder is grey (`#ADB5BD`), field lists are tan (`#E6CCB2`), status-strip steps are light-grey pills (`#DEE2E6`).
+- New notation rule: a plain outlined box with no fill is reserved for screens and processors; every extension mark is filled in a color no method element uses.
+
 ## 0.17.1
 - Legend laid out as a grid: two rows under their own headings, equal cells with names underneath, Swimlane and Slice drawn as small outlined samples rather than live containers, so nothing overlaps.
 - Assumption notes are lavender (`#D0BFFF`, freed when drift tags were removed), so they no longer look like Given/When/Then cards.
