@@ -105,7 +105,7 @@ A run produces exactly two things: edits to the project board, and the report in
 
 For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
-Every step ends with the **connectivity check** before Record: every command has a trigger, every event a command or translation, every read model all its feeding events (directly or through a repeat), every processor its to-do list and every command it sends, every placeholder a slice. A break the evidence can close is drawn now, not filed.
+Every step ends with the **connectivity check** before Record: every command has a trigger, every event a command or translation, every read model all its feeding events (directly or through a repeat), every ⚙ its to-do list and every command it sends, every processor's decision data a read model, every placeholder a slice. A break the evidence can close is drawn now, not filed.
 
 ## Report
 
