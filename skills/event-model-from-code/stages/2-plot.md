@@ -8,7 +8,7 @@ The events in one line, as a believable story in order.
 - **Supporting sources:** sequence and flow diagrams, onboarding or lifecycle descriptions.
 
 **Reconcile**
-- Split the domain into **flows**: stories that don't follow from each other (editing, syncing from an outside system, running, checking) each get their own timeline (`BOARD.md` → "Flows"). Within each flow, build one plausible life from its start to its ending, with failures and outside changes in their place. An event an earlier flow records and this one builds on is repeated at its start.
+- Split the domain into **flows**: stories that don't follow from each other (editing, syncing from an outside system, running, checking) each get their own timeline (`BOARD.md` → "Flows"). Within each flow, build one plausible life from its start to its ending, with failures and outside changes in their place. A flow starts with its own trigger, never with a copy of an earlier flow's event; what it builds on reaches it through a read model (`BOARD.md` → "Flows").
 - Check each neighbouring pair: could the later event happen without the earlier one? Every effect comes after its cause. A required fact with no event is a *gap*. An order the specs and code disagree on is a *drift*.
 - Business rules the order exposes that neither source settles become *questions*.
 

@@ -70,6 +70,7 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Blind processor:** a ⚙ with no to-do list feeding it, or whose sent commands carry fields, or depend on a decision, that no read model it reads supplies.
 - **Uneven repeats:** repeats of one command or read model showing different elements, such as outcome events spread across repeats; every repeat is identical to its slice.
 - **Trigger in a slice name:** a slice named after its trigger ("Create on push") instead of its state change (**Create connector**).
+- **Context copy:** an event drawn on its own as a flow's starting point or to shorten an arrow; an event appears again only under a repeat of its command.
 - **Orphan element:** an element in no slice, placeholders included.
 - **Broken chain:** a command with no trigger, an event with no command or translation, a read model with a feeding event that reaches neither it nor any of its repeats, or a processor whose sent commands aren't drawn. When the sources name the missing link, drawing it is the fix; a note never stands in for it.
 - **Backward arrow:** an arrow pointing back in time (right to left); see `BOARD.md` → "Ordering".

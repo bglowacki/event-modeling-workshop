@@ -53,7 +53,8 @@ Below the timeline, outside the swimlanes, sit the skills' own additions; they a
 A domain often holds several stories that don't follow from each other (editing connectors, syncing from the registry, running connectors, checking risk). Each is a **flow**: its own straight timeline, framed and named after the story (**Sync connectors from registry**).
 
 - Flows sit side by side along the region, in the order a newcomer would meet them, sharing the region's lanes. One frame per flow, above its columns.
-- An event that an earlier flow records and this flow builds on is **repeated** at the start of this flow, as its context. The repeat has no arrow into it.
+- Each flow starts with its own trigger: a screen, or a ⚙ reading its to-do list. A flow that builds on an earlier flow's facts does so through a read model: the earlier events feed it, and a repeat of the read model sits beside the reader in this flow. Events are never copied into a flow as context.
+- An event appears again only when the fact really happens again: under a repeat of the command that records it.
 - Every slice lives in the flow where its element first appears; elsewhere it's a repeat.
 
 ### Ordering

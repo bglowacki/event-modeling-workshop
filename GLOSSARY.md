@@ -105,7 +105,7 @@ One story within a region with its own straight timeline (**Sync connectors from
 _Avoid_: timeline (for a part of one), use case
 
 **Repeat**:
-A copy of a command (with all its events), read model or event drawn later on the timeline so a far-away link can be drawn; identical to its slice and part of it.
+A copy of a command (with all its events) or of a read model, drawn later on the timeline where it's used again; identical to its slice and part of it. Events are repeated only with their command, when the fact happens again.
 _Avoid_: duplicate, copy slice
 
 **Processor**:
