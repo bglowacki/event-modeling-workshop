@@ -77,11 +77,11 @@ The one key under the board's title showing every mark in the notation, method m
 _Avoid_: key, caption
 
 **Problem**:
-A pink `!` note in the notes area, under the element it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
+A pink `!` note in the notes area, under the slice it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
 _Avoid_: hotspot, flag, warning
 
 **Notes area**:
-The area below a region's timeline where problems, open questions and assumptions sit, each under the element it concerns; kept apart from the model.
+The findings area below a region's specs where problems, open questions and assumptions sit, grouped under the slice they concern; never on the blueprint.
 _Avoid_: anchoring, pinning
 
 **Placeholder**:

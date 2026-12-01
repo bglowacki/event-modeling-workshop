@@ -16,6 +16,6 @@ What triggers each state change: a command, sent by a screen, an outside caller 
 
 **Re-plot:** the triggers found here can show the story's order was wrong. Re-check The Plot against them and move events where needed.
 
-**Draw** each command between its trigger and its events, with its parameters on the card, and add each produced event's fields to its card; and each processor at the top, in its slice.
+**Draw** each command between its trigger and its events, name only (`BOARD.md` → Blueprint and its readability guidance), with each event directly under its command; the fields go into the specs in Elaborate Scenarios; and each processor at the top, in its slice.
 
 **Done when:** every sender of every command in scope is drawn as its trigger, every event comes from a command or a translation (or is a gap with its search), and the plot has been re-checked.

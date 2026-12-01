@@ -75,4 +75,4 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 ### Board tooling
 
-- **Unreadable board:** overlapping cards or frames, a container that doesn't hold its contents, arrows that can't be followed. Judged by reading the board; fixed by moving or resizing.
+- **Unreadable board:** overlapping cards or frames, a container that doesn't hold its contents, arrows that can't be followed, fields on blueprint cards, notes on the blueprint, long arrows where a repeat would do, empty lanes. Judged by reading the board against `BOARD.md` → The picture; fixed by moving, resizing or repeating.

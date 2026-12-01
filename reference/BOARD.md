@@ -2,7 +2,7 @@
 
 One canvas artifact per project holds the event models of its domains. The board shows Event Modeling's picture ([`PATTERNS.md`](PATTERNS.md)) and, kept apart from it, the skills' extension marks ([`CHECKLIST.md`](CHECKLIST.md) → Extension). Everything either skill draws goes onto this board.
 
-The model is the source of truth; specs, code and docs link to it by **name**. Cards carry names in the domain's language, and, from Identify Inputs on, their fields (`PATTERNS.md` → Fields); no references to sources (no spec, file, line, symbol, doc or wiki page) and no made-up codes. Evidence belongs in the skills' reports and records.
+The model is the source of truth; specs, code and docs link to it by **name**. Cards carry names in the domain's language, with fields in the specs (`PATTERNS.md` → Fields); no references to sources (no spec, file, line, symbol, doc or wiki page) and no made-up codes. Evidence belongs in the skills' reports and records.
 
 ## Finding it
 
@@ -32,18 +32,38 @@ Work happens in one region at a time. Regions don't overlap; where a new one goe
 
 ## The picture
 
-Each region shows its model as the method draws it:
+Each region has three areas, top to bottom: the **blueprint**, the **specs**, and the **findings**.
 
-- **Time runs left to right**, as one story without branches; an alternative workflow appears only when it is core or important.
-- **Top:** the wireframes, in swimlanes for the people (or systems) using them, and the processors (`⚙`).
+### Blueprint (the method)
+
+- **Time runs left to right**, as one story without branches, along a drawn time axis (`time →`); an alternative workflow appears only when it is core or important.
+- **Top, above the time axis:** the wireframes, small sketches with their title and the few fields that matter to the step, in swimlanes for the people (or systems) using them, labelled at the left; and the processors (`⚙`).
 - **Middle:** commands and views, between their triggers and their events.
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
 - **Connections** follow the patterns: trigger → command → event; event → view → screen or ⚙; source events → view → ⚙ → command for a translation.
-- **Slices:** each pattern instance is a vertical slice through the lanes, framed and named in business terms. A later use of the same command or view is that slice repeated, under the same name.
-- **Fields** sit on the cards themselves, under the name, one per line: commands their parameters, events their data, views what they show, wireframes what they display and take in. Brainstorming and The Plot may use name-only cards; fields are added from Identify Inputs on.
-- **Specs:** each slice's Given/When/Then, one spec per command or view, placed with the slice.
+- **Slices:** each pattern instance is a vertical slice, named in business terms. A later use of the same command or view is that slice repeated, under the same name.
+- **Cards carry names only** on the blueprint: the box's name comes first, and its detail (fields) is elaborated in the specs (`PATTERNS.md` → Fields).
 
-Where exactly things sit is the drawing agent's judgment, made for readability; the method fixes only the above.
+### Specs (the method's Given/When/Then)
+
+Below the blueprint, one framed column per slice, in the same left-to-right order, labelled *command side* (state change) or *query side* (state view) and named after the slice. Inside, stacked top to bottom:
+
+- **command side:** *given* the events before (orange stickies, or *no events*), *when* the command (a blue sticky), *then* the events stored (orange stickies);
+- **query side:** *given* the events (orange stickies), *then* the view (a green sticky);
+- **automation:** *given* the to-do list view (green), *when* the command (blue), *then* the events (orange).
+
+Each sticky in a spec carries its name and its fields with example values, one per line; this is where the fields live and where the completeness check is read. A slice with several scenarios gets one column per scenario, side by side under its name.
+
+### Findings (extension)
+
+Below the specs, one area for the extension's notes, grouped under the name of the slice they concern (domain-wide ones first). Nothing from it is drawn on the blueprint except `???` placeholders.
+
+### Readability guidance (from practitioners' boards, not the method)
+
+- **Alternate in the middle row:** command, view, command, view, one card per column. Each event goes directly under its command, and each view directly after the event that feeds it.
+- **Repeat instead of reaching far:** when a view is fed again much later, or read again much later, draw it again there (the method's repeated step) instead of an arrow across the board. Arrows stay short.
+- **Lanes as tall as their contents;** an empty lane is left out.
+- Where exactly things sit beyond this is the drawing agent's judgment, made for readability.
 
 ## Notation
 
@@ -51,14 +71,14 @@ Where exactly things sit is the drawing agent's judgment, made for readability; 
 
 | Element | On the board | Whiteboard element | HTML board | Source |
 |---|---|---|---|---|
-| Trigger: screen | white wireframe with the fields it shows and takes in | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
-| Command | blue note: name, then its parameters one per line | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
-| Event | orange note: name, then its data one per line | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
-| View | green note: name, then its fields one per line | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
+| Trigger: screen | small white wireframe sketch with its title | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
+| Command | blue note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
+| Event | orange note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
+| View | green note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
 | Processor | `⚙` and its name | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, text starting with `⚙` | no fill, black outline, `⚙` | [WEM], [CS] |
 | Swimlane | band named after the people, system or part it holds | `container` titled with that name | labelled band | [WEM] |
 | Slice | frame named in business terms | `container` titled with that name | dashed outline, title | [CS], [WEM] |
-| Given/When/Then | white card with `Given …` / `When …` / `Then …` lines | `shape`, `kind: "rect"`, `color: "white"`, `textAlign: "left"` | fill `#FFFFFF`, thin grey outline | [WEM] |
+| Spec column | outlined frame per slice labelled *command side* or *query side*, with *given* / *when* / *then* labels beside the stickies | `container` titled with the slice name, `text` labels for given/when/then | rounded outline, small labels | [WEM] |
 
 **Extension marks** (not Event Modeling; each kept for the reason given, and kept off the method's elements):
 
@@ -74,19 +94,16 @@ Where exactly things sit is the drawing agent's judgment, made for readability; 
 
 ## Notes area
 
-Problems, open questions and assumptions sit in a notes area **below** the region's timeline (under its lowest swimlane, never above the lanes), each under the element it concerns, without arrows; one about the domain as a whole sits at the region's start. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
+Problems, open questions and assumptions sit in the **findings** area below the specs, never on the blueprint, grouped under the name of the slice they concern; one about the domain as a whole comes first. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
 
 ## Legend
 
-One legend under the board's title: both tables above, each mark drawn exactly as specified, with the method's marks and the extension marks under separate headings. Add or correct it whenever it's missing or disagrees.
+One small legend under the board's title, two rows:
 
-Lay it out as a grid, so nothing in it can overlap:
+- **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI, plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
+- **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder and status-strip pill, side by side, each with its name underneath.
 
-- **Two rows**, each under its own heading: *Event Modeling* (the building blocks), then *Extension (not Event Modeling)*. The second heading sits below the tallest sample of the first row, never beside or on top of it.
-- **One cell per mark, all the same size** (a sample card plus its name underneath), side by side with a gap; a row that doesn't fit wraps into a new line of cells.
-- **Swimlane and Slice are samples, not live containers:** draw each as a small outlined rectangle the size of a card, with its name inside, never as a container element that can grow or capture neighbouring cards.
-- **Names under every sample,** even when the sample's text already says it (`Given … When … Then …` gets "Given/When/Then" under it).
-- The legend's frame holds both rows with a margin and nothing else.
+The second row sits below the first, never beside or on it; the legend's frame holds both with a margin. Add or correct it whenever it's missing or disagrees.
 
 ## Hygiene (tooling)
 

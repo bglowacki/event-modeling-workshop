@@ -80,7 +80,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 
 ### Open questions
 
-- Draw each as an open-question note in the notes area, under what it's about (`BOARD.md` → Notes), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
+- Draw each as an open-question note in the notes area, under the slice it's about (`BOARD.md` → Notes area), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
 - At every session start, ask the still-open ones again, briefly.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
@@ -90,7 +90,7 @@ A provisional answer to an open question that blocks the current step. It overri
 
 - Make one only when the question blocks the step and the user hasn't answered. A decision `domain-modeling` would record as an ADR stays with the user: park it and model around it.
 - Use your recommended answer from the grilling round; if another option is cheaper to undo, assume that one and say why in a line.
-- Draw it as an assumption note in the notes area, where its question sat (`BOARD.md` → Notes), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
+- Draw it as an assumption note in the notes area, where its question sat (`BOARD.md` → Notes area), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
 - Once the user confirms or rejects it, record the decision, remove the marker, and fix anything built on a rejected assumption.
 
 ### Reversals
@@ -123,7 +123,7 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
    *Coverage:* every role, every screen in scope, and every state a screen can be in (empty, in progress, failed, withdrawn…), with its fields and actions.
    *Done when:* every user-facing interaction in scope has a wireframe in its lane, at its moment in the story, and every field on it is listed.
 4. **Identify Inputs:** connect each state change to what triggers it, through a command in the imperative: a screen's action, or a processor (`⚙`) reacting to events (automation) or to an outside system (translation).
-   *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields (written on the card) and business errors, with the failure, retry, timeout and compensation paths of every processor.
+   *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields (recorded in its spec) and business errors, with the failure, retry, timeout and compensation paths of every processor.
    *Done when:* every event comes from a command, and every command has a trigger (a screen or a processor).
 5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. Then check information completeness (`PATTERNS.md`).
    *Coverage:* every wireframe field and every processor input.
@@ -131,7 +131,7 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
 6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations.
    *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
    *Done when:* every event sits in its part's lane, every outside event reaches ours through a translation, and the events passing between parts are listed.
-7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, placed with their slice.
+7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn in the specs area as `BOARD.md` → Specs shows, with each sticky's fields and example values.
    *Done when:* every command and view has its specs. Then suggest `/to-tickets`, with each slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
 8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.
    *Done when:* the agreed slices have passing tests derived from their GWT specs.

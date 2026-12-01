@@ -12,6 +12,6 @@ The wireframes, placed in time above the events, in swimlanes for the people or 
 - One swimlane per kind of person (or system) using the screens, named as the specs or glossary name them.
 - A screen or field in one source only is a drift.
 
-**Draw** each wireframe, with its fields and actions on it, in its lane, at the moment in the story where it's used.
+**Draw** each wireframe as a small sketch with its title and its few key fields, in its lane, at the moment in the story where it's used.
 
 **Done when:** every screen in scope has a wireframe in its lane with its fields and actions.

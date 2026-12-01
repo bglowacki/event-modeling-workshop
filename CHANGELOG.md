@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0: clean boards
+Modeled on practitioners' boards (fraktalio order-demo blueprint and specification by example).
+- Each region has three areas: **blueprint**, **specs**, **findings**, top to bottom.
+- **Blueprint: names only.** Fields move into the specs (reverses 0.18.0 on the blueprint; the method's "name first, then detail" holds, with the detail in the specs). Wireframes are small sketches with a title and key fields. A drawn time axis.
+- **Specs as specification by example:** one framed column per slice, *command side* or *query side*, with given / when / then stickies in the method's colors carrying fields and example values. Replaces the white Given/When/Then text cards.
+- **Findings off the blueprint:** notes sit in a findings area below the specs, grouped by slice name.
+- **Readability guidance** (labelled as practitioners', not the method): alternate command and view in the middle row, event under its command, view right after its event, repeat a view instead of a long arrow, lanes as tall as their contents, no empty lanes.
+- **Compact legend:** the UI → Command → Event → View loop and ⚙, then one row of extension marks.
+- The reviewer's readability check covers fields on blueprint cards, notes on the blueprint, long arrows and empty lanes.
+
 ## 0.18.1
 - **Code names** in as-is extraction are now described as a deliberate deviation from the method's naming rule, with the reasons: the model records the system as it is, choosing a business name is a decision extraction doesn't make, and reruns and drift match by name. Naming notes propose a business name; they never decide.
 - **Settling names** (workshop): a settled naming note renames the card to the business name, and the glossary records the code class it corresponds to, so later extraction runs use the business name.

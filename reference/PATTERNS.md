@@ -61,7 +61,7 @@ Every box gets a business-meaningful name first; detail and parameters come afte
 
 ## Fields
 
-Every box gets its name first, then its detail and parameters. [CS] A command carries its parameters; an event carries all relevant data; a view carries what it shows. [CS] Wireframes show their fields so every field's origin and destination is visible. [WEM step 3] Events must carry the fields needed for each transition. [WEM]
+Every box gets its name first, then its detail and parameters. [CS] The blueprint carries the names; the detail is elaborated in the Given/When/Then specs, where each command, event and view appears with its fields. A command carries its parameters; an event carries all relevant data; a view carries what it shows. [CS] Wireframes show their fields so every field's origin and destination is visible. [WEM step 3] Events must carry the fields needed for each transition. [WEM]
 
 ## Information completeness
 
