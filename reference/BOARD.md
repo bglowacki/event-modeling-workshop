@@ -65,7 +65,7 @@ Where exactly things sit is the drawing agent's judgment, made for readability; 
 |---|---|---|---|---|
 | Problem | pink note `! <Severity>: <one sentence>` in the notes area, e.g. `! Drift: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text | extraction must show where spec and code disagree (drift) or the sources fall short (gap), without changing the model to hide it |
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
-| Assumption | grey note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, small text | the workshop may proceed on a provisional answer only if it's visible |
+| Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | dashed card `??? <what is missing>` on the timeline | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "ink"`, text starting with `??? ` | no fill, dashed outline | a missing event or command needs its moment in the story to be discussed; it's the one extension mark allowed on the timeline, and it's never drawn like a method element |
 | Field list | outlined card `Fields of <Name>:` one field per line, near the element | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"`, `textAlign: "left"` | thin outline, small text | the completeness check needs the fields written down, and cards carry names only |
 | Status strip | small boxes above the region: each extraction step and its state | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, `size: "small"` | thin outline, small text | extraction's review gate needs each step's state on the board itself |
@@ -74,11 +74,19 @@ No other marks or colors appear. Drift status is not marked on cards: it goes in
 
 ## Notes area
 
-Problems, open questions and assumptions sit in a notes area below the region's timeline, each under the element it concerns, without arrows; one about the domain as a whole sits at the region's start. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
+Problems, open questions and assumptions sit in a notes area **below** the region's timeline (under its lowest swimlane, never above the lanes), each under the element it concerns, without arrows; one about the domain as a whole sits at the region's start. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
 
 ## Legend
 
 One legend under the board's title: both tables above, each mark drawn exactly as specified, with the method's marks and the extension marks under separate headings. Add or correct it whenever it's missing or disagrees.
+
+Lay it out as a grid, so nothing in it can overlap:
+
+- **Two rows**, each under its own heading: *Event Modeling* (the building blocks), then *Extension (not Event Modeling)*. The second heading sits below the tallest sample of the first row, never beside or on top of it.
+- **One cell per mark, all the same size** (a sample card plus its name underneath), side by side with a gap; a row that doesn't fit wraps into a new line of cells.
+- **Swimlane and Slice are samples, not live containers:** draw each as a small outlined rectangle the size of a card, with its name inside, never as a container element that can grow or capture neighbouring cards.
+- **Names under every sample,** even when the sample's text already says it (`Given … When … Then …` gets "Given/When/Then" under it).
+- The legend's frame holds both rows with a margin and nothing else.
 
 ## Hygiene (tooling)
 

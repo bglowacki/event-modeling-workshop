@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1
+- Legend laid out as a grid: two rows under their own headings, equal cells with names underneath, Swimlane and Slice drawn as small outlined samples rather than live containers, so nothing overlaps.
+- Assumption notes are lavender (`#D0BFFF`, freed when drift tags were removed), so they no longer look like Given/When/Then cards.
+- The notes area is explicitly below the lowest swimlane; the reviewer checks that and the legend layout.
+
 ## 0.17.0: by the book
 
 The plugin now follows Event Modeling as its canon defines it: Adam Dymitruk's *Event Modeling: What is it?* on eventmodeling.org [WEM] and the eventmodeling.org cheat sheet [CS]. Dymitruk has no book of his own; Martin Dilger's *Understanding Eventsourcing* is a practitioner's book and isn't cited for rules. `reference/PATTERNS.md` cites the source of every method rule. Everything the skills add is labelled **Extension** and kept outside the model. Layout is judged for readability, not by formula.
