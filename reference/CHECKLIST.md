@@ -63,8 +63,10 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Effect before cause:** an element placed earlier on the timeline than what causes it. Placement is judged only by `BOARD.md` → "Ordering".
 - **Branching:** a flow's timeline splits instead of staying one straight story; an unrelated story is a flow of its own.
 - **God slice:** one slice holding several state changes.
+- **Crowded column:** several commands, triggers or read models in one column, or a slice frame drawn around a single card instead of its whole column.
 - **Trigger × outcome slicing:** the same command and event split into several slices by what triggered them; the triggers belong in scenarios and the todo list.
 - **Duplicated processor:** the same ⚙ drawn more than once for the same command; one ⚙ per command it sends is correct.
+- **Fan-out processor:** a ⚙ with more than one outgoing arrow, or several commands sharing one ⚙; each command gets its own column with its own ⚙.
 - **Blind processor:** a ⚙ with no to-do list feeding it, or whose sent commands carry fields, or depend on a decision, that no read model it reads supplies.
 - **Uneven repeats:** repeats of one command or read model showing different elements, such as outcome events spread across repeats; every repeat is identical to its slice.
 - **Trigger in a slice name:** a slice named after its trigger ("Create on push") instead of its state change (**Create connector**).

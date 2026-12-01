@@ -66,7 +66,7 @@ These are the only placement rules. Reviews cite them by name and never add othe
 - **Slice at first use:** a command's slice sits at its first trigger in the flow; a read model's slice sits at its first reader, with arrows from the feeding events right before it.
 - **Repeats for later links:** a later trigger of the same command gets a **repeat** of the command, with every event it can produce, under that trigger; a later reader of a read model gets a repeat of the read model beside it; an event recorded later that feeds an existing read model gets a repeat of the read model beside it, with the arrow. Repeats are identical to their slice and belong to it (`PATTERNS.md`).
 - **To-do lists:** the events that add an item point into the to-do list. The events that take an item off are listed in its scenarios and field card, never drawn as arrows back.
-- An automation reads: events → to-do list → ⚙ → command(s) → events, in neighbouring columns. A translation: outside event → ⚙ → command(s) → events.
+- An automation reads: events → to-do list → ⚙ → one command → its events, straight down one column after the list. A translation: outside event → ⚙ → one command → its events. A ⚙ has exactly one outgoing arrow.
 
 ### Placement
 
@@ -74,7 +74,7 @@ Positions are computed, not judged, so every step and every agent lays the regio
 
 1. **Columns:** number the region's columns from 0: flows in order, and within a flow, its slices and repeats in timeline order, one column per moment. A step that adds an element inserts its column and renumbers the columns to its right; nothing else moves.
 2. **Lanes:** a fixed order (the Layout list above): status strip, role lanes, processor lanes, the commands-and-read-models band, our event lanes, other domains' lanes, outside systems' lanes, notes area, specs area.
-3. **Coordinates:** x = region left + 20 + column × 240; each card 200 wide and 80 tall; each lane 120 tall per card stacked in one column, at least one. Cards in the same lane and column stack downwards in the order they happen.
+3. **Coordinates:** x = region left + 20 + column × 240; each card 200 wide and 80 tall; each lane 120 tall per card stacked in one column, at least one. **One column, one moment:** a column holds at most one trigger (a screen or a ⚙) and one command, or one read model; only the events of that one command stack downwards in its column, in the order they happen. Several commands never share a column, and a slice frame always spans the full height of the timeline (its column through every lane), never a box around one card.
 4. **Write it from the model:** before drawing, list the region's elements with flow, column and lane, then compute the coordinates from that list. Re-layout is the same computation over the whole region, never hand-placed moves.
 
 ### Other domains
