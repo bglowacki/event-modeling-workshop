@@ -87,7 +87,8 @@ Positions are computed, not judged, so every step and every agent lays the regio
    - every lane band has the same x and width, spans the region's inner width, overlaps no other band, and follows the fixed lane order;
    - every slice frame runs from the top lane to the last event lane, inside the region;
    - flow frames share y and height, and neither overlap nor leave gaps;
-   - every card and note lies inside its region and its flow frame.
+   - every card and note lies inside its region and its flow frame;
+   - the region frame holds every flow frame and the deepest notes and specs area.
    A failure is fixed on the spot by a re-fit, never filed as a finding.
 
 ### Other domains
@@ -137,7 +138,7 @@ Every problem, open question and assumption is about something, and its place sa
 - **About something missing:** draw a placeholder card in the lane and column where the missing element belongs, and put the note in the notes area under it.
 - **About no single element** (the domain as a whole, a concept named differently everywhere): in the notes area, in the region's first column.
 
-A note is recognized by its column and what it says: a later session or rerun finds it there and updates it in place.
+A note is recognized by its column and what it says: a later session or rerun finds it there and updates it in place. An edit that moves or changes a note names it by its element id (read from the live board), never by position or by its neighbours; the review then checks that note, by id, in its new column.
 
 ## Writing cards and notes
 
@@ -167,6 +168,7 @@ A region drawn under older rules (lanes named after kinds of card, outside syste
 
 - Read the live board before every edit, never a copy read earlier, then add to it incrementally; redraw only when the user asks.
 - One batch of edits per agreed step or run, inside one region, ending with the status strip updated.
+- **Claims, unattended:** when the board type asks an editor to claim elements before changing them and the run has no claim id (an unattended or scheduled run), skip the claim and say so once in the run's report. That is the expected behaviour for such runs, not a deviation.
 - **Re-fit on every structural edit:** an edit that adds or removes a column, a lane or a card in a lane ends with a re-fit in the same batch: recompute every container of the region from the full element list (Placement, step 5) and write every container whose x, y, width or height changed, then shift the regions below by the region's height change. Never resize only the frame being worked on.
 - If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and name the board it replaces in the new board's header line.
 - A resolved problem, question or assumption: record the decision, then remove its note (and any placeholder it alone needed).

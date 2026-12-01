@@ -24,7 +24,7 @@ Read these first, in full:
 
 ## Review
 
-1. **Read the region.** Read every element of the region from the live board, at the start of this pass, never from a copy read earlier (for a Whiteboard, the board's elements in its live store; for an HTML board, its data block in the published version): lanes, columns, cards, arrows, slices, notes, scenario and field cards.
+1. **Read the region.** Read every element of the region from the live board, at the start of this pass, never from a copy read earlier or left in a shared scratch directory. If you need a local copy, put it in a fresh, empty directory made for this pass and delete it before you report (for a Whiteboard, the board's elements in its live store; for an HTML board, its data block in the published version): lanes, columns, cards, arrows, slices, notes, scenario and field cards.
 2. **Rebuild the model** from what you read: each element with its lane and column, and each arrow as a connection. Note which steps in scope each part belongs to.
 3. **Check relentlessly.** Apply every rule in `CHECKLIST.md`, every pattern chain in `PATTERNS.md`, and the layout and notation of `BOARD.md`, to every element, arrow, slice and scenario within the steps in scope. Trace information completeness field by field. When the repository is given, you may read it (read-only) to decide whether a fix can be derived from it.
 4. **Run the structural sweep.** These checks compare elements with each other, so do each one as a list, element by element, before you judge anything else:

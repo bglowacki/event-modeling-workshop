@@ -65,6 +65,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 
 - **Evidence:** a code location (`path:line`, symbol name), an OpenSpec location (`openspec/specs/<capability>/spec.md` → `Requirement: …` / `Scenario: …`), or a supporting source (doc path, wiki URL, schema file, graph node). Tests count as code evidence. Evidence decides what you draw and file, and it's listed in the run's report.
 - **Drift status**, one per element; a card that deviates (anything but *both*) shows it as a drift tag (`BOARD.md`), the status word alone. Which spec, change or code it rests on goes in the report:
+  - Facts are matched by meaning, not by name: an element whose spec and code use different names for the same fact (`ConnectorsSynced` in the spec, `ConnectorsRegistrySynced` in the code) has its status from what both say, and the name difference alone is a naming finding.
   - **both**: in a spec and in the code;
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
@@ -85,7 +86,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 
 A run produces exactly two things: edits to the project board, and the report in chat. It writes nothing to the repository or anywhere else: harvest results, evidence and drafts stay in the conversation.
 
-1. **Locate.** Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region; its status strip gives the step states.
+1. **Locate.** Note the plugin version (from its `plugin.json`); the run keeps the rules it started with. If the plugin is updated while the run is going, finish the run by the rules already read, report both versions, and leave the new rules to the next run. Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region; its status strip gives the step states.
    *Done when:* you know the board, the region (or that it's new), the step to run, and that its review gate is passed or the user chose to skip it.
 2. **Scope check**, on every run (the scope isn't stored, so each run resolves it again):
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
@@ -111,7 +112,7 @@ Every step ends with the **connectivity check** before Record: every command has
 
 End each run with, in this order:
 
-1. the link to the project board;
+1. the link to the project board, and the plugin version the run used (from its `plugin.json`), as the report's header;
 2. what the step added: its elements, with counts per drift status;
 3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
 4. the review: passes run, fixes applied per rule, and anything stuck;

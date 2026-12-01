@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+- Frame check also verifies that the region frame holds every flow frame and the deepest notes and specs area.
+- `event-model-review`: the loop, not the read-only reviewer, fixes a **Frame mismatch** by a re-fit from the live board, in one batch.
+- Live board only: reviewers and fixes read the board at the start of each pass; any local copy lives in a fresh directory for that pass and is deleted after.
+- Pass cap stated once (5); when it is reached, the last fixes are verified by a frame check and connectivity check on the live board, and the report says so.
+- Unattended runs without a claim id skip the Whiteboard claim and note it once in the report.
+- `event-model-from-code` records its plugin version in the report header and keeps the rules it started with if the plugin updates mid-run.
+- Drift status: facts are matched by meaning; a name difference alone is a naming finding.
+- Notes are moved or changed by element id, and the review checks that note by id.
+
 ## 0.16.0
 
 ### Frames are fitted when the board grows
