@@ -12,7 +12,7 @@ Before creating anything, find the project board, in this order:
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it. Several, or an unclear one: ask the user which one.
 3. **Create:** only when the first two find nothing. Title it `Event model: <project>` and draw the header line and the legend under the title.
 
-The board carries its own state: a **header line** under the title (the implementation language, used by extraction for names; and the title of any board it replaces), and each region's **status strip** (Extension). An older board made for one domain is offered for merging into that domain's region; a reused one is renamed to the project.
+The board carries its own state: a **header line** under the title (the implementation language, used by extraction for names; and the title of any board it replaces), and each region's **status strip** (Extension), one row per workflow, with each extracted step's watermark. An older board made for one domain is offered for merging into that domain's region; a reused one is renamed to the project.
 
 ## Kind
 
@@ -41,6 +41,7 @@ Each region has three areas, top to bottom: the **blueprint**, the **specs**, an
 - **Middle:** commands and views, between their triggers and their events.
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
 - **Connections** follow the patterns: trigger → command → event; event → view → screen or ⚙; source events → view → ⚙ → command for a translation.
+- **Workflows** sit one after another along the timeline, each with its name as a plain heading above its part of the blueprint.
 - **Slices:** each pattern instance is a vertical slice, named in business terms. A later use of the same command or view is that slice repeated, under the same name.
 - **Cards carry names only** on the blueprint: the box's name comes first, and its detail (fields) is elaborated in the specs (`PATTERNS.md` → Fields).
 
@@ -71,7 +72,7 @@ Below the specs, one area for the extension's notes, grouped under the name of t
 
 | Element | On the board | Whiteboard element | HTML board | Source |
 |---|---|---|---|---|
-| Trigger: screen | small white wireframe sketch with its title | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
+| Trigger: screen | small white wireframe sketch with its title, or a screenshot of the running system at wireframe size | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
 | Command | blue note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
 | Event | orange note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
 | View | green note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
@@ -88,7 +89,7 @@ Below the specs, one area for the extension's notes, grouped under the name of t
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
 | Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <what is missing>` on the timeline, where the missing element belongs | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` | fill `#ADB5BD`, dashed outline | a missing event or command needs its moment in the story to be discussed; it's the one extension mark allowed on the timeline, and it's never drawn like a method element |
-| Status strip | light-grey pills above the region: each extraction step and its state | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
+| Status strip | light-grey pills above the region, one row per workflow: the workflow's name, then each extraction step with its state, date and watermark (`3 The Story Board · extracted 2026-12-01 · a1b2c3d`) | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
 
 **Every mark looks different from every other.** A plain outlined box with no fill belongs only to the method's screens and processors (a processor's name starts with `⚙`); every extension mark is filled, in a color no method element uses. No other marks or colors appear. Drift status is not marked on cards: it goes in the report, and a deviation the user must settle becomes a problem note.
 

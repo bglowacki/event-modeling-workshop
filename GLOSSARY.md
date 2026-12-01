@@ -96,6 +96,18 @@ _Avoid_: progress bar, dashboard
 The rule that extracting a step starts only after the step before it was reviewed in the workshop, unless the user skips it.
 _Avoid_: checkpoint, approval
 
+**Workflow**:
+One story the system supports within a domain (**Register owner and pets**), the unit `inverse-event-modeling` extracts and the workshop reviews, small enough for a person to verify; workflows sit one after another on the region's timeline.
+_Avoid_: flow frame, use case, epic
+
+**Watermark**:
+The commit an extracted step was built from, kept in the status strip; a drift run compares the code since then.
+_Avoid_: baseline tag, version
+
+**Drift run**:
+A run of `inverse-event-modeling` that reads the code changes since the watermarks, proposes model changes, and applies only those the user picks.
+_Avoid_: resync, refresh
+
 **Slice**:
 One pattern instance on the board, a vertical slice from top to bottom; the smallest unit of work a developer can take, named in business terms (**Enable repository**).
 _Avoid_: feature, story, ticket

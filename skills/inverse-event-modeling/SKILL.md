@@ -1,7 +1,7 @@
 ---
 name: "inverse-event-modeling"
-description: "Inverse Event Modeling: build the event model from OpenSpec specs, code and other knowledge sources, for one domain, one Event Modeling step per run (Brainstorming … Elaborate Scenarios): an as-is region on the project board with drift findings, and the evidence in each run's report."
-argument-hint: "<domain> [step | all] [hints: paths, layout, naming]"
+description: "Inverse Event Modeling: build the event model from OpenSpec specs, code and other knowledge sources, for one domain, workflow by workflow and one Event Modeling step per run, then keep it current with drift runs against the commit it was built from."
+argument-hint: "<domain> [workflow] [step | all | drift] [hints: paths, app URL, layout, naming]"
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,26 @@ disable-model-invocation: true
 
 The name is Martin Dilger's: building the Event Model from the code instead of before it (eventmodelers.ai, *Inverse Event Modeling*).
 
-Reverse-engineer the **as-is** event model of one domain from two primary sources, the OpenSpec specs (what the system should do) and the code (what it does), helped by every other knowledge source you can find. The model is built **one step per run**, in the order of Event Modeling's seven steps, the same as the `event-modeling-workshop` steps, so each step can be reviewed before the next one builds on it.
+Reverse-engineer the **as-is** event model of one domain from two primary sources, the OpenSpec specs (what the system should do) and the code (what it does), helped by every other knowledge source you can find. The model is built **workflow by workflow**, small enough for a person to verify, and within a workflow **one step per run**, in the order of Event Modeling's seven steps (the same as the `event-modeling-workshop` steps), so each step can be reviewed before the next one builds on it. Every extracted step records the commit it was built from (its **watermark**), and a **drift** run later brings the model up to date with what changed in the code since then.
 
 Every element you draw rests on **evidence**; every disagreement between the sources is **drift**, reported as a finding for the user to settle. The board shows only the model, in domain language: evidence goes in the run's report, never onto the board (`BOARD.md`). You make no business decisions here: where the sources conflict, are silent, or look wrong, you write a finding.
 
 ## Input
 
-`$ARGUMENTS` is `<domain> [step | all] [hints]`:
+`$ARGUMENTS` is `<domain> [workflow] [step | all | drift] [hints]`:
 
 - **domain**: the domain or module name.
-- **step**: one of the step names below. Without one, run the next step not yet extracted for this domain. `all` runs every remaining step in order, unattended.
-- **hints**: anything else the user adds (paths, code layout, naming conventions). Use them, and check each against the repo; where a hint and the repo disagree, follow the repo and say so in the findings. Everything else, discover.
+- **workflow**: one of the domain's workflows, as listed in its status strip. Without one: when the domain has no workflow list yet, run the **survey** (below); otherwise continue the first workflow that has a step left.
+- **step**: one of the step names below. Without one, run the next step not yet extracted for the workflow. `all` runs every remaining step of the workflow in order, unattended. `drift` runs a **drift run** (below) for the workflow, or for every workflow when none is named.
+- **hints**: anything else the user adds (paths, a URL of a running instance, code layout, naming conventions). Use them, and check each against the repo; where a hint and the repo disagree, follow the repo and say so in the findings. Everything else, discover.
+
+## Workflows
+
+A domain holds several workflows (in the canon's sense: the stories the system supports), and a whole domain at once is too much to verify. So:
+
+- **Survey,** the first run in a domain: find the domain's high-level workflows from the code (entry points, screens, processors, the flows between them) and the specs (capabilities, requirement groups), each named in business terms (**Register owner and pets**, **Sync connectors from registry**). Show the list to the user with a line on what each covers, and agree it. Draw nothing but the region and its status strip, one row per workflow.
+- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Workflows sit one after another along the region's timeline, in the order a newcomer would meet them, each with its name as a heading above its part of the blueprint. Elements shared with an earlier workflow are that element repeated (`PATTERNS.md` → Slices), never redefined.
+- A workflow found later is added to the list with the user's agreement.
 
 ## Steps
 
@@ -37,11 +46,22 @@ Each step has its own file in [`stages/`](stages/). Read only the file of the st
 
 These are Event Modeling's own seven steps, the same as steps 1-7 of `event-modeling-workshop`.
 
-A step builds on the ones before it, so it passes a **review gate** first: the step before it must be *reviewed* (in the region's status strip), meaning the user went through it in the matching `event-modeling-workshop` step. A step the region already holds from a workshop counts as reviewed.
+A step builds on the ones before it, so it passes a **review gate** first: the step before it, in the same workflow, must be *reviewed* (in the region's status strip), meaning the user went through it in the matching `event-modeling-workshop` step. A step the region already holds from a workshop counts as reviewed.
 
 - When the previous step is only *extracted*, say so, and offer two ways on: review it in the workshop first, or skip the gate for this run. Run only once the user picks one.
 - `all` skips the gates by design: its steps end *extracted*, each waiting for review.
 - When earlier steps are missing altogether, list them and ask whether to run them first.
+
+## Drift runs
+
+`drift` keeps an extracted model current with the code, as a pick-and-choose review, never a silent rewrite.
+
+1. **Baseline:** read the watermark of each extracted step of the workflow from the status strip. Without one, there is nothing to compare: run the extraction instead.
+2. **Changes:** list what changed between the oldest watermark and `HEAD` in the workflow's scope: `git log` and `git diff` over its code paths, specs and active OpenSpec changes. Uncommitted changes are left out and mentioned in the report.
+3. **Proposals:** map each change to the model, in business terms: an element to add, change or remove, a field gained or lost, a spec that no longer holds, a drift between spec and code. Where a step was *reviewed* in the workshop, the model is the agreed process: a change that departs from it is proposed both ways, *update the model* or *flag the code*, because the code may be the one that's wrong.
+4. **Choose:** show the proposals as one numbered list, each one line, and let the user pick which to apply (AskUserQuestion with multiple choice when available, otherwise in plain text). Apply nothing unasked. In an unattended run, apply nothing: draw each proposal as a `! Drift:` note in the findings area and list them in the report.
+5. **Apply** the picked ones in one batch, run the connectivity check, and move the watermark of every step touched to `HEAD`. Proposals not picked stay as drift notes.
+6. **Review:** run `event-model-review` for the domain, as after any extraction.
 
 ## Shared reference
 
@@ -93,7 +113,8 @@ A run produces exactly two things: edits to the project board, and the report in
 2. **Scope check**, on every run (the scope isn't stored, so each run resolves it again):
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
    - Survey the knowledge sources for the domain, and note the implementation language for the board's header line (`BOARD.md`).
-   - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the step (or steps, for `all`) about to run. Ask them to confirm. When the region already has extracted steps, show the scope in one line instead, and ask only if it changed.
+   - Ask once whether a running instance of the system can be explored (a URL, and whether the user will sign in); the Story Board uses it (`stages/3-storyboard.md`). A URL given as a hint answers this.
+   - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, the workflow, and the step (or steps, for `all`) about to run. Ask them to confirm. When the region already has extracted steps, show the scope in one line instead, and ask only if it changed.
    *Done when:* the scope is confirmed. From here on, the run is unattended.
 3. **Extract.** Read the step's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the step's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the step raises, each in its place. Where the region already holds work for this step (a workshop model or an earlier run):
    - add drift notes for the matching elements, and add the missing elements;
@@ -101,8 +122,8 @@ A run produces exactly two things: edits to the project board, and the report in
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
    *Done when:* the step file's completion criterion is met.
-4. **Record.** Mark the step *extracted* in the region's status strip, with the date.
-   *Done when:* the status strip shows the step as *extracted*.
+4. **Record.** Mark the step *extracted* in the workflow's row of the status strip, with the date and the **watermark**: the short commit hash of `HEAD` the run read (`git rev-parse --short HEAD`), followed by `+` when the working tree had uncommitted changes in scope.
+   *Done when:* the status strip shows the step as *extracted* with its date and watermark.
 5. **Review.** Run the `event-model-review` skill for this domain (with the Skill tool). It reviews the region with an independent reviewer, fixes what needs no business decision, and reviews again until nothing fixable remains; its questions and as-is problems join this step's findings.
    *Done when:* the review's loop has ended, clean or with its stuck violations listed.
 
@@ -114,8 +135,10 @@ Every step ends with the **connectivity check** before Record: every element con
 
 End each run with, in this order:
 
-1. the link to the project board, and the plugin version the run used (from its `plugin.json`), as the report's header;
+1. the link to the project board, the workflow, the watermark, and the plugin version the run used (from its `plugin.json`), as the report's header;
 2. what the step added: its elements, with counts per drift status, and the elements that deviate with their status;
 3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
 4. the review: passes run, fixes applied per rule, and anything stuck;
-5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one.
+5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one; after a survey, the workflow to start with.
+
+A drift run reports instead: the baseline and `HEAD`, the proposals with which were applied, which became drift notes, and the review.

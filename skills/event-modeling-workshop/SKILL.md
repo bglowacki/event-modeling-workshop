@@ -69,12 +69,12 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 ## The step loop
 
 1. **Frame** the step in 2-4 lines: its goal, its completion criterion and the rules that apply.
-2. **Elicit.** When `inverse-event-modeling` has extracted this step for the region (the region's status strip shows it), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise, elicit with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
+2. **Elicit.** When `inverse-event-modeling` has extracted this step for the workflow in hand (the workflow's row of the status strip shows it), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise, elicit with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
 3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
 6. **Draw** the agreed result on the board.
-7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. When the step reviewed an extraction, mark that step *reviewed* in the region's status strip (`BOARD.md`): this opens the gate for extracting the next step. Each finding the user settled becomes a decision, and its note comes off the board. Each settled naming note renames its card to the business name, recorded in the glossary with the code class it corresponds to (`CHECKLIST.md` → Extension → Settling names); reviewed specs stop being drafts.
+7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. When the step reviewed an extraction, mark that step *reviewed* in the workflow's row of the status strip (`BOARD.md`): this opens the gate for extracting the next step. Each finding the user settled becomes a decision, and its note comes off the board. Each settled naming note renames its card to the business name, recorded in the glossary with the code class it corresponds to (`CHECKLIST.md` → Extension → Settling names); reviewed specs stop being drafts.
 
 ## Open questions, assumptions and reversals
 
@@ -101,6 +101,10 @@ When an answer contradicts a recorded decision:
 2. Update the board and log `reverses <decision> (session <n>)`. If an ADR is affected, have `domain-modeling` supersede it.
 3. Run the **knock-on check**: list every event, view and GWT spec that depended on the old decision, and fix each one.
 
+### Drift notes from code changes
+
+A drift run of `inverse-event-modeling` leaves `! Drift:` notes for changes nobody picked. In a session, take each one as a decision: update the model to what the code now does, or keep the model and flag the code as departing from the agreed process. Record the decision; the note comes off the board.
+
 ## Roadmap
 
 At Setup, show the steps below with a session estimate scaled to the scope (screens, external systems, processors). Baseline: Setup, Brainstorming and The Plot one session each; The Story Board one or two; Identify Inputs and Identify Outputs about two together; Apply Conway's Law one; Elaborate Scenarios one or two; Model → code optional. Update it in the log when the scope changes.
@@ -111,7 +115,7 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this workshop's additions. Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region's status strip shows extracted steps (from `inverse-event-modeling`), build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
+0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. Work one workflow at a time; when the region's status strip lists workflows (from `inverse-event-modeling`'s survey), pick the session's workflow from it, otherwise agree the domain's workflows first. If the strip shows extracted steps, build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
    *Done when:* the project board has this domain's region, the log exists, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorming:** every event, in the past tense, that changes the system's state; reads and lookups are not events. Go well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes coming from each outside system, cancellations, expiries, recovery; a minimum count scaled to the scope.

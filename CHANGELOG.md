@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0: from Dilger's Inverse Event Modeling
+Taken from Martin Dilger's article and video *Inverse Event Modeling* (eventmodelers.ai, YouTube `kuXy-_uew8c`).
+- **Workflow by workflow:** the first `inverse-event-modeling` run in a domain is a **survey** that lists the domain's workflows for the user to agree; later runs take one workflow (`/inverse-event-modeling <domain> [workflow] [step | all | drift]`). Workflows sit one after another on the timeline under a plain heading. The status strip has one row per workflow.
+- **Watermark:** each extracted step records the commit it was built from (`+` when uncommitted changes were in scope), shown in the status strip and the report header.
+- **Drift runs:** `drift` reads the code and spec changes since the watermarks, proposes model changes in business terms, and applies only those the user picks; where the workshop already agreed the model, each change is proposed both ways (update the model, or flag the code). Unattended drift runs apply nothing and leave `! Drift:` notes. Watermarks move to `HEAD` for the steps touched.
+- **Running system in the Story Board:** the scope check asks for a running instance; the Story Board walks it read-only in the session's browser and uses screenshots as wireframes (or sketches drawn from them). Screens only in the code or only in the running system are drift.
+- **Workshop:** sessions work one workflow at a time, and settle drift notes from drift runs as decisions.
+- Glossary: **Workflow**, **Watermark**, **Drift run**.
+
 ## 0.20.0
 - **Renamed** `event-model-from-code` to `inverse-event-modeling`, after Martin Dilger's name for building the Event Model from the code. Run it as `/inverse-event-modeling <domain> [step | all] [hints]`.
 

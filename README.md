@@ -5,7 +5,7 @@ Three Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmo
 | Skill | What it does |
 |---|---|
 | `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
-| `/inverse-event-modeling <domain> [step \| all] [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, **one Event Modeling step per run** (Brainstorming … Elaborate Scenarios), with drift findings where spec and code disagree and the evidence in each run's report. |
+| `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
 | `event-model-review <domain> [report-only]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. |
 
 They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
@@ -19,20 +19,24 @@ They work together, step by step: extract a step (which reviews and fixes itself
 
 ## inverse-event-modeling
 
+Named after Martin Dilger's *Inverse Event Modeling*: the event model built from the code, then kept true to it.
+
 ```
-/inverse-event-modeling source-control                # next step not extracted yet
-/inverse-event-modeling source-control brainstorming  # a specific step
-/inverse-event-modeling source-control all            # every remaining step, unattended
-/inverse-event-modeling source-control inputs contexts live in src/contexts/<ctx>
+/inverse-event-modeling connectors                                # first run: survey the domain's workflows
+/inverse-event-modeling connectors "Sync connectors from registry" # next step of that workflow
+/inverse-event-modeling connectors "Sync connectors from registry" storyboard https://staging.example.com
+/inverse-event-modeling connectors "Sync connectors from registry" all
+/inverse-event-modeling connectors drift                           # changes since the watermarks, pick what to apply
 ```
 
-- The first word is the domain or module; then an optional step (or `all`); anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
-- **Review gates:** a step is extracted only once the one before it was *reviewed* in the matching workshop step (or you skip the gate explicitly). `all` runs unattended and leaves every step *extracted*, waiting for review.
-- **Findings without a quota:** every finding needs evidence from both sides, a step with no findings is a valid result, and a rerun updates existing findings in place instead of restating them.
-- **Steps** are Event Modeling's own seven, as in the founder's article: `brainstorming` → `plot` → `storyboard` → `inputs` → `outputs` → `conway` → `scenarios`. Each run does one step and stops, so mistakes are caught before later steps build on them.
-- It also uses **supporting sources** it finds: docs, ADRs, API/message contracts, schemas, event catalogs, an existing code knowledge graph (e.g. graphify's `graphify-out/`), and connected wiki or tracker tools. They add evidence and questions but never decide drift.
-- Every element rests on **evidence** (code locations, OpenSpec requirements/scenarios) and gets a **drift status**: `both`, `spec-only`, `code-only`, or `pending` (in an active OpenSpec change). Cards that deviate show their drift status as a one-word tag (no tag means spec and code agree); the evidence behind it is listed in each run's report. The board itself shows only the model, in domain language, with no reference to specs, code or docs, which link to it by name.
-- Output goes onto the **project board**, in the domain's region (named after the domain, e.g. **Source Control**): the model in Event Modeling's own notation, with drift, gaps and questions as notes in a separate notes area, and the evidence in the run's report. Only when artifacts can't be published does it propose a local HTML board instead. It makes no business decisions; those go to the workshop.
+- **Survey first:** the first run lists the domain's workflows for you to agree. Each later run takes **one workflow**, small enough to verify, one Event Modeling step at a time (`brainstorming` → `plot` → `storyboard` → `inputs` → `outputs` → `conway` → `scenarios`), or `all` of them unattended.
+- **Review gates:** a step is extracted only once the one before it in the same workflow was *reviewed* in the workshop (or you skip the gate explicitly).
+- **Watermarks:** each extracted step records the commit it was built from, in the region's status strip.
+- **Drift runs:** `drift` reads what changed since the watermarks and proposes model changes in business terms; you pick which to apply. Where the workshop already agreed the model, a change is offered both ways: update the model, or flag the code.
+- **Running system:** give a URL and the Story Board walks it read-only, using screenshots as wireframes.
+- **Evidence and drift status** (`both`, `spec-only`, `code-only`, `pending`) are in each run's report; deviations show as drift notes in the findings area. The board shows only the model, in domain language, with names taken from the code until the workshop settles business names.
+- **Supporting sources** it finds (docs, ADRs, API/message contracts, schemas, event catalogs, a graphify graph, connected wikis or trackers) add evidence and questions but never decide drift.
+- It writes only to the project board and the chat. It makes no business decisions; those go to the workshop.
 
 ## Install (Claude Code)
 
