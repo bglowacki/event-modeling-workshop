@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1
+- **Code names** in as-is extraction are now described as a deliberate deviation from the method's naming rule, with the reasons: the model records the system as it is, choosing a business name is a decision extraction doesn't make, and reruns and drift match by name. Naming notes propose a business name; they never decide.
+- **Settling names** (workshop): a settled naming note renames the card to the business name, and the glossary records the code class it corresponds to, so later extraction runs use the business name.
+- **Draft specs:** extracted Given/When/Then specs are drafts until reviewed with the user in the workshop, since the method writes specs collaboratively.
+
 ## 0.18.0
 - Fields go on the cards themselves, under the name, as the method does ([CS]: name first, then detail and parameters; [WEM]: every field's origin and destination visible). Commands show their parameters, events their data, views their fields, wireframes what they show and take in. From Identify Inputs on; earlier steps may use name-only cards.
 - Removed: the **Field list** extension mark (`Fields of <Name>:` cards) and the "cards carry names only" rule.

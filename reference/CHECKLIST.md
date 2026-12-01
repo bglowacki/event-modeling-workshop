@@ -62,10 +62,13 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 - **Drift:** an element in only one of spec and code, or in a pending change. It is filed as a drift note in the notes area and in the report, never as a mark on the element.
 - **Gap:** something the sources show must exist, with no evidence for it: a placeholder (`???`) on the timeline where it belongs, plus a note.
-- **Code name:** the as-is model names events, commands and views as the code's classes so the board and the code can be matched by name; a code name that isn't business language gets a naming note proposing the business name. This is an extraction convention, not a method rule.
+- **Code name:** a deliberate deviation from the method's naming rule ([CS]: business-meaningful names). The as-is model names events, commands and views as the code's classes, because it records the system as it is, choosing a business name is a decision extraction doesn't make, and reruns and drift match elements by name. A code name that isn't business language gets a naming note (`! Naming: technical name; business name to settle`) that proposes, never decides. Business names are settled in the workshop, which then renames the card.
 - **Same name across models:** another model's event, shown in this model's lane, carries exactly the name it has in its own model and nothing more; notes about it belong in its own model.
 
 ### Workshop (`event-modeling-workshop`)
+
+- **Settling names:** when reviewing an extracted step, each naming note is settled with the user; the card takes the business name, and the glossary (via `domain-modeling`) records which code class it corresponds to, so later extraction runs still match it.
+- **Draft specs:** extracted Given/When/Then specs are drafts until the workshop has reviewed them together with the user, as the method writes specs collaboratively [WEM step 7].
 
 - **Open question:** a business decision the user hasn't made yet.
 - **Assumption:** a provisional answer to an open question that blocks the current step.

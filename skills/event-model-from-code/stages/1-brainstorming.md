@@ -11,7 +11,7 @@ The events: every state-changing fact in the domain (`PATTERNS.md` → The seven
 - Match facts by meaning, not by name; one card per fact, its evidence kept for the report.
 - Only state changes are events: reads, lookups and telemetry (logs, metrics, alerts) are not.
 - State the code stores with no event class (a cache key, a row update) is not drawn as an event: draw a placeholder and file a question asking whether it is a business fact (Extension → Gap).
-- Name each card as the code's class (Extension → Code name); a name that isn't business language gets a naming note proposing one.
+- Name each card as the code's class (Extension → Code name, a deliberate deviation from the method's naming rule); a name that isn't business language gets a naming note proposing one, to be settled in the workshop. When the glossary already maps a business name to this class, use the business name.
 - Each fact in only one of spec and code is a drift (Extension → Drift).
 
 **Draw** our events in the region's events lane, named after the domain; other models' and outside systems' events in a lane named after each, unordered for now.
