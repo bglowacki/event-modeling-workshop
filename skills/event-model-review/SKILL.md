@@ -23,27 +23,27 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
 **Pass cap: 5.** This is the only place the number is set.
 
-**Live board only.** Every pass, the reviewer's and the fixes alike, reads the board live at the start of that pass. When a pass needs a local copy (an export to compute layout from, say), it goes in a fresh, empty directory made for that pass, and that directory is deleted when the pass ends. Never reuse a copy from an earlier pass or a shared scratch directory.
+**Live board only.** Every pass, the reviewer's and the fixes alike, reads the board live at the start of that pass. When a pass needs a local copy (an export, say), it goes in a fresh, empty directory made for that pass, and that directory is deleted when the pass ends. Never reuse a copy from an earlier pass or a shared scratch directory.
 
 1. **Locate.** Find the project board as `BOARD.md` describes and read the region; its status strip gives the steps in scope (every step *extracted* or *reviewed*).
    *Done when:* you know the board, the region and the steps in scope.
 2. **Review.** Dispatch a **fresh** `event-model-reviewer` agent (from this plugin; it may be listed as `event-modeling-workshop:event-model-reviewer`), giving it the board link, the region, the steps in scope and, when the model came from code, the repository root. Use a new reviewer on every pass, never one that has already seen this region: its independence is the point.
    - When that agent type isn't available, dispatch a general-purpose agent with the reviewer's instructions (`agents/event-model-reviewer.md`, in this plugin or in this skill's folder) as its brief, with `${CLAUDE_PLUGIN_ROOT}/reference/` pointing to the folder that holds `PATTERNS.md`.
    - When no subagents are available at all, review inline by the same instructions, and say in the report that the review was not independent.
-   - A report without its **Sweep** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish the sweep.
-   *Done when:* the reviewer's report, with a complete sweep, is in.
+   - A report without its **Checked** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish.
+   *Done when:* the reviewer's complete report is in.
 3. **Fix.** Unless the run is *report-only*:
-   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. A **Frame mismatch** is fixed by a re-fit: read the region's element list from the live board, recompute every container (`BOARD.md` → Placement, step 5), and write each changed one in the same batch;
+   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. An **Unreadable board** is fixed by moving or resizing what overlaps or doesn't fit;
    - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes), each one sentence in domain language;
-   - update the status strip's counts.
+   - update the status strip.
    *Done when:* every violation of the pass is fixed or noted.
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. Stop early, and list what's left as **stuck**, when:
    - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold);
-   - the pass cap has been reached. Then the last pass's fixes are still unverified: run one structural check on the live board (the frame check from `BOARD.md` → Placement, step 6, and the connectivity check from `CHECKLIST.md` → Broken chain), fix what it finds by re-fit or drawing, and say in the report that the final fixes were checked this way rather than by a full review.
+   - the pass cap has been reached. Then the last pass's fixes are still unverified: run one check on the live board (`CHECKLIST.md` → Broken chain and Unreadable board), fix what it finds, and say in the report that the final fixes were checked this way rather than by a full review.
 
 ## What the loop writes
 
-The board only: fixes, notes and status-strip counts. Nothing goes to the repository or anywhere else.
+The board only: fixes, notes and the status strip. Nothing goes to the repository or anywhere else.
 
 ## Report
 

@@ -99,7 +99,7 @@ When an answer contradicts a recorded decision:
 
 1. Name the decision being reversed (what it said, which session) and get the user's explicit confirmation.
 2. Update the board and log `reverses <decision> (session <n>)`. If an ADR is affected, have `domain-modeling` supersede it.
-3. Run the **knock-on check**: list every event, view, GWT spec and business error that depended on the old decision, and fix each one. A new business error needs its proving Given event, for example.
+3. Run the **knock-on check**: list every event, view and GWT spec that depended on the old decision, and fix each one.
 
 ## Roadmap
 
@@ -111,29 +111,29 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this workshop's additions. Each *Coverage* line feeds that step's exercise brief.
 
-0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, where the record lives, and the implementation language (it sets how names are written, `BOARD.md`). Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region's status strip shows extracted steps (from `event-model-from-code`), build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
+0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. If the region's status strip shows extracted steps (from `event-model-from-code`), build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
    *Done when:* the project board has this domain's region, the log exists, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorming:** every event, in the past tense, that changes the system's state; reads and lookups are not events. Go well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes coming from each outside system, cancellations, expiries, recovery; a minimum count scaled to the scope.
-   *Done when:* every outside system has its change events, every success event has a failure partner or a written reason it can't fail, and each name is settled in the glossary.
+   *Done when:* the coverage list has been worked through with the user, only state-changing events remain, and each name is settled in the glossary.
 2. **The Plot:** arrange the events in one line, as a believable story in order; merge duplicates and synonyms; grill the business rules this exposes.
    *Coverage:* one plausible life of the main actor from first contact to the messy ending; each gap marked with a placeholder; each neighbour pair checked ("could B happen without A before it?").
    *Done when:* the region shows one ordered story, the grilling frontier is empty or parked as open questions, and settled decisions are recorded.
 3. **The Story Board:** wireframes placed in time, so every field shows where it comes from and where it goes, from the user's side. Includes UX concurrency: one swimlane per user role (or outside system) that sees or uses the system, and each state change as its own vertical slice.
    *Coverage:* every role, every screen in scope, and every state a screen can be in (empty, in progress, failed, withdrawn…), with its fields and actions.
-   *Done when:* every user-facing interaction in scope has a wireframe in its role's lane and its own column, and every field on it is listed.
+   *Done when:* every user-facing interaction in scope has a wireframe in its lane, at its moment in the story, and every field on it is listed.
 4. **Identify Inputs:** connect each state change to what triggers it, through a command in the imperative: a screen's action, or a processor (`⚙`) reacting to events (automation) or to an outside system (translation).
    *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields and business errors, with the failure, retry, timeout and compensation paths of every processor.
    *Done when:* every event comes from a command, and every command has a trigger (a screen or a processor).
-5. **Identify Outputs:** connect stored events back to what reads them, through read models (views), each defined as "event → effect on view": every screen, and every processor's todo list. Then check information completeness (`PATTERNS.md`).
+5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. Then check information completeness (`PATTERNS.md`).
    *Coverage:* every wireframe field and every processor input.
    *Done when:* every field on every screen and processor traces back to an event, and every event field to a command, an outside system or a processor; each gap is fixed or logged as an open question.
 6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations.
    *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
-   *Done when:* every event sits in its part's lane, every outside event goes through a translation (with duplicate and out-of-order deliveries handled), and the events passing between parts are listed.
-7. **Elaborate Scenarios:** Given/When/Then scenarios, one per card, each tied to exactly one command or one read model, in the forms `PATTERNS.md` gives, in the specs area under the slice, with a field card per command, event and read model.
-   *Done when:* every command and read model has a happy-path spec plus one per business error and per edge case. Then suggest `/to-tickets`, with each slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
+   *Done when:* every event sits in its part's lane, every outside event reaches ours through a translation, and the events passing between parts are listed.
+7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, placed with their slice.
+   *Done when:* every command and view has its specs. Then suggest `/to-tickets`, with each slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
 8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.
    *Done when:* the agreed slices have passing tests derived from their GWT specs.
 
-A final pass hunts edge cases: duplicate or out-of-order deliveries, renames, revocation, immutability, concurrent changes. Each becomes a GWT spec, a recorded decision or an open question.
+A final pass (a workshop addition, not a method step) hunts edge cases: duplicate or out-of-order deliveries, renames, revocation, immutability, concurrent changes. Each becomes a GWT spec, a recorded decision or an open question.

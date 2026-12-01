@@ -1,42 +1,68 @@
-# Event Modeling patterns
+# Event Modeling: the method
 
-The building blocks every event model is made of, the four patterns that connect them, the GWT form each is specified in, and the information completeness rule.
+What Event Modeling itself defines, and nothing else. Every rule here cites its source; a rule with no citation doesn't belong in this file. What the skills add on top (extraction evidence, notes, review) is in [`CHECKLIST.md`](CHECKLIST.md) → "Extension", and the board's tooling in [`BOARD.md`](BOARD.md).
+
+**Sources** (cited by key):
+
+- **[WEM]** Adam Dymitruk, *Event Modeling: What is it?*, eventmodeling.org/posts/what-is-event-modeling/: the method's defining article (the seven steps, slices, swimlanes, completeness, GWT).
+- **[CS]** *Event Modeling Cheat Sheet*, eventmodeling.org (Sebastian Bortz, 2020, updated 2022): the four building blocks and four patterns.
+
+There is no book by Dymitruk; Martin Dilger's *Understanding Eventsourcing* (with Dymitruk's foreword) is a practitioner's book, not the definition, and is not cited for rules.
 
 ## Building blocks
 
-- **Command:** an intention to change the system's state, with its parameters. A request that only reads is never a command.
-- **Event:** a business fact that changed the system's state and was stored.
-- **Read model (view):** a query that reads, interprets and curates what events already recorded, for a screen, a report or a processor.
-- **Trigger:** what starts a state change: a person through a screen, or a processor (`⚙`).
-- **Processor:** anything that sends commands without a person: a subscriber, a saga, a scheduler, a webhook receiver, **and a command handler or service that sends other commands**. A handler that fans out (one `CreateConnector`, `UpdateConnector` or `DeleteConnector` per item) is a processor, not a command: draw every command it sends in its own automation slice: its own column with a ⚙, the command and its events. A fact it records itself (`ConnectorsRegistrySynced`) is the event of one more command it sends.
-- **Stored state is not an event by itself:** state the code keeps with no event class (a cache key, a row update, a flag) is drawn as a placeholder with a question asking whether it is a business fact, never as a named event card.
+- **Trigger:** what starts a use case: a person through a screen (a simple wireframe), outside software calling our API, or an automated process. Drawn as a white box. [CS]
+- **Command:** an intention to change the system's state, with its parameters. Drawn blue. [CS], [WEM step 4]
+- **Event:** a business fact that changed the system's state and was stored; named in business terms, carrying all relevant data. Drawn as the cheat sheet's yellow-orange box (orange on this board). Only state-changing events are modeled: viewing something is not an event. [CS], [WEM step 1]
+- **View (read model):** a query that reads, interprets and curates events already stored, for a screen, a report or an automated process. Drawn green. A view can only use events that already exist. [CS]
+- **Processor:** the automated trigger, drawn with a gear (`⚙`) at the top with the wireframes, doing work behind the scenes. [WEM step 4], [CS]
 
-## The 4 patterns
+Every box gets a business-meaningful name first; detail and parameters come after. [CS]
 
-- **State change:** screen → command → event(s).
-- **State view:** event(s) → read model → screen (or a processor's todo list).
-- **Automation:** event(s) → todo-list read model → ⚙ → command → event(s). The processor holds no business logic: it reads its todo list and sends one command per item; the resulting event takes the item off the list. Without a todo list, it is not an automation: it is one command producing several events.
-- **Translation:** event(s) from one outside system → ⚙ → our command → our event(s), or a no-op. A translation reads from one outside system only, and deals with duplicates and ID mapping on the way in.
+## The four patterns
 
-A **slice** is one pattern instance: one independent, estimable, testable unit of work, framed on the board and named after the state change it makes or the view it shows (**Enable repository**).
+- **Command (state change):** trigger → command → event(s). [CS]
+- **View (state view):** event(s) → view, which a screen or a processor reads. A view may be fed by many events. Views are passive: they can't reject an event. [CS], [WEM]
+- **Automation:** event(s) → view (a to-do list) → ⚙ → command → event(s). The processor reads the to-do list and makes one call per row; the resulting event ticks the row off, so no row is acted on twice. It holds no business logic. [CS], [WEM step 4]
+- **Translation:** event(s) from one source system → view → ⚙ → command → event(s) in our system. The view reads from one source system only. It turns outside information into terms our system uses. [CS], [WEM]
 
-- **One slice per command or read model**, whatever triggers it or shows it. When several triggers lead to the same command, they are scenarios of that one slice, and for an automation they are what fills its todo list. When a screen has several states (completed, failed), they are wireframe variants and scenarios of one slice, not slices of their own.
-- **One processor per job, one ⚙ per command it sends:** each automation slice is to-do list → ⚙ → **one** command → its events, so a ⚙ sends exactly one command. A processor that sends several commands appears in each of their automation slices, each in its own column, under the same name; never one ⚙ fanning out to several commands. (Some modeling tools draw one processor with several commands; Event Modeling does not.) Each ⚙ reads the to-do list (a repeat of it beside the ⚙, or an arrow from the column before). Whatever feeds it, it never appears twice for the same command.
-- **The processor's decisions come from read models:** what it sends, and with which fields, comes from its to-do list or another read model it reads, fed by events (an outside system's through a translation). When it decides by comparing data the board doesn't show (outside data it fetches, a diff it computes), that data is missing: draw it, or a placeholder with a question.
-- **Repeating is allowed, splitting is not:** the same command or read model can appear again later on the timeline when the story needs that beat, such as a second trigger far from the first; it is still the same slice, with the same name. A repeat is how a far-away trigger gets its arrow; it never gets a slice of its own.
-- **A repeat is identical:** a repeated command shows the same command and every event it can produce, exactly as in its slice; a repeated read model is the same card. Outcomes are never spread across repeats (created here, failed there): that is splitting under one name. Which outcome happens when is said by the scenarios.
-- **A todo list is named after what it holds** (`SourcesAwaitingConnectorSync`), as a read model class would be, even when the code keeps that state inside a saga, process manager or service; that class's name goes into a naming note.
-- **Every trigger of a processor goes through its todo list:** each event that gives the processor work feeds the todo list, and the only arrow into the processor comes from that list.
-- **A live call is not a building block:** a call to an outside system whose result isn't stored (a connection test, a price lookup) is neither a command nor a read model. Whether its outcome is a fact worth recording is a business question: if it is, model it as a command and an event (`TestConnection` → `ConnectionTested`) with a read model; if not, it stays off the model, as a note on its screen.
+## Slices
 
-## GWT scenarios
+- Each pattern instance on the board is a **slice**: the smallest unit of work a developer can take, covering everything from top to bottom. [CS]
+- Each change of state is its own vertical slice of the blueprint. [WEM]
+- Each step of a workflow is tied to exactly one command or one view. When a later step uses the same command or view, it's that step repeated, not a new one. [WEM]
 
-One scenario per card, always in the order Given, When, Then, each tied to exactly one command or one read model, with concrete values:
+## The timeline
 
-- **State change:** Given events, When command, Then events, or Then an error. Each business error is its own scenario, and its Given holds the event that proves it. An idempotent repeat is its own scenario: Then no events.
-- **State view:** Given events, Then the read model's state. There is no When.
-- **Automation and translation:** Given a todo-list state or an outside event, Then the command sent.
+- The model tells one story along a timeline, left to right, with no branching. Alternative workflows are added only when they are core to the system or important to communicate. [WEM]
+- The order must be plausible: each event comes after what it depends on. [WEM step 2]
+
+## Swimlanes
+
+- Wireframes sit at the top, in swimlanes for the different people (or sometimes systems) using them. Processors sit at the top too. [WEM step 3, step 4]
+- In Apply Conway's Law, the events are organized into swimlanes, one per autonomous part a team can own. [WEM step 6]
+
+## The seven steps
+
+1. **Brainstorming:** everyone names the state-changing events they can imagine; non-state changes are set aside. [WEM]
+2. **The Plot:** the events are arranged into a plausible timeline and reviewed. [WEM]
+3. **The Story Board:** wireframes are added so every field's origin and destination is visible, including **3.1 UX Concurrency**: swimlanes for the people or systems involved. [WEM]
+4. **Identify Inputs:** user actions are linked to commands (blue boxes), showing what comes from the screen or client state. [WEM]
+5. **Identify Outputs:** stored information is linked back to the screens through views. [WEM]
+6. **Apply Conway's Law:** events are grouped into swimlanes so teams can own autonomous parts. [WEM]
+7. **Elaborate Scenarios:** Given/When/Then specs written together, each tied to exactly one command or one view. [WEM]
+
+## Given/When/Then
+
+- **Command:** Given the events that happened before, When the command is issued, Then the events stored. [WEM step 7]
+- **View:** Given events, Then the view shows this state. [WEM step 7]
+- **Automation:** Given a view of the tasks to do, When the command is launched for each item, Then these events come back. [WEM step 4]
+- **Translation:** usually no spec of its own; the translated values appear as command parameters in the command's specs. [WEM]
 
 ## Information completeness
 
-Every screen reads a read model, every read model is fed by events, and every event comes from a command or from an outside system. Down to fields: every read model field traces back to an event field, and every event field to a command, an outside system or a processor. Each untraced field is a gap.
+All information needs an origin and a destination: every field a screen shows comes from a view, every view field from an event field, and every event field from a command (that is, from a screen, client state or a processor). A team may skip the check, but then it absorbs the rework. [WEM]
+
+## Several models
+
+Fitting every concern into one model is an unnecessary constraint; views carry information between models. [WEM] So a large system is several models, each split into swimlanes for the parts teams own (Conway's Law), and a model reads another model's events through the translation pattern. [WEM], [CS]

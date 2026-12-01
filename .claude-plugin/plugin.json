@@ -1,6 +1,6 @@
 {
   "name": "event-modeling-workshop",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "description": "Event Modeling for real systems: a collaborative step-by-step workshop on a shared board, an as-is model extracted from OpenSpec specs and code, and an independent review that fixes and re-checks the model against Event Modeling's rules.",
   "author": {
     "name": "Bartosz Glowacki"

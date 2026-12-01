@@ -51,7 +51,7 @@ A new decision that contradicts a recorded one; it must name the decision it rep
 _Avoid_: change, update
 
 **Knock-on check**:
-After a reversal, finding every event, view, GWT spec and business error that depended on the old decision, and fixing each one.
+After a reversal, finding every event, view and GWT spec that depended on the old decision, and fixing each one.
 _Avoid_: impact analysis
 
 ## Model and record
@@ -61,23 +61,19 @@ The single canvas artifact holding a project's whole event model (a Whiteboard, 
 _Avoid_: diagram, canvas file, per-domain board
 
 **Swimlane**:
-A band on the timeline named after who or what it holds: a user role or outside system at the top, an autonomous part or outside system among the events; never named after a kind of card.
+A band on the timeline named after who or what it holds: people (or systems) using the wireframes at the top, and, after Apply Conway's Law, the autonomous parts teams own among the events, plus other models' and outside systems' events; never named after a kind of card.
 _Avoid_: row, lane type
 
 **Region**:
-One domain's frame on the project board, labelled with the domain name alone (**Source Control**), holding its timeline, lanes, slices, specs, questions and findings; shared by the workshop and extraction. Regions are stacked vertically, in the order they were added.
+One domain's frame on the project board, labelled with the domain name alone (**Source Control**), holding that domain's model: one model per domain, as the method keeps models separate; shared by the workshop and extraction.
 _Avoid_: section, area, sub-board
 
-**Re-fit**:
-Recomputing every container of a region (lane bands, slice frames, flow frames, the region frame) from its element list after a structural edit, and shifting the regions below by the height change.
-_Avoid_: resize, tidy-up
-
 **Notation**:
-The fixed look of every mark on the board, defined once in `reference/BOARD.md`: the method's building blocks in Event Modeling's colors, plus the extras.
+The fixed look of every mark on the board, defined once in `reference/BOARD.md`: the method's building blocks in Event Modeling's colors, and, kept apart, the extension marks.
 _Avoid_: color scheme, style
 
 **Legend**:
-The one key under the board's title showing a sample of every mark in the notation.
+The one key under the board's title showing every mark in the notation, method marks and extension marks under separate headings.
 _Avoid_: key, caption
 
 **Problem**:
@@ -85,15 +81,15 @@ A pink `!` note in the notes area, under the element it concerns: a drift, gap o
 _Avoid_: hotspot, flag, warning
 
 **Notes area**:
-The row under the events where problems, open questions and assumptions sit, each in the column of the element it concerns; the column is the link.
+The area below a region's timeline where problems, open questions and assumptions sit, each under the element it concerns; kept apart from the model.
 _Avoid_: anchoring, pinning
 
 **Placeholder**:
-A dashed `???` card where something missing belongs, so the finding about it has a place on the timeline.
+A dashed `???` card where something missing belongs, so it can be discussed at its moment in the story; the one extension mark allowed on the timeline.
 _Avoid_: stub, ghost card
 
 **Status strip**:
-The row of step boxes at the top of each region, showing each of the seven steps as not started, extracted or reviewed, plus the region's open counts.
+The row of step boxes at the top of each region, showing each of the seven steps as not started, extracted or reviewed (extension, for extraction's review gate).
 _Avoid_: progress bar, dashboard
 
 **Review gate**:
@@ -101,19 +97,15 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Slice**:
-One pattern instance on the board; an independent, estimable, testable unit of work, named after what it does (**Enable repository**).
+One pattern instance on the board, a vertical slice from top to bottom; the smallest unit of work a developer can take, named in business terms (**Enable repository**).
 _Avoid_: feature, story, ticket
 
-**Flow**:
-One story within a region with its own straight timeline (**Sync connectors from registry**); a region holds one or more, side by side.
-_Avoid_: timeline (for a part of one), use case
-
 **Repeat**:
-A copy of a command (with all its events) or of a read model, drawn later on the timeline where it's used again; identical to its slice and part of it. Events are repeated only with their command, when the fact happens again.
+A later workflow step that uses the same command or view as an earlier one; it is that step repeated, under the same name, not a new slice.
 _Avoid_: duplicate, copy slice
 
 **Processor**:
-Anything that sends commands without a person, drawn as `⚙` and named after its job; includes a command handler that sends other commands.
+The automated trigger: reads a view (its to-do list) and sends one command per row, drawn as `⚙` at the top. In extraction, any code that sends commands without a person maps to processors.
 _Avoid_: saga, service, handler (as card names)
 
 **Log**:
@@ -139,7 +131,7 @@ Any knowledge source other than specs and code (docs, ADRs, contracts, schemas, 
 _Avoid_: secondary source, context
 
 **Drift**:
-Disagreement between specs and code about an element; each element has one drift status (both, spec-only, code-only or pending), shown on each card as a one-word drift tag, with its evidence in the extraction's report.
+Disagreement between specs and code about an element; each element has one drift status (both, spec-only, code-only or pending), kept in the extraction's report, with a drift note in the notes area when it deviates; never marked on the card.
 _Avoid_: mismatch, inconsistency
 
 **Finding**:

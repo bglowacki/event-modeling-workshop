@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.17.0: by the book
+
+The plugin now follows Event Modeling as its canon defines it: Adam Dymitruk's *Event Modeling: What is it?* on eventmodeling.org [WEM] and the eventmodeling.org cheat sheet [CS]. Dymitruk has no book of his own; Martin Dilger's *Understanding Eventsourcing* is a practitioner's book and isn't cited for rules. `reference/PATTERNS.md` cites the source of every method rule. Everything the skills add is labelled **Extension** and kept outside the model. Layout is judged for readability, not by formula.
+
+### Corrected to match the canon
+- **Translation** now goes through a view: source events → view → ⚙ → command → events, the view reading from one source system [CS]. Before: outside event → ⚙ → command, with no view.
+- **Translation specs:** usually none of their own; translated values appear as command parameters [WEM]. Before: "Given an outside event, Then the command sent".
+- **Wireframe swimlanes** may be for people *or systems* [WEM]. The rule *Outside system as a screen* contradicted this and is gone.
+- **Repeated steps** are canon: a later workflow step using the same command or view is that step repeated [WEM]. The repeat machinery built on top of this (identical repeats, repeats for arrows, context copies) is gone.
+
+### Removed: layout machinery
+- `BOARD.md` **Flows**: several timelines per region, each in a flow frame. The canon has one timeline; alternative workflows only when core or important.
+- `BOARD.md` **Ordering**: *Forward only*, *Neighbours only*, *Effect after cause*, *Slice at first use*, *Repeats for later links*, and the to-do-list arrow rule.
+- `BOARD.md` **Placement**: column numbering, fixed lane order, the coordinate formula (240 per column, 200×80 cards, 120 per lane), *One column, one moment*, computed frames (lane bands, slice frames, flow frames, region frame), and the frame check.
+- **Re-fit**, and regions stacked vertically with a fixed gap.
+- `HTML-BOARD.md`: rows and columns, neighbours-only arrows.
+
+### Removed: rules the method doesn't have
+- **Events:** CRUD event, Grab-bag event, Kind-by-field, State, not fact, Copied command, Happy path only, Merged causes, Invented event (now the extension's *Gap*). *Technical event* is now *Not business language*; *No consumer* is now *No destination*.
+- **Commands:** Named like an event, God command, Unproven error, Vague command.
+- **Read models:** State-split view (now *Split step*), Arrows on a repeat, Class-named read model, Live call as building block.
+- **Processors:** Unexplained trigger (now *Broken chain*), Class-named processor, Dispatcher as command (now an extraction mapping in step 4), Two levels for one trigger, Blind processor (covered by *Untraced field* and *Business logic in the processor*).
+- **Translations and outside systems:** Outside system as a screen, Outside fact in our lane and Wired straight in (both now *Missing translation*), Unguarded inbound.
+- **Other domains:** Provider-named lane. Name drift between regions and Detail on a lane copy are merged into the extension's *Same name across models*.
+- **Timeline and slices:** Effect before cause (now *Implausible order*), God slice (now *Several state changes in one slice*), Crowded column, Trigger × outcome slicing (now *Split step*), Duplicated processor, Fan-out processor (now *More than one command per processor*), Uneven repeats, Trigger in a slice name, Context copy, Frame mismatch (now the tooling check *Unreadable board*), Orphan element (now *Broken chain*), Backward arrow, Invented role, Idle lane.
+- **Specs:** Bundled spec, Out of order, Error as prose, Abstract spec, and one scenario per card. *Missing scenario* is now *Missing spec*. Also gone: error and idempotent-repeat scenarios as required forms, and a "proving event" for business errors.
+- **Language:** Name collision (left to the glossary skill), Aggregate- or table-first thinking. *Name off the code* is now the extraction convention *Code name*.
+- **Patterns:** to-do lists named after what they hold, "one processor per job", the live-call rule, the stored-state rule (now the extension's *Gap*), and the processor definition that includes command handlers (now an extraction mapping).
+- **Workshop:** the failure-partner requirement in Brainstorming, and duplicate and out-of-order handling in Apply Conway's Law. The implementation language no longer sets names in the workshop: names are the domain's language.
+- **Glossary:** Flow, Re-fit.
+
+### Kept as a documented extension, outside the model
+- **Problem, open question, assumption notes** in a notes area below the timeline: extraction must show drift and gaps without bending the model, and the workshop keeps decisions with the user.
+- **`???` placeholder:** a missing event or command needs its moment in the story to be discussed. It's the only extension mark allowed on the timeline.
+- **Field lists:** the completeness check needs fields written down.
+- **Status strip:** extraction's review gate needs each step's state on the board.
+- **Drift status** moved off the cards: it's in the report, plus a drift note when an element deviates. Drift tags are gone.
+- **Code names** for the as-is model: an extraction convention, labelled as one.
+- **Board tooling:** read the live board, containers hold their contents, nothing overlaps, claims in unattended runs.
+
+### Several domains
+Each domain is its own model, as the canon keeps models separate, drawn as its own region on the one project board. The reason for one board: you asked for one, and a translation's two ends stay in view so event names can be kept identical. Placement of regions is judged for readability.
+
 ## 0.16.1
 - Frame check also verifies that the region frame holds every flow frame and the deepest notes and specs area.
 - `event-model-review`: the loop, not the read-only reviewer, fixes a **Frame mismatch** by a re-fit from the live board, in one batch.

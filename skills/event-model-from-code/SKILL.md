@@ -64,23 +64,23 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 ## Evidence, drift and findings
 
 - **Evidence:** a code location (`path:line`, symbol name), an OpenSpec location (`openspec/specs/<capability>/spec.md` → `Requirement: …` / `Scenario: …`), or a supporting source (doc path, wiki URL, schema file, graph node). Tests count as code evidence. Evidence decides what you draw and file, and it's listed in the run's report.
-- **Drift status**, one per element; a card that deviates (anything but *both*) shows it as a drift tag (`BOARD.md`), the status word alone. Which spec, change or code it rests on goes in the report:
+- **Drift status**, one per element, kept in the report (Extension, `CHECKLIST.md`), never marked on the card. An element that deviates (anything but *both*) also gets a drift note in the notes area, saying what differs in business terms:
   - Facts are matched by meaning, not by name: an element whose spec and code use different names for the same fact (`ConnectorsSynced` in the spec, `ConnectorsRegistrySynced` in the code) has its status from what both say, and the name difference alone is a naming finding.
   - **both**: in a spec and in the code;
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
 - **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and placed where they belong (`BOARD.md` → "Notes"). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
-  - problems: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something missing), *smell* (a `CHECKLIST.md` item);
+  - problems: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something missing), *smell* (a method rule from `CHECKLIST.md` the as-is code breaks);
   - questions: *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
-- **Severity**, for every problem: *broken* (behavior lost or wrong: a missing failure path, specified behavior absent from the code, a screen field nothing feeds, inbound messages with no deduplication), *drift* (the sources disagree but the behavior works), *naming* (a smell in names alone).
+- **Severity**, for every problem: *broken* (behavior lost or wrong: specified behavior absent from the code, a screen field nothing feeds), *drift* (the sources disagree but the behavior works), *naming* (a smell in names alone).
 
 ### What makes a finding
 
 - **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `repository.archived` in `src/**`"). File a finding only with that evidence in hand.
 - **Draw first.** A finding never stands in for an element or arrow the evidence supports: when the evidence names a trigger, consumer or link, draw it. A gap is filed only when the search for it found nothing.
 - **No quota.** File every finding the evidence supports, and only those. A step with no findings is a good result; report it as one.
-- **Stable.** On a rerun, match each finding to the existing note in the same column, about the same element and saying the same thing, and keep its wording unless the evidence changed. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.
+- **Stable.** On a rerun, match each finding to the existing note about the same element saying the same thing, and keep its wording unless the evidence changed. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.
 
 ## A run
 
@@ -94,7 +94,7 @@ A run produces exactly two things: edits to the project board, and the report in
    - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, and the step (or steps, for `all`) about to run. Ask them to confirm. When the region already has extracted steps, show the scope in one line instead, and ask only if it changed.
    *Done when:* the scope is confirmed. From here on, the run is unattended.
 3. **Extract.** Read the step's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the step's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the step raises, each in its place. Where the region already holds work for this step (a workshop model or an earlier run):
-   - add drift tags to the matching cards, and add the missing ones;
+   - add drift notes for the matching elements, and add the missing elements;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
    - mark what changed since the last run.
@@ -106,14 +106,14 @@ A run produces exactly two things: edits to the project board, and the report in
 
 For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
-Every step ends with the **connectivity check** before Record: every command has a trigger, every event a command or translation, every read model all its feeding events (directly or through a repeat), every ⚙ its to-do list and every command it sends, every processor's decision data a read model, every placeholder a slice. A break the evidence can close is drawn now, not filed.
+Every step ends with the **connectivity check** before Record: every element connected as its pattern requires (`CHECKLIST.md` → Broken chain, Information completeness). A break the evidence can close is drawn now, not filed.
 
 ## Report
 
 End each run with, in this order:
 
 1. the link to the project board, and the plugin version the run used (from its `plugin.json`), as the report's header;
-2. what the step added: its elements, with counts per drift status;
+2. what the step added: its elements, with counts per drift status, and the elements that deviate with their status;
 3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
 4. the review: passes run, fixes applied per rule, and anything stuck;
 5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one.
