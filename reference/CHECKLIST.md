@@ -19,6 +19,7 @@ Two parts, never mixed:
 
 - **Read as command:** a request that only reads, drawn as a command; reads are views. [CS]
 - **No trigger:** a command no screen, outside caller or processor sends. [CS command pattern]
+- **Endpoint as screen:** a wireframe drawn for an API endpoint or a dialog instead of the page that offers it. [WEM step 3]
 - **Unlinked action:** an action on a wireframe that changes state but leads to no command. [WEM step 4]
 
 ### Views

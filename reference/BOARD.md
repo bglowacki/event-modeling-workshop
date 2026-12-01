@@ -32,7 +32,7 @@ Work happens in one region at a time. Regions don't overlap; where a new one goe
 
 ## The picture
 
-Each region has three areas, top to bottom: the **blueprint**, the **specs**, and the **findings**.
+Each region has three areas: the **blueprint**; the **specs**, to the blueprint's right; and the **findings**, under the specs. Each area is framed and carries a large title (**Blueprint**, **Specs**, **Findings**), with a wide gap between areas, so that zoomed out the spec columns can't be read as more timeline.
 
 ### Blueprint (the method)
 
@@ -42,12 +42,12 @@ Each region has three areas, top to bottom: the **blueprint**, the **specs**, an
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
 - **Connections** follow the patterns: trigger → command → event; event → view → screen or ⚙; source events → view → ⚙ → command for a translation.
 - **Workflows** sit one after another along the timeline, each with its name as a plain heading above its part of the blueprint.
-- **Slices:** each pattern instance is a vertical slice, named in business terms. A later use of the same command or view is that slice repeated, under the same name.
+- **Slices:** each pattern instance is a vertical slice, named in business terms. Its name sits above its column as a heading; a frame around it is optional drawing, not a requirement. A later use of the same command or view is that slice repeated, under the same name.
 - **Cards carry names only** on the blueprint: the box's name comes first, and its detail (fields) is elaborated in the specs (`PATTERNS.md` → Fields).
 
 ### Specs (the method's Given/When/Then)
 
-Below the blueprint, one framed column per slice, in the same left-to-right order, labelled *command side* (state change) or *query side* (state view) and named after the slice. Inside, stacked top to bottom:
+To the blueprint's right, one framed column per slice, in the blueprint's left-to-right order (wrapping into further rows when long), labelled *command side* (state change) or *query side* (state view) and named after the slice. Inside, stacked top to bottom:
 
 - **command side:** *given* the events before (orange stickies, or *no events*), *when* the command (a blue sticky), *then* the events stored (orange stickies);
 - **query side:** *given* the events (orange stickies), *then* the view (a green sticky);
@@ -57,12 +57,12 @@ Each sticky in a spec carries its name and its fields with example values, one p
 
 ### Findings (extension)
 
-Below the specs, one area for the extension's notes, grouped under the name of the slice they concern (domain-wide ones first). Nothing from it is drawn on the blueprint except `???` placeholders.
+Under the specs, one area for the extension's notes, grouped under the name of the slice they concern (domain-wide ones first). Nothing from it is drawn on the blueprint except `???` placeholders.
 
 ### Readability guidance (from practitioners' boards, not the method)
 
 - **Alternate in the middle row:** command, view, command, view, one card per column. Each event goes directly under its command, and each view directly after the event that feeds it.
-- **Repeat instead of reaching far:** when a view is fed again much later, or read again much later, draw it again there (the method's repeated step) instead of an arrow across the board. Arrows stay short.
+- **Repeat only when reaching far:** when a view is fed or read again more than three slices away, draw it again there (the method's repeated step) instead of an arrow across the board. Within three slices, keep one card with arrows. At most one copy per workflow, unless a single copy would need arrows across more than three slices.
 - **Lanes as tall as their contents;** an empty lane is left out.
 - Where exactly things sit beyond this is the drawing agent's judgment, made for readability.
 
@@ -79,7 +79,7 @@ Below the specs, one area for the extension's notes, grouped under the name of t
 | View | green note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
 | Processor | `⚙` and its name | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, text starting with `⚙` | no fill, black outline, `⚙` | [WEM], [CS] |
 | Swimlane | band named after the people, system or part it holds | `container` titled with that name | labelled band | [WEM] |
-| Slice | frame named in business terms | `container` titled with that name | dashed outline, title | [CS], [WEM] |
+| Slice | its name as a heading above its column; optionally a frame | `text` heading (optional `container` titled with that name) | title, optional dashed outline | [CS], [WEM] |
 | Spec column | outlined frame per slice labelled *command side* or *query side*, with *given* / *when* / *then* labels beside the stickies | `container` titled with the slice name, `text` labels for given/when/then | rounded outline, small labels | [WEM] |
 
 **Extension marks** (not Event Modeling; each kept for the reason given, and kept off the method's elements):
@@ -96,7 +96,7 @@ Below the specs, one area for the extension's notes, grouped under the name of t
 
 ## Notes area
 
-Problems, open questions and assumptions sit in the **findings** area below the specs, never on the blueprint, grouped under the name of the slice they concern; one about the domain as a whole comes first. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
+Problems, open questions and assumptions sit in the **findings** area under the specs, never on the blueprint, grouped under the name of the slice they concern; one about the domain as a whole comes first. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
 
 ## Legend
 
@@ -111,8 +111,11 @@ The second row sits below the first, never beside or on it; the legend's frame h
 
 - Read the live board before every edit, never a copy read earlier; add to it incrementally, and redraw only when the user asks.
 - After every edit, containers hold their contents and nothing overlaps.
+- **Wide containers:** the Whiteboard page draws a container at most about 8,000 wide, whatever its stored width, so a wider lane or frame looks cut short while the cards stand at their true positions. Draw any container wider than 6,400 as contiguous segments of at most 6,400, edge to edge with no gap, the first carrying the title.
+- **Geometry follows the board's own convention:** a Whiteboard measures positions and arrow bends from element centres, not edges.
 - One batch of edits per step or run, inside one region.
 - Unattended runs without a claim id skip the board's claim step and say so once in the report.
 - A publicly shared, read-only board: say so, start a new working board seeded from it, and name the replaced board in the header line.
 - A resolved note comes off the board once its decision is recorded, with any placeholder it alone needed.
-- A region drawn under older rules gets one offer to be rebuilt in this picture, keeping anything a person added by hand.
+- **Snapshot before any rebuild or migration:** export the region's elements (ids, kinds, text, positions, connections) to a JSON file in a fresh directory and send it to the user before changing anything, since the board has no undo.
+- A region drawn under older rules is brought up to date by a **migration** (`event-model-review <domain> migrate`): snapshot first, then change only what the current notation requires, element by element, keeping ids and anything a person added by hand. A full rebuild is offered only when the user asks.

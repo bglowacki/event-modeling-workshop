@@ -1,7 +1,7 @@
 ---
 name: "event-model-review"
 description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after inverse-event-modeling or a workshop step."
-argument-hint: "<domain> [report-only]"
+argument-hint: "<domain> [report-only | migrate]"
 ---
 
 # Event model review
@@ -10,10 +10,11 @@ Review one domain's region on the project board against Event Modeling's rules, 
 
 ## Input
 
-`$ARGUMENTS` is `<domain> [report-only]`:
+`$ARGUMENTS` is `<domain> [report-only | migrate]`:
 
 - **domain**: the region to review.
 - **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
+- **migrate**: bring a region drawn under an older plugin version to the current notation, then review it. Snapshot the region first (`BOARD.md` → Hygiene) and send the snapshot to the user; then list what the current notation changes for this region (marks, areas, layout guidance), apply it element by element in batches, keeping element ids and anything a person added by hand, and run the loop below. Model content is not changed by a migration: only how it is drawn.
 
 ## The rules
 
@@ -37,8 +38,9 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes), each one sentence in domain language;
    - update the status strip.
    *Done when:* every violation of the pass is fixed or noted.
-4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. Stop early, and list what's left as **stuck**, when:
+4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
    - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold);
+   - every *fixable* violation left is one the loop can't apply unattended (it needs a tool or access this run doesn't have): those are reported as stuck at once, not retried.
    - the pass cap has been reached. Then the last pass's fixes are still unverified: run one check on the live board (`CHECKLIST.md` → Broken chain and Unreadable board), fix what it finds, and say in the report that the final fixes were checked this way rather than by a full review.
 
 ## What the loop writes

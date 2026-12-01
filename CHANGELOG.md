@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.22.0: feedback from a large extraction (23 slices, ~750 elements)
+- **Wide containers:** the Whiteboard page draws containers at most about 8,000 wide whatever their stored width. Containers wider than 6,400 are drawn as contiguous segments, the first carrying the title; the reviewer flags single containers wider than 8,000.
+- **Areas side by side:** specs sit to the blueprint's right (wrapping into rows), findings under the specs; each area framed with a large title and a wide gap between areas.
+- **Repeats capped:** repeat a view only when the link would reach more than three slices; at most one copy per workflow unless one copy would need such reaching arrows. The reviewer also flags repeats where an arrow would do.
+- **Slice frames optional:** a slice needs its name as a heading; a frame is optional, and a missing frame is no longer a violation.
+- **Review loop:** a fixable violation the loop can't apply unattended is reported as stuck at once (and the reviewer classes it as a decision); later passes check the elements the previous fixes touched first.
+- **Geometry by the board's convention:** Whiteboard measures from element centres; the reviewer drops geometric findings that depend on how it measured.
+- **Snapshot and migrate:** a JSON snapshot of the region is sent to the user before any rebuild or migration; `event-model-review <domain> migrate` brings an older region to the current notation element by element, keeping ids and hand-made additions. A full rebuild only on request.
+- **Screens from the frontend:** the scope check asks for the frontend repository path; the Story Board takes screens and button labels from it. An API endpoint is never a screen by itself (it is an action of the screen that calls it), views of one page are one screen, and without a frontend implied screens are placeholders. New rule **Endpoint as screen**.
+
 ## 0.21.1
 - **Screen actions as pills:** each button or control on a wireframe is a cyan pill (`#99E9F2`) inside it, labelled with the action, instead of an "Actions:" text line. Identify Inputs links each pill to the command it sends; one that changes no state stays a pill with a question.
 - New rule **Unlinked action** [WEM step 4]: an action that changes state but leads to no command.

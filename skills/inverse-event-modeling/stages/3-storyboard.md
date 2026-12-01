@@ -3,12 +3,13 @@
 The wireframes, placed in time above the events, in swimlanes for the people or systems using them, so every field's origin and destination is visible (`PATTERNS.md` → The seven steps, 3 and 3.1). When the domain has no UI code and no screens in the specs, record that as one note and mark the step extracted.
 
 **Harvest**
-- **Code:** UI routes, pages and components; templates; endpoints a frontend calls; the fields each screen shows and the actions it offers; the roles or permissions that decide who sees which screen.
+- **Frontend code** (the path from the scope check): UI routes, pages and components, and the button and link labels in them; templates; endpoints a frontend calls; the fields each screen shows and the actions it offers; the roles or permissions that decide who sees which screen.
 - **Specs:** what users see and do in each scenario, and who does it.
 - **The running system,** when the scope check found one: open it in the session's preferred browser and walk the workflow's screens, **read-only**: navigate and look, never submit a form, click an action that changes data, or sign in for the user (ask them to sign in themselves). Take a screenshot of each screen in the workflow, in each state the workflow reaches without changing data.
 - **Supporting sources:** design files, screenshots or UI descriptions in docs and wikis.
 
 **Reconcile**
+- A screen exists only where the frontend code, the running system or the specs show one. An API endpoint is never a screen by itself: an endpoint a screen calls is one of that screen's actions (a test-connection endpoint behind a button in the editor is the editor's `Test connection` pill). Views of one page (detail and edit mode, tabs, dialogs) are one screen. Without a frontend, the screens implied by endpoints are placeholders with a *question*, not wireframes.
 - One wireframe per screen in scope, with its fields and actions. A screen in the code that the running system doesn't show (behind a flag, unused), or one the system shows that the code search missed, is a drift.
 - One swimlane per kind of person (or system) using the screens, named as the specs or glossary name them.
 - A screen or field in one source only is a drift.
