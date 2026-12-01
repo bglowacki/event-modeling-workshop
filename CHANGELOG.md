@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.20.0
+- **Renamed** `event-model-from-code` to `inverse-event-modeling`, after Martin Dilger's name for building the Event Model from the code. Run it as `/inverse-event-modeling <domain> [step | all] [hints]`.
+
 ## 0.19.0: clean boards
 Modeled on practitioners' boards (fraktalio order-demo blueprint and specification by example).
 - Each region has three areas: **blueprint**, **specs**, **findings**, top to bottom.

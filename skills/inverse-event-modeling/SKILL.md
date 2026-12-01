@@ -1,11 +1,13 @@
 ---
-name: "event-model-from-code"
-description: "Event model from OpenSpec specs, code and other knowledge sources, for one domain, one Event Modeling step per run (Brainstorming … Elaborate Scenarios): an as-is region on the project board with drift findings, and the evidence in each run's report."
+name: "inverse-event-modeling"
+description: "Inverse Event Modeling: build the event model from OpenSpec specs, code and other knowledge sources, for one domain, one Event Modeling step per run (Brainstorming … Elaborate Scenarios): an as-is region on the project board with drift findings, and the evidence in each run's report."
 argument-hint: "<domain> [step | all] [hints: paths, layout, naming]"
 disable-model-invocation: true
 ---
 
-# Event model from code
+# Inverse Event Modeling
+
+The name is Martin Dilger's: building the Event Model from the code instead of before it (eventmodelers.ai, *Inverse Event Modeling*).
 
 Reverse-engineer the **as-is** event model of one domain from two primary sources, the OpenSpec specs (what the system should do) and the code (what it does), helped by every other knowledge source you can find. The model is built **one step per run**, in the order of Event Modeling's seven steps, the same as the `event-modeling-workshop` steps, so each step can be reviewed before the next one builds on it.
 

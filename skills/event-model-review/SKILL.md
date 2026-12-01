@@ -1,6 +1,6 @@
 ---
 name: "event-model-review"
-description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after event-model-from-code or a workshop step."
+description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after inverse-event-modeling or a workshop step."
 argument-hint: "<domain> [report-only]"
 ---
 

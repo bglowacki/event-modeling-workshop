@@ -5,7 +5,7 @@ Three Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmo
 | Skill | What it does |
 |---|---|
 | `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
-| `/event-model-from-code <domain> [step \| all] [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, **one Event Modeling step per run** (Brainstorming … Elaborate Scenarios), with drift findings where spec and code disagree and the evidence in each run's report. |
+| `/inverse-event-modeling <domain> [step \| all] [hints]` | Claude reverse-engineers the as-is model of **one domain** from its OpenSpec specs and its code, **one Event Modeling step per run** (Brainstorming … Elaborate Scenarios), with drift findings where spec and code disagree and the evidence in each run's report. |
 | `event-model-review <domain> [report-only]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. |
 
 They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
@@ -17,13 +17,13 @@ They work together, step by step: extract a step (which reviews and fixes itself
 - **Exercise briefs, assumptions and reversals:** each step comes with a concrete brief; blocking questions can get a marked assumption; a reversed decision triggers a knock-on check.
 - **A durable record**: the board, a session log, and a glossary and ADRs via `domain-modeling`, kept in the system's repo or in claude.ai Project docs.
 
-## event-model-from-code
+## inverse-event-modeling
 
 ```
-/event-model-from-code source-control                # next step not extracted yet
-/event-model-from-code source-control brainstorming  # a specific step
-/event-model-from-code source-control all            # every remaining step, unattended
-/event-model-from-code source-control inputs contexts live in src/contexts/<ctx>
+/inverse-event-modeling source-control                # next step not extracted yet
+/inverse-event-modeling source-control brainstorming  # a specific step
+/inverse-event-modeling source-control all            # every remaining step, unattended
+/inverse-event-modeling source-control inputs contexts live in src/contexts/<ctx>
 ```
 
 - The first word is the domain or module; then an optional step (or `all`); anything after it is a hint (paths, layout, naming). Hints are checked against the repo, and the repo wins.
@@ -75,8 +75,8 @@ Both skills share **one project board** per project (`Event model: <project>`), 
 
 ```
 skills/event-modeling-workshop/SKILL.md
-skills/event-model-from-code/SKILL.md
-skills/event-model-from-code/stages/   one file per Event Modeling step
+skills/inverse-event-modeling/SKILL.md
+skills/inverse-event-modeling/stages/   one file per Event Modeling step
 skills/event-model-review/SKILL.md
 agents/event-model-reviewer.md         the independent, read-only reviewer
 reference/      shared by all skills: PATTERNS, CHECKLIST (the rulebook), BOARD, HTML-BOARD

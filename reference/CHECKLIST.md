@@ -1,6 +1,6 @@
 # Rulebook
 
-The rules a model is checked against: by the workshop's critique, by `event-model-from-code` while it reconciles, and by `event-model-review`. Each rule has a name to cite.
+The rules a model is checked against: by the workshop's critique, by `inverse-event-modeling` while it reconciles, and by `event-model-review`. Each rule has a name to cite.
 
 Two parts, never mixed:
 
@@ -58,7 +58,7 @@ Two parts, never mixed:
 
 Not Event Modeling. Used by the skills, kept outside the model.
 
-### Extraction (`event-model-from-code`)
+### Extraction (`inverse-event-modeling`)
 
 - **Drift:** an element in only one of spec and code, or in a pending change. It is filed as a drift note in the notes area and in the report, never as a mark on the element.
 - **Gap:** something the sources show must exist, with no evidence for it: a placeholder (`???`) on the timeline where it belongs, plus a note.

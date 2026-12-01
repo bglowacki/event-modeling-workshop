@@ -116,7 +116,7 @@ _Avoid_: progress log, notes
 The project board, the workshop log, the glossary and the ADRs together.
 _Avoid_: docs, state
 
-## Extraction (event-model-from-code)
+## Extraction (inverse-event-modeling)
 
 **As-is model**:
 The event model of one domain as its specs and code describe it today, extracted without business decisions.
