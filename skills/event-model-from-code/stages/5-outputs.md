@@ -8,7 +8,7 @@ What reads the stored events: read models (views) for every screen and every pro
 - **Supporting sources:** report or dashboard descriptions, query APIs.
 
 **Reconcile**
-- Define each read model as "event → effect on view", taken from the projection code where it exists. Give it one slice, whatever screens or screen states show it, with an arrow from every event that feeds it; every later reader gets a repeat of its card (`BOARD.md`).
+- Define each read model as "event → effect on view", taken from the projection code where it exists. Give it one slice at its first reader, whatever screens or screen states show it; every feeding event has an arrow to it or to a repeat beside that event, and every later reader gets a repeat (`BOARD.md` → "Ordering").
 - A screen that shows the result of a live call to an outside system, with nothing stored, has no read model to find: file a *question* asking whether the outcome is a fact worth recording (`PATTERNS.md`), and leave it at that.
 - Every screen reads a read model. A screen whose code reads data directly gets the read model it implies, with a *gap* finding.
 - Every processor reads a todo-list read model: what adds an item, what takes it off. Name the list after what it holds (`SourcesAwaitingConnectorSync`), even when the code keeps it inside a saga or service, and put that class's name in a naming note. Every event that gives the processor work feeds the list. A processor whose code has no such list gets the todo list it implies and a *gap* finding; one with no condition at all is not an automation (`PATTERNS.md`).
@@ -16,4 +16,4 @@ What reads the stored events: read models (views) for every screen and every pro
 
 **Draw** read models between the events and their consumers, in the column of their slice. Its fields go on its field card; its "event → effect" becomes scenarios in Elaborate Scenarios.
 
-**Done when:** every screen and every processor reads a read model, every read model has an arrow from each event that feeds it, and every field in the region has been traced, with every failed trace a *gap*.
+**Done when:** every screen and every processor reads a read model, every feeding event reaches its read model or one of its repeats, and every field in the region has been traced, with every failed trace a *gap*.

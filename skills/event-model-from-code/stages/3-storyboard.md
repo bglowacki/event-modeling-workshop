@@ -9,7 +9,7 @@ The screens, placed in time above the events, in one swimlane per user role, wit
 
 **Reconcile**
 - One wireframe per screen state that matters to the model (empty, in progress, failed…), with its fields and actions. A screen's states are variants within one slice, never slices of their own.
-- One swimlane per user role that uses the domain, named after it (**Admin**, **Customer**). Only people get screens: an outside system (a repository, a webhook sender) has none, its facts are events in its own lane.
+- One swimlane per user role that uses the domain, named as the glossary or specs name it (**Admin**, **Customer**); never invent a role. Internal tools follow `BOARD.md` → Layout: those that change state are triggers in the lane of the role that runs them (a `???` lane with a question when no source names it); those that only read stay off the board and go in the report. Only people get screens: an outside system (a repository, a webhook sender) has none, its facts are events in its own lane.
 - A screen or field in one source only is a *drift*.
 
 **Draw** each wireframe in its role's lane, in the column where the user meets it; one screen per column. Frame each state change as its own slice, named after the state change, never after what triggers it.

@@ -35,10 +35,11 @@ Chosen once, when the board is created:
 
 ### Layout
 
-The model reads like a comic strip: left to right, one moment per column, one straight timeline with no branching. Swimlanes are named after **who or what** they hold, never after a kind of card. Top to bottom:
+The model reads like a comic strip: left to right, one moment per column. A region holds one or more **flows** (see "Flows"); each flow is one straight timeline with no branching. Swimlanes are named after **who or what** they hold, never after a kind of card. Top to bottom:
 
 1. **Status strip**: one box per modeling step that `event-model-from-code` extracts, in step order (Brainstorming … Elaborate Scenarios), each showing *not started*, *extracted* or *reviewed* with its date, followed by the counts of open problems, open questions and assumptions in the region.
-2. **People at the top**: one swimlane per user role (**Customer**, **Admin**), holding its wireframes; screens never stack above one another, so one screen per column. Processors (`⚙`) sit up here too, in a lane named after the system that runs them (**Widget Service**). Outside systems have no screens and no lane up here: their facts are events in their own lanes below.
+2. **People at the top**: one swimlane per user role (**Customer**, **Admin**), named after a role the glossary or specs use, never an invented one, holding its wireframes; screens never stack above one another, so one screen per column. Processors (`⚙`) sit up here too, in a lane named after the system that runs them (**Widget Service**). Outside systems have no screens and no lane up here: their facts are events in their own lanes below.
+   Internal tools follow one rule: one that changes state (a management command, a backfill, a sweep) is a trigger like any screen, drawn in the lane of the role the glossary or specs say runs it; when no source names that role, the lane is a placeholder `???` with the question "Who runs …?". A tool that only reads (an internal dashboard, a monitoring view, a debugging CLI) stays off the board and is listed in the report.
 3. **Commands and read models**: between the top lanes and the events, in the column of their slice. This band has no lane name.
 4. **Events at the bottom**: our own events in one swimlane named after the domain until the Apply Conway's Law step, then one swimlane per autonomous part a team can own (**Publishing**, **Source Control**). From the first step on, below our lanes, each other domain on the project board whose events we react to has a lane named after that domain (**Source Control**), and below those, each outside system whose events we receive (**GitHub**).
 
@@ -47,13 +48,34 @@ Below the timeline, outside the swimlanes, sit the skills' own additions; they a
 5. **Notes**: problems, open questions and assumptions, each in the column of the element it concerns (see "Notes").
 6. **Specs**: under each slice, its GWT scenarios (one per card) and a field card per command, event and read model.
 
-### Slices and arrows
+### Flows
 
-- **A slice is a vertical column** (or a few adjacent ones): a state change reads screen → command → event straight down; a state view reads events → read model → the next screen.
-- **Arrows connect neighbours only:** within a slice, or from one column to the next. An arrow never crosses another column, a lane it doesn't connect, or another arrow.
-- **Read models are the exception, once:** in a read model's own slice, every event that feeds it has an arrow to it, so the arrows match its specs. Place that slice right after the last event that feeds it.
-- **Later uses are repeats:** every later screen or processor that reads the same read model gets a repeat of its card in its own column, with the same name and one short arrow up to the reader, and no event arrows. The repeat belongs to the read model's one slice.
-- An automation sits in the column after its todo list's last feeding event: events → todo list → ⚙ → command. A translation sits in the column after the outside event it reacts to: outside event → ⚙ → command.
+A domain often holds several stories that don't follow from each other (editing connectors, syncing from the registry, running connectors, checking risk). Each is a **flow**: its own straight timeline, framed and named after the story (**Sync connectors from registry**).
+
+- Flows sit side by side along the region, in the order a newcomer would meet them, sharing the region's lanes. One frame per flow, above its columns.
+- An event that an earlier flow records and this flow builds on is **repeated** at the start of this flow, as its context. The repeat has no arrow into it.
+- Every slice lives in the flow where its element first appears; elsewhere it's a repeat.
+
+### Ordering
+
+These are the only placement rules. Reviews cite them by name and never add others.
+
+- **Forward only:** every arrow points forward in time: left to right, or straight down within a column. No arrow points back.
+- **Neighbours only:** an arrow joins elements in the same column or in neighbouring columns. It never crosses another column, a lane it doesn't connect, or another arrow. When a link would break this, draw a repeat beside the element that needs it.
+- **Effect after cause:** an element sits in a column after (or below, in the same column) what causes it.
+- **Slice at first use:** a command's slice sits at its first trigger in the flow; a read model's slice sits at its first reader, with arrows from the feeding events right before it.
+- **Repeats for later links:** a later trigger of the same command gets a **repeat** of the command, with every event it can produce, under that trigger; a later reader of a read model gets a repeat of the read model beside it; an event recorded later that feeds an existing read model gets a repeat of the read model beside it, with the arrow. Repeats are identical to their slice and belong to it (`PATTERNS.md`).
+- **To-do lists:** the events that add an item point into the to-do list. The events that take an item off are listed in its scenarios and field card, never drawn as arrows back.
+- An automation reads: events → to-do list → ⚙ → command(s) → events, in neighbouring columns. A translation: outside event → ⚙ → command(s) → events.
+
+### Placement
+
+Positions are computed, not judged, so every step and every agent lays the region out the same way:
+
+1. **Columns:** number the region's columns from 0: flows in order, and within a flow, its slices and repeats in timeline order, one column per moment. A step that adds an element inserts its column and renumbers the columns to its right; nothing else moves.
+2. **Lanes:** a fixed order (the Layout list above): status strip, role lanes, processor lanes, the commands-and-read-models band, our event lanes, other domains' lanes, outside systems' lanes, notes area, specs area.
+3. **Coordinates:** x = region left + 20 + column × 240; each card 200 wide and 80 tall; each lane 120 tall per card stacked in one column, at least one. Cards in the same lane and column stack downwards in the order they happen.
+4. **Write it from the model:** before drawing, list the region's elements with flow, column and lane, then compute the coordinates from that list. Re-layout is the same computation over the whole region, never hand-placed moves.
 
 ### Other domains
 
@@ -130,7 +152,7 @@ A region drawn under older rules (lanes named after kinds of card, outside syste
 
 ## Hygiene
 
-- Read the board before every edit, then add to it incrementally; redraw only when the user asks.
+- Read the live board before every edit, never a copy read earlier, then add to it incrementally; redraw only when the user asks.
 - One batch of edits per agreed step or run, inside one region, ending with the status strip updated.
 - If the board is publicly shared and read-only for you, say so, start a new working board seeded from it, and name the board it replaces in the new board's header line.
 - A resolved problem, question or assumption: record the decision, then remove its note (and any placeholder it alone needed).

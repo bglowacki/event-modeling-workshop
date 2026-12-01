@@ -10,7 +10,8 @@ The events: every fact that changes the domain's state. Everything later builds 
 **Reconcile**
 - Match by meaning, not by name alone; one card per fact, its evidence kept for the report.
 - Only state changes are events: reads, lookups and views of data are not.
-- Check every event against the Events rules in `CHECKLIST.md`, its shape as well as its name: a CRUD event, a grab-bag of changed fields, or kinds told apart by a field is a *smell*, even when the code really works that way (the as-is model shows it; the smell flags it). When the code's name breaks a rule, name the card well and file a naming *smell* that gives both names.
+- Check every event against the Events rules in `CHECKLIST.md`, its shape as well as its name: a CRUD event, a grab-bag of changed fields, or kinds told apart by a field is a *smell*, even when the code really works that way (the as-is model shows it; the smell flags it). When the code's name breaks a rule, the card keeps the code's class name and a naming *smell* proposes the better one.
+- State the code stores with no event class (a cache key, a row update, a flag) is not an event card: draw a placeholder and file a *question* asking whether it is a business fact.
 - Failure facts count: a caught error that is logged, retried or reported is a candidate failure event.
 - Telemetry is not an event: logs, metrics, traces and alerts the system emits about itself (a deprecation counter, a latency metric) stay off the board, unless the business reacts to them as a fact. List what you left out in the report.
 

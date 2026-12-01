@@ -24,13 +24,15 @@ Read these first, in full:
 
 ## Review
 
-1. **Read the region.** Read every element of the region from the board (for a Whiteboard, the board's elements in its live store; for an HTML board, its data block): lanes, columns, cards, arrows, slices, notes, scenario and field cards.
+1. **Read the region.** Read every element of the region from the live board, at the start of this pass, never from a copy read earlier (for a Whiteboard, the board's elements in its live store; for an HTML board, its data block in the published version): lanes, columns, cards, arrows, slices, notes, scenario and field cards.
 2. **Rebuild the model** from what you read: each element with its lane and column, and each arrow as a connection. Note which steps in scope each part belongs to.
 3. **Check relentlessly.** Apply every rule in `CHECKLIST.md`, every pattern chain in `PATTERNS.md`, and the layout and notation of `BOARD.md`, to every element, arrow, slice and scenario within the steps in scope. Trace information completeness field by field. When the repository is given, you may read it (read-only) to decide whether a fix can be derived from it.
 4. **Run the structural sweep.** These checks compare elements with each other, so do each one as a list, element by element, before you judge anything else:
    - **Repeats:** group every command and read model card by name. For each name drawn more than once, list the elements of every copy (the card, its trigger, every event under it) and compare them with the copy in its slice. Any difference is **Uneven repeats**; outcome events spread across copies is the usual form.
    - **Processors:** for each ⚙, list every arrow that ends at it and where it starts. More than one input, an input that isn't a todo-list read model, or an input from off-screen or from nothing is **No todo list**, **Bypassed todo list** or **Unexplained trigger**. Then list every event that gives the processor work and check that each feeds its todo list.
    - **Names:** for each command, event and read model, check its verb or noun against **Vague command**, **Technical event** and **CRUD event**, and each read model's name against **Class-named read model** (names ending in `Saga`, `Manager`, `Service`, `Handler`, `Process`, `Worker` are suspects). When the code really uses that name, the violation is *as-is* and needs a `! Naming:` note.
+   - **Connectivity:** for each command, its trigger; for each event, its command or translation; for each read model, every feeding event its scenarios name, reaching it or one of its repeats; for each processor, its to-do list and every command it sends; for each placeholder, its slice. Each break is **Broken chain**; when the repository shows the missing link (a sender of the command, a handler that dispatches commands), it is *fixable*, never a note. A command handler that sends other commands but is drawn as one command with a summary event is **Dispatcher as command**.
+   - **Ordering:** judge placement only by `BOARD.md` → "Ordering", citing the bullet by name. Don't report a placement that rule set allows, and don't reverse a placement an earlier pass fixed under it.
    - **Slices:** for each slice, list its command or read model and its events; more than one state change is **God slice**, and the same command or event in two slices is **Trigger × outcome slicing**.
 5. **Check other domains:** for each lane holding another domain's events, when that domain's region is on the board, read its events there and compare the names.
 6. **Skip what's already flagged:** a violation that an existing note on the board already raises is not reported again.
@@ -48,7 +50,7 @@ Read these first, in full:
 Return only this, in this order:
 
 1. **Verdict:** one line: the number of violations per class, or "No violations."
-2. **Sweep:** one line of counts: repeated names compared, processors traced, names checked, slices checked. A sweep with a zero where the region has such elements is incomplete; finish it before reporting.
+2. **Sweep:** one line of counts: repeated names compared, processors traced, names checked, chains traced, slices checked. A sweep with a zero where the region has such elements is incomplete; finish it before reporting.
 3. **Violations**, grouped by class (fixable first), each as:
    - **Rule:** its name from `CHECKLIST.md` or the pattern or `BOARD.md` section;
    - **Where:** element names, lane and column;

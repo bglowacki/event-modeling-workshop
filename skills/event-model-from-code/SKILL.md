@@ -77,6 +77,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 ### What makes a finding
 
 - **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `repository.archived` in `src/**`"). File a finding only with that evidence in hand.
+- **Draw first.** A finding never stands in for an element or arrow the evidence supports: when the evidence names a trigger, consumer or link, draw it. A gap is filed only when the search for it found nothing.
 - **No quota.** File every finding the evidence supports, and only those. A step with no findings is a good result; report it as one.
 - **Stable.** On a rerun, match each finding to the existing note in the same column, about the same element and saying the same thing, and keep its wording unless the evidence changed. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.
 
@@ -102,7 +103,9 @@ A run produces exactly two things: edits to the project board, and the report in
 5. **Review.** Run the `event-model-review` skill for this domain (with the Skill tool). It reviews the region with an independent reviewer, fixes what needs no business decision, and reviews again until nothing fixable remains; its questions and as-is problems join this step's findings.
    *Done when:* the review's loop has ended, clean or with its stuck violations listed.
 
-For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins.
+For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
+
+Every step ends with the **connectivity check** before Record: every command has a trigger, every event a command or translation, every read model all its feeding events (directly or through a repeat), every processor its to-do list and every command it sends, every placeholder a slice. A break the evidence can close is drawn now, not filed.
 
 ## Report
 

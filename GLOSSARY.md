@@ -100,6 +100,18 @@ _Avoid_: checkpoint, approval
 One pattern instance on the board; an independent, estimable, testable unit of work, named after what it does (**Enable repository**).
 _Avoid_: feature, story, ticket
 
+**Flow**:
+One story within a region with its own straight timeline (**Sync connectors from registry**); a region holds one or more, side by side.
+_Avoid_: timeline (for a part of one), use case
+
+**Repeat**:
+A copy of a command (with all its events), read model or event drawn later on the timeline so a far-away link can be drawn; identical to its slice and part of it.
+_Avoid_: duplicate, copy slice
+
+**Processor**:
+Anything that sends commands without a person, drawn as `⚙` and named after its job; includes a command handler that sends other commands.
+_Avoid_: saga, service, handler (as card names)
+
 **Log**:
 The per-session written record: decisions, inventory, recurring mistakes, open questions, not yet specified, out of scope, next step.
 _Avoid_: progress log, notes

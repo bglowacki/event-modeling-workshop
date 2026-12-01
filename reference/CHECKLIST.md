@@ -9,6 +9,7 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Kind-by-field:** one event told apart into kinds by a field (simple vs composite, admin vs imported); usually separate facts.
 - **Technical event:** `WebhookReceived`, `RowInserted`, or a vague verb (`Synced`, `Processed`, `Pulled`).
 - **State, not fact:** `Unavailable`, `Invalid`.
+- **Invented event:** a named event card for state the code stores with no event class; it is a placeholder with a question (`PATTERNS.md`).
 - **Not a state change:** a read, lookup or telemetry (logs, metrics, alerts) drawn as an event.
 - **Copied command:** an event that mirrors its command instead of serving its consumers.
 - **No consumer:** an event nothing reads.
@@ -26,11 +27,11 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 
 ## Read models
 
-- **No source:** a read model no event feeds, or fewer arrows than its spec's Given lists.
+- **No source:** a read model no event feeds, or a feeding event in its scenarios with no arrow to it or to one of its repeats.
 - **Screen without read model:** a screen showing data no read model provides.
 - **Untraced field:** a read model field no event field supplies.
 - **State-split view:** one read model split into several slices by screen or screen state (completed vs failed); it is one slice with scenarios.
-- **Arrows on a repeat:** event arrows drawn to a repeat of a read model instead of only to its own slice.
+- **Arrows on a repeat:** a repeat carrying arrows other than the link it was drawn for (`BOARD.md` → "Ordering").
 - **Class-named read model:** a read model or todo list named after the class that keeps its state (`SourceChangeSyncSaga`, `ConnectorSyncService`) instead of what it holds (`SourcesAwaitingConnectorSync`).
 - **Live call as building block:** an unstored call to an outside system drawn as a command or a read model, or as a silent placeholder, instead of asking whether its outcome is a fact.
 
@@ -41,7 +42,8 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 - **Unexplained trigger:** a processor whose input comes from off-screen or from nothing on the board, such as a reaction to an outside system's response with no event and translation for that response.
 - **Business logic in the processor:** decisions that belong in a command's rules.
 - **Class-named processor:** a processor named after a class (`ConnectorSyncService`) instead of its job (**Sync connectors from registry**).
-- **Two levels for one trigger:** one cause modeled twice, at different granularities (a coarse command and per-item commands for the same push).
+- **Dispatcher as command:** a handler or service that sends other commands drawn as one command with a summary event, so the commands it sends have no trigger. It is a processor sending each of those commands.
+- **Two levels for one trigger:** one cause modeled twice, at different granularities, when neither sends the other.
 
 ## Translations and outside systems
 
@@ -58,14 +60,17 @@ The rules a model is checked against: by the workshop's critique, by `event-mode
 
 ## Timeline and slices
 
-- **Effect before cause:** an element placed earlier on the timeline than what causes it.
-- **Branching:** the timeline splits instead of staying one straight story.
+- **Effect before cause:** an element placed earlier on the timeline than what causes it. Placement is judged only by `BOARD.md` → "Ordering".
+- **Branching:** a flow's timeline splits instead of staying one straight story; an unrelated story is a flow of its own.
 - **God slice:** one slice holding several state changes.
 - **Trigger × outcome slicing:** the same command and event split into several slices by what triggered them; the triggers belong in scenarios and the todo list.
 - **Duplicated processor:** the same ⚙ drawn more than once, as separate slices.
 - **Uneven repeats:** repeats of one command or read model showing different elements, such as outcome events spread across repeats; every repeat is identical to its slice.
 - **Trigger in a slice name:** a slice named after its trigger ("Create on push") instead of its state change (**Create connector**).
-- **Orphan element:** an element in no slice.
+- **Orphan element:** an element in no slice, placeholders included.
+- **Broken chain:** a command with no trigger, an event with no command or translation, a read model with a feeding event that reaches neither it nor any of its repeats, or a processor whose sent commands aren't drawn. When the sources name the missing link, drawing it is the fix; a note never stands in for it.
+- **Backward arrow:** an arrow pointing back in time (right to left); see `BOARD.md` → "Ordering".
+- **Invented role:** a role lane named after no role in the glossary or specs.
 - **Idle lane:** a lane whose owner has work in the domain but no slice for it.
 
 ## Specs
