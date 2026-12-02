@@ -26,8 +26,12 @@ Every element you draw rests on **evidence**; every disagreement between the sou
 
 A domain holds several workflows (in the canon's sense: the stories the system supports), and a whole domain at once is too much to verify. So:
 
-- **Survey,** the first run in a domain: find the domain's high-level workflows from the code (entry points, screens, processors, the flows between them) and the specs (capabilities, requirement groups), each named in business terms (**Register owner and pets**, **Sync connectors from registry**). Show the list to the user with a line on what each covers, and agree it. Draw nothing but the region and its status strip, one row per workflow.
-- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Workflows sit one after another along the region's timeline, in the order a newcomer would meet them, each with its name as a heading above its part of the blueprint. Elements shared with an earlier workflow are that element repeated (`PATTERNS.md` → Slices), never redefined.
+- **Survey,** the first run in a domain: find the domain's high-level workflows from the code and the specs, each named in business terms (**Register owner and pets**, **Sync connectors from registry**). A workflow is a **distinct process with its own outcome**, not an entry point:
+  - triggers that converge on the same command are inputs of **one** slice in one workflow, never one workflow each: events from one source system feed one view and one `⚙`; events from several sources each come in through their own translation view, all leading to that same command;
+  - the success and failure outcomes of one process belong to its workflow: outcomes of one command are events of its slice, and a failure path that continues further is drawn after the main story under the same heading, as the method's alternative workflow;
+  - **merge check:** list each candidate's slices; when two candidates share more than half their slices, they are one workflow.
+  Show the list to the user with a line on what each covers and which candidates were merged, and agree it. In an unattended run, don't accept the list silently: merge conservatively (when in doubt, one workflow), draw only the status strip, and stop for the user to confirm the list before any workflow is extracted. Draw nothing but the region and its status strip, one row per workflow.
+- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Workflows sit one after another along the region's timeline, in the order a newcomer would meet them, each with its name as a heading above its part of the blueprint. A later workflow that re-enters a **single** element of an earlier one (a view it reads, an event it builds on) draws that element again as a repeat; it never redraws a chain of slices from an earlier workflow. A shared chain is drawn once, and the later workflow links to it.
 - A workflow found later is added to the list with the user's agreement.
 
 ## Steps
@@ -108,7 +112,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
 
 A run produces exactly two things: edits to the project board, and the report in chat. It writes nothing to the repository or anywhere else: harvest results, evidence and drafts stay in the conversation.
 
-1. **Locate.** Note the plugin version (from its `plugin.json`); the run keeps the rules it started with. If the plugin is updated while the run is going, finish the run by the rules already read, report both versions, and leave the new rules to the next run. Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region; its status strip gives the step states.
+1. **Locate.** Fix the run's **date** (today, once) and read `HEAD` once: every step this run records uses that date, and its own watermark from `HEAD` at its Record. Note the plugin version (from its `plugin.json`); the run keeps the rules it started with. If the plugin is updated while the run is going, finish the run by the rules already read, report both versions, and leave the new rules to the next run. Read the shared reference. Find the project board as `BOARD.md` describes, and read this domain's region; its status strip gives the step states.
    *Done when:* you know the board, the region (or that it's new), the step to run, and that its review gate is passed or the user chose to skip it.
 2. **Scope check**, on every run (the scope isn't stored, so each run resolves it again):
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
@@ -123,13 +127,14 @@ A run produces exactly two things: edits to the project board, and the report in
    - mark what changed since the last run.
    *Done when:* the step file's completion criterion is met.
 4. **Record.** Mark the step *extracted* in the workflow's row of the status strip, with the date and the **watermark**: the short commit hash of `HEAD` the run read (`git rev-parse --short HEAD`), followed by `+` when the working tree had uncommitted changes in scope.
-   *Done when:* the status strip shows the step as *extracted* with its date and watermark.
+   Then the **budget check:** count the board's elements and this region's. A Whiteboard holds at most 800 elements. Past 640 on the board (80%), say so in the report with the count per region, and propose a split before the next run: this region onto its own board (`Event model: <project> · <domain>`), or one region per workflow. Never start a step that would take the board past 800: stop, report the count, and ask which split to make.
+   *Done when:* the status strip shows the step as *extracted* with its date and watermark, and the budget is checked.
 5. **Review.** Run the `event-model-review` skill for this domain (with the Skill tool). It reviews the region with an independent reviewer, fixes what needs no business decision, and reviews again until nothing fixable remains; its questions and as-is problems join this step's findings.
    *Done when:* the review's loop has ended, clean or with its stuck violations listed.
 
 For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
-Every step ends with the **connectivity check** before Record: every element connected as its pattern requires (`CHECKLIST.md` → Broken chain, Information completeness). A break the evidence can close is drawn now, not filed.
+Every step ends with the **containment check** (`BOARD.md` → Hygiene) and the **connectivity check** before Record. Connectivity: every element connected as its pattern requires (`CHECKLIST.md` → Broken chain, Information completeness). A break the evidence can close is drawn now, not filed.
 
 ## Report
 

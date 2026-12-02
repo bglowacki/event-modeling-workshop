@@ -30,7 +30,7 @@ Every box gets a business-meaningful name first; detail and parameters come afte
 
 - Each pattern instance on the board is a **slice**: the smallest unit of work a developer can take, covering everything from top to bottom. [CS]
 - Each change of state is its own vertical slice of the blueprint. [WEM]
-- Each step of a workflow is tied to exactly one command or one view. When a later step uses the same command or view, it's that step repeated, not a new one. [WEM]
+- Each step of a workflow is tied to exactly one command or one view. When a later step uses the same command or view, it's that step repeated, not a new one. [WEM] A repeat is one step, never a chain of steps redrawn.
 
 ## The timeline
 
@@ -57,6 +57,7 @@ Every box gets a business-meaningful name first; detail and parameters come afte
 - **Command:** Given the events that happened before, When the command is issued, Then the events stored. [WEM step 7]
 - **View:** Given events, Then the view shows this state. [WEM step 7]
 - **Automation:** Given a view of the tasks to do, When the command is launched for each item, Then these events come back. [WEM step 4]
+- **Nothing happens:** a scenario where nothing changes uses its pattern's form, with *then* showing no events, or the view unchanged. (Extension: the method gives no separate form.)
 - **Translation:** usually no spec of its own; the translated values appear as command parameters in the command's specs. [WEM]
 
 ## Fields

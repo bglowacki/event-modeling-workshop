@@ -52,6 +52,7 @@ To the blueprint's right, one framed column per slice, in the blueprint's left-t
 - **command side:** *given* the events before (orange stickies, or *no events*), *when* the command (a blue sticky), *then* the events stored (orange stickies);
 - **query side:** *given* the events (orange stickies), *then* the view (a green sticky);
 - **automation:** *given* the to-do list view (green), *when* the command (blue), *then* the events (orange).
+- **nothing happens:** a scenario where the system deliberately does nothing uses the form of the slice it belongs to, with *then* reading *no events* (command side, automation) or the view unchanged (query side). An automation whose to-do list holds no matching item is written on the command side of its command: *given* the events that leave nothing to do, *then* *no events*.
 
 Each sticky in a spec carries its name and its fields with example values, one per line; this is where the fields live and where the completeness check is read. A slice with several scenarios gets one column per scenario, side by side under its name.
 
@@ -62,8 +63,10 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 ### Readability guidance (from practitioners' boards, not the method)
 
 - **Alternate in the middle row:** command, view, command, view, one card per column. Each event goes directly under its command, and each view directly after the event that feeds it.
-- **Repeat only when reaching far:** when a view is fed or read again more than three slices away, draw it again there (the method's repeated step) instead of an arrow across the board. Within three slices, keep one card with arrows. At most one copy per workflow, unless a single copy would need arrows across more than three slices.
+- **Repeat only when reaching far:** when a view is fed or read again more than three slices away, draw it again there (the method's repeated step) instead of an arrow across the board. Within three slices, keep one card with arrows. At most one copy per workflow, unless a single copy would need such reaching arrows.
+- **Precedence:** time order wins. A view, and every copy of it, comes after the events that feed it; when that needs a copy the repeat cap would forbid, the copy stays. Between equally valid placements, the one already on the board stays.
 - **Lanes as tall as their contents;** an empty lane is left out.
+- **Growth:** the blueprint grows only to the right, one workflow after another on the same timeline, never into a second row of workflows. Lanes and frames grow with it, drawn as segments past 6,400 (`Hygiene` → Wide containers). The specs and findings areas move right to stay beside the blueprint's right edge. When specs or findings need more room, they wrap into further rows downwards inside their own areas; findings stay under the specs.
 - Where exactly things sit beyond this is the drawing agent's judgment, made for readability.
 
 ## Notation
@@ -111,8 +114,10 @@ The second row sits below the first, never beside or on it; the legend's frame h
 
 - Read the live board before every edit, never a copy read earlier; add to it incrementally, and redraw only when the user asks.
 - After every edit, containers hold their contents and nothing overlaps.
+- **Element budget:** a Whiteboard holds at most 800 elements. When a board passes 640, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line, or one region per workflow. The split is made only with the user's agreement.
 - **Wide containers:** the Whiteboard page draws a container at most about 8,000 wide, whatever its stored width, so a wider lane or frame looks cut short while the cards stand at their true positions. Draw any container wider than 6,400 as contiguous segments of at most 6,400, edge to edge with no gap, the first carrying the title.
-- **Geometry follows the board's own convention:** a Whiteboard measures positions and arrow bends from element centres, not edges.
+- **Coordinates:** a Whiteboard stores the `x`, `y` of shapes, containers and text as their **top-left corner** (centre = `x + w/2`, `y + h/2`); only arrow bends are measured from element centres. Compute every position as top-left.
+- **Containment check** after every write, on the live board: every card lies inside its lane band and its slice or area frame, and every container's top-left and size match what was computed. A mismatch is fixed before the step is recorded.
 - One batch of edits per step or run, inside one region.
 - Unattended runs without a claim id skip the board's claim step and say so once in the report.
 - A publicly shared, read-only board: say so, start a new working board seeded from it, and name the replaced board in the header line.

@@ -39,7 +39,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - update the status strip.
    *Done when:* every violation of the pass is fixed or noted.
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
-   - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold);
+   - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold), or one that would undo an earlier pass's fix: that choice is settled and the violation is dropped;
    - every *fixable* violation left is one the loop can't apply unattended (it needs a tool or access this run doesn't have): those are reported as stuck at once, not retried.
    - the pass cap has been reached and the user chose to stop (below).
 

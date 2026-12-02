@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.23.0: feedback from a process application (Source Change Sync)
+- **Coordinates corrected:** a Whiteboard stores shapes, containers and text by their top-left corner; only arrow bends use centres. 0.22.0 said centres, which shifted every element by half its size. New **containment check** after every write and before Record; the reviewer checks cards inside their lanes and frames.
+- **Workflows are processes, not entry points:** triggers converging on one command are inputs of one slice; success and failure outcomes belong to one workflow (failure paths continuing further are drawn after the main story); candidates sharing more than half their slices are merged. Unattended surveys merge conservatively and stop for confirmation.
+- **Repeats are single elements:** a later workflow re-enters a single element as a repeat and never redraws a chain of slices.
+- **Element budget:** Whiteboards hold 800 elements; Record counts elements per board and region, warns past 640, proposes a split (a board per domain or a region per workflow), and never starts a step that would pass 800.
+- **No more oscillation:** time order wins over the repeat cap; between equally valid placements the existing one stays; the reviewer skips settled choices, and the loop drops a violation that would undo an earlier fix.
+- **Growth:** the blueprint grows only to the right; specs and findings move with its right edge and wrap downward inside their areas.
+- **"Nothing happens" specs:** the slice's own form with *then* no events (or the view unchanged); an empty to-do list is a command-side spec.
+- **One date per run:** fixed at Locate; each step's watermark is `HEAD` at its own Record.
+
 ## 0.22.1
 - **Flexible pass cap:** at 5 passes, when fixable violations remain, the review loop shows its progress (fixable count per pass, what's left by rule) and asks whether to continue for another 5 passes or stop. It recommends continuing when the count fell over the last two passes. Unattended runs stop at the cap as before.
 

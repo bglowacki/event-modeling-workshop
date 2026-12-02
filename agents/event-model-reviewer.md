@@ -40,9 +40,10 @@ Report only violations of these rules. A layout you would have drawn differently
 4. **Check the extension:** notes in the findings area below the specs and never on the blueprint, a legend laid out as `BOARD.md` → Legend says, no marks or colors outside `BOARD.md` → Notation, and another model's events shown under their own model's names.
 5. **Check readability:** overlaps, containers not holding their contents, arrows that can't be followed, fields on blueprint cards, notes on the blueprint, long arrows where a repeat would do and repeats where an arrow would do, empty lanes (`BOARD.md` → readability guidance). Also:
    - a container wider than 8,000 drawn as one element (`BOARD.md` → Hygiene → Wide containers): stored data can look right while the page draws it short;
-   - measure positions and arrow bends by the board's own convention (a Whiteboard measures from element centres); when a geometric finding depends on how you measured, leave it out;
+   - read positions as the board stores them: a Whiteboard's `x`, `y` are the top-left corner of shapes, containers and text, and arrow bends are measured from element centres. Check that every card lies inside its lane band and its frame (**Unreadable board** when not);
    - a slice without a frame is not a violation; a slice without a name is.
-6. **Skip what's already flagged:** a violation that an existing note already raises is not reported again.
+6. **Skip settled choices:** don't report a placement or repeat that satisfies `BOARD.md` → Precedence, or one an earlier pass changed (the loop tells you which elements its fixes touched) unless it now breaks a method rule.
+7. **Skip what's already flagged:** a violation that an existing note already raises is not reported again.
 
 *Done when:* every element in scope has been checked against every rule that applies to it.
 
