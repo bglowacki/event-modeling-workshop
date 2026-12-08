@@ -1,6 +1,6 @@
 {
   "name": "event-modeling-workshop",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "description": "Event Modeling for real systems: a collaborative step-by-step workshop on a shared board, an as-is model built from OpenSpec specs and code (inverse event modeling), an independent review against the method's rules, and a smell detector that investigates before it asks.",
   "author": {
     "name": "Bartosz Glowacki"

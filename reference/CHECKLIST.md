@@ -65,10 +65,13 @@ Not Event Modeling. Used by the skills, kept outside the model.
 ### Extraction (`inverse-event-modeling`)
 
 - **Drift:** an element in only one of spec and code, or in a pending change. It is filed as a drift note in the notes area and in the report, never as a mark on the element.
-- **As-is fact without a class:** the code changes stored state in a way that is a business fact (the method's definition of an event [CS]: a reply cancelled, settings discarded, a conversation closed), but has no event class for it. It is an event of the as-is model: a `???` card named in business terms where it happens, plus one naming note saying the code records it without an event class. Bookkeeping (caches, timestamps, counters, token totals) is not a business fact and is not drawn.
-- **Gap:** something a source says must exist (a spec, a requirement, a screen that shows it) but the code doesn't do: a placeholder (`???`) on the timeline where it belongs, plus a note.
-- **Candidates:** outcomes nothing in the code or sources produces, that only *could* be facts, go into one question per workflow listing them all, never a card each.
-- **Speculative placeholder:** a `???` card for something neither the code does nor a source asks for; it belongs in the candidates question.
+- **As-is fact without a class:** something that **happens** in the code and that the business or a user would notice or care about (a reply cancelled, a reply that failed, a message refused as too large, settings discarded), with no event class for it. What matters is that it happens, not whether anything is stored: it is drawn as a `???` card named in business terms at the point of the story where it happens, with one note saying how the code treats it:
+  - `! Naming: recorded, but without an event class` when the code stores it (a row, a flag, a deletion);
+  - `! Gap: happens, but nothing records it` when it ends in a log line, a metric or an error response only. This is a finding about the system, not a reason to leave the fact off the board.
+- **Not drawn:** technical steps and bookkeeping nobody outside the code would name (a cache refreshed, a retry attempted, a counter or timestamp updated, a token total), and an event class nothing ever raises (it doesn't happen: one note says so).
+- **Gap:** something a source says must exist (a spec, a requirement, a screen that shows it) but the code doesn't do: a `???` card where it belongs, plus a note.
+- **Candidates:** outcomes that don't happen in the code and that no source asks for, which only *could* be facts, go into one question per workflow listing them all, never a card each.
+- **Speculative placeholder:** a `???` card for something that neither happens in the code nor is asked for by a source; it belongs in the candidates question.
 - **Code name:** a deliberate deviation from the method's naming rule ([CS]: business-meaningful names). The as-is model names events, commands and views as the code's classes, because it records the system as it is, choosing a business name is a decision extraction doesn't make, and reruns and drift match elements by name. A code name that isn't business language gets a naming note (`! Naming: technical name; business name to settle`) that proposes, never decides. Business names are settled in the workshop, which then renames the card.
 - **Same name across models:** another model's event, shown in this model's lane, carries exactly the name it has in its own model and nothing more; notes about it belong in its own model.
 

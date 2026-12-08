@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.1: what happens, not what is stored
+- A `???` card is for anything that **happens** in the code that the business or a user would notice (a reply cancelled or failed, a message refused, settings discarded), whether or not anything stores it. Its note says which: *recorded, but without an event class*, or *happens, but nothing records it*. 0.26.1 limited this to stored state, which dropped outcomes that end in a log line or an error response.
+- Brainstorming harvests such outcomes: refusals, cancellations, failures, timeouts, and what logs and metrics say happened.
+- Still not drawn: technical steps and bookkeeping, and an event class nothing ever raises (one note says so).
+
 ## 0.28.0: `event-model-smells`
 - **New skill** `event-model-smells <domain> [workflow] [category | smell name]`: finds what a model reveals about the design behind it. Runs in the flow (after each extraction step's review, and at the end of a workshop session) or by itself.
 - **It investigates before it flags.** A signal (a count, a name pattern) only raises a candidate. The skill then answers the smell's check from the model, the code and the specs, usually a question about intention (who wanted this, when, why), clears the legitimate cases, and words what stands as a question. Cleared candidates are listed with the reason.

@@ -84,7 +84,8 @@ This is not the rulebook. [`CHECKLIST.md`](CHECKLIST.md) holds what makes a mode
 When the model was extracted from code, these combinations point at the code's design, and the finding is for the team, never a reason to redraw the model to hide it:
 
 - **Data-entry commands with data-change events per entity** → a CRUD service; the tasks behind the form are lost.
-- **View fields with no origin event; `???` facts the code records without a class** → state changed by direct updates, batch jobs or database triggers.
+- **View fields with no origin event; `???` facts recorded without a class** → state changed by direct updates, batch jobs or database triggers.
+- **`???` facts that happen but nothing records** (failures, cancellations, refusals that end in a log line) → the system can't later say what happened; whether each should become a recorded fact is the team's decision.
 - **Processor that decides; one status, many workers** → business logic in sagas, handlers or jobs.
 - **Command sends command** → orchestration hidden in handlers.
 - **Decision read from a view** → read models used for write decisions.
