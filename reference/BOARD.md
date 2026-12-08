@@ -62,8 +62,8 @@ A region holds the domain's title, its workflow index, and then **one block per 
 
 1. its heading and summary card;
 2. its **blueprint**: wireframes and processors on top, commands and views in the middle, events at the bottom, along its own time axis;
-3. its **specs**, in a band under the events, each under the slice it specifies;
-4. its **findings**, in a band under the specs, each under the slice it concerns.
+3. its **findings**, in a band under the events, each under the slice it concerns;
+4. its **specs**, in a band under the findings, side by side under the slice they specify.
 
 Findings about the domain as a whole sit under the workflow index.
 
@@ -93,7 +93,7 @@ An event is recorded in one place: the slice whose command stores it (ideally on
 
 ### Specs (the method's Given/When/Then)
 
-Under the slice they specify, at its first appearance in the workflow, one after another: each labelled *command side* (state change) or *query side* (state view) with its title, then:
+Under the slice they specify, at its first appearance in the workflow, side by side across the columns the slice spans (wrapping into rows when there are more): each labelled *command side* (state change) or *query side* (state view) with its title, then:
 
 - **command side:** *given* the events before (orange stickies, or *no events*), *when* the command (a blue sticky), *then* the events stored (orange stickies);
 - **query side:** *given* the events (orange stickies), *then* the view (a green sticky);
@@ -104,7 +104,7 @@ Each sticky in a spec carries its name and its fields with example values, one p
 
 ### Findings (extension)
 
-Under the specs, each note under the slice it concerns. Nothing from the extension is drawn in the blueprint except `???` placeholders, action pills, reference copies and `(from code)` on a lane's name.
+Between the blueprint and the specs, each note under the slice it concerns, so a reader meets them before the detail. Nothing from the extension is drawn in the blueprint except `???` placeholders, action pills, reference copies and `(from code)` on a lane's name.
 
 ### Layout (tooling, not the method)
 
@@ -152,7 +152,7 @@ The title, header line, legend and Landscape are placed by hand, once, clear of 
 
 ## Notes area
 
-Problems, open questions and assumptions sit in their workflow's **findings** band, under the slice they concern, never in the blueprint; one about the domain as a whole sits under the workflow index. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
+Problems, open questions and assumptions sit in their workflow's **findings** band, right under the blueprint, under the slice they concern, never in the blueprint; one about the domain as a whole sits under the workflow index. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
 
 ## Legend
 

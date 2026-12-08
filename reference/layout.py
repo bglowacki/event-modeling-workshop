@@ -121,7 +121,7 @@ class Region:
             if t.get("fields"):
                 body += "\n" + "\n".join(t["fields"][:4])
             return body
-        trig_h = lambda t: lines_h(trig_text(t)) + (34 if t.get("actions") else 0)
+        trig_h = lambda t: lines_h(trig_text(t)) + 30 * len(t.get("actions", [])[:4]) + (6 if t.get("actions") else 0)
 
         role_h = {}
         for mo in moments:
@@ -185,13 +185,18 @@ class Region:
         y = bus_y0 + 12 * min(max(1, len(view_cols)), BUS_LEVELS) + 8
         for l in ev_lanes:
             y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
+        width_of = {}                                                # columns a slice spans at its first appearance
+        for mo in moments:
+            width_of.setdefault(mo["slice"], span(mo))
+        rows = lambda items, k: [items[i:i + k] for i in range(0, len(items), k)]
         spec_top = notes_top = None
+        if notes:                                                    # findings first: short, and what a reader should see
+            y += LANE_GAP; notes_top = y
+            y += max(len(rows(ns, width_of[sl])) for sl, ns in notes.items()) * (NOTE_H + 10) + 2 * LANE_PAD
+        notes_bottom = y
         if specs:
             y += LANE_GAP; spec_top = y
-            y += max(sum(spec_h(sp) + 16 for sp in sps) for sps in specs.values()) + 2 * LANE_PAD
-        if notes:
-            y += LANE_GAP; notes_top = y
-            y += max(len(ns) for ns in notes.values()) * (NOTE_H + 10) + 2 * LANE_PAD
+            y += max(sum(max(spec_h(sp) for sp in row) + 24 for row in rows(sps, width_of[sl])) for sl, sps in specs.items()) + 2 * LANE_PAD
         bottom = y + 24
 
         # frames first (they lie behind)
@@ -201,9 +206,9 @@ class Region:
         for l in ev_lanes:
             self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, CARD_H + 2 * LANE_PAD, l)
         if specs:
-            self.band(K("specs"), self.x0 + 12, spec_top, width - 24, notes_top - LANE_GAP - spec_top if notes else bottom - 24 - spec_top, "Specs")
+            self.band(K("specs"), self.x0 + 12, spec_top, width - 24, bottom - 24 - spec_top, "Specs")
         if notes:
-            self.band(K("findings"), self.x0 + 12, notes_top, width - 24, bottom - 24 - notes_top, "Findings")
+            self.band(K("findings"), self.x0 + 12, notes_top, width - 24, notes_bottom - notes_top, "Findings")
         self.add(K("axis"), {"type": "arrow", "from": [self.x0 + 24, axis_y],
                              "to": [self.x0 + width - 24, axis_y], "label": "time"})
         self.text(K("heading"), self.x0 + 24, head_y, name, "large")
@@ -235,12 +240,10 @@ class Region:
                     self.text(K(role_key, tag, "words"), x, lane_y[lane] + LANE_PAD + 8, label, "small", wrap=CARD_W)
                 else:
                     key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, label, None, "rect", size="small")
-                acts = t.get("actions", [])[:3]
-                if acts:
-                    pw = (CARD_W - 8 * (len(acts) - 1)) // len(acts)
-                    for i, a in enumerate(acts):
-                        self.shape(K("action", tag, role_key, a), x + i * (pw + 8), lane_y[lane] + LANE_PAD + h - 32,
-                                   pw, 24, a, COLORS["action"], "pill", size="small")
+                acts = t.get("actions", [])[:4]
+                for i, a in enumerate(acts):                          # one button per row, so labels never wrap
+                    self.shape(K("action", tag, role_key, a), x, lane_y[lane] + LANE_PAD + h - 30 * (len(acts) - i) - 2,
+                               CARD_W, 24, a, COLORS["action"], "pill", size="small")
                 return key
 
             if mo.get("command"):
@@ -309,10 +312,13 @@ class Region:
 
             if n == 1:                                               # specs and notes under the slice's first appearance
                 cy = (spec_top or 0) + LANE_PAD
-                for sp in specs.get(mo["slice"], []):
-                    cy = self.spec(K("spec", mo["slice"], sp["title"]), x - 20, cy, sp) + 16
+                for row in rows(specs.get(mo["slice"], []), span(mo)):   # side by side under the slice's columns
+                    for k, sp in enumerate(row):
+                        self.spec(K("spec", mo["slice"], sp["title"]), x_of(col + k) - 20, cy, sp)
+                    cy += max(spec_h(sp) for sp in row) + 24
                 for k, note in enumerate(notes.get(mo["slice"], [])):
-                    self.shape(K("note", mo["slice"], note["text"]), x - 20, notes_top + LANE_PAD + k * (NOTE_H + 10),
+                    self.shape(K("note", mo["slice"], note["text"]), x_of(col + k % span(mo)) - 20,
+                               notes_top + LANE_PAD + (k // span(mo)) * (NOTE_H + 10),
                                CARD_W + 40, NOTE_H, note["text"], COLORS[note.get("kind", "problem")], size="small", textAlign="left")
             col += span(mo)
         return bottom

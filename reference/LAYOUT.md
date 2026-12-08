@@ -64,7 +64,7 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 - **Time is the horizontal axis, for every card.** Each event has its own column, left to right in the order it is recorded; a command sits above the first of its events, with an arrow to each. List a command's `events` in the order they happen.
 - A view sits after the last event before it; each feeding arrow leaves its event to the right and enters the view from below along a level of its own, so arrows to different views never run along each other.
 - Triggers and readers above the time axis in their lanes; lanes and area frames sized to their contents, cut into segments where the page couldn't draw them whole; no empty lanes.
-- **One block per workflow,** stacked under the region's title and workflow index: its heading and summary, its blueprint, then a band with its specs and a band with its findings, each spec and note under the slice it belongs to. Domain-wide findings sit under the index.
+- **One block per workflow,** stacked under the region's title and workflow index: its heading and summary, its blueprint, then a band with its findings and a band with its specs, each note and spec under the slice it belongs to, spread side by side across the columns that slice spans. Domain-wide findings sit under the index.
 - **Reference copies:** when a view's `fed_by` names an event that another workflow records, the script draws that event under the view as an outlined copy marked `from <workflow>`. You never list them; they follow from the model.
 
 It doesn't draw the board's title, header line, legend or Landscape: those are few and placed once, by hand.

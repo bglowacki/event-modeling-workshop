@@ -81,7 +81,7 @@ A pink `!` note in the findings area, under the slice it concerns, starting with
 _Avoid_: hotspot, flag, warning
 
 **Notes area**:
-The findings band of a workflow's block, under its specs, where problems, open questions and assumptions sit, each under the slice it concerns; never in the blueprint.
+The findings band of a workflow's block, between its blueprint and its specs, where problems, open questions and assumptions sit, each under the slice it concerns; never in the blueprint.
 _Avoid_: anchoring, pinning
 
 **Placeholder**:

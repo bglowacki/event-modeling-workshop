@@ -140,6 +140,31 @@ def test_html_board_carries_the_model():
     assert "http://" not in html.replace("http://www.w3.org", "")       # self-contained
 
 
+def test_specs_and_notes_spread_under_a_wide_slice():
+    m = tiny()
+    mo = m["workflows"][0]["moments"][0]
+    mo["events"] += [{"name": f"E{i}", "lane": "Shop"} for i in range(5)]
+    m["specs"] = [{"slice": "Add item", "side": "command", "title": f"Case {i}", "given": [],
+                   "when": [{"kind": "command", "name": "AddItem"}], "then": [{"name": "ItemAdded"}]} for i in range(6)]
+    m["findings"] = [{"slice": "Add item", "kind": "problem", "text": f"! Gap: {i}"} for i in range(6)]
+    els = apply(run(m)["ops"])
+    heads = [e for e in els.values() if e["type"] == "text" and "Case " in e.get("text", "")]
+    assert len({e["y"] for e in heads}) == 1 and len({e["x"] for e in heads}) == 6       # one row, six columns
+    notes = [e for e in els.values() if e.get("color") == "#F783AC"]
+    assert len({e["y"] for e in notes}) == 1
+    assert max(e["y"] for e in notes) < min(e["y"] for e in heads)                        # findings above specs
+
+
+def test_action_pills_stay_inside_their_screen():
+    m = tiny()
+    m["workflows"][0]["moments"][0]["trigger"]["actions"] = ["Send", "Attach screenshot", "Starter idea"]
+    els = apply(run(m)["ops"])
+    frame = next(e for e in els.values() if e.get("hollow") and e.get("kind") == "rect" and e["h"] > 100)
+    for pill in (e for e in els.values() if e.get("kind") == "pill" and e.get("color") == "#99E9F2"):
+        assert frame["x"] <= pill["x"] and pill["x"] + pill["w"] <= frame["x"] + frame["w"]
+        assert frame["y"] <= pill["y"] and pill["y"] + pill["h"] <= frame["y"] + frame["h"]
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

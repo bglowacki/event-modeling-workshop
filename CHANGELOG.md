@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.1: from the first real board drawn by the script
+- **Specs side by side.** A slice's specs spread across the columns the slice spans and wrap into rows. Before, they were stacked in one column, which made a board with one wide command four times taller than wide.
+- **Findings first.** The findings band sits right under the blueprint, above the specs, and its notes spread the same way.
+- **Action buttons one per row,** inside their screen. Three in a row wrapped and spilled out.
+- Two tests added for these.
+
 ## 0.30.0: an example to test against, slice status, and the HTML board from the same script
 
 ### Example and tests
