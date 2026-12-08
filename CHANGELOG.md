@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0: coaching in rounds
+- **No more "list at least N events":** Coach mode drafts its own answer privately first and keeps it hidden until the step ends.
+- **Lenses:** each step's coverage becomes small rounds, one lens at a time (what goes right, what goes wrong, validation, what matters to the business, outside changes, endings…), chosen for the workflow from the private draft. Each round has one or two coaching questions, an expected range ("3-6 here") and at most one probing scenario; never the answer.
+- **Step close:** the reference version is shown beside the agreed result, with what each side found that the other didn't.
+- Glossary: **Exercise brief** replaced by **Lens**.
+
 ## 0.23.0: feedback from a process application (Source Change Sync)
 - **Coordinates corrected:** a Whiteboard stores shapes, containers and text by their top-left corner; only arrow bends use centres. 0.22.0 said centres, which shifted every element by half its size. New **containment check** after every write and before Record; the reviewer checks cards inside their lanes and frames.
 - **Workflows are processes, not entry points:** triggers converging on one command are inputs of one slice; success and failure outcomes belong to one workflow (failure paths continuing further are drawn after the main story); candidates sharing more than half their slices are merged. Unattended surveys merge conservatively and stop for confirmation.

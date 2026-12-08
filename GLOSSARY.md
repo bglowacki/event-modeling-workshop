@@ -24,9 +24,9 @@ _Avoid_: goal, exit condition
 The ordered list of steps, with a session estimate derived from the scope, shown at Setup.
 _Avoid_: curriculum, plan
 
-**Exercise brief**:
-What the user is asked to produce in a step: coverage list, minimum, the rules it will be checked against and an answer-format example.
-_Avoid_: prompt, task
+**Lens**:
+One angle on a step's coverage (what goes right, what goes wrong, validation, what matters to the business…), worked as one round of coaching questions with an expected range taken from the coach's private draft.
+_Avoid_: exercise brief, big ask, minimum count
 
 **Collaboration mode**:
 Who drafts and who critiques: Coach, Pair or Scribe.

@@ -62,14 +62,19 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 
 ## Collaboration modes (ask once, at setup)
 
-- **Coach (default):** the user drafts, you critique, then you show your reference version and compare.
+- **Coach (default):** you lead with questions in small rounds, the user answers, you critique; at the end of the step you show your reference version and compare.
 - **Pair:** you draft, the user attacks it.
 - **Scribe:** the user dictates, you draw and flag rule violations.
 
 ## The step loop
 
 1. **Frame** the step in 2-4 lines: its goal, its completion criterion and the rules that apply.
-2. **Elicit.** When `inverse-event-modeling` has extracted this step for the workflow in hand (the workflow's row of the status strip shows it), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise, elicit with an exercise brief: the step's coverage list, a minimum where it fits ("at least 30 events"), the `CHECKLIST.md` rules the answer will be checked against, and a short example of the answer format ("a text list is fine, e.g. …"). In Pair mode, your draft meets the same brief.
+2. **Elicit.** When `inverse-event-modeling` has extracted this step for the workflow in hand (the workflow's row of the status strip shows it), the brief is to review its cards and the findings it raised against the step's coverage list, and the step's criterion still applies. Otherwise:
+   - **Draft privately first.** Before asking anything, work out your own answer to the step for this workflow (its events, screens, commands, views…). Keep it to yourself until the step's end: it tells you which lenses matter here, how much each should yield, and where the user's answers have gaps.
+   - **Coach mode: rounds, not one big ask.** Turn the step's coverage into **lenses**, one per round, chosen and ordered from your draft for this workflow (for Brainstorming in widget publishing: what happens when it all goes right; what can go wrong; what we check and reject (validation); what matters most to the business or the customer; what changes outside us; how things end, expire or get withdrawn). Each round is one or two coaching questions on one lens, an expected range from your draft ("I'd expect 3-6 here"), and at most one probing scenario as a nudge ("a tag is pushed twice, then what?"), never your answer. Critique the answers in two or three points, then move to the next lens. Skip a lens your draft shows is empty for this workflow; add one the domain needs.
+   - **Close the step** by showing your reference version beside what you agreed together: what the user found that you didn't, and what you found that they didn't, each a candidate to add.
+   - **Pair mode:** show your draft and let the user attack it. **Scribe mode:** no draft shown; flag gaps against it as the user dictates.
+   - In every mode, say which `CHECKLIST.md` rules answers are checked against, once, at the first round.
 3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
@@ -113,12 +118,12 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 ## Workshop steps
 
-Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this workshop's additions. Each *Coverage* line feeds that step's exercise brief.
+Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this workshop's additions. Each *Coverage* line is the source of that step's lenses (Coach mode) and its review checklist.
 
 0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. Work one workflow at a time; when the region's status strip lists workflows (from `inverse-event-modeling`'s survey), pick the session's workflow from it, otherwise agree the domain's workflows first. If the strip shows extracted steps, build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
    *Done when:* the project board has this domain's region, the log exists, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorming:** every event, in the past tense, that changes the system's state; reads and lookups are not events. Go well beyond the happy path.
-   *Coverage:* every lifecycle phase (onboarding → core flow → ending), failures of each flow, changes coming from each outside system, cancellations, expiries, recovery; a minimum count scaled to the scope.
+   *Coverage:* every lifecycle phase (onboarding → core flow → ending), the happy path, failures of each flow, validation and rejection, what matters most to the business, changes coming from each outside system, cancellations, expiries, recovery.
    *Done when:* the coverage list has been worked through with the user, only state-changing events remain, and each name is settled in the glossary.
 2. **The Plot:** arrange the events in one line, as a believable story in order; merge duplicates and synonyms; grill the business rules this exposes.
    *Coverage:* one plausible life of the main actor from first contact to the messy ending; each gap marked with a placeholder; each neighbour pair checked ("could B happen without A before it?").
