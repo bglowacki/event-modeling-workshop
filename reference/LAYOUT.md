@@ -6,7 +6,7 @@ Positions on a Whiteboard are computed by [`layout.py`](layout.py), never worked
 
 1. Read the region's elements from the live board into `live.json` (`{"<id>": {element}, …}`, every element on the board). A new board: skip `--live`.
 2. Write the region's model as `model.json` (below), in a fresh directory.
-3. Run `python3 <reference>/layout.py model.json --live live.json --out ops/`.
+3. Run `python3 <reference>/layout.py model.json --live live.json --out ops/`. Add `--html preview.html` to get the same layout as a page you can open and look at before writing anything; with no Whiteboard, that page is the board (`HTML-BOARD.md`).
 4. Read `ops/report.json`: fix every **warning** in the model (each names a `CHECKLIST.md` rule) and run again; follow **budget** when it isn't `ok`.
 5. Write `ops/ops-001.json`, `ops-002.json`… to the board in order, one batch each (at most 50 writes), then `board/meta` `order`: the ids already on the board that aren't this region's, followed by `ops/order.json`.
 
@@ -53,7 +53,9 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 ```
 
 - **A moment** is one slice at one point of the story: a `command` (with its `trigger` and the `events` it stores), a `view` (with the events that feed it and its `reader`), or outside `events` arriving from an `external` lane with no command of ours.
-- **A trigger or reader** is a screen (`screen`, `role`, a few `fields`, `actions`), a processor (`processor`, and for a trigger the view it `reads`), or an outside caller (`caller`).
+- **A trigger or reader** is a screen (`screen`, `role`, a few `fields`, `actions`), a processor (`processor`, and for a trigger the view it `reads`), an outside caller (`caller`), or, when nobody is known to do it, a placeholder (`"placeholder": "Who records the payment?"`, with the `role` lane to show it in).
+- **`"placeholder": true`** on an event or on a view moment draws it as a grey `???` card: something that happens or is kept with no name of its own in the code.
+- **`"status"`** on a moment is the slice's state: `planned`, `in progress` or `done`. It shows under the slice's name, and the report counts slices per state.
 - **The same slice again:** when the story returns to a command or view, list it again as a later moment (the method's repeated step). A repeated view shows only the feeding events recorded since its last appearance.
 - A spec item's `kind` is `event` (default), `command` or `view`.
 
@@ -66,6 +68,10 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 - **Reference copies:** when a view's `fed_by` names an event that another workflow records, the script draws that event under the view as an outlined copy marked `from <workflow>`. You never list them; they follow from the model.
 
 It doesn't draw the board's title, header line, legend or Landscape: those are few and placed once, by hand.
+
+## Example and tests
+
+[`examples/order-demo/`](../examples/order-demo/) holds a complete model (the Order domain of fraktalio's `order-demo`) and the page the script makes from it. `python3 tests/test_layout.py` runs the script's tests against it.
 
 ## Checks it runs
 

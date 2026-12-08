@@ -77,6 +77,8 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 ### Board overview (both skills)
 
+- **Slice status:** every slice says whether it is planned, in progress or done. A slice marked *done* that the code doesn't have, or one the code has that is marked *planned*, is a drift.
+
 - **Workflow index, summary cards and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
 - **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
 - **Hand-drawn copy:** another workflow's event drawn as a full event card, or a reference copy drawn or edited by hand; reference copies come only from `layout.py`.

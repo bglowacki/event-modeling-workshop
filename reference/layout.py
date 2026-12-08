@@ -6,7 +6,7 @@ this script decides every position. Nothing here is Event Modeling: it only
 draws the method's picture (time left to right, triggers on top, commands and
 views in the middle, events at the bottom, in swimlanes) the same way each time.
 
-    python3 layout.py model.json [--live live.json] [--out DIR]
+    python3 layout.py model.json [--live live.json] [--out DIR] [--html FILE]
 
 model.json  see LAYOUT.md (next to this file) for the fields.
 live.json   optional: the board's current elements, {"<id>": {element}, ...},
@@ -18,6 +18,9 @@ live.json   optional: the board's current elements, {"<id>": {element}, ...},
             ready for db_write `ops`), order.json and report.json there.
             Without it, print one JSON object to stdout.
 
+--html FILE write the same layout as one self-contained HTML page (the HTML board:
+            for when no Whiteboard is available, or to look at a layout before writing it).
+
 Coordinates are top-left, as a Whiteboard stores them.
 """
 import hashlib
@@ -25,16 +28,22 @@ import json
 import pathlib
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
 COL = 288          # one moment of time
 CARD_W, CARD_H = 200, 64
 LANE_PAD = 24      # inside a lane, top and bottom
 LANE_GAP = 52      # between lanes (their titles stand 28 above)
 SEG = 6400         # widest container the page draws reliably
 NOTE_W, NOTE_H = 300, 64
+BUS_LEVELS = 6     # levels that arrows into views travel on; views far apart can share one
 COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
           "placeholder": "#ADB5BD", "action": "#99E9F2", "problem": "#F783AC",
           "question": "#FFE066", "assumption": "#D0BFFF", "status": "#DEE2E6",
           "summary": "#FFFFFF", "accepted": "#DEE2E6"}
+
+
+STATUS = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 
 
 def lines_h(text, per_line=18, pad=28, minimum=CARD_H):
@@ -59,6 +68,8 @@ class Region:
 
     def shape(self, key, x, y, w, h, text, color=None, kind="rounded", **kw):
         el = {"type": "shape", "kind": kind, "x": x, "y": y, "w": w, "h": h, "text": text}
+        if h == CARD_H and "\n" not in text and len(text) > 22:
+            el["size"] = "small"                                      # long class names still fit their card
         if color:
             el["color"] = color
         else:
@@ -106,7 +117,7 @@ class Region:
         x_of = lambda c: self.x0 + 40 + c * COL + (COL - CARD_W) // 2
 
         def trig_text(t):
-            body = "**" + (t.get("screen") or t.get("processor") or t.get("caller", "")) + "**"
+            body = "**" + (t.get("screen") or t.get("processor") or t.get("caller") or t.get("placeholder", "")) + "**"
             if t.get("fields"):
                 body += "\n" + "\n".join(t["fields"][:4])
             return body
@@ -171,7 +182,7 @@ class Region:
                 view_cols.append(c)
             c += span(mo)
         bus_y0 = y + 40
-        y = bus_y0 + 12 * max(1, len(view_cols)) + 8
+        y = bus_y0 + 12 * min(max(1, len(view_cols)), BUS_LEVELS) + 8
         for l in ev_lanes:
             y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
         spec_top = notes_top = None
@@ -205,14 +216,25 @@ class Region:
             x = x_of(col)
             n = seen[mo["slice"]] = seen.get(mo["slice"], 0) + 1
             tag = f"{mo['slice']}#{n}"
-            self.text(K("slice", tag), x, slice_y, f"**{mo['slice']}**", "small", wrap=COL - 24)
+            st = mo.get("status")
+            if st and st not in STATUS:
+                self.warnings.append(f"Unknown status '{st}' on slice '{mo['slice']}' (use planned, in progress or done)")
+            self.text(K("slice", tag), x, slice_y, f"**{mo['slice']}**" + (f"\n{STATUS[st]} {st}" if st in STATUS else ""), "small", wrap=COL - 24)
+            if st in STATUS and n == 1:
+                self.status_count[st] = self.status_count.get(st, 0) + 1
 
             def trigger_card(t, role_key):
                 lane = t.get("role") or proc
                 label = trig_text(t) if not t.get("processor") else "⚙ " + t["processor"]
                 h = trig_h(t)
-                key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, label, None, "rect",
-                                 size="small", textAlign="left" if t.get("screen") else "center")
+                if t.get("placeholder"):                              # nobody is known to do this
+                    return self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h,
+                                      "??? " + t["placeholder"], COLORS["placeholder"], size="small")
+                if t.get("screen"):                                   # a frame, its words at the top, its buttons at the bottom
+                    key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, "", None, "rect")
+                    self.text(K(role_key, tag, "words"), x, lane_y[lane] + LANE_PAD + 8, label, "small", wrap=CARD_W)
+                else:
+                    key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, label, None, "rect", size="small")
                 acts = t.get("actions", [])[:3]
                 if acts:
                     pw = (CARD_W - 8 * (len(acts) - 1)) // len(acts)
@@ -233,17 +255,19 @@ class Region:
                             self.arrow(src[1], tk, "top", "left")
                         else:
                             self.warnings.append(f"No to-do list: '{t.get('processor')}' in '{name}' reads view '{t['reads']}', which no earlier moment of the workflow draws")
-                    elif t.get("processor"):
+                    elif t.get("processor") and not t.get("placeholder"):
                         self.warnings.append(f"No to-do list: processor '{t['processor']}' in '{name}' reads no view")
                 else:
                     self.warnings.append(f"No trigger: command '{mo['command']}' in slice '{mo['slice']}'")
                 if not mo.get("events"):
                     self.warnings.append(f"Broken chain: command '{mo['command']}' in slice '{mo['slice']}' has no event")
             elif mo.get("view"):
-                view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, mo["view"], COLORS["view"])
+                vph = mo.get("placeholder")
+                view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
+                                  COLORS["placeholder" if vph else "view"], **({"size": "small"} if vph else {}))
                 self.readers.setdefault(mo["view"], set()).add((name, mo["slice"]))
                 prev = last_view.get(mo["view"], (-1, None))[0]
-                level = view_cols.index(col)
+                level = view_cols.index(col) % BUS_LEVELS
                 bus = bus_y0 + 12 * level - (mid_y + CARD_H // 2)
                 fed = 0
                 for i, ev in enumerate(refs_of(mo)):                # facts recorded in another workflow
@@ -319,11 +343,11 @@ class Region:
         self.text("region", self.x0, y, self.m["region"], "title")
         y += 90
         for wf in self.m["workflows"]:
-            self.shape(f"status|{wf['name']}|name", self.x0, y, 620, 36, f"**{wf['name']}** · {wf.get('purpose', '')}",
-                       COLORS["status"], "pill", size="small", textAlign="left")
+            self.shape(f"status|{wf['name']}|name", self.x0, y, 900, 52, f"**{wf['name']}**\n{wf.get('purpose', '')}",
+                       COLORS["status"], "rounded", size="small", textAlign="left")
             if wf.get("status"):
-                self.shape(f"status|{wf['name']}|step", self.x0 + 636, y, 420, 36, wf["status"], COLORS["status"], "pill", size="small")
-            y += 44
+                self.shape(f"status|{wf['name']}|step", self.x0 + 916, y + 8, 420, 36, wf["status"], COLORS["status"], "pill", size="small")
+            y += 62
         wide = [n for n in self.m.get("findings", []) if not n.get("slice")]
         for k, n in enumerate(wide):
             self.shape(f"note|region|{n['text']}", self.x0 + (k % 4) * (NOTE_W + 16), y + 16 + (k // 4) * (NOTE_H + 10),
@@ -331,7 +355,7 @@ class Region:
         return y + (16 + ((len(wide) + 3) // 4) * (NOTE_H + 10) if wide else 0) + 80
 
     def build(self):
-        self.made_by, self.readers, self.producers = {}, {}, {}
+        self.made_by, self.readers, self.status_count = {}, {}, {}
         self.home = {}                                               # event -> (workflow, lane) that records it first
         for wf in self.m["workflows"]:
             for mo in wf["moments"]:
@@ -408,7 +432,7 @@ def reconcile(region, live):
     others = [i for i in live if i not in mine]
     report = {"elements_in_region": len(region.els), "elements_on_board_after": len(others) + len(region.els),
               "added": added, "changed": changed, "removed": len(gone), "warnings": region.warnings,
-              "observations": region.observations,
+              "observations": region.observations, "slices": region.status_count,
               "budget": "over 800: split before writing" if len(others) + len(region.els) > 800
                         else "past 640: propose a split" if len(others) + len(region.els) > 640 else "ok"}
     return ops, order, others, report
@@ -422,6 +446,19 @@ def main(argv):
     region = Region(model).build()
     ops, order, others, report = reconcile(region, live)
     result = {"report": report, "order_of_region": order, "ops": ops}
+    if "--html" in argv:
+        from render_html import render_html
+        ids = dict(zip((k for k, _ in region.els), order))
+        final = {}
+        for key, el in region.els:
+            e = dict(el)
+            if e["type"] == "arrow":
+                for end in ("from", "to"):
+                    if isinstance(e[end], str):
+                        e[end] = ids[e[end]]
+            final[ids[key]] = e
+        pathlib.Path(argv[argv.index("--html") + 1]).write_text(
+            render_html(final, "Event model: " + model["region"], model, COLORS["placeholder"]))
     if "--out" in argv:
         out = pathlib.Path(argv[argv.index("--out") + 1])
         out.mkdir(parents=True, exist_ok=True)

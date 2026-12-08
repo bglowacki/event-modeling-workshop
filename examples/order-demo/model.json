@@ -1,0 +1,493 @@
+{
+ "region": "Order",
+ "x": 0,
+ "y": 0,
+ "lanes": {
+  "roles": [
+   "Customer",
+   "Manager"
+  ],
+  "processors": "Order (system)",
+  "events": [
+   "Order (from code)"
+  ],
+  "external": [
+   "Restaurant",
+   "Courier"
+  ]
+ },
+ "workflows": [
+  {
+   "name": "Order a meal and have it delivered",
+   "purpose": "A customer orders from a restaurant; the order follows the restaurant's and the courier's progress.",
+   "status": "7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83",
+   "summary": "Starts: a customer creates an order from a restaurant's menu.\nProduces: an order that is accepted, prepared, collected and delivered, or rejected or expired.\nParts: Order.\nTalks to: Restaurant (takes, prepares or rejects the order) and Courier (takes, delivers or lets expire the shipment).",
+   "moments": [
+    {
+     "slice": "Place an order",
+     "command": "PlaceOrderCommand",
+     "status": "done",
+     "trigger": {
+      "screen": "Orders",
+      "role": "Customer",
+      "fields": [
+       "menus",
+       "line items",
+       "delivery address"
+      ],
+      "actions": [
+       "Create order"
+      ]
+     },
+     "events": [
+      {
+       "name": "OrderPlacedEvent",
+       "lane": "Order (from code)"
+      }
+     ]
+    },
+    {
+     "slice": "See my orders",
+     "view": "OrderModel",
+     "fed_by": [
+      "OrderPlacedEvent"
+     ],
+     "status": "done",
+     "reader": {
+      "screen": "Orders",
+      "role": "Customer",
+      "fields": [
+       "my orders and their state"
+      ]
+     }
+    },
+    {
+     "slice": "Orders to send to the restaurant",
+     "view": "Orders awaiting a restaurant order",
+     "fed_by": [
+      "OrderPlacedEvent"
+     ],
+     "status": "done",
+     "reader": {
+      "processor": "Place the restaurant order"
+     },
+     "placeholder": true
+    },
+    {
+     "slice": "Restaurant takes the order",
+     "events": [
+      {
+       "name": "RestaurantOrderPlacedEvent",
+       "lane": "Restaurant"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Restaurant orders taken",
+     "view": "Orders the restaurant has taken",
+     "fed_by": [
+      "RestaurantOrderPlacedEvent"
+     ],
+     "status": "done",
+     "placeholder": true
+    },
+    {
+     "slice": "Accept the order",
+     "command": "AcceptOrderCommand",
+     "trigger": {
+      "processor": "Accept the order",
+      "reads": "Orders the restaurant has taken"
+     },
+     "events": [
+      {
+       "name": "OrderAcceptedEvent",
+       "lane": "Order (from code)"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Restaurant prepares the order",
+     "events": [
+      {
+       "name": "RestaurantOrderPreparedEvent",
+       "lane": "Restaurant"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Restaurant orders prepared",
+     "view": "Orders the restaurant has prepared",
+     "fed_by": [
+      "RestaurantOrderPreparedEvent"
+     ],
+     "status": "done",
+     "placeholder": true
+    },
+    {
+     "slice": "Mark the order as prepared",
+     "command": "MarkOrderAsPreparedCommand",
+     "trigger": {
+      "processor": "Mark the order as prepared",
+      "reads": "Orders the restaurant has prepared"
+     },
+     "events": [
+      {
+       "name": "OrderPreparedEvent",
+       "lane": "Order (from code)"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Orders to ship",
+     "view": "Prepared orders awaiting a shipment",
+     "fed_by": [
+      "OrderPreparedEvent"
+     ],
+     "status": "done",
+     "reader": {
+      "processor": "Create the shipment"
+     },
+     "placeholder": true
+    },
+    {
+     "slice": "Courier takes the shipment",
+     "events": [
+      {
+       "name": "ShipmentAssignedEvent",
+       "lane": "Courier"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Shipments taken",
+     "view": "Orders a courier has taken",
+     "fed_by": [
+      "ShipmentAssignedEvent"
+     ],
+     "status": "done",
+     "placeholder": true
+    },
+    {
+     "slice": "Mark the order as collected",
+     "command": "MarkOrderAsCollectedCommand",
+     "trigger": {
+      "processor": "Mark the order as collected",
+      "reads": "Orders a courier has taken"
+     },
+     "events": [
+      {
+       "name": "OrderCollectedEvent",
+       "lane": "Order (from code)"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Courier delivers the shipment",
+     "events": [
+      {
+       "name": "ShipmentDeliveredEvent",
+       "lane": "Courier"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Shipments delivered",
+     "view": "Orders a courier has delivered",
+     "fed_by": [
+      "ShipmentDeliveredEvent"
+     ],
+     "status": "done",
+     "placeholder": true
+    },
+    {
+     "slice": "Mark the order as delivered",
+     "command": "MarkOrderAsDeliveredCommand",
+     "trigger": {
+      "processor": "Mark the order as delivered",
+      "reads": "Orders a courier has delivered"
+     },
+     "events": [
+      {
+       "name": "OrderDeliveredEvent",
+       "lane": "Order (from code)"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "See my orders",
+     "view": "OrderModel",
+     "status": "done",
+     "fed_by": [
+      "OrderAcceptedEvent",
+      "OrderPreparedEvent",
+      "OrderCollectedEvent",
+      "OrderDeliveredEvent"
+     ],
+     "reader": {
+      "screen": "Orders",
+      "role": "Customer",
+      "fields": [
+       "my orders and their state"
+      ]
+     }
+    },
+    {
+     "slice": "Mark the order as paid",
+     "command": "MarkOrderAsPayedCommand",
+     "status": "planned",
+     "trigger": {
+      "placeholder": "Who records the payment?",
+      "role": "Customer"
+     },
+     "events": [
+      {
+       "name": "OrderPayedEvent",
+       "lane": "Order (from code)"
+      }
+     ]
+    },
+    {
+     "slice": "Restaurant rejects the order",
+     "events": [
+      {
+       "name": "RestaurantOrderRejectedEvent",
+       "lane": "Restaurant"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Restaurant orders rejected",
+     "view": "Orders the restaurant has rejected",
+     "fed_by": [
+      "RestaurantOrderRejectedEvent"
+     ],
+     "status": "done",
+     "placeholder": true
+    },
+    {
+     "slice": "Reject the order",
+     "command": "RejectOrderCommand",
+     "trigger": {
+      "processor": "Reject the order",
+      "reads": "Orders the restaurant has rejected"
+     },
+     "events": [
+      {
+       "name": "OrderRejectedEvent",
+       "lane": "Order (from code)"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Shipment expires",
+     "events": [
+      {
+       "name": "ShipmentExpiredEvent",
+       "lane": "Courier"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "Shipments expired",
+     "view": "Orders whose shipment expired",
+     "fed_by": [
+      "ShipmentExpiredEvent"
+     ],
+     "status": "done",
+     "placeholder": true
+    },
+    {
+     "slice": "Mark the order as expired",
+     "command": "MarkOrderAsExpiredCommand",
+     "trigger": {
+      "processor": "Mark the order as expired",
+      "reads": "Orders whose shipment expired"
+     },
+     "events": [
+      {
+       "name": "OrderExpiredEvent",
+       "lane": "Order (from code)"
+      }
+     ],
+     "status": "done"
+    },
+    {
+     "slice": "See all orders",
+     "view": "OrderModel",
+     "status": "in progress",
+     "fed_by": [
+      "OrderPayedEvent",
+      "OrderExpiredEvent"
+     ],
+     "reader": {
+      "screen": "Orders (manager)",
+      "role": "Manager",
+      "fields": [
+       "page says: TODO"
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "specs": [
+  {
+   "slice": "Place an order",
+   "side": "command",
+   "title": "A customer places an order",
+   "given": [],
+   "when": [
+    {
+     "kind": "command",
+     "name": "PlaceOrderCommand",
+     "fields": [
+      "restaurantId: r-1",
+      "lineItems: 2 × Margherita",
+      "deliveryAddress: 12 Mill Lane"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17",
+      "restaurantId: r-1",
+      "userId: ann",
+      "lineItems: 2 × Margherita",
+      "deliveryAddress: 12 Mill Lane"
+     ]
+    }
+   ]
+  },
+  {
+   "slice": "Accept the order",
+   "side": "command",
+   "title": "A placed order is accepted",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "AcceptOrderCommand",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "name": "OrderAcceptedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ]
+  },
+  {
+   "slice": "Accept the order",
+   "side": "command",
+   "title": "An order that isn't newly placed is not accepted",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderRejectedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "AcceptOrderCommand",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "then": []
+  },
+  {
+   "slice": "See my orders",
+   "side": "query",
+   "title": "A placed order is listed as placed",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17",
+      "userId: ann"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "kind": "view",
+     "name": "OrderModel",
+     "fields": [
+      "o-17 · PLACED · 2 × Margherita"
+     ]
+    }
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "slice": "Mark the order as paid",
+   "kind": "problem",
+   "text": "! Gap: an order can be marked as paid, but nothing ever does it"
+  },
+  {
+   "slice": "Reject the order",
+   "kind": "problem",
+   "text": "! Gap: a rejected order still shows as placed in the customer's list"
+  },
+  {
+   "slice": "Mark the order as collected",
+   "kind": "problem",
+   "text": "! Drift: a collected order shows as prepared, though a collected state exists"
+  },
+  {
+   "slice": "See all orders",
+   "kind": "problem",
+   "text": "! Gap: the manager's orders page shows nothing yet"
+  },
+  {
+   "slice": "Orders to send to the restaurant",
+   "kind": "problem",
+   "text": "! Naming: what waits for the restaurant and courier is kept in the order's process, with no name of its own"
+  },
+  {
+   "slice": "Accept the order",
+   "kind": "question",
+   "text": "? Should an order the restaurant took a second time be accepted again, or refused?"
+  },
+  {
+   "kind": "question",
+   "text": "? Which candidates are business facts: an order placed with an empty basket, a restaurant that never answers?"
+  }
+ ]
+}

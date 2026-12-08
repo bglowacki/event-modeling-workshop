@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Tests for reference/layout.py. Run: python3 tests/test_layout.py  (or pytest tests/)."""
+import copy
+import json
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+LAYOUT = ROOT / "reference" / "layout.py"
+EXAMPLE = json.loads((ROOT / "examples" / "order-demo" / "model.json").read_text())
+
+
+def run(model, live=None, html=False):
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        (d / "m.json").write_text(json.dumps(model))
+        args = [sys.executable, str(LAYOUT), str(d / "m.json")]
+        if live is not None:
+            (d / "live.json").write_text(json.dumps(live))
+            args += ["--live", str(d / "live.json")]
+        if html:
+            args += ["--html", str(d / "b.html")]
+        out = subprocess.run(args, capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
+        res = json.loads(out.stdout)
+        if html:
+            res["html"] = (d / "b.html").read_text()
+        return res
+
+
+def apply(ops, live=None):
+    live = dict(live or {})
+    for op in ops:
+        i = op["path"].split("/")[1]
+        if op["op"] == "set":
+            live[i] = op["data"]
+        elif op["op"] == "update":
+            live[i] = {**live[i], **op["data"]}
+        else:
+            del live[i]
+    return live
+
+
+def tiny(**over):
+    m = {"region": "Shop", "lanes": {"roles": ["Buyer"], "processors": "Shop (system)", "events": ["Shop"], "external": ["Bank"]},
+         "workflows": [{"name": "Buy", "moments": [
+             {"slice": "Add item", "command": "AddItem", "trigger": {"screen": "Cart", "role": "Buyer", "actions": ["Add"]},
+              "events": [{"name": "ItemAdded", "lane": "Shop"}]},
+             {"slice": "See cart", "view": "CartItems", "fed_by": ["ItemAdded"], "reader": {"screen": "Cart", "role": "Buyer"}}]}]}
+    m.update(over)
+    return m
+
+
+def test_example_is_clean():
+    r = run(EXAMPLE)["report"]
+    assert r["warnings"] == [], r["warnings"]
+    assert r["budget"] == "ok" and r["elements_in_region"] < 640
+    assert r["slices"] == {"done": 22, "planned": 1, "in progress": 1}
+    assert any("OrderModel" in o for o in r["observations"])
+
+
+def test_rerun_changes_nothing_and_spares_other_elements():
+    live = apply(run(EXAMPLE)["ops"])
+    live["e9999"] = {"type": "shape", "kind": "rounded", "x": 1, "y": 1, "w": 9, "h": 9, "text": "a person's note"}
+    res = run(EXAMPLE, live)
+    assert res["ops"] == []
+    assert res["report"]["elements_on_board_after"] == len(live)
+
+
+def test_model_change_is_incremental():
+    live = apply(run(EXAMPLE)["ops"])
+    m = copy.deepcopy(EXAMPLE)
+    m["findings"] = m["findings"][1:]
+    m["workflows"][0]["moments"][0]["command"] = "PlaceOrder"
+    res = run(m, live)
+    kinds = [op["op"] for op in res["ops"]]
+    assert "delete" in kinds and "set" in kinds
+    assert len(res["ops"]) < 40, len(res["ops"])
+    assert run(m, apply(res["ops"], live))["ops"] == []
+
+
+def test_every_event_has_its_own_moment():
+    m = tiny()
+    m["workflows"][0]["moments"][0]["events"].append({"name": "CartOpened", "lane": "Shop"})
+    els = apply(run(m)["ops"])
+    xs = {e["text"]: e["x"] for e in els.values() if e.get("color") == "#FFA94D"}
+    assert xs["ItemAdded"] < xs["CartOpened"]
+
+
+def test_reference_copy_for_another_workflows_event():
+    m = tiny()
+    m["workflows"].append({"name": "Report", "moments": [{"slice": "Sales", "view": "SalesReport", "fed_by": ["ItemAdded"]}]})
+    res = run(m)
+    assert res["report"]["warnings"] == []
+    refs = [e for e in apply(res["ops"]).values() if e.get("hollow") and e.get("stroke") == "#FFA94D"]
+    assert len(refs) == 1 and "from Buy" in refs[0]["text"]
+
+
+def test_method_checks():
+    m = tiny()
+    mo = m["workflows"][0]["moments"]
+    mo[0].pop("trigger")
+    mo[1]["fed_by"] = ["NeverRecorded"]
+    mo.append({"slice": "Charge", "command": "Charge", "trigger": {"processor": "Charge the card"}, "events": []})
+    mo.insert(0, {"slice": "Early", "view": "Early", "fed_by": ["ItemAdded"]})
+    w = " | ".join(run(m)["report"]["warnings"])
+    for rule in ("No trigger", "No source", "No to-do list", "Broken chain", "Implausible order"):
+        assert rule in w, (rule, w)
+
+
+def test_observations_for_smells():
+    m = tiny()
+    mo = m["workflows"][0]["moments"]
+    mo.append({"slice": "Import items", "command": "ImportItems", "trigger": {"caller": "Importer"}, "events": [{"name": "ItemAdded", "lane": "Shop"}]})
+    mo.append({"slice": "Check out", "view": "CartItems", "fed_by": ["ItemAdded"], "reader": {"screen": "Checkout", "role": "Buyer"}})
+    obs = " | ".join(run(m)["report"]["observations"])
+    assert "stored by several commands" in obs and "read in several slices" in obs
+
+
+def test_wide_frames_are_cut_into_segments():
+    m = tiny()
+    m["workflows"][0]["moments"] = [{"slice": f"S{i}", "command": f"C{i}", "trigger": {"caller": "x"},
+                                     "events": [{"name": f"E{i}", "lane": "Shop"}]} for i in range(30)]
+    els = apply(run(m)["ops"])
+    assert max(e["w"] for e in els.values() if e["type"] == "container") <= 6400
+
+
+def test_budget_is_reported():
+    m = tiny()
+    m["workflows"][0]["moments"] = [{"slice": f"S{i}", "command": f"C{i}", "trigger": {"caller": "x"},
+                                     "events": [{"name": f"E{i}", "lane": "Shop"}]} for i in range(230)]
+    assert run(m)["report"]["budget"].startswith("over 800")
+
+
+def test_html_board_carries_the_model():
+    html = run(EXAMPLE, html=True)["html"]
+    assert html.startswith("<!DOCTYPE html>") and "PlaceOrderCommand" in html and 'id="model"' in html
+    assert "http://" not in html.replace("http://www.w3.org", "")       # self-contained
+
+
+if __name__ == "__main__":
+    failed = 0
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_"):
+            try:
+                fn()
+                print("ok  ", name)
+            except AssertionError as e:
+                failed += 1
+                print("FAIL", name, e)
+    sys.exit(1 if failed else 0)

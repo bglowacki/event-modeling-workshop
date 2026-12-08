@@ -39,6 +39,10 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 - **Supporting sources** it finds (docs, ADRs, API/message contracts, schemas, event catalogs, a graphify graph, connected wikis or trackers) add evidence and questions but never decide drift.
 - It writes only to the project board and the chat. It makes no business decisions; those go to the workshop.
 
+## Example and tests
+
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project (fraktalio's `order-demo`), with the board the layout script draws from it ([`board.html`](examples/order-demo/board.html)). `python3 tests/test_layout.py` runs the layout script's tests against it.
+
 ## Install (Claude Code)
 
 From inside a Claude Code session:
@@ -84,7 +88,9 @@ skills/inverse-event-modeling/SKILL.md
 skills/inverse-event-modeling/stages/   one file per Event Modeling step
 skills/event-model-review/SKILL.md
 agents/event-model-reviewer.md         the independent, read-only reviewer
-reference/      shared by all skills: PATTERNS, CHECKLIST (the rulebook), BOARD, HTML-BOARD
+reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, LAYOUT + layout.py, HTML-BOARD
+examples/       a complete model of a demo project and its board
+tests/          tests of the layout script
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 ```
 

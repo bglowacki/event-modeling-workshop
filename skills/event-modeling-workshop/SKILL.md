@@ -143,8 +143,8 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
    *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
    *Done when:* every event sits in its part's lane, every outside event reaches ours through a translation, and the events passing between parts are listed.
 7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn under their slice as `BOARD.md` → Specs shows, with each sticky's fields and example values.
-   *Done when:* every command and view has its specs. Then suggest `/to-tickets`, with each slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
-8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.
+   *Done when:* every command and view has its specs. Every slice designed here starts as *planned*. Then suggest `/to-tickets`, with each *planned* slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
+8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Keep each slice's **status** on the board in step: *planned* until work starts, *in progress* while its tests are being written, *done* when they pass. Suggest `/handoff` if coding happens in another session.
    *Done when:* the agreed slices have passing tests derived from their GWT specs.
 
 A final pass (a workshop addition, not a method step) hunts edge cases: duplicate or out-of-order deliveries, renames, revocation, immutability, concurrent changes. Each becomes a GWT spec, a recorded decision or an open question.

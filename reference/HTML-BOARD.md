@@ -1,19 +1,19 @@
 # HTML board
 
-The fallback board, for sessions where Artifact lists no Whiteboard type. One self-contained HTML page, published as an artifact and republished in place after each batch of edits.
+The project board when no Whiteboard is available: one self-contained HTML page per region, drawn by the same script as a Whiteboard region, from the same model ([`LAYOUT.md`](LAYOUT.md)).
 
-## Build it
+## Making and changing it
 
-- **Data first.** The board's content lives in one data block at the top of the page's script: the legend, then the regions, each with its status strip, lanes, cards in story order with their connections, placeholders, slices, specs, and its notes (problems, open questions, assumptions), each carrying what it's about. The rendering code sits below it. Each batch of edits changes the data; the drawing code stays put.
-- **Draw as inline SVG**, following [`BOARD.md`](BOARD.md): one block per workflow (blueprint, specs, findings), the notation's exact colors, slices as vertical columns, and the same arrangement `layout.py` gives a Whiteboard (`LAYOUT.md` → What it draws).
-- **Copy as prompt.** Add a button that exports the board's data as text. When the user wants to change the board by hand, they paste that text into the session and you apply it.
-- **Stay within artifact limits:** images as SVG or data URIs, libraries only from the CDNs artifacts allow, and a small page.
+1. Write the region's model as `model.json` (`LAYOUT.md` → The model). To continue an existing HTML board, take the model from the page: it is embedded in it (`<script type="application/json" id="model">`), and the page's **Copy as prompt** button copies it.
+2. Run `python3 <reference>/layout.py model.json --html board.html` and fix every warning in its report (`LAYOUT.md` → Checks it runs).
+3. Publish `board.html` as an artifact titled `Event model: <project>` (one page per region when the project has several, each named `Event model: <project> · <domain>`); republish to the same artifact on every change. Where artifacts can't be published, propose a local file instead and send it.
 
-## Keep it in step
+Never edit the page by hand: change the model and run the script again. The published page is the board; the model inside it is its state.
 
-- Republish to the same artifact URL after each batch of edits, so open views update in place.
-- The published artifact is the source: read it back before each edit, and treat any local copy as scratch.
+## What the page has
 
-## No artifacts at all
+- The region exactly as `LAYOUT.md` → What it draws describes, in the notation's colors (`BOARD.md`).
+- *Fit width* and *100%* buttons, and *Copy as prompt*, which copies the model for a later session.
+- No outside requests: fonts, scripts and styles are all inline.
 
-Keep `board.html` as a local file the user opens in a browser, and say so once.
+The title, legend and Landscape that a Whiteboard carries by hand are not on the page; put the legend in the artifact's description or the first lines of the report.

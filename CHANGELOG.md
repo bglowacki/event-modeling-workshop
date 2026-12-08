@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.30.0: an example to test against, slice status, and the HTML board from the same script
+
+### Example and tests
+- `examples/order-demo/`: a complete model of the Order domain of fraktalio's `order-demo` (customer orders, a saga following Restaurant and Courier), derived from its code, with the board the script draws from it.
+- `tests/test_layout.py`: ten tests of the layout script (the example lays out with no warnings; reruns change nothing and spare other elements; changes are incremental; every event has its own moment; reference copies; the method checks; observations for the smell detector; wide frames; the element budget; the HTML page). They run on every push (GitHub Actions).
+
+### Slice status
+- Each slice is `planned`, `in progress` or `done`, shown under its name; the report counts slices per state. Extraction sets it from evidence; the workshop's code step keeps it in step, and `/to-tickets` takes the planned ones.
+
+### HTML board
+- `layout.py --html` renders the same layout as one self-contained page: the board when no Whiteboard is available, and a way to look at a layout before writing it. The page embeds its model and has a *Copy as prompt* button. `HTML-BOARD.md` is rewritten around it; hand-built HTML boards are gone.
+
+### Layout script
+- A view the code keeps with no name of its own, and a trigger nobody is known to pull, can be drawn as grey `???` placeholders.
+- A screen's words sit at the top of its frame and its action pills at the bottom, so they can't overlap.
+- Long class names get smaller type so they fit their card; arrows into views share a bounded number of levels, so the gap above the events doesn't grow with the model.
+
 ## 0.29.0: a block per workflow, reference copies, and an audit
 From a colleague's feedback (an EM-Studio user) and a full read of the plugin.
 
