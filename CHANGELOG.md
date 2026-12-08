@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.26.1: by the book on facts and retries
+- **As-is facts without a class come back:** a state change the code performs that is a business fact (the method's definition of an event) is an as-is event, drawn as a `???` card named in business terms with one naming note. Bookkeeping isn't drawn. Only outcomes the code doesn't produce at all go into the candidates question. This corrects 0.26.0, which dropped them.
+- **No arrow back in time:** a retry is drawn forward as the step repeated when the story needs it, otherwise it is a spec of its command. New rule **Backward arrow** (method: time runs left to right).
+
 ## 0.26.0: from the ai_widget_builder board
 - **Landscape only on the project board:** a domain board after a split links to it instead of drawing its own (which could only show itself). Crossings still at `???` are drawn in the Landscape; a domain with no crossings says so.
 - **Workflow split enforced:** the survey's merge check also merges a candidate that starts from another's command or holds only its failures, and shows the result; the reviewer flags **Split workflow** (fixable by merging).

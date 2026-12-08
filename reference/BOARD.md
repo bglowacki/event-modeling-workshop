@@ -89,6 +89,7 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 ### Readability guidance (from practitioners' boards, not the method)
 
 - **Alternate in the middle row:** command, view, command, view, one card per column. Each event goes directly under its command, and each view directly after the event that feeds it.
+- **No arrow points back in time** (time runs left to right [WEM]). A later use of the same command or view is that step repeated, drawn forward [WEM]; a retry is drawn forward only when the story needs to show it, otherwise it is a spec of the command.
 - **A step appears once per story beat, not per variant:** a variant of the same step (a retry, a larger input, a reopen with different history: a different *given*) is a spec column, never another moment on the timeline. A step is drawn again only when the story genuinely comes back to it after something else the reader must see has happened.
 - **Repeat only when reaching far:** when a view is fed or read again more than three slices away, draw it again there (the method's repeated step) instead of an arrow across the board. Within three slices, keep one card with arrows. At most one copy per workflow, unless a single copy would need such reaching arrows.
 - **Precedence:** time order wins. A view, and every copy of it, comes after the events that feed it; when that needs a copy the repeat cap would forbid, the copy stays. Between equally valid placements, the one already on the board stays.

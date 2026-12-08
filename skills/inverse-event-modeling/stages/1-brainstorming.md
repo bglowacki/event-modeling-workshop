@@ -10,7 +10,7 @@ The events: every state-changing fact in the domain (`PATTERNS.md` → The seven
 **Reconcile**
 - Match facts by meaning, not by name; one card per fact, its evidence kept for the report.
 - Only state changes are events: reads, lookups and telemetry (logs, metrics, alerts) are not.
-- State the code stores with no event class (a cache key, a row update) is not drawn as an event. It becomes a placeholder only when a source says the fact should exist (a spec, a requirement, a screen that shows it); otherwise it goes, with every other "could this be a fact?" candidate of the workflow, into **one** question for the workflow listing them all (Extension → Gap).
+- A state change the code performs without an event class (a row update, a flag, a deletion, a cancellation) is an event of the as-is model when it is a business fact: a `???` card named in business terms, with a naming note (Extension → As-is fact without a class). Bookkeeping (caches, timestamps, counters) is not drawn. Outcomes the code doesn't produce at all go into the workflow's one candidates question.
 - Name each card as the code's class (Extension → Code name, a deliberate deviation from the method's naming rule); a name that isn't business language gets a naming note proposing one, to be settled in the workshop. When the glossary already maps a business name to this class, use the business name.
 - Each fact in only one of spec and code is a drift (Extension → Drift).
 
