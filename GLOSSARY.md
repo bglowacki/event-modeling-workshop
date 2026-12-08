@@ -96,6 +96,14 @@ _Avoid_: progress bar, dashboard
 The rule that extracting a step starts only after the step before it was reviewed in the workshop, unless the user skips it.
 _Avoid_: checkpoint, approval
 
+**Landscape**:
+The small region at the top of the project board: one lane per model and outside system, one empty frame per workflow, and only the events crossing between models.
+_Avoid_: context map (when meaning this board region), overview diagram
+
+**Summary card**:
+The 3-5 line white card beside a workflow's heading: what starts it, what it produces, who owns its events, whom it talks to.
+_Avoid_: description, abstract
+
 **Workflow**:
 One story the system supports within a domain (**Register owner and pets**), the unit `inverse-event-modeling` extracts and the workshop reviews, small enough for a person to verify; workflows sit one after another on the region's timeline.
 _Avoid_: flow frame, use case, epic

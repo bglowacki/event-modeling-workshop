@@ -57,7 +57,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 **Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log and the domain's region; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
-**End:** run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
+**End:** bring the region's workflow index, the summary card of each workflow touched and the **Landscape** up to date (`BOARD.md` → What the board must answer); write each summary card with the user in three to five lines. Then run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
 *Done when:* the record and the board agree, and every decision made this session is in one of them.
 
 ## Collaboration modes (ask once, at setup)
@@ -137,7 +137,7 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
 5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. Then check information completeness (`PATTERNS.md`).
    *Coverage:* every wireframe field and every processor input.
    *Done when:* every field on every screen and processor traces back to an event, and every event field to a command, an outside system or a processor; each gap is fixed or logged as an open question.
-6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations.
+6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations. When an extraction left `(from code)` lanes, the step confirms or corrects them against how the events cluster.
    *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
    *Done when:* every event sits in its part's lane, every outside event reaches ours through a translation, and the events passing between parts are listed.
 7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn in the specs area as `BOARD.md` → Specs shows, with each sticky's fields and example values.

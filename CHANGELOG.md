@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.25.0: the board answers three questions at a glance
+- **Which workflows?** The status strip becomes the workflow index (name, one-sentence purpose, owning parts, step states), and each workflow gets a white **summary card** of 3-5 lines. Writing it doubles as the check that the workflow was understood.
+- **Which parts own which events?** Inverse modeling records the code's parts at the survey and draws event lanes `<part> (from code)` from step 1. Apply Conway's Law confirms them, or redraws them by how events cluster and files a finding where the code's boundary doesn't fit the process.
+- **Which events cross to other models?** A new **Landscape** region at the top of the board: one lane per model and outside system, an empty frame per workflow, and only the crossing events with arrows to the receiving workflow (after practitioners' systems-landscape boards).
+- Both skills keep these in step at every Record and session end; the reviewer checks them, and missing or stale ones are fixable. All three are labelled extension, not Event Modeling.
+
 ## 0.24.0: coaching in rounds
 - **No more "list at least N events":** Coach mode drafts its own answer privately first and keeps it hidden until the step ends.
 - **Lenses:** each step's coverage becomes small rounds, one lens at a time (what goes right, what goes wrong, validation, what matters to the business, outside changes, endings…), chosen for the workflow from the private draft. Each round has one or two coaching questions, an expected range ("3-6 here") and at most one probing scenario; never the answer.

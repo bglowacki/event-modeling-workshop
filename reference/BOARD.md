@@ -30,6 +30,31 @@ The method doesn't fit every concern into one model: a large system is several m
 
 Work happens in one region at a time. Regions don't overlap; where a new one goes is a matter of readability.
 
+## What the board must answer at a glance
+
+A reader who didn't build the board must be able to answer, without scrolling through a region:
+
+1. **Which workflows does each domain have?** → the region's **workflow index** and each workflow's **summary card**.
+2. **Which parts own which events?** → event swimlanes named after the owning part, and the part named in the workflow index.
+3. **Which events go to, or come from, other models?** → the **landscape** region.
+
+All three are extension (not Event Modeling), kept in step with the model by both skills at every Record and session end, and checked by the review.
+
+### Landscape region (extension)
+
+One small region at the top of the board, above every domain region, titled **Landscape**, modeled on practitioners' *systems landscape* boards:
+
+- one swimlane per model (domain) and per outside system, named after it;
+- inside each model's lane, one frame per workflow, named after it, with no content inside;
+- between the lanes, only the events that cross from one model or outside system to another (orange cards under their owning model's name), each with an arrow from the sending lane to the workflow that receives it through its translation.
+
+No commands, screens, views or specs. Whenever a workflow is extracted or a session settles its translations, its frames and crossing events are added or updated here. The landscape stays small: a few elements per workflow.
+
+### Workflow index and summary cards (extension)
+
+- **Workflow index:** the status strip carries it, one row per workflow: the workflow's name, one sentence on what it achieves, the parts that own its events, then its step states.
+- **Summary card:** above each workflow's part of the blueprint, next to its heading, a white card of three to five lines: what starts the workflow, what it produces, which parts own its events, and which models it hands off to or hears from. Writing it is the check that the workflow was understood: a workflow whose summary can't be written in those lines isn't finished.
+
 ## The picture
 
 Each region has three areas: the **blueprint**; the **specs**, to the blueprint's right; and the **findings**, under the specs. Each area is framed and carries a large title (**Blueprint**, **Specs**, **Findings**), with a wide gap between areas, so that zoomed out the spec columns can't be read as more timeline.
@@ -93,7 +118,9 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
 | Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <what is missing>` on the timeline, where the missing element belongs | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` | fill `#ADB5BD`, dashed outline | a missing event or command needs its moment in the story to be discussed; it's the one extension mark allowed on the timeline, and it's never drawn like a method element |
-| Status strip | light-grey pills above the region, one row per workflow: the workflow's name, then each extraction step with its state, date and watermark (`3 The Story Board · extracted 2026-12-01 · a1b2c3d`) | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
+| Status strip | light-grey pills above the region, one row per workflow (the workflow index): the workflow's name, one sentence on what it achieves, its owning parts, then each extraction step with its state, date and watermark (`3 The Story Board · extracted 2026-12-01 · a1b2c3d`) | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
+| Summary card | white filled card of 3-5 lines beside a workflow's heading | `shape`, `kind: "rect"`, `color: "#FFFFFF"`, `size: "small"`, `textAlign: "left"` | fill `#FFFFFF`, small text | a reader must see what each workflow does and whom it talks to without reading every slice; writing it checks the workflow was understood |
+| Part lane from code | event swimlane titled `<part> (from code)` | `container` titled with that name | labelled band | in an as-is model the code's module boundaries are evidence; showing them from step 1 makes ownership visible before Apply Conway's Law confirms it |
 
 **Every mark looks different from every other.** A plain outlined box with no fill belongs only to the method's screens and processors (a processor's name starts with `⚙`); every extension mark is filled, in a color no method element uses. No other marks or colors appear. Drift status is not marked on cards: it goes in the report, and a deviation the user must settle becomes a problem note.
 
