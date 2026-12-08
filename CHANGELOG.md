@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.30.3
+
+From the first real board drawn with 0.30.2:
+
+- **Findings are no longer cut off.** A finding card is as tall as its text needs; a row of findings takes the height of its longest one.
+- **Long class names are not broken mid-word** (`WidgetSummaryRecorded`): names over 19 characters use the small size.
+- **Screen cards count wrapped lines**, so a screen's words no longer run onto its border or its buttons.
+- **Lane names have a gutter** left of the first column, so the first command's arrow no longer runs over them.
+
 ## 0.30.2
 
 - **Arrows on the Whiteboard now match the previews.** The layout script draws every route itself as straight lines: one line out of a command, a rail, and a straight arrow down into each event; one rail per view with a short line up from each feeding event and one arrow into the view. Before, routing was left to the Whiteboard, which drew a separate bent line per event out of the same command.

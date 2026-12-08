@@ -184,6 +184,19 @@ def test_routes_are_straight_lines_the_script_draws():
     assert len(from_cmd) == 1                          # one line leaves the command, however many events it stores
 
 
+def test_cards_grow_with_their_text():
+    m = tiny()
+    long = "! Gap: " + "a reply that fails is lost and nothing records that it happened " * 3
+    m["findings"] = [{"slice": m["workflows"][0]["moments"][0]["slice"], "kind": "problem", "text": long},
+                     {"slice": m["workflows"][0]["moments"][0]["slice"], "kind": "question", "text": "? short"}]
+    els = apply(run(m)["ops"])
+    note = next(e for e in els.values() if e.get("text") == long)
+    assert note["h"] >= 22 + 17 * (len(long) // 30)                     # tall enough that the page does not cut it
+    lanes = [e for e in els.values() if e["type"] == "container" and e.get("text") in ("Shop", "Customer")]
+    cards = [e for e in els.values() if e["type"] == "shape" and e.get("text") in ("AddItem", "ItemAdded")]
+    assert min(c["x"] for c in cards) >= min(l["x"] for l in lanes) + 200  # lane names have a gutter of their own
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

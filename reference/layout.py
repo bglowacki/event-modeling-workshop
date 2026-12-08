@@ -36,6 +36,7 @@ LANE_PAD = 24      # inside a lane, top and bottom
 LANE_GAP = 52      # between lanes (their titles stand 28 above)
 SEG = 6400         # widest container the page draws reliably
 NOTE_W, NOTE_H = 300, 64
+GUTTER = 200       # left of the first column, where lane names sit
 BUS_LEVELS = 6     # levels that arrows into views travel on; views far apart can share one
 COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
           "placeholder": "#ADB5BD", "action": "#99E9F2", "problem": "#F783AC",
@@ -46,8 +47,20 @@ COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
 STATUS = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 
 
-def lines_h(text, per_line=18, pad=28, minimum=CARD_H):
-    return max(minimum, pad + per_line * (text.count("\n") + 1))
+def wrapped(text, chars):
+    """How many lines the page will need for this text in a box that fits about `chars` characters a line."""
+    return sum(max(1, -(-len(line) // chars)) for line in text.split("\n"))
+
+
+def lines_h(text, per_line=18, pad=28, minimum=CARD_H, chars=10 ** 6):
+    return max(minimum, pad + per_line * wrapped(text, chars))
+
+
+NOTE_CHARS, WORD_CHARS = 30, 26      # characters a line: in a finding card, in a screen's words
+
+
+def note_h(text):
+    return lines_h(text, 17, 22, NOTE_H, NOTE_CHARS)       # as tall as its text, so the page never cuts it
 
 
 class Region:
@@ -68,7 +81,7 @@ class Region:
 
     def shape(self, key, x, y, w, h, text, color=None, kind="rounded", **kw):
         el = {"type": "shape", "kind": kind, "x": x, "y": y, "w": w, "h": h, "text": text}
-        if h == CARD_H and "\n" not in text and len(text) > 22:
+        if h == CARD_H and "\n" not in text and len(text) > 19:
             el["size"] = "small"                                      # long class names still fit their card
         if color:
             el["color"] = color
@@ -116,15 +129,15 @@ class Region:
             return [ev for ev in mo.get("fed_by", []) if ev not in local and ev in self.home]
         span = lambda mo: max(1, len(mo.get("events", [])), len(refs_of(mo)))
         ncol = sum(span(mo) for mo in moments) or 1
-        width = 80 + ncol * COL
-        x_of = lambda c: self.x0 + 40 + c * COL + (COL - CARD_W) // 2
+        width = GUTTER + 40 + ncol * COL
+        x_of = lambda c: self.x0 + GUTTER + c * COL + (COL - CARD_W) // 2   # the gutter keeps lane names clear of the first column
 
         def trig_text(t):
             body = "**" + (t.get("screen") or t.get("processor") or t.get("caller") or t.get("placeholder", "")) + "**"
             if t.get("fields"):
                 body += "\n" + "\n".join(t["fields"][:4])
             return body
-        trig_h = lambda t: lines_h(trig_text(t)) + 30 * len(t.get("actions", [])[:4]) + (6 if t.get("actions") else 0)
+        trig_h = lambda t: lines_h(trig_text(t), chars=WORD_CHARS) + 30 * len(t.get("actions", [])[:4]) + (6 if t.get("actions") else 0)
 
         role_h = {}
         for mo in moments:
@@ -195,7 +208,8 @@ class Region:
         spec_top = notes_top = None
         if notes:                                                    # findings first: short, and what a reader should see
             y += LANE_GAP; notes_top = y
-            y += max(len(rows(ns, width_of[sl])) for sl, ns in notes.items()) * (NOTE_H + 10) + 2 * LANE_PAD
+            row_hs = lambda ns, k: [max(note_h(n["text"]) for n in row) for row in rows(ns, k)]
+            y += max(sum(h + 10 for h in row_hs(ns, width_of[sl])) for sl, ns in notes.items()) + 2 * LANE_PAD
         notes_bottom = y
         if specs:
             y += LANE_GAP; spec_top = y
@@ -335,10 +349,13 @@ class Region:
                     for k, sp in enumerate(row):
                         self.spec(K("spec", mo["slice"], sp["title"]), x_of(col + k) - 20, cy, sp)
                     cy += max(spec_h(sp) for sp in row) + 24
-                for k, note in enumerate(notes.get(mo["slice"], [])):
-                    self.shape(K("note", mo["slice"], note["text"]), x_of(col + k % span(mo)) - 20,
-                               notes_top + LANE_PAD + (k // span(mo)) * (NOTE_H + 10),
-                               CARD_W + 40, NOTE_H, note["text"], COLORS[note.get("kind", "problem")], size="small", textAlign="left")
+                ny = (notes_top or 0) + LANE_PAD
+                for row in rows(notes.get(mo["slice"], []), span(mo)):
+                    rh = max(note_h(n["text"]) for n in row)             # a row is as tall as its longest finding
+                    for k, note in enumerate(row):
+                        self.shape(K("note", mo["slice"], note["text"]), x_of(col + k) - 20, ny, CARD_W + 40, rh,
+                                   note["text"], COLORS[note.get("kind", "problem")], size="small", textAlign="left")
+                    ny += rh + 10
             col += span(mo)
         return bottom
 
@@ -374,10 +391,11 @@ class Region:
                 self.shape(f"status|{wf['name']}|step", self.x0 + 916, y + 8, 420, 36, wf["status"], COLORS["status"], "pill", size="small")
             y += 62
         wide = [n for n in self.m.get("findings", []) if not n.get("slice")]
+        wide_h = max([lines_h(n["text"], 17, 22, NOTE_H, 38) for n in wide] or [NOTE_H])
         for k, n in enumerate(wide):
-            self.shape(f"note|region|{n['text']}", self.x0 + (k % 4) * (NOTE_W + 16), y + 16 + (k // 4) * (NOTE_H + 10),
-                       NOTE_W, NOTE_H, n["text"], COLORS[n.get("kind", "question")], size="small", textAlign="left")
-        return y + (16 + ((len(wide) + 3) // 4) * (NOTE_H + 10) if wide else 0) + 80
+            self.shape(f"note|region|{n['text']}", self.x0 + (k % 4) * (NOTE_W + 16), y + 16 + (k // 4) * (wide_h + 10),
+                       NOTE_W, wide_h, n["text"], COLORS[n.get("kind", "question")], size="small", textAlign="left")
+        return y + (16 + ((len(wide) + 3) // 4) * (wide_h + 10) if wide else 0) + 80
 
     def build(self):
         self.made_by, self.readers, self.status_count = {}, {}, {}
