@@ -42,17 +42,18 @@ All three are extension (not Event Modeling), kept in step with the model by bot
 
 ### Landscape region (extension)
 
-One small region at the top of the board, above every domain region, titled **Landscape**, modeled on practitioners' *systems landscape* boards:
+One small region at the top of the **project board**, above every domain region, titled **Landscape**. It exists only there: when a domain has its own board (after a split), that board's header line links to the project board's Landscape and draws none of its own, and the project board keeps the domain's lane in its Landscape. It is modeled on practitioners' *systems landscape* boards:
 
 - one swimlane per model (domain) and per outside system, named after it;
 - inside each model's lane, one frame per workflow, named after it, with no content inside;
-- between the lanes, only the events that cross from one model or outside system to another (orange cards under their owning model's name), each with an arrow from the sending lane to the workflow that receives it through its translation.
+- between the lanes, only the events that cross from one model or outside system to another (orange cards under their owning model's name), each with an arrow from the sending lane to the workflow that receives it through its translation. A crossing that is still a placeholder in its region is drawn too, as its `???` card: an unknown crossing is exactly what a reader needs to see.
+- A domain that crosses to nothing still gets its lane and frames, and says so in one line in its lane (`No crossings found`).
 
 No commands, screens, views or specs. Whenever a workflow is extracted or a session settles its translations, its frames and crossing events are added or updated here. The landscape stays small: a few elements per workflow.
 
 ### Workflow index and summary cards (extension)
 
-- **Workflow index:** the status strip carries it, one row per workflow: the workflow's name, one sentence on what it achieves, the parts that own its events, then its step states.
+- **Workflow index:** the status strip carries it, one compact row per workflow: one pill with the workflow's name, one sentence on what it achieves and its owning parts; then one pill with the furthest step reached, its state, date and watermark (`5 Identify Outputs · reviewed · 2026-12-07 · 41dfb47`). Separate pills per step appear only for steps whose state, date or watermark differs from that.
 - **Summary card:** above each workflow's part of the blueprint, next to its heading, a white card of three to five lines: what starts the workflow, what it produces, which parts own its events, and which models it hands off to or hears from. Writing it is the check that the workflow was understood: a workflow whose summary can't be written in those lines isn't finished.
 
 ## The picture
@@ -88,6 +89,7 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 ### Readability guidance (from practitioners' boards, not the method)
 
 - **Alternate in the middle row:** command, view, command, view, one card per column. Each event goes directly under its command, and each view directly after the event that feeds it.
+- **A step appears once per story beat, not per variant:** a variant of the same step (a retry, a larger input, a reopen with different history: a different *given*) is a spec column, never another moment on the timeline. A step is drawn again only when the story genuinely comes back to it after something else the reader must see has happened.
 - **Repeat only when reaching far:** when a view is fed or read again more than three slices away, draw it again there (the method's repeated step) instead of an arrow across the board. Within three slices, keep one card with arrows. At most one copy per workflow, unless a single copy would need such reaching arrows.
 - **Precedence:** time order wins. A view, and every copy of it, comes after the events that feed it; when that needs a copy the repeat cap would forbid, the copy stays. Between equally valid placements, the one already on the board stays.
 - **Lanes as tall as their contents;** an empty lane is left out.
@@ -118,7 +120,7 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
 | Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <what is missing>` on the timeline, where the missing element belongs | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` | fill `#ADB5BD`, dashed outline | a missing event or command needs its moment in the story to be discussed; it's the one extension mark allowed on the timeline, and it's never drawn like a method element |
-| Status strip | light-grey pills above the region, one row per workflow (the workflow index): the workflow's name, one sentence on what it achieves, its owning parts, then each extraction step with its state, date and watermark (`3 The Story Board · extracted 2026-12-01 · a1b2c3d`) | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
+| Status strip | light-grey pills above the region, one compact row per workflow (the workflow index): a name pill (name, purpose, owning parts) and a pill with the furthest step reached, its state, date and watermark; per-step pills only where steps differ | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
 | Summary card | white filled card of 3-5 lines beside a workflow's heading | `shape`, `kind: "rect"`, `color: "#FFFFFF"`, `size: "small"`, `textAlign: "left"` | fill `#FFFFFF`, small text | a reader must see what each workflow does and whom it talks to without reading every slice; writing it checks the workflow was understood |
 | Part lane from code | event swimlane titled `<part> (from code)` | `container` titled with that name | labelled band | in an as-is model the code's module boundaries are evidence; showing them from step 1 makes ownership visible before Apply Conway's Law confirms it |
 
