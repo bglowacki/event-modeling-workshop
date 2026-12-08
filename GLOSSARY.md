@@ -112,6 +112,14 @@ _Avoid_: hand placement, re-fit
 One column of the timeline: one slice at one point of the story (a command with its trigger and events, a view with its reader, or outside events arriving).
 _Avoid_: column (as a modeling term), step instance
 
+**Smell**:
+A sign that the design behind a correct model may have a problem; raised only after its intention was investigated, and worded as a question. Catalogued in `reference/SMELLS.md` with where each comes from.
+_Avoid_: violation, error, anti-pattern (as a verdict)
+
+**Accepted smell**:
+A smell the user called intentional, recorded so later runs don't raise it again.
+_Avoid_: suppression, ignore rule
+
 **Workflow**:
 One story the system supports within a domain (**Register owner and pets**), the unit `inverse-event-modeling` extracts and the workshop reviews, small enough for a person to verify; workflows sit one after another on the region's timeline.
 _Avoid_: flow frame, use case, epic

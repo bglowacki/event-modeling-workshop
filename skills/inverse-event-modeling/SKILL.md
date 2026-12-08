@@ -99,7 +99,7 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
 - **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and placed where they belong (`BOARD.md` → Notes area). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
-  - problems, each note starting with its type (`! Drift:`, `! Gap:`, `! Smell:`, `! Naming:`): *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something a source asks for that is missing), *smell* (a method rule from `CHECKLIST.md` the as-is code breaks), *naming* (a name that isn't business language, or two names for one thing);
+  - problems, each note starting with its type (`! Drift:`, `! Gap:`, `! Smell:`, `! Naming:`): *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something a source asks for that is missing), *smell* (a sign of a design problem, raised by `event-model-smells` after it investigated; this skill files none itself), *naming* (a name that isn't business language, or two names for one thing);
   - questions: *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
 ### What makes a finding
 
@@ -131,7 +131,8 @@ A run produces exactly two things: edits to the project board, and the report in
    Then the **budget check:** `layout.py`'s report gives the board's element count. Past 640 (of the Whiteboard's 800), say so in the report and propose a split before the next run: this region onto its own board (`Event model: <project> · <domain>`), or one region per workflow. When the report says the write would pass 800, don't write: stop, report the count, and ask which split to make.
    *Done when:* the status strip shows the step as *extracted* with its date and watermark, and the budget is checked.
 5. **Review.** Run the `event-model-review` skill for this domain (with the Skill tool). It reviews the region with an independent reviewer, fixes what needs no business decision, and reviews again until nothing fixable remains; its questions and as-is problems join this step's findings.
-   *Done when:* the review's loop has ended, clean or with its stuck violations listed.
+   Then run the `event-model-smells` skill for this domain and workflow: it looks for signs of design problems in what the step drew, investigates each before raising it, and adds what stands as questions.
+   *Done when:* the review's loop has ended, clean or with its stuck violations listed, and the smells run has reported.
 
 For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
@@ -144,7 +145,7 @@ End each run with, in this order:
 1. the link to the project board, the workflow, the watermark, and the plugin version the run used (from its `plugin.json`), as the report's header;
 2. what the step added: its elements, with counts per drift status, and the elements that deviate with their status;
 3. findings: every new one, problems first (gap, drift, smell, naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
-4. the review: passes run, fixes applied per rule, and anything stuck;
+4. the review: passes run, fixes applied per rule, and anything stuck; then the smells: what stands and what was cleared;
 5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one; after a survey, the workflow to start with.
 
 A drift run reports instead: the baseline and `HEAD`, the proposals with which were applied, which became drift notes, and the review.

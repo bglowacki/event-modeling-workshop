@@ -47,7 +47,7 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
   "specs": [ { "slice": "Send a message", "side": "command", "title": "First turn starts a conversation",
                "given": [], "when": [ { "kind": "command", "name": "RecordTurn", "fields": ["tenant_id: t-acme"] } ],
                "then": [ { "name": "ConversationStarted", "fields": ["conversation_id: c-7f3a"] } ] } ],
-  "findings": [ { "slice": "Send a message", "kind": "problem", "text": "! Drift: …" } ]   // kind: problem | question | assumption; no slice: domain-wide
+  "findings": [ { "slice": "Send a message", "kind": "problem", "text": "! Drift: …" } ]   // kind: problem | question | assumption | accepted; no slice: domain-wide
 }
 ```
 

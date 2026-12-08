@@ -36,7 +36,7 @@ AREA_GAP = 400
 COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
           "placeholder": "#ADB5BD", "action": "#99E9F2", "problem": "#F783AC",
           "question": "#FFE066", "assumption": "#D0BFFF", "status": "#DEE2E6",
-          "summary": "#FFFFFF"}
+          "summary": "#FFFFFF", "accepted": "#DEE2E6"}
 
 
 def lines_h(text, per_line=18, pad=28, minimum=CARD_H):

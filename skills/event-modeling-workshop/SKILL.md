@@ -33,6 +33,7 @@ Some you call with the Skill tool; the user-run ones you announce at the moment 
 
 If the plugin is missing, do the same work inline and mention once that installing it would help.
 
+- **`event-model-smells`:** at the end of a session, and whenever the user asks whether the design is sound. Its findings are questions for the user; in Coach mode, ask what they see before showing what it found.
 - **`grilling`:** work its rounds whenever a step surfaces business questions. **Coach-mode override:** recommend answers for business decisions (what should happen when X); the model itself (which events, commands, views) stays the user's to propose.
 - **`domain-modeling`:** follow it for everything about the glossary and ADRs. The workshop adds:
   - Call it at session start and whenever a name is settled.
@@ -57,7 +58,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 **Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log and the domain's region; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
-**End:** bring the region's workflow index, the summary card of each workflow touched and the **Landscape** up to date (`BOARD.md` → What the board must answer); write each summary card with the user in three to five lines. Then run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
+**End:** bring the region's workflow index, the summary card of each workflow touched and the **Landscape** up to date (`BOARD.md` → What the board must answer); write each summary card with the user in three to five lines. Then run `event-model-smells <domain>` for the workflow of the session and go through what stands with the user (answer, accept or leave open). Then run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
 *Done when:* the record and the board agree, and every decision made this session is in one of them.
 
 ## Collaboration modes (ask once, at setup)

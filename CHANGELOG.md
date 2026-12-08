@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.0: `event-model-smells`
+- **New skill** `event-model-smells <domain> [workflow] [category | smell name]`: finds what a model reveals about the design behind it. Runs in the flow (after each extraction step's review, and at the end of a workshop session) or by itself.
+- **It investigates before it flags.** A signal (a count, a name pattern) only raises a candidate. The skill then answers the smell's check from the model, the code and the specs, usually a question about intention (who wanted this, when, why), clears the legitimate cases, and words what stands as a question. Cleared candidates are listed with the reason.
+- **`reference/SMELLS.md`:** 37 smells in six groups (commands, events, views, automations, between models and parts, specs and fields), each with its signal, check, legitimate cases, question and provenance: canon, Event Modeling practitioner, or adjacent discipline, with sources.
+- **Accepted smells:** a smell the user calls intentional is recorded (workshop log, or one grey note) and not raised again.
+- The review and the smells are separate: the review fixes how the model is drawn; the smells question the design and change nothing in the model.
+
 ## 0.27.1
 - **Time is the horizontal axis for every card:** `layout.py` gives each event its own column, left to right in the order it is recorded, with its command above the first one. 0.27.0 stacked a command's events in one column, which hid their order.
 

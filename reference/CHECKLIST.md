@@ -58,6 +58,8 @@ Two parts, never mixed:
 
 ## Extension
 
+Signs of design problems (a command with several intentions, data-change events, a processor that decides…) are not in this rulebook: they are smells, judged case by case by `event-model-smells` from [`SMELLS.md`](SMELLS.md).
+
 Not Event Modeling. Used by the skills, kept outside the model.
 
 ### Extraction (`inverse-event-modeling`)
