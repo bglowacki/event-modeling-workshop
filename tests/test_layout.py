@@ -165,6 +165,25 @@ def test_action_pills_stay_inside_their_screen():
         assert frame["y"] <= pill["y"] and pill["y"] + pill["h"] <= frame["y"] + frame["h"]
 
 
+def test_routes_are_straight_lines_the_script_draws():
+    m = tiny()
+    mo = m["workflows"][0]["moments"]
+    mo[0]["events"] += [{"name": "A", "lane": "Shop"}, {"name": "B", "lane": "Shop"}]
+    mo[1]["fed_by"] = ["ItemAdded", "A", "B"]
+    els = apply(run(m)["ops"])
+    arrows = [e for e in els.values() if e["type"] == "arrow"]
+    assert not any("bends" in a for a in arrows)
+    for a in arrows:                                   # every arrow that ends on a card from a point is vertical
+        if isinstance(a["from"], list) and isinstance(a["to"], str):
+            t = els[a["to"]]
+            assert a["from"][0] == t["x"] + t["w"] / 2, a
+    strokes = [e for e in els.values() if e["type"] == "stroke"]
+    assert strokes and all(0 in (s["points"][2], s["points"][3]) for s in strokes)      # horizontal or vertical only
+    cmd = next(e for e in els.values() if e.get("text") == "AddItem")
+    from_cmd = [a for a in arrows if a["from"] == next(i for i, e in els.items() if e is cmd)]
+    assert len(from_cmd) == 1                          # one line leaves the command, however many events it stores
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

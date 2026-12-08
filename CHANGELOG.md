@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.2
+
+- **Arrows on the Whiteboard now match the previews.** The layout script draws every route itself as straight lines: one line out of a command, a rail, and a straight arrow down into each event; one rail per view with a short line up from each feeding event and one arrow into the view. Before, routing was left to the Whiteboard, which drew a separate bent line per event out of the same command.
+- `bends` is no longer used; a run on an older board clears it from existing arrows.
+- New test: routes are horizontal or vertical only, and one line leaves a command however many events it stores.
+
 ## 0.30.1: from the first real board drawn by the script
 - **Specs side by side.** A slice's specs spread across the columns the slice spans and wrap into rows. Before, they were stacked in one column, which made a board with one wide command four times taller than wide.
 - **Findings first.** The findings band sits right under the blueprint, above the specs, and its notes spread the same way.

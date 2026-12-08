@@ -90,13 +90,16 @@ class Region:
             left -= seg
             n += 1
 
-    def arrow(self, a, b, from_side, to_side, bends=None):
-        el = {"type": "arrow", "from": a, "to": b}
-        if bends:
-            el["bends"] = bends
-        else:
-            el.update(fromSide=from_side, toSide=to_side)
-        self.add(f"arrow|{a}|{b}", el)
+    def arrow(self, a, b, from_side, to_side):
+        self.add(f"arrow|{a}|{b}", {"type": "arrow", "from": a, "to": b, "fromSide": from_side, "toSide": to_side})
+
+    def line(self, key, x1, y1, x2, y2):
+        """A plain straight line: part of a route the script draws itself."""
+        self.add(key, {"type": "stroke", "x": x1, "y": y1, "points": [0, 0, x2 - x1, y2 - y1], "color": "ink", "width": 2})
+
+    def drop(self, key, x, y, target, to_side):
+        """A short straight arrow from a point on a rail into a card."""
+        self.add(key, {"type": "arrow", "from": [x, y], "to": target, "toSide": to_side})
 
     # ---- one workflow, one block ---------------------------------------------
     def workflow(self, wf, top):
@@ -181,7 +184,7 @@ class Region:
             if mo.get("view"):
                 view_cols.append(c)
             c += span(mo)
-        bus_y0 = y + 40
+        bus_y0 = y + 44
         y = bus_y0 + 12 * min(max(1, len(view_cols)), BUS_LEVELS) + 8
         for l in ev_lanes:
             y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
@@ -271,15 +274,19 @@ class Region:
                 self.readers.setdefault(mo["view"], set()).add((name, mo["slice"]))
                 prev = last_view.get(mo["view"], (-1, None))[0]
                 level = view_cols.index(col) % BUS_LEVELS
-                bus = bus_y0 + 12 * level - (mid_y + CARD_H // 2)
-                fed = 0
+                rail_y = bus_y0 + 12 * level                           # this view's own level
+                tap = CARD_W // 2 - 16 - 14 * level                     # where its lines leave an event, right of centre
+                taps, fed = [], 0
                 for i, ev in enumerate(refs_of(mo)):                # facts recorded in another workflow
                     wf_from, lane = self.home[ev]
                     rk = self.add(K("ref", tag, ev), {"type": "shape", "kind": "rounded", "x": x_of(col + i),
                                                        "y": lane_y[lane] + LANE_PAD, "w": CARD_W, "h": CARD_H,
                                                        "hollow": True, "stroke": COLORS["event"], "size": "small",
                                                        "text": f"{ev}\n*from {wf_from}*"})
-                    self.arrow(rk, view, "top", "bottom") if i == 0 else self.arrow(rk, view, "right", "bottom", ["h", -(CARD_W // 2 + 16), bus])
+                    if i == 0:
+                        self.arrow(rk, view, "top", "bottom")
+                    else:
+                        taps.append((K("ref", tag, ev), x_of(col + i) + CARD_W // 2, lane_y[lane] + LANE_PAD))
                     fed += 1
                 for ev in mo.get("fed_by", []):
                     if ev in refs_of(mo):
@@ -292,7 +299,13 @@ class Region:
                     if src[0] < prev:
                         continue                                      # already shown feeding the earlier occurrence
                     fed += 1
-                    self.arrow(src[1], view, "right", "bottom", ["h", CARD_W // 2 + 16, bus])
+                    taps.append((src[1], self.cards[src[1]]["x"] + CARD_W // 2 + tap, self.cards[src[1]]["y"]))
+                if taps:                                              # one rail per view: stubs up from the events, one arrow in
+                    vx = x + CARD_W // 2
+                    for k, tx, ty in taps:
+                        self.line(K("feed", tag, k), tx, ty, tx, rail_y)
+                    self.line(K("feed", tag, "rail"), min(t[1] for t in taps), rail_y, max(vx, max(t[1] for t in taps)), rail_y)
+                    self.drop(K("feed", tag, "in"), vx, rail_y, view, "bottom")
                 if not fed and prev < 0:
                     self.warnings.append(f"No source: view '{mo['view']}' in slice '{mo['slice']}' has no feeding event")
                 last_view[mo["view"]] = (col, view)
@@ -307,8 +320,14 @@ class Region:
                                  ("??? " if ph else "") + e["name"], COLORS["placeholder" if ph else "event"])
                 last_event[e["name"]] = (col + i, key)
                 if mo.get("command"):
-                    self.arrow(K("command", tag), key, "bottom", "top")
+                    if i == 0:
+                        self.arrow(K("command", tag), key, "bottom", "top")     # straight down
+                    else:                                                       # a rail under the command, a straight drop each
+                        self.drop(K("fan", tag, e["name"]), x_of(col + i) + CARD_W // 2, mid_y + CARD_H + 16, key, "top")
                     self.made_by.setdefault(e["name"], set()).add(mo["command"])
+            if mo.get("command") and len(mo.get("events", [])) > 1:
+                self.line(K("fan", tag, "rail"), x + CARD_W // 2, mid_y + CARD_H + 16,
+                          x_of(col + len(mo["events"]) - 1) + CARD_W // 2, mid_y + CARD_H + 16)
 
             if n == 1:                                               # specs and notes under the slice's first appearance
                 cy = (spec_top or 0) + LANE_PAD
@@ -381,6 +400,8 @@ def signature(el, name_of):
     if el["type"] == "arrow":
         f, t = el["from"], el["to"]
         return ("arrow", name_of(f) if isinstance(f, str) else "pt", name_of(t) if isinstance(t, str) else "pt")
+    if el["type"] == "stroke":
+        return ("stroke", el["x"], el["y"], tuple(el["points"]))
     return (el["type"], el.get("kind"), el.get("color"), el.get("text", ""))
 
 
@@ -424,8 +445,9 @@ def reconcile(region, live):
         order.append(i)
         if i in live:
             diff = {k: v for k, v in out.items() if live[i].get(k) != v}
-            if out["type"] == "arrow" and "bends" in live[i] and "bends" not in out:
-                diff["bends"] = None
+            for gone_field in ("bends", "fromSide"):               # fields an earlier layout set and this one doesn't
+                if out["type"] == "arrow" and gone_field in live[i] and gone_field not in out:
+                    diff[gone_field] = None
             if diff:
                 ops.append({"op": "update", "path": f"elements/{i}", "data": diff})
                 changed += 1

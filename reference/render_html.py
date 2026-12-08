@@ -24,13 +24,8 @@ def side(e, s):
 
 def route(e, els):
     if isinstance(e["from"], list):
-        return [tuple(e["from"]), tuple(e["to"])]
+        return [tuple(e["from"]), tuple(e["to"]) if isinstance(e["to"], list) else side(els[e["to"]], e["toSide"])]
     a, b = els[e["from"]], els[e["to"]]
-    if "bends" in e:                                   # out sideways, along a level, up into the target
-        ax, ay, aw, ah = box(a)
-        bx, by, bw, bh = box(b)
-        gx, level = ax + aw / 2 + e["bends"][1], by + bh / 2 + e["bends"][2]
-        return [(ax + aw if e["bends"][1] > 0 else ax, ay + ah / 2), (gx, ay + ah / 2), (gx, level), (bx + bw / 2, level), (bx + bw / 2, by + bh)]
     p, q = side(a, e["fromSide"]), side(b, e["toSide"])
     if p[0] == q[0] or p[1] == q[1]:
         return [p, q]
@@ -52,6 +47,10 @@ def render_html(els, title, model, placeholder_color):
             x, y, w, h = box(e)
             out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="6" class="band"/>'
                        f'<text x="{x + 2}" y="{y - 9}" class="bandt">{H.escape(e.get("text", ""))}</text>')
+    for e in els.values():
+        if e["type"] == "stroke":
+            x, y, (_, _, dx, dy) = e["x"], e["y"], e["points"]
+            out.append(f'<line class="arrow" x1="{x}" y1="{y}" x2="{x + dx}" y2="{y + dy}"/>')
     for e in els.values():
         if e["type"] == "arrow":
             pts = route(e, els)

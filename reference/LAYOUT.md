@@ -62,7 +62,8 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 ## What it draws
 
 - **Time is the horizontal axis, for every card.** Each event has its own column, left to right in the order it is recorded; a command sits above the first of its events, with an arrow to each. List a command's `events` in the order they happen.
-- A view sits after the last event before it; each feeding arrow leaves its event to the right and enters the view from below along a level of its own, so arrows to different views never run along each other.
+- A view sits after the last event before it.
+- **The script draws every route itself, as straight lines; nothing is left to the Whiteboard's own routing.** A command has one line out: straight down into its first event, then a rail under the command with a straight arrow down into each further event. A view has one rail on a level of its own: a short line rises from each feeding event to the rail, and one arrow goes from the rail up into the view. Rails are plain `stroke` lines and the drops are arrows that start at a point on the rail, so the board and the HTML preview show the same picture. Do not add `bends` or re-attach these arrows by hand.
 - Triggers and readers above the time axis in their lanes; lanes and area frames sized to their contents, cut into segments where the page couldn't draw them whole; no empty lanes.
 - **One block per workflow,** stacked under the region's title and workflow index: its heading and summary, its blueprint, then a band with its findings and a band with its specs, each note and spec under the slice it belongs to, spread side by side across the columns that slice spans. Domain-wide findings sit under the index.
 - **Reference copies:** when a view's `fed_by` names an event that another workflow records, the script draws that event under the view as an outlined copy marked `from <workflow>`. You never list them; they follow from the model.
