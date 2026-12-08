@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.0: from the ai_widget_builder board
+- **Landscape only on the project board:** a domain board after a split links to it instead of drawing its own (which could only show itself). Crossings still at `???` are drawn in the Landscape; a domain with no crossings says so.
+- **Workflow split enforced:** the survey's merge check also merges a candidate that starts from another's command or holds only its failures, and shows the result; the reviewer flags **Split workflow** (fixable by merging).
+- **One moment per story beat:** variants of a step (retry, larger input, reopen: a different *given*) are spec columns, not new moments on the timeline. New rule **Variant as a moment**.
+- **Placeholders only where a source asks:** stored state or outcomes that only *could* be facts go into one candidates question per workflow, not a `???` card and a question each. New rule **Speculative placeholder**.
+- **Compact status strip:** one row per workflow with a name pill (name, purpose, parts) and one pill for the furthest step reached; per-step pills only where steps differ.
+
 ## 0.25.0: the board answers three questions at a glance
 - **Which workflows?** The status strip becomes the workflow index (name, one-sentence purpose, owning parts, step states), and each workflow gets a white **summary card** of 3-5 lines. Writing it doubles as the check that the workflow was understood.
 - **Which parts own which events?** Inverse modeling records the code's parts at the survey and draws event lanes `<part> (from code)` from step 1. Apply Conway's Law confirms them, or redraws them by how events cluster and files a finding where the code's boundary doesn't fit the process.

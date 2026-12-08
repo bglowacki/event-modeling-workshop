@@ -63,13 +63,16 @@ Not Event Modeling. Used by the skills, kept outside the model.
 ### Extraction (`inverse-event-modeling`)
 
 - **Drift:** an element in only one of spec and code, or in a pending change. It is filed as a drift note in the notes area and in the report, never as a mark on the element.
-- **Gap:** something the sources show must exist, with no evidence for it: a placeholder (`???`) on the timeline where it belongs, plus a note.
+- **Gap:** something a source says must exist (a spec, a requirement, a screen that shows it) but nothing implements: a placeholder (`???`) on the timeline where it belongs, plus a note. Speculative candidates ("could this be recorded?") are not gaps: they go into one question per workflow, never one placeholder each.
+- **Speculative placeholder:** a `???` card no source asks for; it belongs in the workflow's single candidates question.
 - **Code name:** a deliberate deviation from the method's naming rule ([CS]: business-meaningful names). The as-is model names events, commands and views as the code's classes, because it records the system as it is, choosing a business name is a decision extraction doesn't make, and reruns and drift match elements by name. A code name that isn't business language gets a naming note (`! Naming: technical name; business name to settle`) that proposes, never decides. Business names are settled in the workshop, which then renames the card.
 - **Same name across models:** another model's event, shown in this model's lane, carries exactly the name it has in its own model and nothing more; notes about it belong in its own model.
 
 ### Board overview (both skills)
 
 - **Workflow index, summary cards and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
+- **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
+- **Variant as a moment:** a step drawn again on the timeline for a variant (a different *given*) instead of a spec column.
 - **Code part lanes:** an as-is model shows the code's parts as `(from code)` event lanes until Apply Conway's Law confirms or corrects them; a mismatch between code parts and event clusters is a finding.
 
 ### Workshop (`event-modeling-workshop`)
