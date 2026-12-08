@@ -47,7 +47,8 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
   "specs": [ { "slice": "Send a message", "side": "command", "title": "First turn starts a conversation",
                "given": [], "when": [ { "kind": "command", "name": "RecordTurn", "fields": ["tenant_id: t-acme"] } ],
                "then": [ { "name": "ConversationStarted", "fields": ["conversation_id: c-7f3a"] } ] } ],
-  "findings": [ { "slice": "Send a message", "kind": "problem", "text": "! Drift: …" } ]   // kind: problem | question | assumption | accepted; no slice: domain-wide
+  "findings": [ { "slice": "Send a message", "kind": "problem", "text": "! Drift: …" } ]   // add "workflow" to a spec or finding when two workflows have a slice of the same name
+  //   // kind: problem | question | assumption | accepted; no slice: domain-wide
 }
 ```
 
@@ -61,10 +62,13 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 - **Time is the horizontal axis, for every card.** Each event has its own column, left to right in the order it is recorded; a command sits above the first of its events, with an arrow to each. List a command's `events` in the order they happen.
 - A view sits after the last event before it; each feeding arrow leaves its event to the right and enters the view from below along a level of its own, so arrows to different views never run along each other.
 - Triggers and readers above the time axis in their lanes; lanes and area frames sized to their contents, cut into segments where the page couldn't draw them whole; no empty lanes.
-- The region's title and workflow index above; the specs to the right as spec-by-example columns; the findings under the specs, grouped by slice.
+- **One block per workflow,** stacked under the region's title and workflow index: its heading and summary, its blueprint, then a band with its specs and a band with its findings, each spec and note under the slice it belongs to. Domain-wide findings sit under the index.
+- **Reference copies:** when a view's `fed_by` names an event that another workflow records, the script draws that event under the view as an outlined copy marked `from <workflow>`. You never list them; they follow from the model.
 
 It doesn't draw the board's title, header line, legend or Landscape: those are few and placed once, by hand.
 
 ## Checks it runs
+
+`observations` in `report.json` are facts for `event-model-smells` to look into, never errors: an event stored by several commands, a view read in several slices.
 
 Warnings in `report.json`, each to be fixed in the model before writing: **No trigger**, **Broken chain**, **No to-do list**, **No source**, **Implausible order** (a view fed by an event no earlier moment records, which is also how an arrow back in time shows up). `budget` reports the board's element count against the Whiteboard's 800.

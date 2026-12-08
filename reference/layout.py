@@ -25,14 +25,12 @@ import json
 import pathlib
 import sys
 
-COL = 264          # one moment of time
+COL = 288          # one moment of time
 CARD_W, CARD_H = 200, 64
 LANE_PAD = 24      # inside a lane, top and bottom
 LANE_GAP = 52      # between lanes (their titles stand 28 above)
 SEG = 6400         # widest container the page draws reliably
-SPEC_W, SPEC_GAP, SPECS_PER_ROW = 300, 40, 6
-NOTE_W, NOTE_H, NOTES_PER_ROW = 300, 64, 4
-AREA_GAP = 400
+NOTE_W, NOTE_H = 300, 64
 COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
           "placeholder": "#ADB5BD", "action": "#99E9F2", "problem": "#F783AC",
           "question": "#FFE066", "assumption": "#D0BFFF", "status": "#DEE2E6",
@@ -89,259 +87,262 @@ class Region:
             el.update(fromSide=from_side, toSide=to_side)
         self.add(f"arrow|{a}|{b}", el)
 
-    # ---- the blueprint ----------------------------------------------------
-    def blueprint(self):
-        m, lanes = self.m, self.m["lanes"]
-        moments = [(wf, mo) for wf in m["workflows"] for mo in wf["moments"]]
-        if not moments:
-            return self.x0, self.y0
-        span = lambda mo: max(1, len(mo.get("events", [])))   # every event has its own place in time
-        ncol = sum(span(mo) for _, mo in moments)
+    # ---- one workflow, one block ---------------------------------------------
+    def workflow(self, wf, top):
+        """Draw one workflow as its own block; return its bottom edge."""
+        lanes, name = self.m["lanes"], wf["name"]
+        moments = wf["moments"]
+        K = lambda *parts: "|".join((name,) + parts)
+        proc = lanes.get("processors", "System")
+        external = lanes.get("external", [])
+
+        # which feeding events come from another workflow: they are drawn here as references
+        local = {e["name"] for mo in moments for e in mo.get("events", [])}
+        def refs_of(mo):
+            return [ev for ev in mo.get("fed_by", []) if ev not in local and ev in self.home]
+        span = lambda mo: max(1, len(mo.get("events", [])), len(refs_of(mo)))
+        ncol = sum(span(mo) for mo in moments) or 1
         width = 80 + ncol * COL
         x_of = lambda c: self.x0 + 40 + c * COL + (COL - CARD_W) // 2
 
-        # heights
         def trig_text(t):
             body = "**" + (t.get("screen") or t.get("processor") or t.get("caller", "")) + "**"
             if t.get("fields"):
                 body += "\n" + "\n".join(t["fields"][:4])
             return body
-
-        def trig_h(t):
-            h = lines_h(trig_text(t))
-            return h + (34 if t.get("actions") else 0)
+        trig_h = lambda t: lines_h(trig_text(t)) + (34 if t.get("actions") else 0)
 
         role_h = {}
-        for _, mo in moments:
+        for mo in moments:
             for t in (mo.get("trigger"), mo.get("reader")):
-                if not t:
-                    continue
-                lane = t.get("role") or lanes.get("processors", "System")
-                role_h[lane] = max(role_h.get(lane, 0), trig_h(t))
+                if t:
+                    lane = t.get("role") or proc
+                    role_h[lane] = max(role_h.get(lane, 0), trig_h(t))
         top_lanes = [r for r in lanes.get("roles", []) if r in role_h]
-        proc = lanes.get("processors", "System")
         if proc in role_h and proc not in top_lanes:
             top_lanes.append(proc)
         for lane in role_h:
             if lane not in top_lanes:
                 self.warnings.append(f"Lane '{lane}' is used but not listed in lanes.roles")
                 top_lanes.append(lane)
-
-        ev_lanes = [l for l in lanes.get("events", []) + lanes.get("external", [])]
-        used = set()
-        for _, mo in moments:
+        ev_lanes, used = lanes.get("events", []) + external, set()
+        for mo in moments:
             for e in mo.get("events", []):
-                if e["lane"] not in ev_lanes:
-                    self.warnings.append(f"Event lane '{e['lane']}' is not listed in lanes.events or lanes.external")
-                    ev_lanes.append(e["lane"])
                 used.add(e["lane"])
-        ev_lanes = [l for l in ev_lanes if l in used]         # no empty lanes
+            for ev in refs_of(mo):
+                used.add(self.home[ev][1])
+        for l in sorted(used - set(ev_lanes)):
+            self.warnings.append(f"Event lane '{l}' is not listed in lanes.events or lanes.external")
+            ev_lanes = ev_lanes + [l]
+        ev_lanes = [l for l in ev_lanes if l in used]            # no empty lanes
+
+        # specs and notes sit under the slice they belong to
+        specs, notes = {}, {}
+        for sp in self.m.get("specs", []):
+            if sp.get("workflow", name) == name and any(mo["slice"] == sp["slice"] for mo in moments):
+                specs.setdefault(sp["slice"], []).append(sp)
+        for n in self.m.get("findings", []):
+            if n.get("slice") and any(mo["slice"] == n["slice"] for mo in moments) and n.get("workflow", name) == name:
+                notes.setdefault(n["slice"], []).append(n)
+
+        def spec_h(sp):
+            h = 64
+            for part in ("given", "when", "then"):
+                if part == "when" and not sp.get("when"):
+                    continue
+                items = sp.get(part, [])
+                h += 22 + (sum(lines_h("x" + "\n" * len(i.get("fields", [])), 17, 24, 44) + 8 for i in items) or 28)
+            return h + 12
 
         # vertical positions
-        y = self.y0
-        head_y = y; y += 70                                   # workflow headings and summary cards
-        max_summary = max([lines_h(wf.get("summary", ""), 18, 24, 0) for wf in m["workflows"]] + [0])
-        y += max_summary + 16
-        slice_y = y; y += 40
+        y = top
+        head_y = y
+        sum_h = lines_h(wf.get("summary", ""), 18, 24, 0) if wf.get("summary") else 0
+        y += 60 + sum_h + 20
+        slice_y = y; y += 44
         lane_y = {}
         for l in top_lanes:
-            y += LANE_GAP
-            lane_y[l] = y
-            y += role_h[l] + 2 * LANE_PAD
-        y += 30
-        axis_y = y; y += 30
+            y += LANE_GAP; lane_y[l] = y; y += role_h[l] + 2 * LANE_PAD
+        y += 30; axis_y = y; y += 30
         mid_y = y; y += CARD_H
-        far_views, c = [], 0
-        for _, mo in moments:
+        view_cols, c = [], 0
+        for mo in moments:
             if mo.get("view"):
-                far_views.append(c)
+                view_cols.append(c)
             c += span(mo)
-        bus_y0 = y + 40                                       # above it: where a command's arrows fan out to its events
-        y = bus_y0 + 12 * max(1, len(far_views)) + 8
+        bus_y0 = y + 40
+        y = bus_y0 + 12 * max(1, len(view_cols)) + 8
         for l in ev_lanes:
-            y += LANE_GAP
-            lane_y[l] = y
-            y += CARD_H + 2 * LANE_PAD
+            y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
+        spec_top = notes_top = None
+        if specs:
+            y += LANE_GAP; spec_top = y
+            y += max(sum(spec_h(sp) + 16 for sp in sps) for sps in specs.values()) + 2 * LANE_PAD
+        if notes:
+            y += LANE_GAP; notes_top = y
+            y += max(len(ns) for ns in notes.values()) * (NOTE_H + 10) + 2 * LANE_PAD
         bottom = y + 24
 
         # frames first (they lie behind)
-        self.band("area|blueprint", self.x0, self.y0 - 60, width, bottom - self.y0 + 60, "Blueprint")
+        self.band(K("frame"), self.x0, top - 16, width, bottom - top + 16, "")
         for l in top_lanes:
-            self.band(f"lane|{l}", self.x0 + 12, lane_y[l], width - 24, role_h[l] + 2 * LANE_PAD, l)
+            self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, role_h[l] + 2 * LANE_PAD, l)
         for l in ev_lanes:
-            self.band(f"lane|{l}", self.x0 + 12, lane_y[l],
-                      width - 24, CARD_H + 2 * LANE_PAD, l)
-        self.add("axis", {"type": "arrow", "from": [self.x0 + 24, axis_y],
-                          "to": [self.x0 + width - 24, axis_y], "label": "time"})
+            self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, CARD_H + 2 * LANE_PAD, l)
+        if specs:
+            self.band(K("specs"), self.x0 + 12, spec_top, width - 24, notes_top - LANE_GAP - spec_top if notes else bottom - 24 - spec_top, "Specs")
+        if notes:
+            self.band(K("findings"), self.x0 + 12, notes_top, width - 24, bottom - 24 - notes_top, "Findings")
+        self.add(K("axis"), {"type": "arrow", "from": [self.x0 + 24, axis_y],
+                             "to": [self.x0 + width - 24, axis_y], "label": "time"})
+        self.text(K("heading"), self.x0 + 24, head_y, name, "large")
+        if wf.get("summary"):
+            self.shape(K("summary"), self.x0 + 24, head_y + 52, 560, sum_h, wf["summary"],
+                       COLORS["summary"], "rect", size="small", textAlign="left")
 
-        # cards, column by column
-        last_event, last_view, seen = {}, {}, {}
-        col = 0
-        for wf in m["workflows"]:
-            wx = x_of(col)
-            self.text(f"wf|{wf['name']}", wx, head_y, wf["name"], "large")
-            if wf.get("summary"):
-                self.shape(f"summary|{wf['name']}", wx, head_y + 54, 520, lines_h(wf["summary"], 18, 24, 0),
-                           wf["summary"], COLORS["summary"], "rect", size="small", textAlign="left")
-            for mo in wf["moments"]:
-                x = x_of(col)
-                name = mo.get("command") or mo.get("view")
-                n = seen[(mo["slice"])] = seen.get(mo["slice"], 0) + 1
-                tag = f"{mo['slice']}#{n}"
-                self.text(f"slice|{tag}", x, slice_y, f"**{mo['slice']}**", "small", wrap=COL - 24)
+        last_event, last_view, seen, col = {}, {}, {}, 0
+        for mo in moments:
+            x = x_of(col)
+            n = seen[mo["slice"]] = seen.get(mo["slice"], 0) + 1
+            tag = f"{mo['slice']}#{n}"
+            self.text(K("slice", tag), x, slice_y, f"**{mo['slice']}**", "small", wrap=COL - 24)
 
-                def trigger_card(t, role_key):
-                    lane = t.get("role") or proc
-                    label = trig_text(t) if not t.get("processor") else "⚙ " + t["processor"]
-                    h = trig_h(t)
-                    key = self.shape(f"{role_key}|{tag}", x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h,
-                                     label, None, "rect", size="small", textAlign="left" if t.get("screen") else "center")
-                    acts = t.get("actions", [])
-                    if acts:
-                        pw = max(48, (CARD_W - 8 * (len(acts) - 1)) // len(acts))
-                        for i, a in enumerate(acts[:3]):
-                            self.shape(f"action|{tag}|{role_key}|{a}", x + i * (pw + 8), lane_y[lane] + LANE_PAD + h - 32,
-                                       pw, 24, a, COLORS["action"], "pill", size="small")
-                    return key
+            def trigger_card(t, role_key):
+                lane = t.get("role") or proc
+                label = trig_text(t) if not t.get("processor") else "⚙ " + t["processor"]
+                h = trig_h(t)
+                key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, label, None, "rect",
+                                 size="small", textAlign="left" if t.get("screen") else "center")
+                acts = t.get("actions", [])[:3]
+                if acts:
+                    pw = (CARD_W - 8 * (len(acts) - 1)) // len(acts)
+                    for i, a in enumerate(acts):
+                        self.shape(K("action", tag, role_key, a), x + i * (pw + 8), lane_y[lane] + LANE_PAD + h - 32,
+                                   pw, 24, a, COLORS["action"], "pill", size="small")
+                return key
 
-                if mo.get("command"):
-                    cmd = self.shape(f"command|{tag}", x, mid_y, CARD_W, CARD_H, mo["command"], COLORS["command"])
-                    t = mo.get("trigger")
-                    if t:
-                        tk = trigger_card(t, "trigger")
-                        self.arrow(tk, cmd, "bottom", "top")
-                        if t.get("reads"):
-                            src = last_view.get(t["reads"])
-                            if src:
-                                self.arrow(src[1], tk, "top", "left")
-                            else:
-                                self.warnings.append(f"No to-do list: '{t.get('processor')}' reads view '{t['reads']}', which no earlier moment draws")
-                        elif t.get("processor"):
-                            self.warnings.append(f"No to-do list: processor '{t['processor']}' reads no view")
-                    else:
-                        self.warnings.append(f"No trigger: command '{mo['command']}' in slice '{mo['slice']}'")
-                    if not mo.get("events"):
-                        self.warnings.append(f"Broken chain: command '{mo['command']}' in slice '{mo['slice']}' has no event")
-                elif mo.get("view"):
-                    view = self.shape(f"view|{tag}", x, mid_y, CARD_W, CARD_H, mo["view"], COLORS["view"])
-                    prev = last_view.get(mo["view"], (-1, None))[0]
-                    level = far_views.index(col)
-                    fed = 0
-                    for ev in mo.get("fed_by", []):
-                        src = last_event.get(ev)
-                        if not src:
-                            self.warnings.append(f"Implausible order: view '{mo['view']}' in slice '{mo['slice']}' is fed by '{ev}', which no earlier moment records")
-                            continue
-                        if src[0] < prev:
-                            continue                      # already shown feeding the earlier occurrence
-                        fed += 1
-                        bus = bus_y0 + 12 * level - (mid_y + CARD_H // 2)
-                        self.arrow(src[1], view, "right", "bottom", ["h", CARD_W // 2 + 16, bus])
-                    if not fed and prev < 0:
-                        self.warnings.append(f"No source: view '{mo['view']}' in slice '{mo['slice']}' has no feeding event")
-                    last_view[mo["view"]] = (col, view)
-                    r = mo.get("reader")
-                    if r:
-                        rk = trigger_card(r, "reader")
-                        self.arrow(view, rk, "top", "bottom")
-                elif not all(e["lane"] in lanes.get("external", []) for e in mo.get("events", [])):
-                    self.warnings.append(f"Broken chain: slice '{mo['slice']}' has our events but no command")
-
-                # events, each at its own moment, left to right in the order they are recorded
-                for i, e in enumerate(mo.get("events", [])):
-                    ph = e.get("placeholder")
-                    key = self.shape(f"event|{tag}|{e['name']}", x_of(col + i), lane_y[e["lane"]] + LANE_PAD,
-                                     CARD_W, CARD_H, ("??? " if ph else "") + e["name"],
-                                     COLORS["placeholder" if ph else "event"])
-                    last_event[e["name"]] = (col + i, key)
-                    if mo.get("command"):
-                        self.arrow(f"command|{tag}", key, "bottom", "top")
-                col += span(mo)
-        return self.x0 + width, bottom
-
-    # ---- specs and findings ------------------------------------------------
-    def spec_card(self, key, x, y, item):
-        text = "**" + item["name"] + "**" + "".join("\n" + f for f in item.get("fields", []))
-        h = lines_h(text, 17, 24, 44)
-        self.shape(key, x, y, SPEC_W - 80, h, text, COLORS[item.get("kind", "event")],
-                   size="small", textAlign="left")
-        return h
-
-    def specs(self, left, top):
-        specs = self.m.get("specs", [])
-        if not specs:
-            return left, top, top
-        # measure
-        def height(s):
-            h = 70
-            for part in ("given", "when", "then"):
-                items = s.get(part, [])
-                h += 26 + (sum(lines_h("x" + "\n" * len(i.get("fields", [])), 17, 24, 44) + 8 for i in items) or 30)
-            return h + 16
-        rows = [specs[i:i + SPECS_PER_ROW] for i in range(0, len(specs), SPECS_PER_ROW)]
-        row_h = [max(height(s) for s in row) for row in rows]
-        w = 48 + min(len(specs), SPECS_PER_ROW) * (SPEC_W + SPEC_GAP)
-        h = 60 + sum(rh + LANE_GAP for rh in row_h)
-        self.band("area|specs", left, top - 60, w, h + 60, "Specs")
-        y = top
-        for r, row in enumerate(rows):
-            y += LANE_GAP
-            for c, s in enumerate(row):
-                x = left + 24 + c * (SPEC_W + SPEC_GAP)
-                key = f"spec|{s['slice']}|{s['title']}"
-                self.add(key, {"type": "container", "x": x, "y": y, "w": SPEC_W, "h": row_h[r], "text": s["slice"]})
-                self.text(key + "|head", x + 12, y + 10, f"*{s.get('side', 'command')} side*\n{s['title']}", "small", wrap=SPEC_W - 24)
-                cy = y + 70
-                for part in ("given", "when", "then"):
-                    if part == "when" and not s.get("when"):
+            if mo.get("command"):
+                cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, mo["command"], COLORS["command"])
+                t = mo.get("trigger")
+                if t:
+                    tk = trigger_card(t, "trigger")
+                    self.arrow(tk, cmd, "bottom", "top")
+                    if t.get("reads"):
+                        src = last_view.get(t["reads"])
+                        if src:
+                            self.arrow(src[1], tk, "top", "left")
+                        else:
+                            self.warnings.append(f"No to-do list: '{t.get('processor')}' in '{name}' reads view '{t['reads']}', which no earlier moment of the workflow draws")
+                    elif t.get("processor"):
+                        self.warnings.append(f"No to-do list: processor '{t['processor']}' in '{name}' reads no view")
+                else:
+                    self.warnings.append(f"No trigger: command '{mo['command']}' in slice '{mo['slice']}'")
+                if not mo.get("events"):
+                    self.warnings.append(f"Broken chain: command '{mo['command']}' in slice '{mo['slice']}' has no event")
+            elif mo.get("view"):
+                view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, mo["view"], COLORS["view"])
+                self.readers.setdefault(mo["view"], set()).add((name, mo["slice"]))
+                prev = last_view.get(mo["view"], (-1, None))[0]
+                level = view_cols.index(col)
+                bus = bus_y0 + 12 * level - (mid_y + CARD_H // 2)
+                fed = 0
+                for i, ev in enumerate(refs_of(mo)):                # facts recorded in another workflow
+                    wf_from, lane = self.home[ev]
+                    rk = self.add(K("ref", tag, ev), {"type": "shape", "kind": "rounded", "x": x_of(col + i),
+                                                       "y": lane_y[lane] + LANE_PAD, "w": CARD_W, "h": CARD_H,
+                                                       "hollow": True, "stroke": COLORS["event"], "size": "small",
+                                                       "text": f"{ev}\n*from {wf_from}*"})
+                    self.arrow(rk, view, "top", "bottom") if i == 0 else self.arrow(rk, view, "right", "bottom", ["h", -(CARD_W // 2 + 16), bus])
+                    fed += 1
+                for ev in mo.get("fed_by", []):
+                    if ev in refs_of(mo):
                         continue
-                    self.text(f"{key}|{part}", x + 12, cy, part, "small")
-                    cy += 4
-                    items = s.get(part, [])
-                    if not items:
-                        self.text(f"{key}|{part}|none", x + 70, cy, "no events" if part != "then" or s.get("side") != "query" else "unchanged", "small")
-                        cy += 30
-                    for i, item in enumerate(items):
-                        cy += self.spec_card(f"{key}|{part}|{i}", x + 68, cy, item) + 8
-                    cy += 22
-            y += row_h[r]
-        return left + w, top + h, top + h
+                    src = last_event.get(ev)
+                    if not src:
+                        self.warnings.append(f"Implausible order: view '{mo['view']}' in slice '{mo['slice']}' is fed by '{ev}', which no earlier moment records" if ev in local
+                                             else f"No source: view '{mo['view']}' in slice '{mo['slice']}' is fed by '{ev}', which no workflow records")
+                        continue
+                    if src[0] < prev:
+                        continue                                      # already shown feeding the earlier occurrence
+                    fed += 1
+                    self.arrow(src[1], view, "right", "bottom", ["h", CARD_W // 2 + 16, bus])
+                if not fed and prev < 0:
+                    self.warnings.append(f"No source: view '{mo['view']}' in slice '{mo['slice']}' has no feeding event")
+                last_view[mo["view"]] = (col, view)
+                if mo.get("reader"):
+                    self.arrow(view, trigger_card(mo["reader"], "reader"), "top", "bottom")
+            elif not all(e["lane"] in external for e in mo.get("events", [])):
+                self.warnings.append(f"Broken chain: slice '{mo['slice']}' has our events but no command")
 
-    def findings(self, left, top):
-        notes = self.m.get("findings", [])
-        if not notes:
-            return
-        groups = {}
-        for n in notes:
-            groups.setdefault(n.get("slice") or self.m["region"], []).append(n)
-        w = 48 + NOTES_PER_ROW * (NOTE_W + 16)
-        h = 40 + sum(44 + ((len(g) + NOTES_PER_ROW - 1) // NOTES_PER_ROW) * (NOTE_H + 12) for g in groups.values())
-        self.band("area|findings", left, top, w, h, "Findings")
-        y = top + 24
-        for name, g in groups.items():
-            self.text(f"findings|{name}", left + 24, y, f"**{name}**", "body")
-            y += 36
-            for i, n in enumerate(g):
-                self.shape(f"note|{name}|{n['text']}", left + 24 + (i % NOTES_PER_ROW) * (NOTE_W + 16),
-                           y + (i // NOTES_PER_ROW) * (NOTE_H + 12), NOTE_W, NOTE_H, n["text"],
-                           COLORS[n.get("kind", "problem")], size="small", textAlign="left")
-            y += ((len(g) + NOTES_PER_ROW - 1) // NOTES_PER_ROW) * (NOTE_H + 12) + 8
+            for i, e in enumerate(mo.get("events", [])):             # each event at its own moment
+                ph = e.get("placeholder")
+                key = self.shape(K("event", tag, e["name"]), x_of(col + i), lane_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
+                                 ("??? " if ph else "") + e["name"], COLORS["placeholder" if ph else "event"])
+                last_event[e["name"]] = (col + i, key)
+                if mo.get("command"):
+                    self.arrow(K("command", tag), key, "bottom", "top")
+                    self.made_by.setdefault(e["name"], set()).add(mo["command"])
 
-    def status(self):
-        y = self.y0 - 140 - 44 * len(self.m["workflows"])
-        self.text("region", self.x0, y - 70, self.m["region"], "title")
-        for i, wf in enumerate(self.m["workflows"]):
-            self.shape(f"status|{wf['name']}|name", self.x0, y + i * 44, 560, 36,
-                       f"**{wf['name']}** · {wf.get('purpose', '')}", COLORS["status"], "pill", size="small", textAlign="left")
+            if n == 1:                                               # specs and notes under the slice's first appearance
+                cy = (spec_top or 0) + LANE_PAD
+                for sp in specs.get(mo["slice"], []):
+                    cy = self.spec(K("spec", mo["slice"], sp["title"]), x - 20, cy, sp) + 16
+                for k, note in enumerate(notes.get(mo["slice"], [])):
+                    self.shape(K("note", mo["slice"], note["text"]), x - 20, notes_top + LANE_PAD + k * (NOTE_H + 10),
+                               CARD_W + 40, NOTE_H, note["text"], COLORS[note.get("kind", "problem")], size="small", textAlign="left")
+            col += span(mo)
+        return bottom
+
+    def spec(self, key, x, y, sp):
+        w = CARD_W + 40
+        self.text(key + "|head", x, y, f"*{sp.get('side', 'command')} side*\n**{sp['title']}**", "small", wrap=w)
+        cy = y + 56
+        for part in ("given", "when", "then"):
+            if part == "when" and not sp.get("when"):
+                continue
+            self.text(f"{key}|{part}", x, cy, part, "small")
+            cy += 22
+            items = sp.get(part, [])
+            if not items:
+                self.text(f"{key}|{part}|none", x + 12, cy, "unchanged" if part == "then" and sp.get("side") == "query" else "no events", "small")
+                cy += 28
+            for i, item in enumerate(items):
+                text = "**" + item["name"] + "**" + "".join("\n" + f for f in item.get("fields", []))
+                h = lines_h(text, 17, 24, 44)
+                self.shape(f"{key}|{part}|{i}", x + 12, cy, w - 12, h, text, COLORS[item.get("kind", "event")], size="small", textAlign="left")
+                cy += h + 8
+        return cy
+
+    def header(self):
+        """Region title, workflow index and domain-wide notes; returns where the first block starts."""
+        y = self.y0
+        self.text("region", self.x0, y, self.m["region"], "title")
+        y += 90
+        for wf in self.m["workflows"]:
+            self.shape(f"status|{wf['name']}|name", self.x0, y, 620, 36, f"**{wf['name']}** · {wf.get('purpose', '')}",
+                       COLORS["status"], "pill", size="small", textAlign="left")
             if wf.get("status"):
-                self.shape(f"status|{wf['name']}|step", self.x0 + 576, y + i * 44, 420, 36,
-                           wf["status"], COLORS["status"], "pill", size="small")
+                self.shape(f"status|{wf['name']}|step", self.x0 + 636, y, 420, 36, wf["status"], COLORS["status"], "pill", size="small")
+            y += 44
+        wide = [n for n in self.m.get("findings", []) if not n.get("slice")]
+        for k, n in enumerate(wide):
+            self.shape(f"note|region|{n['text']}", self.x0 + (k % 4) * (NOTE_W + 16), y + 16 + (k // 4) * (NOTE_H + 10),
+                       NOTE_W, NOTE_H, n["text"], COLORS[n.get("kind", "question")], size="small", textAlign="left")
+        return y + (16 + ((len(wide) + 3) // 4) * (NOTE_H + 10) if wide else 0) + 80
 
     def build(self):
-        self.status()
-        right, bottom = self.blueprint()
-        _, _, spec_bottom = self.specs(right + AREA_GAP, self.y0)
-        self.findings(right + AREA_GAP, spec_bottom + 120)
+        self.made_by, self.readers, self.producers = {}, {}, {}
+        self.home = {}                                               # event -> (workflow, lane) that records it first
+        for wf in self.m["workflows"]:
+            for mo in wf["moments"]:
+                for e in mo.get("events", []):
+                    self.home.setdefault(e["name"], (wf["name"], e["lane"]))
+        y = self.header()
+        for wf in self.m["workflows"]:
+            y = self.workflow(wf, y) + 160
+        self.observations = (
+            [f"Event '{e}' is stored by several commands: {', '.join(sorted(c))}" for e, c in sorted(self.made_by.items()) if len(c) > 1] +
+            [f"View '{v}' is read in several slices: {', '.join(sorted(s for _, s in r))}" for v, r in sorted(self.readers.items()) if len({s for _, s in r}) > 1])
         return self
 
 
@@ -407,6 +408,7 @@ def reconcile(region, live):
     others = [i for i in live if i not in mine]
     report = {"elements_in_region": len(region.els), "elements_on_board_after": len(others) + len(region.els),
               "added": added, "changed": changed, "removed": len(gone), "warnings": region.warnings,
+              "observations": region.observations,
               "budget": "over 800: split before writing" if len(others) + len(region.els) > 800
                         else "past 640: propose a split" if len(others) + len(region.els) > 640 else "ok"}
     return ops, order, others, report

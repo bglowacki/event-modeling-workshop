@@ -26,7 +26,8 @@ Some you call with the Skill tool; the user-run ones you announce at the moment 
 | `research` | you (background) | Facts about external systems |
 | `prototype` (logic branch) | you | State or automation rules still uncertain after discussion |
 | `tdd` | you | GWT specs turned into tests (step 8, Model → code) |
-| `event-model-review` (this plugin) | you | A rule check of the region, report-only, at the end of each step |
+| `event-model-review` (this plugin) | you | A rule check of the region, report-only, at the end of each session |
+| `event-model-smells` (this plugin) | you | Signs of design problems, as questions, after the review |
 | `/to-tickets` | user | Slices turned into tickets (after step 7, Elaborate Scenarios) |
 | `/to-questionnaire` | user | Open questions only someone else can answer |
 | `/handoff` | user | Moving to a separate prototype or code session |
@@ -58,7 +59,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 **Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log and the domain's region; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
-**End:** bring the region's workflow index, the summary card of each workflow touched and the **Landscape** up to date (`BOARD.md` → What the board must answer); write each summary card with the user in three to five lines. Then run `event-model-smells <domain>` for the workflow of the session and go through what stands with the user (answer, accept or leave open). Then run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
+**End:** bring the region's workflow index, the summary card of each workflow touched and the **Landscape** up to date (`BOARD.md` → What the board must answer); write each summary card with the user in three to five lines. Then run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then, on the corrected model, run `event-model-smells <domain>` for the workflow of the session and go through what stands with the user (answer, accept or leave open). Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
 *Done when:* the record and the board agree, and every decision made this session is in one of them.
 
 ## Collaboration modes (ask once, at setup)
@@ -121,27 +122,27 @@ A later step may merge into an earlier one when its completion criterion is alre
 
 Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this workshop's additions. Each *Coverage* line is the source of that step's lenses (Coach mode) and its review checklist.
 
-0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. Work one workflow at a time; when the region's status strip lists workflows (from `inverse-event-modeling`'s survey), pick the session's workflow from it, otherwise agree the domain's workflows first. If the strip shows extracted steps, build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
+0. **Setup:** scope, the people and outside systems that interact with it, goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md`) and work in this domain's region, adding one if needed. Work one workflow at a time; when the region's status strip lists workflows (from `inverse-event-modeling`'s survey), pick the session's workflow from it, otherwise agree the domain's workflows first (`BOARD.md` → What a workflow is). If the strip shows extracted steps, build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
    *Done when:* the project board has this domain's region, the log exists, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.
 1. **Brainstorming:** every event, in the past tense, that changes the system's state; reads and lookups are not events. Go well beyond the happy path.
    *Coverage:* every lifecycle phase (onboarding → core flow → ending), the happy path, failures of each flow, validation and rejection, what matters most to the business, changes coming from each outside system, cancellations, expiries, recovery.
    *Done when:* the coverage list has been worked through with the user, only state-changing events remain, and each name is settled in the glossary.
-2. **The Plot:** arrange the events in one line, as a believable story in order; merge duplicates and synonyms; grill the business rules this exposes.
+2. **The Plot:** arrange the workflow's events in one line, as a believable story in order; merge duplicates and synonyms; grill the business rules this exposes.
    *Coverage:* one plausible life of the main actor from first contact to the messy ending; each gap marked with a placeholder; each neighbour pair checked ("could B happen without A before it?").
-   *Done when:* the region shows one ordered story, the grilling frontier is empty or parked as open questions, and settled decisions are recorded.
+   *Done when:* the workflow's block shows one ordered story, the grilling frontier is empty or parked as open questions, and settled decisions are recorded.
 3. **The Story Board:** wireframes placed in time, so every field shows where it comes from and where it goes, from the user's side. Includes UX concurrency: one swimlane per user role (or outside system) that sees or uses the system, and each state change as its own vertical slice.
-   *Coverage:* every role, every screen in scope, and every state a screen can be in (empty, in progress, failed, withdrawn…), with its fields and actions.
+   *Coverage:* every role, every screen in scope with its fields and actions, and the states a screen can be in (empty, in progress, failed, withdrawn…), noted for the specs: a state is a variant of the screen, not another wireframe on the timeline.
    *Done when:* every user-facing interaction in scope has a wireframe in its lane, at its moment in the story, and every field on it is listed.
 4. **Identify Inputs:** connect each state change to what triggers it, through a command in the imperative: a screen's action, or a processor (`⚙`) reacting to events (automation) or to an outside system (translation).
    *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields (recorded in its spec) and business errors, with the failure, retry, timeout and compensation paths of every processor.
    *Done when:* every event comes from a command, and every command has a trigger (a screen or a processor).
-5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. Then check information completeness (`PATTERNS.md`).
+5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. By default each slice gets its own view, named for what that reader needs (practitioners' guidance: a view shared between slices couples them; the canon allows a repeated view). Share one only when the user says the readers ask the same question. Then check information completeness (`PATTERNS.md`).
    *Coverage:* every wireframe field and every processor input.
    *Done when:* every field on every screen and processor traces back to an event, and every event field to a command, an outside system or a processor; each gap is fixed or logged as an open question.
 6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations. When an extraction left `(from code)` lanes, the step confirms or corrects them against how the events cluster.
    *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
    *Done when:* every event sits in its part's lane, every outside event reaches ours through a translation, and the events passing between parts are listed.
-7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn in the specs area as `BOARD.md` → Specs shows, with each sticky's fields and example values.
+7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn under their slice as `BOARD.md` → Specs shows, with each sticky's fields and example values.
    *Done when:* every command and view has its specs. Then suggest `/to-tickets`, with each slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
 8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Suggest `/handoff` if coding happens in another session.
    *Done when:* the agreed slices have passing tests derived from their GWT specs.

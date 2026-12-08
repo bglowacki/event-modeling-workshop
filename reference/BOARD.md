@@ -45,7 +45,7 @@ All three are extension (not Event Modeling), kept in step with the model by bot
 One small region at the top of the **project board**, above every domain region, titled **Landscape**. It exists only there: when a domain has its own board (after a split), that board's header line links to the project board's Landscape and draws none of its own, and the project board keeps the domain's lane in its Landscape. It is modeled on practitioners' *systems landscape* boards:
 
 - one swimlane per model (domain) and per outside system, named after it;
-- inside each model's lane, one frame per workflow, named after it, with no content inside;
+- inside each model's lane, one empty frame per workflow, named after it;
 - between the lanes, only the events that cross from one model or outside system to another (orange cards under their owning model's name), each with an arrow from the sending lane to the workflow that receives it through its translation. A crossing that is still a placeholder in its region is drawn too, as its `???` card: an unknown crossing is exactly what a reader needs to see.
 - A domain that crosses to nothing still gets its lane and frames, and says so in one line in its lane (`No crossings found`).
 
@@ -58,38 +58,59 @@ No commands, screens, views or specs. Whenever a workflow is extracted or a sess
 
 ## The picture
 
-Each region has three areas: the **blueprint**; the **specs**, to the blueprint's right; and the **findings**, under the specs. Each area is framed and carries a large title (**Blueprint**, **Specs**, **Findings**), with a wide gap between areas, so that zoomed out the spec columns can't be read as more timeline.
+A region holds the domain's title, its workflow index, and then **one block per workflow**, stacked. Each block is that workflow's own model, complete in one place:
+
+1. its heading and summary card;
+2. its **blueprint**: wireframes and processors on top, commands and views in the middle, events at the bottom, along its own time axis;
+3. its **specs**, in a band under the events, each under the slice it specifies;
+4. its **findings**, in a band under the specs, each under the slice it concerns.
+
+Findings about the domain as a whole sit under the workflow index.
+
+### What a workflow is
+
+A **distinct process with its own outcome**, named in business terms; not an entry point, a screen or a trigger. Both skills cut a domain the same way:
+
+- triggers that converge on the same command are inputs of one slice in one workflow;
+- the success and failure outcomes of one process belong to its workflow; a failure path that continues is told after the main story, in the same block;
+- two candidates that share more than half their slices, or where one starts from the other's command or holds only its failures, are one workflow.
+
+**One block per workflow is practitioners' practice, not the canon.** The canon tells one story on one timeline and adds an alternative workflow only when it matters [WEM]; teams with more than a small model keep each workflow (EM-Studio calls it a chapter) as its own group on the board. We follow that: a region with one long timeline for every workflow can't be read or verified.
 
 ### Blueprint (the method)
 
-- **Time runs left to right**, as one story without branches, along a drawn time axis (`time →`); an alternative workflow appears only when it is core or important.
-- **Top, above the time axis:** the wireframes, small sketches with their title, the few fields that matter to the step and their actions as cyan pills (never an "Actions:" text line), in swimlanes for the people (or systems) using them, labelled at the left; and the processors (`⚙`).
+- **Time runs left to right** within a workflow, as one story without branches, along a drawn time axis. Every card has its own place in time: each event its own column, in the order it is recorded.
+- **Top, above the time axis:** the wireframes, small sketches with their title, the few fields that matter to the step and their actions as cyan pills, in swimlanes for the people (or systems) using them; and the processors (`⚙`).
 - **Middle:** commands and views, between their triggers and their events.
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
 - **Connections** follow the patterns: trigger → command → event; event → view → screen or ⚙; source events → view → ⚙ → command for a translation.
-- **Workflows** sit one after another along the timeline, each with its name as a plain heading above its part of the blueprint.
-- **Slices:** each pattern instance is a vertical slice, named in business terms. Its name sits above its column as a heading; a frame around it is optional drawing, not a requirement. A later use of the same command or view is that slice repeated, under the same name.
-- **Cards carry names only** on the blueprint: the box's name comes first, and its detail (fields) is elaborated in the specs (`PATTERNS.md` → Fields).
+- **Slices:** each pattern instance is a vertical slice, named in business terms, its name above its column. A later use of the same command or view within the workflow is that slice repeated, under the same name [WEM].
+- **Cards carry names only** on the blueprint; the fields are in the specs (`PATTERNS.md` → Fields).
+
+### Facts from another workflow (extension)
+
+An event is recorded in one place: the slice whose command stores it (ideally one slice only; see `SMELLS.md` → One fact, several sources). When a view in another workflow is fed by it, that workflow shows a **reference copy**: the event's name in an orange outline with no fill, with `from <workflow>` under it, in its owner's lane, feeding the view. Reference copies are generated from the model by `layout.py`, so they can never differ from the event they point to; never draw or edit one by hand.
 
 ### Specs (the method's Given/When/Then)
 
-To the blueprint's right, one framed column per slice, in the blueprint's left-to-right order (wrapping into further rows when long), labelled *command side* (state change) or *query side* (state view) and named after the slice. Inside, stacked top to bottom:
+Under the slice they specify, at its first appearance in the workflow, one after another: each labelled *command side* (state change) or *query side* (state view) with its title, then:
 
 - **command side:** *given* the events before (orange stickies, or *no events*), *when* the command (a blue sticky), *then* the events stored (orange stickies);
 - **query side:** *given* the events (orange stickies), *then* the view (a green sticky);
 - **automation:** *given* the to-do list view (green), *when* the command (blue), *then* the events (orange).
-- **nothing happens:** a scenario where the system deliberately does nothing uses the form of the slice it belongs to, with *then* reading *no events* (command side, automation) or the view unchanged (query side). An automation whose to-do list holds no matching item is written on the command side of its command: *given* the events that leave nothing to do, *then* *no events*.
+- **nothing happens:** a scenario where the system deliberately does nothing uses the form of the slice it belongs to, with *then* reading *no events* (command side, automation) or *unchanged* (query side). An automation whose to-do list holds no matching item is written on the command side of its command: *given* the events that leave nothing to do, *then* *no events*.
 
-Each sticky in a spec carries its name and its fields with example values, one per line; this is where the fields live and where the completeness check is read. A slice with several scenarios gets one column per scenario, side by side under its name.
+Each sticky in a spec carries its name and its fields with example values, one per line; this is where the fields live and where the completeness check is read.
 
 ### Findings (extension)
 
-Under the specs, one area for the extension's notes, grouped under the name of the slice they concern (domain-wide ones first). Nothing from it is drawn on the blueprint except `???` placeholders.
+Under the specs, each note under the slice it concerns. Nothing from the extension is drawn in the blueprint except `???` placeholders, action pills, reference copies and `(from code)` on a lane's name.
 
 ### Layout (tooling, not the method)
 
 On a Whiteboard, positions are computed by [`layout.py`](layout.py) from a description of the model ([`LAYOUT.md`](LAYOUT.md)): you say what the model holds, the script decides where it sits, and reruns change only what the model changed. Nobody places or moves the script's elements by hand, and placement is not something a review judges. What stays a modeling choice, and so yours:
 
+- **Workflows:** which workflows the domain has, and which slices belong to each.
 - **One moment per story beat.** A step appears on the timeline once, and again only when the story genuinely returns to it after something else the reader must see (the method's repeated step [WEM]). A variant of a step (a retry, a larger input, a reopen with other history: a different *given*) is a spec, never another moment. A retry is a moment only when the story continues differently after it.
 - **Time order.** Every element comes after what it depends on, so no arrow can point back in time [WEM].
 - **Lanes:** which people, parts and outside systems exist, in what order.
@@ -109,13 +130,14 @@ The title, header line, legend and Landscape are placed by hand, once, clear of 
 | Processor | `⚙` and its name | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"`, text starting with `⚙` | no fill, black outline, `⚙` | [WEM], [CS] |
 | Swimlane | band named after the people, system or part it holds | `container` titled with that name | labelled band | [WEM] |
 | Slice | its name as a heading above its column; optionally a frame | `text` heading (optional `container` titled with that name) | title, optional dashed outline | [CS], [WEM] |
-| Spec column | outlined frame per slice labelled *command side* or *query side*, with *given* / *when* / *then* labels beside the stickies | `container` titled with the slice name, `text` labels for given/when/then | rounded outline, small labels | [WEM] |
+| Spec | under its slice: *command side* or *query side* and a title, then *given* / *when* / *then* labels with their stickies | `text` labels, stickies as the building blocks above with `size: "small"` | small labels | [WEM] |
 
 **Extension marks** (not Event Modeling; each kept for the reason given, and kept off the method's elements):
 
 | Mark | On the board | Whiteboard element | HTML board | Kept because |
 |---|---|---|---|---|
 | Screen action | cyan pill inside its wireframe, labelled with the action (`Create connector`); at most three per wireframe | `shape`, `kind: "pill"`, `color: "#99E9F2"`, `size: "small"` | fill `#99E9F2`, rounded ends, small text | Identify Inputs links user actions to commands [WEM step 4]; the pill is our way of showing the action, the link itself is the method's |
+| Reference copy | an event recorded in another workflow, shown where a view here is fed by it: orange outline, no fill, `Name` and `from <workflow>` | `shape`, `kind: "rounded"`, `hollow: true`, `stroke: "#FFA94D"`, `size: "small"` | orange outline, no fill | with a block per workflow, a view's source must be visible where the view is; generated, so it can't go out of step |
 | Problem | pink note `! <Type>: <one sentence>` in the findings area (type: `Drift`, `Gap`, `Smell` or `Naming`), e.g. `! Drift: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text | extraction must show where spec and code disagree (drift) or the sources fall short (gap), without changing the model to hide it |
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
 | Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
@@ -125,18 +147,18 @@ The title, header line, legend and Landscape are placed by hand, once, clear of 
 | Summary card | white filled card of 3-5 lines beside a workflow's heading | `shape`, `kind: "rect"`, `color: "#FFFFFF"`, `size: "small"`, `textAlign: "left"` | fill `#FFFFFF`, small text | a reader must see what each workflow does and whom it talks to without reading every slice; writing it checks the workflow was understood |
 | Part lane from code | event swimlane titled `<part> (from code)` | `container` titled with that name | labelled band | in an as-is model the code's module boundaries are evidence; showing them from step 1 makes ownership visible before Apply Conway's Law confirms it |
 
-**Every mark looks different from every other.** A plain outlined box with no fill belongs only to the method's screens and processors (a processor's name starts with `⚙`); every extension mark is filled, in a color no method element uses. No other marks or colors appear. Drift status is not marked on cards: it goes in the report, and a deviation the user must settle becomes a problem note.
+**Every mark looks different from every other.** A box outlined in ink with no fill belongs only to the method's screens and processors (a processor's name starts with `⚙`); an orange outline is a reference copy; every other extension mark is filled, in a color no method element uses. No other marks or colors appear. Drift status is not marked on cards: it goes in the report, and a deviation the user must settle becomes a problem note.
 
 ## Notes area
 
-Problems, open questions and assumptions sit in the **findings** area under the specs, never on the blueprint, grouped under the name of the slice they concern; one about the domain as a whole comes first. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
+Problems, open questions and assumptions sit in their workflow's **findings** band, under the slice they concern, never in the blueprint; one about the domain as a whole sits under the workflow index. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
 
 ## Legend
 
 One small legend under the board's title, two rows:
 
-- **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI (the UI sample carrying one action pill), plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
-- **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder and status-strip pill, side by side, each with its name underneath.
+- **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI, plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
+- **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder, reference copy, action pill and status-strip pill, side by side, each with its name underneath.
 
 The second row sits below the first, never beside or on it; the legend's frame holds both with a margin. Add or correct it whenever it's missing or disagrees.
 
@@ -144,7 +166,7 @@ The second row sits below the first, never beside or on it; the legend's frame h
 
 - Read the live board before every edit, never a copy read earlier; add to it incrementally, and redraw only when the user asks.
 - After every edit to hand-placed elements, containers hold their contents and nothing overlaps.
-- **Element budget:** a Whiteboard holds at most 800 elements. When a board passes 640, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line, or one region per workflow. The split is made only with the user's agreement.
+- **Element budget:** a Whiteboard holds at most 800 elements. When a board passes 640, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line; for a domain too big even for that, a board per workflow. The split is made only with the user's agreement.
 - **Format facts** (the script handles them; they matter only for what you place by hand): `x`, `y` are an element's top-left corner; the page draws a container at most about 8,000 wide, so wider frames are cut into segments of at most 6,400; a container's title stands 28 above its box.
 - **Many marks, on purpose:** the Whiteboard's own guidance asks for at most four marks per board; an event model needs the notation below, which the user asked for, so the notation wins.
 - One batch of edits per step or run, inside one region.

@@ -40,10 +40,10 @@ A model extracted from code shows the system as it is. There, a standing smell i
 1. **Locate.** Find the project board (`BOARD.md` → Finding it) and read the region live: its workflows, the steps modeled so far (status strip), its elements, specs and existing findings. Read `SMELLS.md`.
    *Done when:* you know the region, the steps modeled, and whether a repository is available to investigate in.
 2. **Scope by step.** Only smells whose elements exist yet apply: event and naming smells from Brainstorming on; command smells from Identify Inputs; view and automation smells from Identify Outputs; smells between parts from Apply Conway's Law; spec and field smells from Elaborate Scenarios. Run alone on a finished model, everything applies.
-3. **Collect candidates** by signal, for the scope asked.
+3. **Collect candidates** by signal, for the scope asked. On a Whiteboard, `layout.py`'s report lists two kinds for you under `observations` (`LAYOUT.md`).
 4. **Judge** each candidate as above. Investigate independent candidates in parallel with read-only Explore subagents when the repository is large; each gets the element, the smell's check, and returns the evidence and its answer.
 5. **Skip what's settled.** A candidate matching an existing note, an **accepted** entry (below), or a decision in the workshop log is not raised again. One whose evidence changed since it was accepted is raised, saying what changed.
-6. **Write the findings** that stand into the region's findings area, each under its slice, as `! Smell: <question>` for design findings and `? <question>` where the evidence couldn't settle the investigation (`BOARD.md` → Notes area; on a Whiteboard through the region's model and `layout.py`). At most one note per element and smell; related ones on one element become one.
+6. **Write the findings** that stand into the workflow's findings, each under its slice, as `! Smell: <question>` for design findings and `? <question>` where the evidence couldn't settle the investigation (`BOARD.md` → Notes area; on a Whiteboard through the region's model and `layout.py`). At most one note per element and smell; related ones on one element become one.
    *Done when:* every candidate is a finding, cleared with its reason, or skipped as settled.
 
 In a run without the user present, steps 1-6 are the whole run. With the user present, offer to go through the findings together: for each, they can answer it (a decision for the workshop log), **accept** it as intentional, or leave it open.
