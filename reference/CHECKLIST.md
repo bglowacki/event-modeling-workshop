@@ -5,7 +5,7 @@ The rules a model is checked against: by the workshop's critique, by `inverse-ev
 Two parts, never mixed:
 
 - **The method:** rules that follow from [`PATTERNS.md`](PATTERNS.md); each cites its source there.
-- **Extension:** what the skills add because they extract from code and specs, and because a workshop keeps decisions with the user. These are not Event Modeling. They live only outside the model: in the notes area, the region's status strip and the reports. They never change how the method's elements are drawn or connected.
+- **Extension:** what the skills add because they extract from code and specs, and because a workshop keeps decisions with the user. These are not Event Modeling. They live outside the model (the findings area, the status strip, summary cards, the Landscape, the reports), with three exceptions that sit on the blueprint and are drawn so they can't be mistaken for the method's elements: `???` placeholders, action pills on wireframes, and `(from code)` on a lane's name. They never change how the method's elements connect.
 
 ## The method
 
@@ -41,7 +41,7 @@ Two parts, never mixed:
 
 - **Several state changes in one slice:** one slice holding more than one command or more than one view. [CS], [WEM]
 - **Split step:** the same command or view drawn as several slices (one per trigger, per outcome or per screen state); a later use of the same command or view is that step repeated. [WEM]
-- **Implausible order:** an event before what it depends on. [WEM step 2]
+- **Implausible order:** an element before what it depends on, or an arrow pointing back in time (a retry wired back to an earlier command); the step is repeated forward, or the retry stays in the command's specs. [WEM step 2]
 - **Branching:** the timeline splits; tell one story and add an alternative workflow only when it is core or important. [WEM]
 - **Broken chain:** an element not connected as its pattern requires: a command with no trigger or no event, an event no command or translation produces, a view with no event feeding it, a processor with no view or no command. [CS], [WEM completeness]
 
@@ -74,7 +74,6 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 - **Workflow index, summary cards and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
 - **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
-- **Backward arrow:** an arrow pointing back in time, such as a retry wired back to an earlier command; draw the repeat forward or leave the retry to the command's specs. [WEM]
 - **Variant as a moment:** a step drawn again on the timeline for a variant (a different *given*) instead of a spec column.
 - **Code part lanes:** an as-is model shows the code's parts as `(from code)` event lanes until Apply Conway's Law confirms or corrects them; a mismatch between code parts and event clusters is a finding.
 
@@ -88,4 +87,5 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 ### Board tooling
 
-- **Unreadable board:** overlapping cards or frames, a container that doesn't hold its contents, arrows that can't be followed, fields on blueprint cards, notes on the blueprint, long arrows where a repeat would do, empty lanes. Judged by reading the board against `BOARD.md` → The picture; fixed by moving, resizing or repeating.
+- **Hand-placed layout:** on a Whiteboard, a region's elements not placed by `layout.py` (moved by hand, or drawn without it); fixed by running the script on the region's model. Fields on blueprint cards and notes on the blueprint are fixed the same way.
+- **Unreadable board:** only for what is placed by hand (title, legend, Landscape) and for HTML boards: overlaps, a container not holding its contents, arrows that can't be followed.

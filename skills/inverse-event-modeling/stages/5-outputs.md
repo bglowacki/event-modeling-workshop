@@ -13,6 +13,6 @@ The views that carry stored events back to every screen and every processor, the
 - Every processor reads a view (its to-do list): the events that add a row and the event that ticks it off. What the processor sends, and with which fields, must come from views it reads; data it fetches from an outside system comes in through a translation, and a decision the board doesn't show is a gap.
 - Trace every field: each screen and processor field to a view and an event, each event field to a command. An untraced field is a gap, naming the hidden source when the code has one.
 
-**Draw** each view, name only, directly after the event that feeds it; when it is fed or read again much later, repeat it there instead of drawing a long arrow (`BOARD.md` → readability guidance).
+**Draw** by adding each view to the region's model as a moment after the events that feed it, with its reader, and running `layout.py` (`LAYOUT.md`). List a view again later only when the story returns to it.
 
 **Done when:** every screen and processor reads a view, every view is fed by events, and every field in the region has been traced, each failed trace a gap.

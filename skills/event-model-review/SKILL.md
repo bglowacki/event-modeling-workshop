@@ -34,8 +34,8 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - A report without its **Checked** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish.
    *Done when:* the reviewer's complete report is in.
 3. **Fix.** Unless the run is *report-only*:
-   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. An **Unreadable board** is fixed by moving or resizing what overlaps or doesn't fit;
-   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes), each one sentence in domain language;
+   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the region's model and `layout.py` (`LAYOUT.md`): rebuild the model from the live board, apply the fixes to it, run the script, and write its ops; only hand-placed parts (legend, Landscape) are moved directly;
+   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes area), each one sentence in domain language;
    - update the status strip.
    *Done when:* every violation of the pass is fixed or noted.
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
@@ -45,7 +45,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
    **At the cap,** when fixable violations remain and none of the stop conditions above applies, show the user where the loop stands: the passes run, how the count of fixable violations changed from pass to pass, and what's left, by rule. Then ask (AskUserQuestion when available, otherwise in plain text):
    - **Continue** for another 5 passes (the same question comes back at the next cap);
-   - **Stop here**: the last pass's fixes are still unverified, so run one check on the live board (`CHECKLIST.md` → Broken chain and Unreadable board), fix what it finds, and say in the report that the final fixes were checked this way rather than by a full review; what's left is listed as stuck.
+   - **Stop here**: the last pass's fixes are still unverified, so run `layout.py` on the region's model and fix every warning it reports (`LAYOUT.md` → Checks it runs), and say in the report that the final fixes were checked this way rather than by a full review; what's left is listed as stuck.
 
    Recommend continuing when the count fell over the last two passes, and stopping when it didn't. In an unattended run (a scheduled run, `inverse-event-modeling ... all`, or after a question went unanswered), don't ask: stop as above and say in the report that the cap was reached.
 

@@ -12,6 +12,6 @@ The events grouped into swimlanes, one per autonomous part a team can own (`PATT
 - Other models' and outside systems' events stay in their own lanes and reach ours through translations.
 - Ownership the sources leave unclear is an open question.
 
-**Draw** the events into their lanes, keeping their place in the story.
+Positions come from `layout.py` (`LAYOUT.md`): put this into the region's model and run it. **Draw** the events into their lanes, keeping their place in the story.
 
 **Done when:** every event sits in its part's lane or its source's lane, no lane still says `(from code)`, each mismatch between code parts and event clusters is a finding, and the events passing between parts and to other models are in the report and in the Landscape.

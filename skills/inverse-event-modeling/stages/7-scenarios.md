@@ -12,6 +12,6 @@ Given/When/Then specs, each tied to exactly one command or one view, in the form
 - A command or view with no spec in either source is a gap.
 - Extracted specs are drafts (Extension → Draft specs): the method writes specs together, so they count as settled only once the workshop has reviewed them with the user. Say so in the report.
 
-**Draw** each spec in the specs area below the blueprint (`BOARD.md` → Specs): one framed column per slice, *command side* or *query side*, with given / when / then stickies carrying their fields and example values.
+**Draw** by adding each spec to the region's model (`LAYOUT.md`) with its given / when / then items, their fields and example values, and running `layout.py`; the specs land to the blueprint's right (`BOARD.md` → Specs).
 
 **Done when:** every command and view has its specs from a scenario or a test, or a gap saying what is missing.

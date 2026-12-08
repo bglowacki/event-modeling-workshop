@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.27.0: a layout script, and the rulebook made consistent
+
+### `reference/layout.py`
+- The agent describes a region's model as JSON (`reference/LAYOUT.md`); the script computes every position in the Whiteboard's own format and the writes needed to bring the live board to it. Reruns reuse ids and change only what the model changed; elements it didn't draw are never touched.
+- What it draws: one column per moment; a command's events stacked under it; each view's feeding arrows on a level of their own, entering from below; lanes and frames sized to contents and cut into segments; specs to the right; findings under them; the workflow index.
+- It checks while laying out (No trigger, Broken chain, No to-do list, No source, Implausible order) and reports the board's element count against 800.
+- Both skills and the review loop draw and fix through it. The reviewer no longer judges placement; **Hand-placed layout** replaces most of **Unreadable board**.
+
+### Removed, because the script decides them
+Readability guidance (alternate command and view, repeat only when reaching far, precedence, lanes as tall as contents, growth), the containment check, the wide-container and coordinate rules (kept as one line of format facts).
+
+### Contradictions fixed
+- Specs were "to the right" in `BOARD.md` but "below the blueprint" in step 7.
+- A retry was both "never another moment" and "drawn forward": now a spec, and a moment only when the story continues differently after it.
+- Extension marks were said to live "only outside the model" while placeholders, action pills and `(from code)` sat on the blueprint: the three exceptions are now named.
+- The action pill moved from the method's notation table to the extension table (the link from action to command is the method's; the pill is ours).
+- **Backward arrow** was listed under extension with a method citation: merged into the method's **Implausible order**.
+- Problem notes had both types and severities, used inconsistently: one prefix now (`Drift`, `Gap`, `Smell`, `Naming`).
+- Without a frontend, step 3 said both "record one note" and "draw placeholder screens": now one note, and API callers are outside-caller triggers.
+- A pill that changes no state raised its own question while candidates were meant to share one: it joins the candidates question.
+- "Everything goes onto the project board" versus split-off domain boards: both stated.
+- The Whiteboard's own "at most four marks" versus our notation: stated that the notation wins, as you asked.
+
 ## 0.26.1: by the book on facts and retries
 - **As-is facts without a class come back:** a state change the code performs that is a business fact (the method's definition of an event) is an as-is event, drawn as a `???` card named in business terms with one naming note. Bookkeeping isn't drawn. Only outcomes the code doesn't produce at all go into the candidates question. This corrects 0.26.0, which dropped them.
 - **No arrow back in time:** a retry is drawn forward as the step repeated when the story needs it, otherwise it is a spec of its command. New rule **Backward arrow** (method: time runs left to right).

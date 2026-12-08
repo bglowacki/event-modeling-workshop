@@ -77,7 +77,7 @@ The one key under the board's title showing every mark in the notation, method m
 _Avoid_: key, caption
 
 **Problem**:
-A pink `!` note in the notes area, under the slice it concerns: a drift, gap or smell, with a severity (broken, drift, naming).
+A pink `!` note in the findings area, under the slice it concerns, starting with its type: Drift, Gap, Smell or Naming.
 _Avoid_: hotspot, flag, warning
 
 **Notes area**:
@@ -103,6 +103,14 @@ _Avoid_: context map (when meaning this board region), overview diagram
 **Summary card**:
 The 3-5 line white card beside a workflow's heading: what starts it, what it produces, who owns its events, whom it talks to.
 _Avoid_: description, abstract
+
+**Layout script**:
+`reference/layout.py`: computes every position of a region on a Whiteboard from a description of the model, and the writes needed to bring the live board to it.
+_Avoid_: hand placement, re-fit
+
+**Moment**:
+One column of the timeline: one slice at one point of the story (a command with its trigger and events, a view with its reader, or outside events arriving).
+_Avoid_: column (as a modeling term), step instance
 
 **Workflow**:
 One story the system supports within a domain (**Register owner and pets**), the unit `inverse-event-modeling` extracts and the workshop reviews, small enough for a person to verify; workflows sit one after another on the region's timeline.

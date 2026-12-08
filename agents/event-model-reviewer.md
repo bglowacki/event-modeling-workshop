@@ -22,7 +22,7 @@ Read these first, in full:
 - `${CLAUDE_PLUGIN_ROOT}/reference/CHECKLIST.md`: the rulebook: the method's rules, then the extension.
 - `${CLAUDE_PLUGIN_ROOT}/reference/BOARD.md`: the picture, the notation and its extension marks.
 
-Report only violations of these rules. A layout you would have drawn differently is not a violation; a board that can't be read is (**Unreadable board**).
+Report only violations of these rules. Placement is the layout script's job and never a violation.
 
 ## Review
 
@@ -37,13 +37,10 @@ Report only violations of these rules. A layout you would have drawn differently
    - each field in the specs: its origin and destination;
    - each spec: one command or view, in its pattern's form.
    When the repository is given, you may read it (read-only) to decide whether a fix can be derived from it.
-4. **Check the answers at a glance** (`BOARD.md` → What the board must answer): every workflow is a distinct process (a workflow that starts from another workflow's command, or holds only another workflow's failure outcomes, or shares more than half its slices with one, is **Split workflow**, *fixable* by merging); every workflow has its index row and summary card; no step is drawn again for a mere variant (`BOARD.md` → readability guidance: once per story beat); every event lane is named after its owning part; every event that crosses to or from another model or outside system in this region appears in the Landscape, and every Landscape event of this domain exists here. A missing or stale one is *fixable*.
+4. **Check the answers at a glance** (`BOARD.md` → What the board must answer): every workflow is a distinct process (a workflow that starts from another workflow's command, or holds only another workflow's failure outcomes, or shares more than half its slices with one, is **Split workflow**, *fixable* by merging); every workflow has its index row and summary card; no step is drawn again for a mere variant (`BOARD.md` → Layout: one moment per story beat); every event lane is named after its owning part; every event that crosses to or from another model or outside system in this region appears in the Landscape, and every Landscape event of this domain exists here. A missing or stale one is *fixable*.
 5. **Check the extension:** notes in the findings area below the specs and never on the blueprint, a legend laid out as `BOARD.md` → Legend says, no marks or colors outside `BOARD.md` → Notation, and another model's events shown under their own model's names.
-6. **Check readability:** overlaps, containers not holding their contents, arrows that can't be followed, fields on blueprint cards, notes on the blueprint, long arrows where a repeat would do and repeats where an arrow would do, empty lanes (`BOARD.md` → readability guidance). Also:
-   - a container wider than 8,000 drawn as one element (`BOARD.md` → Hygiene → Wide containers): stored data can look right while the page draws it short;
-   - read positions as the board stores them: a Whiteboard's `x`, `y` are the top-left corner of shapes, containers and text, and arrow bends are measured from element centres. Check that every card lies inside its lane band and its frame (**Unreadable board** when not);
-   - a slice without a frame is not a violation; a slice without a name is.
-7. **Skip settled choices:** don't report a placement or repeat that satisfies `BOARD.md` → Precedence, or one an earlier pass changed (the loop tells you which elements its fixes touched) unless it now breaks a method rule.
+6. **Check the drawing:** fields on blueprint cards or notes on the blueprint; a region whose elements don't carry the layout script's group or sit where it wouldn't put them (**Hand-placed layout**, fixed by running `layout.py`); and, for hand-placed parts (title, legend, Landscape) and HTML boards only, overlaps and containers not holding their contents (**Unreadable board**). Placement the script produced is never a violation: if it reads badly, say so once under *decision* as a note for the plugin's maintainer, not as something to move.
+7. **Skip settled choices:** don't report something an earlier pass changed (the loop tells you which elements its fixes touched) unless it now breaks a method rule.
 8. **Skip what's already flagged:** a violation that an existing note already raises is not reported again.
 
 *Done when:* every element in scope has been checked against every rule that applies to it.

@@ -78,7 +78,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
-6. **Draw** the agreed result on the board.
+6. **Draw** the agreed result on the board: on a Whiteboard, update the region's model and run `layout.py` (`LAYOUT.md`).
 7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. When the step reviewed an extraction, mark that step *reviewed* in the workflow's row of the status strip (`BOARD.md`): this opens the gate for extracting the next step. Each finding the user settled becomes a decision, and its note comes off the board. Each settled naming note renames its card to the business name, recorded in the glossary with the code class it corresponds to (`CHECKLIST.md` → Extension → Settling names); reviewed specs stop being drafts.
 
 ## Open questions, assumptions and reversals

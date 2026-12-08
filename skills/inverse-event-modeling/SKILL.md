@@ -74,7 +74,8 @@ They define the model you build; every run reads them first (Locate):
 
 - [`PATTERNS.md`](../../reference/PATTERNS.md): the 4 patterns, slices, GWT forms, information completeness.
 - [`CHECKLIST.md`](../../reference/CHECKLIST.md): the critique checklist.
-- [`BOARD.md`](../../reference/BOARD.md): finding the project board, its own state, regions, layout, notation, hygiene.
+- [`BOARD.md`](../../reference/BOARD.md): finding the project board, its own state, regions, notation, hygiene.
+- [`LAYOUT.md`](../../reference/LAYOUT.md) and `layout.py` beside it: how a region is laid out on a Whiteboard.
 
 ## Knowledge sources
 
@@ -97,11 +98,9 @@ When a tool is installed but has no index yet (graphify with no graph, say), off
   - **spec-only**: specified, not found in the code;
   - **code-only**: in the code, not in any spec;
   - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
-- **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and placed where they belong (`BOARD.md` → "Notes"). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
-  - problems: *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something missing), *smell* (a method rule from `CHECKLIST.md` the as-is code breaks);
+- **Findings** are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and placed where they belong (`BOARD.md` → Notes area). A drift reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets"); a naming finding gives both names ("! Naming: also called *RepositoryUpdated*"). Types:
+  - problems, each note starting with its type (`! Drift:`, `! Gap:`, `! Smell:`, `! Naming:`): *drift* (spec and code disagree, or only one has it), *gap* (an information completeness failure, or something a source asks for that is missing), *smell* (a method rule from `CHECKLIST.md` the as-is code breaks), *naming* (a name that isn't business language, or two names for one thing);
   - questions: *question* (a business rule neither source settles), *term* (a candidate glossary term with its competing names; the glossary itself is settled with the user in the workshop).
-- **Severity**, for every problem: *broken* (behavior lost or wrong: specified behavior absent from the code, a screen field nothing feeds), *drift* (the sources disagree but the behavior works), *naming* (a smell in names alone).
-
 ### What makes a finding
 
 - **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `repository.archived` in `src/**`"). File a finding only with that evidence in hand.
@@ -121,7 +120,7 @@ A run produces exactly two things: edits to the project board, and the report in
    - Ask once for the frontend: its repository path when it lives outside this repo (a monorepo path when inside), and whether a running instance can be explored (a URL, and whether the user will sign in); the Story Board uses it (`stages/3-storyboard.md`). A URL given as a hint answers this.
    - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, the workflow, and the step (or steps, for `all`) about to run. Ask them to confirm. When the region already has extracted steps, show the scope in one line instead, and ask only if it changed.
    *Done when:* the scope is confirmed. From here on, the run is unattended.
-3. **Extract.** Read the step's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the step's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, draw into the region (following `BOARD.md`), and file the findings the step raises, each in its place. Where the region already holds work for this step (a workshop model or an earlier run):
+3. **Extract.** Read the step's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the step's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, and draw: on a Whiteboard, rebuild the region's model from the live board plus this step's results and run `layout.py` (`LAYOUT.md`), fixing its warnings before writing its ops; on an HTML board, follow `HTML-BOARD.md`. File the findings the step raises in the model's `findings`. Where the region already holds work for this step (a workshop model or an earlier run):
    - add drift notes for the matching elements, and add the missing elements;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;
@@ -129,14 +128,14 @@ A run produces exactly two things: edits to the project board, and the report in
    *Done when:* the step file's completion criterion is met.
 4. **Record.** Mark the step *extracted* in the workflow's row of the status strip, with the date and the **watermark**: the short commit hash of `HEAD` the run read (`git rev-parse --short HEAD`), followed by `+` when the working tree had uncommitted changes in scope.
    Then bring the **workflow index**, the workflow's **summary card** and the **Landscape** up to date with what this step found (crossing events from Identify Inputs on); a summary card that can't be written in three to five lines is a sign the step isn't understood, reported as such.
-   Then the **budget check:** count the board's elements and this region's. A Whiteboard holds at most 800 elements. Past 640 on the board (80%), say so in the report with the count per region, and propose a split before the next run: this region onto its own board (`Event model: <project> · <domain>`), or one region per workflow. Never start a step that would take the board past 800: stop, report the count, and ask which split to make.
+   Then the **budget check:** `layout.py`'s report gives the board's element count. Past 640 (of the Whiteboard's 800), say so in the report and propose a split before the next run: this region onto its own board (`Event model: <project> · <domain>`), or one region per workflow. When the report says the write would pass 800, don't write: stop, report the count, and ask which split to make.
    *Done when:* the status strip shows the step as *extracted* with its date and watermark, and the budget is checked.
 5. **Review.** Run the `event-model-review` skill for this domain (with the Skill tool). It reviews the region with an independent reviewer, fixes what needs no business decision, and reviews again until nothing fixable remains; its questions and as-is problems join this step's findings.
    *Done when:* the review's loop has ended, clean or with its stuck violations listed.
 
 For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
-Every step ends with the **containment check** (`BOARD.md` → Hygiene) and the **connectivity check** before Record. Connectivity: every element connected as its pattern requires (`CHECKLIST.md` → Broken chain, Information completeness). A break the evidence can close is drawn now, not filed.
+Every step ends with the **connectivity check** before Record: `layout.py`'s report has no warnings, and every element is connected as its pattern requires (`CHECKLIST.md` → Broken chain, Information completeness). A break the evidence can close is drawn now, not filed.
 
 ## Report
 
@@ -144,7 +143,7 @@ End each run with, in this order:
 
 1. the link to the project board, the workflow, the watermark, and the plugin version the run used (from its `plugin.json`), as the report's header;
 2. what the step added: its elements, with counts per drift status, and the elements that deviate with their status;
-3. findings: every new one, problems first (broken, then drift, then naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
+3. findings: every new one, problems first (gap, drift, smell, naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
 4. the review: passes run, fixes applied per rule, and anything stuck;
 5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one; after a survey, the workflow to start with.
 

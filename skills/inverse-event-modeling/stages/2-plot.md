@@ -12,6 +12,6 @@ The events arranged into one plausible story, left to right, without branches (`
 - Check each pair of neighbours: could the later event happen without the earlier one? A required fact with no event is a gap (placeholder). An order spec and code disagree on is a drift.
 - Business rules the order exposes that neither source settles become open questions.
 
-**Draw** the events in story order, left to right.
+Positions come from `layout.py` (`LAYOUT.md`): put this into the region's model and run it. **Draw** the events in story order, left to right.
 
 **Done when:** every event has its place in the story, every neighbouring pair has been checked, and every gap and ordering conflict is noted.

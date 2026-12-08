@@ -1,6 +1,6 @@
 # The project board
 
-One canvas artifact per project holds the event models of its domains. The board shows Event Modeling's picture ([`PATTERNS.md`](PATTERNS.md)) and, kept apart from it, the skills' extension marks ([`CHECKLIST.md`](CHECKLIST.md) → Extension). Everything either skill draws goes onto this board.
+One canvas artifact per project holds the event models of its domains. The board shows Event Modeling's picture ([`PATTERNS.md`](PATTERNS.md)) and, kept apart from it, the skills' extension marks ([`CHECKLIST.md`](CHECKLIST.md) → Extension). Everything either skill draws goes onto this board, or, once a domain was split off for size (Hygiene → Element budget), onto that domain's own board.
 
 The model is the source of truth; specs, code and docs link to it by **name**. Cards carry names in the domain's language, with fields in the specs (`PATTERNS.md` → Fields); no references to sources (no spec, file, line, symbol, doc or wiki page) and no made-up codes. Evidence belongs in the skills' reports and records.
 
@@ -86,16 +86,15 @@ Each sticky in a spec carries its name and its fields with example values, one p
 
 Under the specs, one area for the extension's notes, grouped under the name of the slice they concern (domain-wide ones first). Nothing from it is drawn on the blueprint except `???` placeholders.
 
-### Readability guidance (from practitioners' boards, not the method)
+### Layout (tooling, not the method)
 
-- **Alternate in the middle row:** command, view, command, view, one card per column. Each event goes directly under its command, and each view directly after the event that feeds it.
-- **No arrow points back in time** (time runs left to right [WEM]). A later use of the same command or view is that step repeated, drawn forward [WEM]; a retry is drawn forward only when the story needs to show it, otherwise it is a spec of the command.
-- **A step appears once per story beat, not per variant:** a variant of the same step (a retry, a larger input, a reopen with different history: a different *given*) is a spec column, never another moment on the timeline. A step is drawn again only when the story genuinely comes back to it after something else the reader must see has happened.
-- **Repeat only when reaching far:** when a view is fed or read again more than three slices away, draw it again there (the method's repeated step) instead of an arrow across the board. Within three slices, keep one card with arrows. At most one copy per workflow, unless a single copy would need such reaching arrows.
-- **Precedence:** time order wins. A view, and every copy of it, comes after the events that feed it; when that needs a copy the repeat cap would forbid, the copy stays. Between equally valid placements, the one already on the board stays.
-- **Lanes as tall as their contents;** an empty lane is left out.
-- **Growth:** the blueprint grows only to the right, one workflow after another on the same timeline, never into a second row of workflows. Lanes and frames grow with it, drawn as segments past 6,400 (`Hygiene` → Wide containers). The specs and findings areas move right to stay beside the blueprint's right edge. When specs or findings need more room, they wrap into further rows downwards inside their own areas; findings stay under the specs.
-- Where exactly things sit beyond this is the drawing agent's judgment, made for readability.
+On a Whiteboard, positions are computed by [`layout.py`](layout.py) from a description of the model ([`LAYOUT.md`](LAYOUT.md)): you say what the model holds, the script decides where it sits, and reruns change only what the model changed. Nobody places or moves the script's elements by hand, and placement is not something a review judges. What stays a modeling choice, and so yours:
+
+- **One moment per story beat.** A step appears on the timeline once, and again only when the story genuinely returns to it after something else the reader must see (the method's repeated step [WEM]). A variant of a step (a retry, a larger input, a reopen with other history: a different *given*) is a spec, never another moment. A retry is a moment only when the story continues differently after it.
+- **Time order.** Every element comes after what it depends on, so no arrow can point back in time [WEM].
+- **Lanes:** which people, parts and outside systems exist, in what order.
+
+The title, header line, legend and Landscape are placed by hand, once, clear of the regions.
 
 ## Notation
 
@@ -104,7 +103,6 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 | Element | On the board | Whiteboard element | HTML board | Source |
 |---|---|---|---|---|
 | Trigger: screen | small white wireframe sketch with its title, or a screenshot of the running system at wireframe size | `shape`, `kind: "rect"`, `hollow: true`, `stroke: "ink"` | no fill, black outline | [CS] |
-| Screen action | cyan pill inside its wireframe, labelled with the action (`Create connector`); one per button or control | `shape`, `kind: "pill"`, `color: "#99E9F2"`, `size: "small"`, placed inside the wireframe and grouped with it | fill `#99E9F2`, rounded ends, small text | [WEM step 4] |
 | Command | blue note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#74C0FC"` | fill `#74C0FC` | [CS], [WEM] |
 | Event | orange note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#FFA94D"` | fill `#FFA94D` | [CS] |
 | View | green note with its name (fields only in specs) | `shape`, `kind: "rounded"`, `color: "#8CE99A"` | fill `#8CE99A` | [CS] |
@@ -117,10 +115,11 @@ Under the specs, one area for the extension's notes, grouped under the name of t
 
 | Mark | On the board | Whiteboard element | HTML board | Kept because |
 |---|---|---|---|---|
-| Problem | pink note `! <Severity>: <one sentence>` in the notes area, e.g. `! Drift: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text | extraction must show where spec and code disagree (drift) or the sources fall short (gap), without changing the model to hide it |
+| Screen action | cyan pill inside its wireframe, labelled with the action (`Create connector`); at most three per wireframe | `shape`, `kind: "pill"`, `color: "#99E9F2"`, `size: "small"` | fill `#99E9F2`, rounded ends, small text | Identify Inputs links user actions to commands [WEM step 4]; the pill is our way of showing the action, the link itself is the method's |
+| Problem | pink note `! <Type>: <one sentence>` in the findings area (type: `Drift`, `Gap`, `Smell` or `Naming`), e.g. `! Drift: archiving a repository doesn't withdraw its widgets` | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` | fill `#F783AC`, small text | extraction must show where spec and code disagree (drift) or the sources fall short (gap), without changing the model to hide it |
 | Open question | yellow note `? <question>` in the notes area | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` | fill `#FFE066`, small text | business decisions stay with the user; the board shows what is undecided |
 | Assumption | lavender note `Assumed: …` in the notes area | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` | fill `#D0BFFF`, small text | the workshop may proceed on a provisional answer only if it's visible |
-| Placeholder | grey card `??? <what is missing>` on the timeline, where the missing element belongs | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` | fill `#ADB5BD`, dashed outline | a missing event or command needs its moment in the story to be discussed; it's the one extension mark allowed on the timeline, and it's never drawn like a method element |
+| Placeholder | grey card `??? <name in business terms>` on the timeline, where it happens or belongs: a fact the code records without an event class, or one a source asks for and the code lacks | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` | fill `#ADB5BD`, dashed outline | such a fact needs its moment in the story to be discussed; it's never drawn like a method element |
 | Status strip | light-grey pills above the region, one compact row per workflow (the workflow index): a name pill (name, purpose, owning parts) and a pill with the furthest step reached, its state, date and watermark; per-step pills only where steps differ | `shape`, `kind: "pill"`, `color: "#DEE2E6"`, `size: "small"` | fill `#DEE2E6`, rounded ends, small text | extraction's review gate needs each step's state on the board itself |
 | Summary card | white filled card of 3-5 lines beside a workflow's heading | `shape`, `kind: "rect"`, `color: "#FFFFFF"`, `size: "small"`, `textAlign: "left"` | fill `#FFFFFF`, small text | a reader must see what each workflow does and whom it talks to without reading every slice; writing it checks the workflow was understood |
 | Part lane from code | event swimlane titled `<part> (from code)` | `container` titled with that name | labelled band | in an as-is model the code's module boundaries are evidence; showing them from step 1 makes ownership visible before Apply Conway's Law confirms it |
@@ -143,11 +142,10 @@ The second row sits below the first, never beside or on it; the legend's frame h
 ## Hygiene (tooling)
 
 - Read the live board before every edit, never a copy read earlier; add to it incrementally, and redraw only when the user asks.
-- After every edit, containers hold their contents and nothing overlaps.
+- After every edit to hand-placed elements, containers hold their contents and nothing overlaps.
 - **Element budget:** a Whiteboard holds at most 800 elements. When a board passes 640, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line, or one region per workflow. The split is made only with the user's agreement.
-- **Wide containers:** the Whiteboard page draws a container at most about 8,000 wide, whatever its stored width, so a wider lane or frame looks cut short while the cards stand at their true positions. Draw any container wider than 6,400 as contiguous segments of at most 6,400, edge to edge with no gap, the first carrying the title.
-- **Coordinates:** a Whiteboard stores the `x`, `y` of shapes, containers and text as their **top-left corner** (centre = `x + w/2`, `y + h/2`); only arrow bends are measured from element centres. Compute every position as top-left.
-- **Containment check** after every write, on the live board: every card lies inside its lane band and its slice or area frame, and every container's top-left and size match what was computed. A mismatch is fixed before the step is recorded.
+- **Format facts** (the script handles them; they matter only for what you place by hand): `x`, `y` are an element's top-left corner; the page draws a container at most about 8,000 wide, so wider frames are cut into segments of at most 6,400; a container's title stands 28 above its box.
+- **Many marks, on purpose:** the Whiteboard's own guidance asks for at most four marks per board; an event model needs the notation below, which the user asked for, so the notation wins.
 - One batch of edits per step or run, inside one region.
 - Unattended runs without a claim id skip the board's claim step and say so once in the report.
 - A publicly shared, read-only board: say so, start a new working board seeded from it, and name the replaced board in the header line.
