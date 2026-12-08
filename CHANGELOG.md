@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.27.1
+- **Time is the horizontal axis for every card:** `layout.py` gives each event its own column, left to right in the order it is recorded, with its command above the first one. 0.27.0 stacked a command's events in one column, which hid their order.
+
 ## 0.27.0: a layout script, and the rulebook made consistent
 
 ### `reference/layout.py`

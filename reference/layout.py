@@ -27,7 +27,6 @@ import sys
 
 COL = 264          # one moment of time
 CARD_W, CARD_H = 200, 64
-STACK_GAP = 10     # between a command's stacked events
 LANE_PAD = 24      # inside a lane, top and bottom
 LANE_GAP = 52      # between lanes (their titles stand 28 above)
 SEG = 6400         # widest container the page draws reliably
@@ -96,7 +95,8 @@ class Region:
         moments = [(wf, mo) for wf in m["workflows"] for mo in wf["moments"]]
         if not moments:
             return self.x0, self.y0
-        ncol = len(moments)
+        span = lambda mo: max(1, len(mo.get("events", [])))   # every event has its own place in time
+        ncol = sum(span(mo) for _, mo in moments)
         width = 80 + ncol * COL
         x_of = lambda c: self.x0 + 40 + c * COL + (COL - CARD_W) // 2
 
@@ -128,18 +128,14 @@ class Region:
                 top_lanes.append(lane)
 
         ev_lanes = [l for l in lanes.get("events", []) + lanes.get("external", [])]
-        stack = {l: 0 for l in ev_lanes}
+        used = set()
         for _, mo in moments:
-            per = {}
             for e in mo.get("events", []):
-                per[e["lane"]] = per.get(e["lane"], 0) + 1
-            for l, n in per.items():
-                if l not in stack:
-                    self.warnings.append(f"Event lane '{l}' is not listed in lanes.events or lanes.external")
-                    stack[l] = 0
-                    ev_lanes.append(l)
-                stack[l] = max(stack[l], n)
-        ev_lanes = [l for l in ev_lanes if stack[l]]          # no empty lanes
+                if e["lane"] not in ev_lanes:
+                    self.warnings.append(f"Event lane '{e['lane']}' is not listed in lanes.events or lanes.external")
+                    ev_lanes.append(e["lane"])
+                used.add(e["lane"])
+        ev_lanes = [l for l in ev_lanes if l in used]         # no empty lanes
 
         # vertical positions
         y = self.y0
@@ -155,13 +151,17 @@ class Region:
         y += 30
         axis_y = y; y += 30
         mid_y = y; y += CARD_H
-        far_views = [i for i, (_, mo) in enumerate(moments) if mo.get("view")]
-        bus_y0 = y + 16
+        far_views, c = [], 0
+        for _, mo in moments:
+            if mo.get("view"):
+                far_views.append(c)
+            c += span(mo)
+        bus_y0 = y + 40                                       # above it: where a command's arrows fan out to its events
         y = bus_y0 + 12 * max(1, len(far_views)) + 8
         for l in ev_lanes:
             y += LANE_GAP
             lane_y[l] = y
-            y += stack[l] * (CARD_H + STACK_GAP) - STACK_GAP + 2 * LANE_PAD
+            y += CARD_H + 2 * LANE_PAD
         bottom = y + 24
 
         # frames first (they lie behind)
@@ -170,7 +170,7 @@ class Region:
             self.band(f"lane|{l}", self.x0 + 12, lane_y[l], width - 24, role_h[l] + 2 * LANE_PAD, l)
         for l in ev_lanes:
             self.band(f"lane|{l}", self.x0 + 12, lane_y[l],
-                      width - 24, stack[l] * (CARD_H + STACK_GAP) - STACK_GAP + 2 * LANE_PAD, l)
+                      width - 24, CARD_H + 2 * LANE_PAD, l)
         self.add("axis", {"type": "arrow", "from": [self.x0 + 24, axis_y],
                           "to": [self.x0 + width - 24, axis_y], "label": "time"})
 
@@ -247,19 +247,16 @@ class Region:
                 elif not all(e["lane"] in lanes.get("external", []) for e in mo.get("events", [])):
                     self.warnings.append(f"Broken chain: slice '{mo['slice']}' has our events but no command")
 
-                # events, stacked per lane under their command
-                per, first = {}, True
-                for e in mo.get("events", []):
-                    i = per[e["lane"]] = per.get(e["lane"], 0) + 1
+                # events, each at its own moment, left to right in the order they are recorded
+                for i, e in enumerate(mo.get("events", [])):
                     ph = e.get("placeholder")
-                    key = self.shape(f"event|{tag}|{e['name']}", x, lane_y[e["lane"]] + LANE_PAD + (i - 1) * (CARD_H + STACK_GAP),
+                    key = self.shape(f"event|{tag}|{e['name']}", x_of(col + i), lane_y[e["lane"]] + LANE_PAD,
                                      CARD_W, CARD_H, ("??? " if ph else "") + e["name"],
                                      COLORS["placeholder" if ph else "event"])
-                    last_event[e["name"]] = (col, key)
-                    if mo.get("command") and first:
-                        self.arrow(f"command|{tag}", key, "bottom", "top")   # one arrow to the stack
-                        first = False
-                col += 1
+                    last_event[e["name"]] = (col + i, key)
+                    if mo.get("command"):
+                        self.arrow(f"command|{tag}", key, "bottom", "top")
+                col += span(mo)
         return self.x0 + width, bottom
 
     # ---- specs and findings ------------------------------------------------

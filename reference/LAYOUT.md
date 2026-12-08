@@ -58,7 +58,8 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 
 ## What it draws
 
-- One column per moment; a command's events stacked under it in their lanes, with one arrow from the command to its stack; a view beside the events before it, each feeding arrow leaving its event to the right and entering the view from below along a level of its own, so arrows to different views never run along each other.
+- **Time is the horizontal axis, for every card.** Each event has its own column, left to right in the order it is recorded; a command sits above the first of its events, with an arrow to each. List a command's `events` in the order they happen.
+- A view sits after the last event before it; each feeding arrow leaves its event to the right and enters the view from below along a level of its own, so arrows to different views never run along each other.
 - Triggers and readers above the time axis in their lanes; lanes and area frames sized to their contents, cut into segments where the page couldn't draw them whole; no empty lanes.
 - The region's title and workflow index above; the specs to the right as spec-by-example columns; the findings under the specs, grouped by slice.
 
