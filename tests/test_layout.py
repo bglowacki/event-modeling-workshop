@@ -197,6 +197,19 @@ def test_cards_grow_with_their_text():
     assert min(c["x"] for c in cards) >= min(l["x"] for l in lanes) + 200  # lane names have a gutter of their own
 
 
+def test_board_doc_lists_the_fills_the_script_draws():
+    sys.path.insert(0, str(ROOT / "reference"))
+    import layout
+    doc = (ROOT / "reference" / "BOARD.md").read_text()
+    section = doc[doc.index("## Notes area"):doc.index("## Legend")]
+    for kind in ("problem", "question", "assumption", "accepted", "placeholder"):
+        assert layout.COLORS[kind] in section, kind
+    printed = subprocess.run([sys.executable, str(LAYOUT), "--group", "Shop"], capture_output=True, text=True).stdout.strip()
+    els = apply(run(tiny())["ops"])
+    groups = {g for e in els.values() for g in e.get("groups", [])}
+    assert printed == layout.group_id("Shop") and (tiny()["region"] != "Shop" or groups == {printed})
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in sorted(globals().items()):

@@ -8,6 +8,7 @@ Four Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmod
 | `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
 | `event-model-review <domain> [report-only]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. |
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
+| `event-model-board-query [domain] [workflow] [kind]` | Claude lists what is noted on a board: findings, open questions, assumptions, placeholders, accepted smells or specs. Read-only, and it asks the board only for those notes instead of reading every element. |
 
 They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
 

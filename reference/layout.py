@@ -7,6 +7,7 @@ draws the method's picture (time left to right, triggers on top, commands and
 views in the middle, events at the bottom, in swimlanes) the same way each time.
 
     python3 layout.py model.json [--live live.json] [--out DIR] [--html FILE]
+    python3 layout.py --group "<region name>"      print the region's group id (BOARD.md -> Reading the board cheaply)
 
 model.json  see LAYOUT.md (next to this file) for the fields.
 live.json   optional: the board's current elements, {"<id>": {element}, ...},
@@ -47,6 +48,11 @@ COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
 STATUS = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 
 
+def group_id(region):
+    """The id every element of a region carries in `groups`; the same for a region name on every run."""
+    return "g" + hashlib.sha1(region.encode()).hexdigest()[:8]
+
+
 def wrapped(text, chars):
     """How many lines the page will need for this text in a box that fits about `chars` characters a line."""
     return sum(max(1, -(-len(line) // chars)) for line in text.split("\n"))
@@ -67,7 +73,7 @@ class Region:
     def __init__(self, model):
         self.m = model
         self.x0, self.y0 = model.get("x", 0), model.get("y", 0)
-        self.group = "g" + hashlib.sha1(model["region"].encode()).hexdigest()[:8]
+        self.group = group_id(model["region"])
         self.els = []          # (key, element) in back-to-front order
         self.warnings = []
         self.cards = {}        # key -> element, for arrows
@@ -487,6 +493,9 @@ def reconcile(region, live):
 def main(argv):
     if len(argv) < 2:
         sys.exit(__doc__)
+    if argv[1] == "--group":                                         # the id to filter a region's elements by
+        print(group_id(argv[2]))
+        return
     model = json.loads(pathlib.Path(argv[1]).read_text())
     live = json.loads(pathlib.Path(argv[argv.index("--live") + 1]).read_text()) if "--live" in argv else {}
     region = Region(model).build()

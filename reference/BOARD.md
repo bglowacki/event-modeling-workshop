@@ -154,6 +154,29 @@ The title, header line, legend and Landscape are placed by hand, once, clear of 
 
 Problems, open questions and assumptions sit in their workflow's **findings** band, right under the blueprint, under the slice they concern, never in the blueprint; one about the domain as a whole sits under the workflow index. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
 
+On a Whiteboard each kind of note has a fill of its own, the same as its sample in the legend, and a fixed start to its text:
+
+| Note | Fill | Text starts with |
+|---|---|---|
+| Problem | `#F783AC` | `! Drift:`, `! Gap:`, `! Smell:` or `! Naming:` |
+| Open question | `#FFE066` | `? ` |
+| Assumption | `#D0BFFF` | `Assumed:` |
+| Accepted smell | `#DEE2E6` | `Accepted:` (the status strip and the workflow index share this fill, so go by the text) |
+
+A `???` placeholder (`#ADB5BD`) is a card in the blueprint, not a note; it is listed here because a reader looking for what is unsettled wants it too.
+
+## Reading the board cheaply (tooling)
+
+A region can hold several hundred elements, most of them spec cards. Listing the whole `elements` collection to answer a question about two dozen notes costs ten times what the answer needs. Ask the board for what you need with `db_query` on `elements`; filters name the element's own fields (`color`, `type`, `text`, `y`, `groups`), with no `data.` prefix, and several filters in one query must all match.
+
+- **Notes.** `where = [{"field":"color","op":"in","value":["#F783AC","#FFE066"]}]` returns every problem and open-question note on the board. Add `#D0BFFF` for assumptions, `#DEE2E6` for accepted smells (then keep only texts starting `Accepted:`), `#ADB5BD` for placeholders.
+- **One region.** Every element the layout script drew carries its region's id in `groups`; `python3 layout.py --group "<region name>"` prints it. Add `{"field":"groups","op":"array-contains","value":"<id>"}` to the query. If that returns nothing while the colour filter alone returns notes, drop it and keep the documents whose `groups` holds the id yourself. A note with no group is a legend sample or was placed by hand; leave legend samples out.
+- **One workflow.** The group is the region's, not the workflow's. A workflow's block is a range of `y`: query `type == container` with `text` `Findings` or `Specs` in the region to get each block's bands, then keep the notes whose `y` lies inside the band of the workflow asked for. The workflow headings are the `text` elements of `size` `large`.
+- **The blueprint without its specs.** Everything of a workflow above its `Specs` band: add `{"field":"y","op":"<","value":<y of the Specs band>}` (and `>=` the block's top when the region has several workflows). This is what a check of events, commands, views and their arrows needs.
+- **Specs.** Their titles are `text` elements inside the `Specs` band; their cards share the fills of blueprint cards, so select them by `y` at or below the band's top, never by colour alone.
+
+**A full listing is still required** whenever the region's model is built or rewritten for `layout.py` (every draw, every fix, every `migrate`) and whenever layout itself is checked (overlaps, containment, the element budget): the script and those checks need every element. Any filtered read is for answering and judging, never the basis for a write.
+
 ## Legend
 
 One small legend under the board's title, two rows:

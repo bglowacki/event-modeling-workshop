@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.31.0
+
+Reading a board's notes no longer means listing every element.
+
+- **`BOARD.md` → Notes area** lists the fill and the text prefix of each note kind; **`BOARD.md` → Reading the board cheaply** is the one place for the filtered `db_query` recipes: notes by fill, one region by its `groups` id, one workflow by its `y` range, the blueprint without its specs, and when a full listing is still required (every draw, fix, `migrate` and layout check).
+- **New skill `event-model-board-query`**: read-only; answers "what findings are on the board", "any open questions", "what's still unsettled" from the filtered query.
+- `event-model-smells` (steps 1, 3 and 5), the workshop's open-question check and `event-model-review` point at that section. The smell detector reads the specs only when spec and field smells are in scope.
+- `layout.py --group "<region name>"` prints a region's group id.
+- Checked on a live Whiteboard: several filters in one query, `in` on `color`, equality on `type` and `text`, ranges on `y`. **Not yet checked on a board that has groups:** `array-contains` on `groups` is accepted by the query, but no board with grouped elements was at hand, so the recipe carries a fallback.
+
 ## 0.30.3
 
 From the first real board drawn with 0.30.2:

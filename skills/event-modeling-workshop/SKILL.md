@@ -88,7 +88,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 ### Open questions
 
 - Draw each as an open-question note in the notes area, under the slice it's about (`BOARD.md` → Notes area), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
-- At every session start, ask the still-open ones again, briefly.
+- At every session start, ask the still-open ones again, briefly; read them from the board with the notes query (`BOARD.md` → Reading the board cheaply), not a full listing.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
 ### Assumptions
