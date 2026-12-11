@@ -34,7 +34,7 @@ Every box gets a business-meaningful name first; detail and parameters come afte
 
 ## The timeline
 
-- The model tells one story along a timeline, left to right, with no branching. Alternative workflows are added only when they are core to the system or important to communicate. [WEM]
+- The model tells one story along a timeline, left to right, with no branching. Alternative workflows are added only when they are core to the system or important to communicate. [WEM] What else a command can lead to is told in its Given/When/Then scenarios, one scenario per outcome.
 - The order must be plausible: each event comes after what it depends on. [WEM step 2]
 
 ## Swimlanes

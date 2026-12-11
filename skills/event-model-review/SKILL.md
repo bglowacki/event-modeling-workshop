@@ -34,7 +34,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - A report without its **Checked** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish.
    *Done when:* the reviewer's complete report is in.
 3. **Fix.** Unless the run is *report-only*:
-   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the region's model and `layout.py` (`LAYOUT.md`): rebuild the model from the live board, apply the fixes to it, run the script, and write its ops; only hand-placed parts (legend, Landscape) are moved directly;
+   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the region's model and `layout.py` (`LAYOUT.md`): take the region's saved model (`BOARD.md` → Hygiene → The saved model; rebuilt from the elements only when none is saved or the board no longer matches it), apply the fixes to it, run the script, and write its ops; only hand-placed parts (legend, Landscape) are moved directly;
    - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes area), each one sentence in domain language; a pass that only needs the notes already there, to avoid a duplicate or to report them, reads them with the notes query (`BOARD.md` → Reading the board cheaply);
    - update the status strip.
    *Done when:* every violation of the pass is fixed or noted.

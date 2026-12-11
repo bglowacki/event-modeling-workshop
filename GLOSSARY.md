@@ -81,7 +81,7 @@ A pink `!` note in the findings area, under the slice it concerns, starting with
 _Avoid_: hotspot, flag, warning
 
 **Notes area**:
-The findings band of a workflow's block, between its blueprint and its specs, where problems, open questions and assumptions sit, each under the slice it concerns; never in the blueprint.
+The findings band, between the blueprint and the specs, where problems, open questions and assumptions sit, each under the slice it concerns; never in the blueprint.
 _Avoid_: anchoring, pinning
 
 **Placeholder**:
@@ -129,7 +129,7 @@ An event recorded in another workflow, shown in outline where a view of this wor
 _Avoid_: duplicate event, context copy
 
 **Workflow**:
-One story the system supports within a domain (**Register owner and pets**), drawn as its own block with its own timeline, specs and findings; the unit `inverse-event-modeling` extracts and the workshop reviews, small enough for a person to verify.
+One story the system supports within a domain (**Register owner and pets**), drawn as a stretch of the region's timeline, or as its own block in a long region; the unit `inverse-event-modeling` extracts and the workshop reviews, small enough for a person to verify.
 _Avoid_: chapter (EM-Studio's word for the same thing), flow frame, use case, epic
 
 **Watermark**:
@@ -200,3 +200,10 @@ _Avoid_: issue, error
 A fixable violation the loop couldn't settle: reported again after its fix, or still open after five passes.
 _Avoid_: blocked, failed
 
+## Saved model
+
+The region's model as `layout.py` last drew it, kept in the board's own database at `event-models/<group id>`; the next run starts from it instead of rebuilding the model from the board's elements. Never a file in the repository.
+
+## Alternative outcome
+
+An event a command stores only under some condition. It is the *then* of its own scenario in the command's specs, and gets a timeline column only when something reads it.

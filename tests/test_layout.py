@@ -92,6 +92,7 @@ def test_every_event_has_its_own_moment():
 def test_reference_copy_for_another_workflows_event():
     m = tiny()
     m["workflows"].append({"name": "Report", "moments": [{"slice": "Sales", "view": "SalesReport", "fed_by": ["ItemAdded"]}]})
+    m["timeline"] = "blocks"
     res = run(m)
     assert res["report"]["warnings"] == []
     refs = [e for e in apply(res["ops"]).values() if e.get("hollow") and e.get("stroke") == "#FFA94D"]
@@ -208,6 +209,74 @@ def test_board_doc_lists_the_fills_the_script_draws():
     els = apply(run(tiny())["ops"])
     groups = {g for e in els.values() for g in e.get("groups", [])}
     assert printed == layout.group_id("Shop") and (tiny()["region"] != "Shop" or groups == {printed})
+
+
+def two_workflows():
+    m = tiny()
+    m["workflows"].append({"name": "Rate", "summary": "Starts: a buyer rates.", "moments": [
+        {"slice": "Rate item", "command": "RateItem", "trigger": {"screen": "Cart", "role": "Buyer"},
+         "events": [{"name": "ItemRated", "lane": "Shop"}]},
+        {"slice": "See ratings", "view": "Ratings", "fed_by": ["ItemAdded", "ItemRated"]}]})
+    return m
+
+
+def test_small_region_is_one_timeline():
+    m = two_workflows()
+    res = run(m)
+    els = apply(res["ops"])
+    assert res["report"]["warnings"] == [] and res["report"]["timeline"].startswith("one timeline")
+    assert len([e for e in els.values() if e["type"] == "arrow" and e.get("label") == "time"]) == 1     # one axis
+    assert not [e for e in els.values() if e.get("hollow") and e.get("stroke") == "#FFA94D"]            # no reference copies
+    x = lambda text: next(e["x"] for e in els.values() if e.get("text") == text)
+    assert x("AddItem") < x("CartItems") < x("RateItem") < x("Ratings")                                # the story continues
+    heads = [e["text"] for e in els.values() if e["type"] == "text" and e.get("size") == "large"]
+    assert heads == ["Buy", "Rate"]
+    m["timeline"] = "blocks"
+    blocks = run(m)
+    assert blocks["report"]["timeline"].startswith("a block per workflow")
+    assert len([e for e in apply(blocks["ops"]).values() if e["type"] == "arrow" and e.get("label") == "time"]) == 2
+    big = tiny()
+    big["workflows"][0]["moments"][0]["events"] = [{"name": f"E{i}", "lane": "Shop"} for i in range(30)]
+    big["workflows"][0]["moments"][1]["fed_by"] = ["E0"]
+    big["workflows"].append(two_workflows()["workflows"][1])
+    big["workflows"][1]["moments"][1]["fed_by"] = ["ItemRated"]
+    assert run(big)["report"]["timeline"].startswith("a block per workflow")
+
+
+def test_alternative_outcomes_are_pointed_out():
+    m = tiny()
+    m["workflows"][0]["moments"][0]["events"].append({"name": "ItemRefused", "lane": "Shop"})
+    ev = lambda n: {"name": n, "kind": "event"}
+    m["specs"] = [{"slice": "Add item", "title": "added", "when": [{"name": "AddItem", "kind": "command"}], "then": [ev("ItemAdded")]},
+                  {"slice": "Add item", "title": "refused", "when": [{"name": "AddItem", "kind": "command"}], "then": [ev("ItemRefused")]}]
+    obs = run(m)["report"]["observations"]
+    assert any("ItemRefused" in o and "Alternative outcomes" in o for o in obs), obs
+    m["specs"][0]["then"].append(ev("ItemRefused"))
+    assert not any("Alternative outcomes" in o for o in run(m)["report"]["observations"])
+
+
+def test_merge_retire_and_saved_model():
+    a, b = tiny(), tiny()
+    b["region"] = "Ratings"
+    b["workflows"] = two_workflows()["workflows"][1:]
+    b["workflows"][0]["moments"][1]["fed_by"] = ["ItemRated"]
+    b["lanes"]["roles"] = ["Buyer", "Seller"]
+    old = apply(run(b)["ops"])
+    with tempfile.TemporaryDirectory() as d:
+        d = pathlib.Path(d)
+        (d / "a.json").write_text(json.dumps(a)); (d / "b.json").write_text(json.dumps(b))
+        merged = json.loads(subprocess.run([sys.executable, str(LAYOUT), "--merge", str(d / "a.json"), str(d / "b.json")],
+                                           capture_output=True, text=True, check=True).stdout)
+        assert [w["name"] for w in merged["workflows"]] == ["Buy", "Rate"] and merged["lanes"]["roles"] == ["Buyer", "Seller"]
+        assert merged["region"] == "Shop"
+        (d / "m.json").write_text(json.dumps(merged)); (d / "live.json").write_text(json.dumps(old))
+        res = json.loads(subprocess.run([sys.executable, str(LAYOUT), str(d / "m.json"), "--live", str(d / "live.json"), "--retire", "Ratings"],
+                                        capture_output=True, text=True, check=True).stdout)
+    after = apply(res["ops"], old)
+    assert not [e for e in after.values() if "Ratings" != "Shop" and e.get("groups") == old[next(iter(old))]["groups"]]   # the old region is gone
+    assert res["model_doc"]["path"].startswith("event-models/g") and res["model_doc"]["data"]["model"] == merged
+    again = run(res["model_doc"]["data"]["model"], after)                                   # the saved model redraws the same board
+    assert again["report"]["added"] == again["report"]["changed"] == again["report"]["removed"] == 0
 
 
 if __name__ == "__main__":

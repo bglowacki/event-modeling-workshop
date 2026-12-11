@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.32.0
+
+From merging a to-be workflow into an as-is region.
+
+- **One timeline per region is the default again**, as the canon has it. A region's workflows follow each other on one time axis, each a stretch with its name above it; a workflow that continues another's story is the next stretch, with no reference copies. A block per workflow is kept for regions past 24 columns, or when the model says `"timeline": "blocks"`. The report says which was drawn. **A region of several workflows and 24 columns or fewer will be redrawn as one timeline on its next run.**
+- **Alternative outcomes are scenarios, not columns.** `BOARD.md`, `LAYOUT.md`, `PATTERNS.md` and `CHECKLIST.md` now say it: an event a command stores only under a condition is the *then* of its own scenario, and gets a column only when something reads it. Before the slice has specs it stays in the command's row. `layout.py` lists, under `observations`, events of one command that no scenario shows together.
+- **The saved model.** Every run returns `model_doc`, written to the board's own database at `event-models/<group id>`; the next run starts from it instead of rebuilding the model from the elements. Nothing is written to the repository.
+- **Merging regions:** `layout.py --merge a.json b.json [--region NAME]`, and `--retire "<old region>"` to remove the merged-in region's drawing.
+- `inverse-event-modeling` no longer has `disable-model-invocation`, so a subagent or another skill can run it.
+- New checklist entries: *Alternative outcome as a column*, *Blocks without need*.
+- Not yet checked on a live Whiteboard: writing a document outside `elements` (`event-models/...`). The board's rules allow it for an editor; if a board refuses it, the run carries on and says so.
+
 ## 0.31.0
 
 Reading a board's notes no longer means listing every element.

@@ -37,7 +37,7 @@ A model extracted from code shows the system as it is. There, a standing smell i
 
 ## Run
 
-1. **Locate.** Find the project board (`BOARD.md` → Finding it) and read the region live: its workflows, the steps modeled so far (status strip), its elements, specs and existing findings. On a Whiteboard, read with the filtered queries of `BOARD.md` → Reading the board cheaply: the notes, the blueprint of the workflows in scope, and the specs only when the scope includes spec and field smells. Read `SMELLS.md`.
+1. **Locate.** Find the project board (`BOARD.md` → Finding it) and read the region live: its workflows, the steps modeled so far (status strip), its elements, specs and existing findings. On a Whiteboard, read cheaply (`BOARD.md` → Reading the board cheaply): the notes by their query, and the structure from the region's saved model; with no saved model, the blueprint of the workflows in scope by query, and the specs only when the scope includes spec and field smells. Read `SMELLS.md`.
    *Done when:* you know the region, the steps modeled, and whether a repository is available to investigate in.
 2. **Scope by step.** Only smells whose elements exist yet apply: event and naming smells from Brainstorming on; command smells from Identify Inputs; view and automation smells from Identify Outputs; smells between parts from Apply Conway's Law; spec and field smells from Elaborate Scenarios. Run alone on a finished model, everything applies.
 3. **Collect candidates** by signal, for the scope asked. When this run follows a draw in the same session, `layout.py`'s report already lists two kinds under `observations` (`LAYOUT.md`); otherwise spot them from the cards, without rebuilding the model for it.

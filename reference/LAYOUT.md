@@ -5,10 +5,10 @@ Positions on a Whiteboard are computed by [`layout.py`](layout.py), never worked
 ## Using it
 
 1. Read the region's elements from the live board into `live.json` (`{"<id>": {element}, …}`, every element on the board). A new board: skip `--live`.
-2. Write the region's model as `model.json` (below), in a fresh directory.
+2. Get the region's model as `model.json` (below), in a fresh directory: the saved one from the board (`db_get event-models/<group id>`, its `model` field; `BOARD.md` → Hygiene → The saved model) with this run's changes, or a new one. Only a region that has none saved is rebuilt from its elements.
 3. Run `python3 <reference>/layout.py model.json --live live.json --out ops/`. Add `--html preview.html` to get the same layout as a page you can open and look at before writing anything; with no Whiteboard, that page is the board (`HTML-BOARD.md`).
 4. Read `ops/report.json`: fix every **warning** in the model (each names a `CHECKLIST.md` rule) and run again; follow **budget** when it isn't `ok`.
-5. Write `ops/ops-001.json`, `ops-002.json`… to the board in order, one batch each (at most 50 writes), then `board/meta` `order`: the ids already on the board that aren't this region's, followed by `ops/order.json`.
+5. Write `ops/ops-001.json`, `ops-002.json`… to the board in order, one batch each (at most 50 writes), then `board/meta` `order`: the ids already on the board that aren't this region's, followed by `ops/order.json`; then `ops/model-doc.json`: one `db_write` of its `data` at its `path`, which saves the model on the board for the next run.
 
 Reruns are incremental: an element the model still has keeps its id and gets only its changed fields; one the model dropped is removed; anything the script didn't draw (a person's note, the legend, the Landscape, another region) is never touched. Don't hand-place or move what the script drew: change the model and run again.
 
@@ -17,6 +17,7 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 ```jsonc
 {
   "region": "AI Widget Builder",          // the domain's name
+  "timeline": "one",                       // optional: "one" or "blocks"; left out, one timeline up to 24 columns, blocks past that
   "x": 0, "y": 0,                          // top-left of the blueprint; leave room above for the status strip
   "lanes": {
     "roles": ["Community admin"],          // people (or systems) using screens, top to bottom
@@ -65,9 +66,11 @@ Reruns are incremental: an element the model still has keeps its id and gets onl
 - A view sits after the last event before it.
 - **Cards are sized to their text.** A finding is as tall as its text needs, a screen card as tall as its wrapped words plus its buttons, and a class name longer than 19 characters is set in the small size so it is not broken mid-word. Write findings in full in the model; do not shorten them with `…` to fit.
 - Lane names sit in a gutter left of the first column, so no arrow runs over them.
+- **One timeline or blocks.** Up to 24 columns the region's workflows are drawn on one time axis, each a stretch with its name above it; past that, each workflow is its own block. `report.timeline` says which and why; set `timeline` in the model only when the user asked for the other. On one timeline a view fed by an event of a later workflow is an **Implausible order**: put the workflows in the order the story goes.
+- **A command's `events` are one path.** List the events one telling records, in order. An outcome that happens only under a condition goes in the `then` of its own spec (a `???` one as `{"name": "??? Reply failed", "kind": "placeholder"}`), unless something reads it (`BOARD.md` → Blueprint).
 - **The script draws every route itself, as straight lines; nothing is left to the Whiteboard's own routing.** A command has one line out: straight down into its first event, then a rail under the command with a straight arrow down into each further event. A view has one rail on a level of its own: a short line rises from each feeding event to the rail, and one arrow goes from the rail up into the view. Rails are plain `stroke` lines and the drops are arrows that start at a point on the rail, so the board and the HTML preview show the same picture. Do not add `bends` or re-attach these arrows by hand.
 - Triggers and readers above the time axis in their lanes; lanes and area frames sized to their contents, cut into segments where the page couldn't draw them whole; no empty lanes.
-- **One block per workflow,** stacked under the region's title and workflow index: its heading and summary, its blueprint, then a band with its findings and a band with its specs, each note and spec under the slice it belongs to, spread side by side across the columns that slice spans. Domain-wide findings sit under the index.
+- **On a board of blocks,** each workflow is stacked under the region's title and workflow index: its heading and summary, its blueprint, then a band with its findings and a band with its specs, each note and spec under the slice it belongs to. On one timeline there is one blueprint, one findings band and one specs band for the region.
 - **Reference copies:** when a view's `fed_by` names an event that another workflow records, the script draws that event under the view as an outlined copy marked `from <workflow>`. You never list them; they follow from the model.
 
 It doesn't draw the board's title, header line, legend or Landscape: those are few and placed once, by hand.
@@ -80,4 +83,4 @@ It doesn't draw the board's title, header line, legend or Landscape: those are f
 
 `observations` in `report.json` are facts for `event-model-smells` to look into, never errors: an event stored by several commands, a view read in several slices.
 
-Warnings in `report.json`, each to be fixed in the model before writing: **No trigger**, **Broken chain**, **No to-do list**, **No source**, **Implausible order** (a view fed by an event no earlier moment records, which is also how an arrow back in time shows up). `budget` reports the board's element count against the Whiteboard's 800.
+Warnings in `report.json`, each to be fixed in the model before writing: **No trigger**, **Broken chain**, **No to-do list**, **No source**, **Implausible order** (a view fed by an event no earlier moment records, which is also how an arrow back in time shows up). `budget` reports the board's element count against the Whiteboard's 800. `observations` also lists a command's events that no scenario shows together: alternative outcomes drawn as columns.

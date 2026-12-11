@@ -8,6 +8,9 @@ views in the middle, events at the bottom, in swimlanes) the same way each time.
 
     python3 layout.py model.json [--live live.json] [--out DIR] [--html FILE]
     python3 layout.py --group "<region name>"      print the region's group id (BOARD.md -> Reading the board cheaply)
+    python3 layout.py --merge a.json b.json [--region NAME]      print one model made of several regions' models
+
+--retire NAME  with --live: also remove everything drawn for the region NAME (one merged into this model).
 
 model.json  see LAYOUT.md (next to this file) for the fields.
 live.json   optional: the board's current elements, {"<id>": {element}, ...},
@@ -38,6 +41,7 @@ LANE_GAP = 52      # between lanes (their titles stand 28 above)
 SEG = 6400         # widest container the page draws reliably
 NOTE_W, NOTE_H = 300, 64
 GUTTER = 200       # left of the first column, where lane names sit
+ONE_TIMELINE = 24  # columns: up to here a region's workflows share one timeline, past it each gets a block
 BUS_LEVELS = 6     # levels that arrows into views travel on; views far apart can share one
 COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
           "placeholder": "#ADB5BD", "action": "#99E9F2", "problem": "#F783AC",
@@ -121,11 +125,13 @@ class Region:
         self.add(key, {"type": "arrow", "from": [x, y], "to": target, "toSide": to_side})
 
     # ---- one workflow, one block ---------------------------------------------
-    def workflow(self, wf, top):
-        """Draw one workflow as its own block; return its bottom edge."""
+    def workflow(self, wf, top, merged=False):
+        """Draw one block: one workflow, or (merged) every workflow of the region on one timeline. Returns its bottom edge."""
         lanes, name = self.m["lanes"], wf["name"]
         moments = wf["moments"]
         K = lambda *parts: "|".join((name,) + parts)
+        wf_of = lambda mo: mo.get("_wf", name)
+        sk = lambda mo: (wf_of(mo), mo["slice"])                      # a slice is its workflow's
         proc = lanes.get("processors", "System")
         external = lanes.get("external", [])
 
@@ -171,12 +177,16 @@ class Region:
 
         # specs and notes sit under the slice they belong to
         specs, notes = {}, {}
+        def home_slice(item):                                        # the first moment of the slice it names
+            for mo in moments:
+                if mo["slice"] == item.get("slice") and item.get("workflow", wf_of(mo)) == wf_of(mo):
+                    return sk(mo)
         for sp in self.m.get("specs", []):
-            if sp.get("workflow", name) == name and any(mo["slice"] == sp["slice"] for mo in moments):
-                specs.setdefault(sp["slice"], []).append(sp)
+            if home_slice(sp):
+                specs.setdefault(home_slice(sp), []).append(sp)
         for n in self.m.get("findings", []):
-            if n.get("slice") and any(mo["slice"] == n["slice"] for mo in moments) and n.get("workflow", name) == name:
-                notes.setdefault(n["slice"], []).append(n)
+            if n.get("slice") and home_slice(n):
+                notes.setdefault(home_slice(n), []).append(n)
 
         def spec_h(sp):
             h = 64
@@ -191,7 +201,15 @@ class Region:
         y = top
         head_y = y
         sum_h = lines_h(wf.get("summary", ""), 18, 24, 0) if wf.get("summary") else 0
-        y += 60 + sum_h + 20
+        chapters, c = [], 0                                          # merged: (workflow, first column, columns)
+        for mo in moments:
+            if not chapters or chapters[-1][0] != wf_of(mo):
+                chapters.append([wf_of(mo), c, 0])
+            chapters[-1][2] += span(mo); c += span(mo)
+        if merged:
+            y += max(wrapped(w, max(8, (n * COL - 24) // 15)) for w, _, n in chapters) * 34 + 24
+        else:
+            y += 60 + sum_h + 20
         slice_y = y; y += 44
         lane_y = {}
         for l in top_lanes:
@@ -207,9 +225,10 @@ class Region:
         y = bus_y0 + 12 * min(max(1, len(view_cols)), BUS_LEVELS) + 8
         for l in ev_lanes:
             y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
+        lanes_bottom = y
         width_of = {}                                                # columns a slice spans at its first appearance
         for mo in moments:
-            width_of.setdefault(mo["slice"], span(mo))
+            width_of.setdefault(sk(mo), span(mo))
         rows = lambda items, k: [items[i:i + k] for i in range(0, len(items), k)]
         spec_top = notes_top = None
         if notes:                                                    # findings first: short, and what a reader should see
@@ -234,16 +253,23 @@ class Region:
             self.band(K("findings"), self.x0 + 12, notes_top, width - 24, notes_bottom - notes_top, "Findings")
         self.add(K("axis"), {"type": "arrow", "from": [self.x0 + 24, axis_y],
                              "to": [self.x0 + width - 24, axis_y], "label": "time"})
-        self.text(K("heading"), self.x0 + 24, head_y, name, "large")
-        if wf.get("summary"):
+        if merged:                                                   # one timeline: each workflow is a stretch of it
+            for w, c0, n in chapters:
+                edge = self.x0 + GUTTER + c0 * COL
+                self.text(K("heading", w), edge + 12, head_y, w, "large", wrap=n * COL - 24)
+                if c0:
+                    self.line(K("chapter", w), edge, head_y, edge, lanes_bottom)
+        else:
+            self.text(K("heading"), self.x0 + 24, head_y, name, "large")
+        if wf.get("summary") and not merged:
             self.shape(K("summary"), self.x0 + 24, head_y + 52, 560, sum_h, wf["summary"],
                        COLORS["summary"], "rect", size="small", textAlign="left")
 
         last_event, last_view, seen, col = {}, {}, {}, 0
         for mo in moments:
             x = x_of(col)
-            n = seen[mo["slice"]] = seen.get(mo["slice"], 0) + 1
-            tag = f"{mo['slice']}#{n}"
+            n = seen[sk(mo)] = seen.get(sk(mo), 0) + 1
+            tag = (wf_of(mo) + "/" if merged else "") + f"{mo['slice']}#{n}"
             st = mo.get("status")
             if st and st not in STATUS:
                 self.warnings.append(f"Unknown status '{st}' on slice '{mo['slice']}' (use planned, in progress or done)")
@@ -291,7 +317,7 @@ class Region:
                 vph = mo.get("placeholder")
                 view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
                                   COLORS["placeholder" if vph else "view"], **({"size": "small"} if vph else {}))
-                self.readers.setdefault(mo["view"], set()).add((name, mo["slice"]))
+                self.readers.setdefault(mo["view"], set()).add(sk(mo))
                 prev = last_view.get(mo["view"], (-1, None))[0]
                 level = view_cols.index(col) % BUS_LEVELS
                 rail_y = bus_y0 + 12 * level                           # this view's own level
@@ -351,15 +377,15 @@ class Region:
 
             if n == 1:                                               # specs and notes under the slice's first appearance
                 cy = (spec_top or 0) + LANE_PAD
-                for row in rows(specs.get(mo["slice"], []), span(mo)):   # side by side under the slice's columns
+                for row in rows(specs.get(sk(mo), []), span(mo)):   # side by side under the slice's columns
                     for k, sp in enumerate(row):
-                        self.spec(K("spec", mo["slice"], sp["title"]), x_of(col + k) - 20, cy, sp)
+                        self.spec(K("spec", tag, sp["title"]), x_of(col + k) - 20, cy, sp)
                     cy += max(spec_h(sp) for sp in row) + 24
                 ny = (notes_top or 0) + LANE_PAD
-                for row in rows(notes.get(mo["slice"], []), span(mo)):
+                for row in rows(notes.get(sk(mo), []), span(mo)):
                     rh = max(note_h(n["text"]) for n in row)             # a row is as tall as its longest finding
                     for k, note in enumerate(row):
-                        self.shape(K("note", mo["slice"], note["text"]), x_of(col + k) - 20, ny, CARD_W + 40, rh,
+                        self.shape(K("note", tag, note["text"]), x_of(col + k) - 20, ny, CARD_W + 40, rh,
                                    note["text"], COLORS[note.get("kind", "problem")], size="small", textAlign="left")
                     ny += rh + 10
             col += span(mo)
@@ -395,7 +421,13 @@ class Region:
                        COLORS["status"], "rounded", size="small", textAlign="left")
             if wf.get("status"):
                 self.shape(f"status|{wf['name']}|step", self.x0 + 916, y + 8, 420, 36, wf["status"], COLORS["status"], "pill", size="small")
-            y += 62
+            row = 62
+            if self.one and wf.get("summary"):                       # on one timeline the summary card sits by its index row
+                sh = lines_h(wf["summary"], 18, 24, 0)
+                self.shape(f"{wf['name']}|summary", self.x0 + 1352, y, 560, sh, wf["summary"],
+                           COLORS["summary"], "rect", size="small", textAlign="left")
+                row = max(row, sh + 10)
+            y += row
         wide = [n for n in self.m.get("findings", []) if not n.get("slice")]
         wide_h = max([lines_h(n["text"], 17, 22, NOTE_H, 38) for n in wide] or [NOTE_H])
         for k, n in enumerate(wide):
@@ -410,13 +442,58 @@ class Region:
             for mo in wf["moments"]:
                 for e in mo.get("events", []):
                     self.home.setdefault(e["name"], (wf["name"], e["lane"]))
+        wfs = self.m["workflows"]
+        self.columns = sum(max(1, len(mo.get("events", []))) for wf in wfs for mo in wf["moments"])
+        want = self.m.get("timeline", "one" if self.columns <= ONE_TIMELINE else "blocks")
+        if want not in ("one", "blocks"):
+            self.warnings.append(f"Unknown timeline '{want}' (use one or blocks)")
+            want = "blocks"
+        self.one = want == "one" and len(wfs) > 1
+        self.timeline = ("one timeline" if want == "one" else "a block per workflow") + f" ({self.columns} columns" + (
+            ", set in the model)" if "timeline" in self.m else f", limit {ONE_TIMELINE})")
         y = self.header()
-        for wf in self.m["workflows"]:
-            y = self.workflow(wf, y) + 160
-        self.observations = (
+        if self.one:
+            y = self.workflow({"name": self.m["region"],
+                               "moments": [dict(mo, _wf=wf["name"]) for wf in wfs for mo in wf["moments"]]}, y, merged=True) + 160
+        else:
+            for wf in wfs:
+                y = self.workflow(wf, y) + 160
+        alts = []                                                    # outcomes of one command that no scenario shows together
+        for wf in wfs:
+            for mo in wf["moments"]:
+                names = [e["name"] for e in mo.get("events", [])]
+                thens = [{i["name"].replace("??? ", "") for i in sp.get("then", [])} for sp in self.m.get("specs", [])
+                         if sp.get("slice") == mo["slice"] and sp.get("workflow", wf["name"]) == wf["name"] and sp.get("side", "command") == "command"]
+                if mo.get("command") and len(names) > 1 and thens:
+                    seen_in = lambda n: [t for t in thens if n in t]
+                    apart = [n for n in names[1:] if seen_in(n) and seen_in(names[0]) and not any(names[0] in t for t in seen_in(n))]
+                    if apart:
+                        alts.append(f"Command '{mo['command']}': {', '.join(apart)} never appear in a scenario together with {names[0]}. "
+                                    "Alternative outcomes belong in the specs; the timeline shows one path")
+        self.observations = alts + (
             [f"Event '{e}' is stored by several commands: {', '.join(sorted(c))}" for e, c in sorted(self.made_by.items()) if len(c) > 1] +
             [f"View '{v}' is read in several slices: {', '.join(sorted(s for _, s in r))}" for v, r in sorted(self.readers.items()) if len({s for _, s in r}) > 1])
         return self
+
+
+def merge(models, region=None):
+    """One model out of several regions' models: the first gives the place, lanes are joined, workflows follow each other."""
+    out = json.loads(json.dumps(models[0]))
+    out["region"] = region or out["region"]
+    for m in models[1:]:
+        for k in ("roles", "events", "external"):
+            out["lanes"][k] = out["lanes"].get(k, []) + [l for l in m["lanes"].get(k, []) if l not in out["lanes"].get(k, [])]
+        if m["lanes"].get("processors", out["lanes"].get("processors")) != out["lanes"].get("processors"):
+            sys.stderr.write(f"merge: processors lane '{m['lanes']['processors']}' differs from '{out['lanes'].get('processors')}'; "
+                             "kept the first, rename the triggers that use the other\n")
+        have = {w["name"] for w in out["workflows"]}
+        for w in m["workflows"]:
+            if w["name"] in have:
+                sys.exit(f"merge: workflow '{w['name']}' is in both models; rename one or merge their moments by hand")
+            out["workflows"].append(w)
+        for k in ("specs", "findings"):
+            out[k] = out.get(k, []) + [i for i in m.get(k, []) if i not in out.get(k, [])]
+    return out
 
 
 def signature(el, name_of):
@@ -484,7 +561,7 @@ def reconcile(region, live):
     others = [i for i in live if i not in mine]
     report = {"elements_in_region": len(region.els), "elements_on_board_after": len(others) + len(region.els),
               "added": added, "changed": changed, "removed": len(gone), "warnings": region.warnings,
-              "observations": region.observations, "slices": region.status_count,
+              "observations": region.observations, "slices": region.status_count, "timeline": region.timeline,
               "budget": "over 800: split before writing" if len(others) + len(region.els) > 800
                         else "past 640: propose a split" if len(others) + len(region.els) > 640 else "ok"}
     return ops, order, others, report
@@ -496,11 +573,24 @@ def main(argv):
     if argv[1] == "--group":                                         # the id to filter a region's elements by
         print(group_id(argv[2]))
         return
+    if argv[1] == "--merge":                                         # several regions' models into one
+        rest = argv[2:]
+        name = rest[rest.index("--region") + 1] if "--region" in rest else None
+        files = [a for i, a in enumerate(rest) if a != "--region" and (i == 0 or rest[i - 1] != "--region")]
+        print(json.dumps(merge([json.loads(pathlib.Path(f).read_text()) for f in files], name), indent=1, ensure_ascii=False))
+        return
     model = json.loads(pathlib.Path(argv[1]).read_text())
     live = json.loads(pathlib.Path(argv[argv.index("--live") + 1]).read_text()) if "--live" in argv else {}
     region = Region(model).build()
     ops, order, others, report = reconcile(region, live)
-    result = {"report": report, "order_of_region": order, "ops": ops}
+    retired = [argv[i + 1] for i, a in enumerate(argv) if a == "--retire"]
+    for old in retired:                                              # a region merged into this one: its drawing goes
+        gone = [i for i, e in live.items() if group_id(old) in e.get("groups", []) and region.group not in e.get("groups", [])]
+        ops += [{"op": "delete", "path": f"elements/{i}"} for i in gone]
+        report["removed"] += len(gone)
+        report["elements_on_board_after"] -= len(gone)
+    model_doc = {"path": f"event-models/{region.group}", "data": {"region": model["region"], "model": model}}
+    result = {"report": report, "order_of_region": order, "ops": ops, "model_doc": model_doc}
     if "--html" in argv:
         from render_html import render_html
         ids = dict(zip((k for k, _ in region.els), order))
@@ -520,6 +610,7 @@ def main(argv):
         for n in range(0, len(ops), 50):
             (out / f"ops-{n // 50 + 1:03d}.json").write_text(json.dumps(ops[n:n + 50], ensure_ascii=False))
         (out / "order.json").write_text(json.dumps(order))
+        (out / "model-doc.json").write_text(json.dumps(model_doc, ensure_ascii=False))
         (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:

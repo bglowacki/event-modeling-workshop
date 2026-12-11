@@ -54,16 +54,19 @@ No commands, screens, views or specs. Whenever a workflow is extracted or a sess
 ### Workflow index and summary cards (extension)
 
 - **Workflow index:** the status strip carries it, one compact row per workflow: one pill with the workflow's name, one sentence on what it achieves and its owning parts; then one pill with the furthest step reached, its state, date and watermark (`5 Identify Outputs · reviewed · 2026-12-07 · 41dfb47`). Separate pills per step appear only for steps whose state, date or watermark differs from that.
-- **Summary card:** above each workflow's part of the blueprint, next to its heading, a white card of three to five lines: what starts the workflow, what it produces, which parts own its events, and which models it hands off to or hears from. Writing it is the check that the workflow was understood: a workflow whose summary can't be written in those lines isn't finished.
+- **Summary card:** a white card of three to five lines: what starts the workflow, what it produces, which parts own its events, and which models it hands off to or hears from. On one timeline it sits beside the workflow's row of the index; on a board of blocks, above the workflow's block next to its heading. Writing it is the check that the workflow was understood: a workflow whose summary can't be written in those lines isn't finished.
 
 ## The picture
 
-A region holds the domain's title, its workflow index, and then **one block per workflow**, stacked. Each block is that workflow's own model, complete in one place:
+A region holds the domain's title, its workflow index, and then the model, top to bottom:
 
-1. its heading and summary card;
-2. its **blueprint**: wireframes and processors on top, commands and views in the middle, events at the bottom, along its own time axis;
-3. its **findings**, in a band under the events, each under the slice it concerns;
-4. its **specs**, in a band under the findings, side by side under the slice they specify.
+1. the **blueprint**: wireframes and processors on top, commands and views in the middle, events at the bottom, along a time axis;
+2. the **findings**, in a band under the events, each under the slice it concerns;
+3. the **specs**, in a band under the findings, side by side under the slice they specify.
+
+**One timeline per region is the default** [WEM]: the region's workflows follow each other on one time axis, in the order the story goes, each a stretch of the timeline with its name above it and a thin line where the next one starts; their summary cards sit beside their rows of the workflow index. A workflow that continues another's story (build a widget, then rate it) is simply the next stretch.
+
+**A block per workflow** (extension) is for a region too long to read as one line: each workflow gets its own block with its own time axis, heading, summary card, findings and specs, stacked. `layout.py` draws one timeline up to 24 columns and blocks past that, and its report says which; the model's `timeline` field (`one` or `blocks`) overrides it when the user asks. Tell the user when a run changed from one to the other.
 
 Findings about the domain as a whole sit under the workflow index.
 
@@ -72,14 +75,15 @@ Findings about the domain as a whole sit under the workflow index.
 A **distinct process with its own outcome**, named in business terms; not an entry point, a screen or a trigger. Both skills cut a domain the same way:
 
 - triggers that converge on the same command are inputs of one slice in one workflow;
-- the success and failure outcomes of one process belong to its workflow; a failure path that continues is told after the main story, in the same block;
+- the success and failure outcomes of one process belong to its workflow; a failure path that continues is told after the main story, in the same workflow;
 - two candidates that share more than half their slices, or where one starts from the other's command or holds only its failures, are one workflow.
 
-**One block per workflow is practitioners' practice, not the canon.** The canon tells one story on one timeline and adds an alternative workflow only when it matters [WEM]; teams with more than a small model keep each workflow (EM-Studio calls it a chapter) as its own group on the board. We follow that: a region with one long timeline for every workflow can't be read or verified.
+**The canon has no rule for separate workflow blocks.** It tells one story on one timeline and adds an alternative workflow only when it matters [WEM]. A block per workflow is practitioners' practice for large models (EM-Studio calls a workflow a chapter and gives each its own group), which is why it is the fallback here and not the default.
 
 ### Blueprint (the method)
 
-- **Time runs left to right** within a workflow, as one story without branches, along a drawn time axis. Every card has its own place in time: each event its own column, in the order it is recorded.
+- **Time runs left to right**, as one story without branches, along a drawn time axis. Every card has its own place in time: each event its own column, in the order it is recorded.
+- **Alternative outcomes are scenarios, not columns** [WEM]. The timeline shows one telling of the story: the events that telling records. An outcome a command has only under some condition (`WidgetFeedbackSkipped`, a refusal, a failure) is the *then* of its own scenario in that command's specs, beside the other scenarios of the slice; it is never a stacked row or an extra timeline column. It gets a column only when the story continues differently after it, which shows as something reading it: a view, a processor or another model. Until the slice has specs (before Elaborate Scenarios), such an event stays in its command's row after the main path's events, so nothing found is lost; when the specs are written it moves into its scenario. On an as-is board a `???` outcome follows the same rule: a `???` sticky in its scenario's *then*, with its `! Gap:` note.
 - **Top, above the time axis:** the wireframes, small sketches with their title, the few fields that matter to the step and their actions as cyan pills, in swimlanes for the people (or systems) using them; and the processors (`⚙`).
 - **Middle:** commands and views, between their triggers and their events.
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other model or outside system whose events this model reads, named after it.
@@ -89,7 +93,7 @@ A **distinct process with its own outcome**, named in business terms; not an ent
 
 ### Facts from another workflow (extension)
 
-An event is recorded in one place: the slice whose command stores it (ideally one slice only; see `SMELLS.md` → One fact, several sources). When a view in another workflow is fed by it, that workflow shows a **reference copy**: the event's name in an orange outline with no fill, with `from <workflow>` under it, in its owner's lane, feeding the view. Reference copies are generated from the model by `layout.py`, so they can never differ from the event they point to; never draw or edit one by hand.
+Only on a board drawn as a block per workflow; on one timeline the event is simply earlier on the same axis. An event is recorded in one place: the slice whose command stores it (ideally one slice only; see `SMELLS.md` → One fact, several sources). When a view in another workflow is fed by it, that workflow shows a **reference copy**: the event's name in an orange outline with no fill, with `from <workflow>` under it, in its owner's lane, feeding the view. Reference copies are generated from the model by `layout.py`, so they can never differ from the event they point to; never draw or edit one by hand.
 
 ### Specs (the method's Given/When/Then)
 
@@ -152,7 +156,7 @@ The title, header line, legend and Landscape are placed by hand, once, clear of 
 
 ## Notes area
 
-Problems, open questions and assumptions sit in their workflow's **findings** band, right under the blueprint, under the slice they concern, never in the blueprint; one about the domain as a whole sits under the workflow index. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. A note is moved or changed by its element id from the live board.
+Problems, open questions and assumptions sit in their workflow's **findings** band, right under the blueprint, under the slice they concern, never in the blueprint; one about the domain as a whole sits under the workflow index. Each note is one sentence of at most 15 words, in business terms, about the business decision or the discrepancy, never about the mechanism. Related notes on one element become one. On a Whiteboard a note is added, changed or removed in the region's model and redrawn by `layout.py`; only a note a person placed by hand is changed by its element id.
 
 On a Whiteboard each kind of note has a fill of its own, the same as its sample in the legend, and a fixed start to its text:
 
@@ -171,8 +175,9 @@ A region can hold several hundred elements, most of them spec cards. Listing the
 
 - **Notes.** `where = [{"field":"color","op":"in","value":["#F783AC","#FFE066"]}]` returns every problem and open-question note on the board. Add `#D0BFFF` for assumptions, `#DEE2E6` for accepted smells (then keep only texts starting `Accepted:`), `#ADB5BD` for placeholders.
 - **One region.** Every element the layout script drew carries its region's id in `groups`; `python3 layout.py --group "<region name>"` prints it. Add `{"field":"groups","op":"array-contains","value":"<id>"}` to the query. If that returns nothing while the colour filter alone returns notes, drop it and keep the documents whose `groups` holds the id yourself. A note with no group is a legend sample or was placed by hand; leave legend samples out.
-- **One workflow.** The group is the region's, not the workflow's. A workflow's block is a range of `y`: query `type == container` with `text` `Findings` or `Specs` in the region to get each block's bands, then keep the notes whose `y` lies inside the band of the workflow asked for. The workflow headings are the `text` elements of `size` `large`.
-- **The blueprint without its specs.** Everything of a workflow above its `Specs` band: add `{"field":"y","op":"<","value":<y of the Specs band>}` (and `>=` the block's top when the region has several workflows). This is what a check of events, commands, views and their arrows needs.
+- **The saved model.** For anything about structure (which events a command stores, what feeds a view, which slices a workflow has, the specs), read the one document `event-models/<group id>` with `db_get` (below → The saved model): it holds the whole model in a fraction of the elements' size. Notes are still read from the board, where a person may have added one by hand.
+- **One workflow.** The group is the region's, not the workflow's. The workflow headings are the `text` elements of `size` `large`. On one timeline a workflow is a range of `x`, from its heading to the next one's; on a board of blocks it is a range of `y`: query `type == container` with `text` `Findings` or `Specs` in the region to get each block's bands. Keep the notes that lie inside the range of the workflow asked for.
+- **The blueprint without its specs.** Everything of a workflow above its `Specs` band: add `{"field":"y","op":"<","value":<y of the Specs band>}` (and, on a board of blocks, `>=` the block's top when the region has several workflows). This is what a check of events, commands, views and their arrows needs.
 - **Specs.** Their titles are `text` elements inside the `Specs` band; their cards share the fills of blueprint cards, so select them by `y` at or below the band's top, never by colour alone.
 
 **A full listing is still required** whenever the region's model is built or rewritten for `layout.py` (every draw, every fix, every `migrate`) and whenever layout itself is checked (overlaps, containment, the element budget): the script and those checks need every element. Any filtered read is for answering and judging, never the basis for a write.
@@ -189,6 +194,8 @@ The second row sits below the first, never beside or on it; the legend's frame h
 ## Hygiene (tooling)
 
 - Read the live board before every edit, never a copy read earlier; add to it incrementally, and redraw only when the user asks.
+- **The saved model.** Every `layout.py` run returns `model_doc`: the region's model, to be written to the board's own database at `event-models/<group id>` with one `db_write` right after the ops. Nothing goes to the repository. The next run starts from it (`db_get`) instead of rebuilding the model from the elements. Before changing it, run it unchanged against the live listing: a report with nothing added, changed or removed means the board is as the model left it; anything else is a hand edit to fold into the model first. A region with no saved model (drawn before 0.32.0) is rebuilt from the elements once, and saved from then on. If the board refuses the document, carry on and say so in the report.
+- **Merging regions.** `layout.py --merge a.json b.json [--region NAME]` makes one model of several (the first gives the place and the name, lanes are joined, workflows follow each other); draw it with `--retire "<old region name>"` for each region that went into it, which removes that region's drawing, and delete its saved model.
 - After every edit to hand-placed elements, containers hold their contents and nothing overlaps.
 - **Element budget:** a Whiteboard holds at most 800 elements. When a board passes 640, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line; for a domain too big even for that, a board per workflow. The split is made only with the user's agreement.
 - **Format facts** (the script handles them; they matter only for what you place by hand): `x`, `y` are an element's top-left corner; the page draws a container at most about 8,000 wide, so wider frames are cut into segments of at most 6,400; a container's title stands 28 above its box.

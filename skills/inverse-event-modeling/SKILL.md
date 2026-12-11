@@ -2,7 +2,6 @@
 name: "inverse-event-modeling"
 description: "Inverse Event Modeling: build the event model from OpenSpec specs, code and other knowledge sources, for one domain, workflow by workflow and one Event Modeling step per run, then keep it current with drift runs against the commit it was built from."
 argument-hint: "<domain> [workflow] [step | all | drift] [hints: paths, app URL, layout, naming]"
-disable-model-invocation: true
 ---
 
 # Inverse Event Modeling
@@ -31,7 +30,7 @@ A domain holds several workflows (in the canon's sense: the stories the system s
   - **merge check:** list each candidate's slices and apply the merging rule there before showing the list, and show its result.
   Show the list to the user with a line on what each covers and which candidates were merged, and agree it. In an unattended run, don't accept the list silently: merge conservatively (when in doubt, one workflow), draw only the status strip, and stop for the user to confirm the list before any workflow is extracted. Draw nothing but the region, its status strip as the workflow index (`BOARD.md` → What the board must answer), and the domain's lane and workflow frames in the **Landscape** region.
   - **Code boundaries:** record the parts the code splits the domain into (packages, modules, ownership files such as CODEOWNERS, message topics), each named in business terms where the code allows. They are a hypothesis until Apply Conway's Law, shown from step 1 as event lanes titled `<part> (from code)`.
-- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Each workflow is its own block in the region (`BOARD.md` → The picture), in the order a newcomer would meet them. An event belongs to the workflow whose command stores it; a view in another workflow that is fed by it names it in `fed_by`, and the layout script shows it there as a reference copy. A workflow never redraws another's slices.
+- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Each workflow is a stretch of the region's timeline, or its own block in a long region (`BOARD.md` → The picture), in the order a newcomer would meet them. An event belongs to the workflow whose command stores it; a view in another workflow that is fed by it names it in `fed_by`, and the layout script shows it there as a reference copy. A workflow never redraws another's slices.
 - A workflow found later is added to the list with the user's agreement.
 
 ## Steps
@@ -119,7 +118,7 @@ A run produces exactly two things: edits to the project board, and the report in
    - Ask once for the frontend: its repository path when it lives outside this repo (a monorepo path when inside), and whether a running instance can be explored (a URL, and whether the user will sign in); the Story Board uses it (`stages/3-storyboard.md`). A URL given as a hint answers this.
    - Show the user the scope (spec files, changes, code paths, supporting sources, what sits just outside the boundary), any index worth building, the board and region the output goes to, the workflow, and the step (or steps, for `all`) about to run. Ask them to confirm. When the region already has extracted steps, show the scope in one line instead, and ask only if it changed.
    *Done when:* the scope is confirmed. From here on, the run is unattended.
-3. **Extract.** Read the step's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the step's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, and draw: on a Whiteboard, rebuild the region's model from the live board plus this step's results and run `layout.py` (`LAYOUT.md`), fixing its warnings before writing its ops; on an HTML board, the same model and script with `--html` (`HTML-BOARD.md`). File the findings the step raises in the model's `findings`. Where the region already holds work for this step (a workshop model or an earlier run):
+3. **Extract.** Read the step's file and do what it says. For its harvest, dispatch read-only Explore subagents in parallel (one per source: specs, code, supporting sources), each told the scope, the step's targets and the evidence format; if subagents are unavailable, do the passes yourself. Then reconcile, and draw: on a Whiteboard, take the region's saved model (`BOARD.md` → Hygiene → The saved model; rebuilt from the elements only when none is saved), add this step's results and run `layout.py` (`LAYOUT.md`), then save the model it returns, fixing its warnings before writing its ops; on an HTML board, the same model and script with `--html` (`HTML-BOARD.md`). File the findings the step raises in the model's `findings`. Where the region already holds work for this step (a workshop model or an earlier run):
    - add drift notes for the matching elements, and add the missing elements;
    - keep findings the user already answered;
    - file each conflict with a workshop decision as a *drift* finding;

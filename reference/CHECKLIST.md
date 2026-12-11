@@ -83,6 +83,8 @@ Not Event Modeling. Used by the skills, kept outside the model.
 - **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
 - **Hand-drawn copy:** another workflow's event drawn as a full event card, or a reference copy drawn or edited by hand; reference copies come only from `layout.py`.
 - **Variant as a moment:** a step drawn again on the timeline for a variant (a different *given*) instead of a spec column.
+- **Alternative outcome as a column:** in a slice that has specs, an event a command stores only under a condition drawn in the timeline though nothing reads it; it belongs in the *then* of its own scenario (`BOARD.md` → Blueprint). [WEM: one timeline, no branching]
+- **Blocks without need:** a region of 24 columns or fewer drawn as a block per workflow though the user didn't ask for it, or a workflow that continues another's story drawn apart from it.
 - **Code part lanes:** an as-is model shows the code's parts as `(from code)` event lanes until Apply Conway's Law confirms or corrects them; a mismatch between code parts and event clusters is a finding.
 
 ### Workshop (`event-modeling-workshop`)

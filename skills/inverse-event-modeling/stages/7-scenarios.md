@@ -10,6 +10,7 @@ Given/When/Then specs, each tied to exactly one command or one view, in the form
 - Each command and view gets its specs; a translation usually has none of its own, its values showing as command parameters.
 - A scenario with no test, or a test with no scenario, is a drift.
 - A command or view with no spec in either source is a gap.
+- An event a command stores only under a condition, read by nothing, moves from the timeline into the *then* of its own scenario (`BOARD.md` → Blueprint → Alternative outcomes); `layout.py`'s `observations` lists the candidates.
 - Extracted specs are drafts (Extension → Draft specs): the method writes specs together, so they count as settled only once the workshop has reviewed them with the user. Say so in the report.
 
 **Draw** by adding each spec to the region's model (`LAYOUT.md`) with its given / when / then items, their fields and example values, and running `layout.py`; each spec lands under its slice (`BOARD.md` → Specs).
