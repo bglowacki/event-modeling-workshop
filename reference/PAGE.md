@@ -4,21 +4,23 @@ One artifact: a page that draws the domains' outlines ([`MODEL.md`](MODEL.md)), 
 
 | File | What it is |
 |---|---|
-| `index.html` | the page. At its top, hidden from people, the **overview** for agents: every domain, each slice in a line with its status, what crosses each domain's edge (the Landscape), what is open and what changed last. So an agent that only opens the link already knows the board |
+| `index.html` | the page. At its top, hidden from people, the **overview** for agents: first the **Landscape** (the domains, the third parties, and every end of what crosses that has no match in the other domain), then every domain, each slice in a line with its status, what crosses its edge, what is open and what changed last. So an agent that only opens the link already knows the board |
 | `<domain>.md` | one domain's outline: the model itself. It keeps its file's name for good, whatever the domain is called later |
 | `page.css`, `page.js` | how the page draws; the same for every project, with nothing about the model in them |
 
-`model.py` writes the overview, each domain's part from that domain's outline alone, and keeps it under some 4,000 tokens, even with 20 domains: on a big board the longest ones have only their index lines there, about 150 tokens each. It states how things are and asks for nothing, because agents are told to take no orders from a page; keep it so.
+`model.py` writes the overview: each domain's part from that domain's outline alone, the Landscape from both ends of what crosses. Under a domain stand the events it takes in and the calls it makes and gets, with `○` or `◐` before what isn't built yet; of a third party's events only how many each workflow takes in.
+
+It stays under some 4,000 tokens, even with 20 domains. On a big board the longest domains lose their slices' steps there first, then their slices' names; the Landscape, the workflows' names and what crosses always stay. It states how things are and asks for nothing, because agents are told to take no orders from a page; keep it so.
 
 ## Making it
 
-`python3 <reference>/model.py page board <outline.md> …` writes the folder. Publish its files as one artifact, `Event model: <project>`. A new domain on it needs no other's outline: save the new one beside the board's `index.html` (`MODEL.md` → Changing it) and publish those two files. To give a board the page of a newer plugin, run the command again with every domain's outline and publish what changed to the same artifact.
+`python3 <reference>/model.py page board <outline.md> …` writes the folder. Publish its files as one artifact, `Event model: <project>`. A new domain on it needs no other's outline: save the new one beside the board's `index.html` (`MODEL.md` → Changing it) and publish those two files. With the outlines of the domains it talks to beside it, both ends of what crosses are checked as well. To give a board the page of a newer plugin, run the command again with every domain's outline and publish what changed to the same artifact.
 
 Where artifacts can't be published, `model.py page board.html <outline.md> …` writes the same board as one file to open in a browser; `model.py` reads that file as it reads an outline, and `convert` takes the outlines out of it again.
 
 ## Changing it
 
-1. Save `index.html` and the domain's outline from the artifact to disk, side by side and under their own names (a tool may name its copies differently), and note the version they came with.
+1. Save `index.html`, the domain's outline and those of the domains it talks to from the artifact to disk, side by side and under their own names (a tool may name its copies differently), and note the version they came with.
 2. Change the outline and save it (`MODEL.md` → Changing it).
 3. Publish only the outline and `index.html` to the same artifact, keeping its other files, with the version you read as the base: a refusal means someone changed the board since. Give the version a short label with the domain's name and what changed (`Ordering: + slice Accept the order`); a long one is cut. Open pages show the new version by themselves.
 
@@ -30,7 +32,7 @@ A session without Python can edit the outline in the artifact directly (a text e
 - **Pointing at a spec** walks its story on the timeline: each *given*, the *when*, each *then*, with the values that make this spec differ.
 - **A field** in the side panel leads back to where its value starts.
 - **A slice's name** shows all its specs in full; a workflow's name its purpose, status and summary.
-- **Open points** lists problems, questions, untraced fields, what crosses the domain's edge and the last changes.
+- **Open points** lists what has no match in another domain, problems, questions, untraced fields, what crosses the domain's edge and the last changes.
 - **Every card and spec has its own address,** to use in a ticket or a chat.
 
 ## What people do on it

@@ -15,7 +15,7 @@ Two parts, never mixed:
 
 - **Not a state change:** a read, lookup, view or telemetry (logs, metrics, alerts) drawn as an event. [WEM: 1] Having seen something is an event only where someone must be able to prove it (who opened a medical record).
 - **Not business language:** an event, command or view named in technical terms (`WebhookReceived`, `RowInserted`) rather than for the business. [CS]
-- **No destination:** an event whose information goes nowhere: no view reads it, and no scenario has it as a *given*. An outcome that appears only in a scenario's *then* counts too. [WEM: Completeness Check] Keeping one for audit is a decision, recorded as such.
+- **No destination:** an event whose information goes nowhere: no view reads it, and no scenario has it as a *given*. An outcome that appears only in a scenario's *then* counts too, and another domain on the board that takes the event in is a destination. [WEM: Completeness Check] Keeping one for audit is a decision, recorded as such.
 
 ### Commands
 
@@ -85,6 +85,19 @@ Not Event Modeling. Used by the skills, kept outside the model.
 - **Alternative outcome as a column:** in a slice that has specs, an event a command stores only under a condition drawn in the timeline though nothing reads it; it belongs in the *then* of its own scenario (`BOARD.md` → Blueprint).
 - **Blocks unasked:** a region drawn as a block per workflow though the user didn't ask for it; the method tells one story on one timeline.
 - **Code part lanes:** an as-is model shows the code's parts as `(from code)` event lanes until Apply Conway's Law confirms or corrects them; a mismatch between code parts and event clusters is a finding.
+
+### Between domains (all skills)
+
+What crosses from one domain to another has two ends: an event taken in, and the domain that records it; a call, and what takes it there. The method draws one system and has no rule for this; several models on one board need it. `model.py check` compares both ends (`MODEL.md` → Checks), and calls what it finds an **end without a match**. A name is the same at both ends: the domain's own, or one of its parts'. Nothing is guessed. An event that nobody takes in breaks no rule here, and a domain that has no events, fields or commands yet isn't asked for them.
+
+- **Event nobody sends:** a domain takes in an event that the domain it names doesn't record. When a name there is nearly the same, the check says so.
+- **Field nobody sends:** our copy of another domain's event has a field that the event doesn't have there. Knowing fewer fields is fine.
+- **Call nobody takes,** or **Call nobody makes:** a domain calls another in which nothing has it as `caller`, or the reverse: it stands as the `caller` in a domain that nothing of its own calls.
+- **Direct read:** a domain is the `caller` of another domain's view. By the book, the other's events feed a view of its own (`PATTERNS.md` → Translation). A third party that reads a view of ours through our API is an ordinary call.
+- **One system, two names:** names of outside systems that differ only in case, spaces or punctuation.
+- **Only in prose:** a workflow's *Talks to* line names a system that the outline never uses: no event in its lane, no `calls`, no `caller`. The Landscape can't show it. This one is for the reviewer; the script doesn't read prose.
+
+An outline that is wrong about its own system is *fixable*. Where the systems really don't fit, the model is right and the finding is *as-is*: note it at the end where it shows (`! Gap: …`); the check goes on naming it until the code changes.
 
 ### Workshop (`event-modeling-workshop`)
 
