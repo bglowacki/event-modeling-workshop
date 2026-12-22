@@ -55,7 +55,6 @@ On a page the script places everything, the same way every time:
 - **Arrows:** orange for events, from the domain that records them to the one that takes them in; blue for calls, from the caller. One for each direction and kind, with a count. An event counts once, however many slices take it in; of calls, there are as many as the end that names more of them has. Neighbours are joined straight; other arrows go round the sides, calls on the left, events on the right.
 - **Built or planned:** an arrow is dashed until the slices at both ends are done. When only some of what it carries is planned, it is solid and says how many (`3 events, 1 planned`, or `3 (1 ○)`). Of a third party, only our end counts.
 - **What doesn't match** (`CHECKLIST.md` → Between domains) gets a red `!` on its arrow. What has no arrow is a label on the box: `! Gap` on a domain that reads another's view directly, `! Naming` on one system under two names.
-- **Journeys:** on the timelines, a card's journey goes on into another domain with every event and call that an arrow here carries, except those with a `!` (`PAGE.md` → What a reader gets).
 
 ### Workflow index and summaries
 
