@@ -17,6 +17,6 @@ What triggers each state change: a command, sent by a screen, an outside caller 
 
 **Re-plot:** the triggers found here can show the story's order was wrong. Re-check The Plot against them and move events where needed.
 
-**Draw** by giving each moment of the region's model its command, trigger and slice name, and running `layout.py` (`LAYOUT.md`); the fields go into the specs in Elaborate Scenarios. The to-do lists come with the outputs.
+**Draw** by giving each moment of the outline its command, its trigger and its slice (`MODEL.md` → The outline), with the fields the evidence shows in braces beside the command and its events; `model.py fields` then names the ones no command brings. The to-do lists come with the outputs.
 
 **Done when:** every sender of every command in scope is drawn as its trigger, every event comes from a command or a translation (or is a gap with its search), and the plot has been re-checked.

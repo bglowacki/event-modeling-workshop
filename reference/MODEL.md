@@ -1,0 +1,103 @@
+# The model: one outline per domain
+
+Each domain's model is one Markdown outline. The board is drawn from it, the checks read it, and every agent works on it; nobody works on the picture. [`model.py`](model.py) answers questions about an outline in a few hundred tokens, so a model never has to be read whole to know what is in it.
+
+## Reading it cheaply
+
+Go down only as far as the question needs:
+
+| To know | Read | About |
+|---|---|---|
+| which domains there are, their slices, what is done, in progress or planned, what crosses between them, the last change | `board.md` | 200 tokens a domain |
+| one domain: each slice in a line, what crosses its edge, what is open, the last changes | `model.py brief <file>` | 800 |
+| one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores | `model.py show <file> "<slice>"` | 500 |
+| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when `board.md` is beside the file), the specs it's in | `model.py show <file> "<name>"` | 250 |
+| what is unsettled | `model.py notes <file> [problem \| question \| assumption \| placeholder \| accepted]` | 300 |
+| where a field comes from and goes, and which have no source | `model.py fields <file> ["<element>" or "<field>"]` | 200 |
+| everything | the file | 3,000 |
+
+The numbers are for a domain of 3 workflows, 9 slices and 32 specs. The same domain read as a Whiteboard's elements takes about 40,000.
+
+**Files first, then questions.** Save what you need to disk (a read with `paths`, `out_dir` or `as_file`), so that nothing passes through the conversation: from a page, `board.md` and the domain's file ([`PAGE.md`](PAGE.md)); from a Whiteboard, the saved model ([`WHITEBOARD.md`](WHITEBOARD.md)), which `model.py` reads as it is. Without Python, read `board.md` and then the outline itself: its headings are its index.
+
+**Handing work on:** a subagent, a reviewer or a coding session gets the outline's path and the command to run, not a pasted model. For building a slice, `show` on that slice is the whole brief.
+
+## The outline
+
+```markdown
+# Ordering
+
+- project: Shop
+- language: Python
+- people: Customer, Manager
+- events: Ordering, Payments
+- outside: Restaurant
+- ? Can an order be changed after it was placed?
+
+## Order a meal
+A customer orders from a restaurant and follows the order until it is accepted.
+
+- status: 7 Elaborate Scenarios · reviewed · 2026-12-22 · 41dfb47
+
+> Starts: a customer places an order.
+> Produces: an accepted order.
+
+### Place an order [done]
+- command Place order {order_id: o-17, items: 2 × ramen, address: Main St 1}
+  - screen Menu (Customer): items, address [Place order]
+  - event Order placed {order_id: o-17, items: 2 × ramen, address: Main St 1}
+    - ! Gap: the price isn't recorded with the order
+- spec A customer places an order
+  - when Place order
+  - then Order placed
+- spec Nothing in the basket
+  - when Place order {-items}
+  - then refused: the basket is empty
+
+### Accept the order [planned]
+- event Order taken (Restaurant) {order_id: o-17}
+- view Orders the restaurant has taken
+  - from Order taken
+- command Accept order {order_id: o-17}
+  - processor Accept the order reads Orders the restaurant has taken
+  - event Order accepted {order_id: o-17}
+
+# Log
+- 2026-12-22 17:40 event-modeling-workshop: + slice Accept the order
+```
+
+- **Headings:** `##` a workflow, with its purpose in a line, its `status` (it starts with the step's number) and its summary in `>` lines; `###` a slice, with `[planned]`, `[in progress]` or `[done]`. From top to bottom is from left to right in time.
+- **A list line at the margin starts a moment** of the story: a `command`, a `view`, or an outside system's `event`. What belongs to it is indented under it: under a command, who sends it and the events it stores; under a view, `from` and each event that feeds it, and who reads it. An automation or a translation is one slice: the outside event, the to-do list, the command.
+- **Who sends or reads:** `screen <name> (<lane>): field, field [Action] [Action]`, `caller <name>: POST /orders`, `processor <name> reads <view>`. A processor that calls an outside system stands under its to-do list: `processor <name> calls <system>`; the answer comes back as an outside event. A screenshot goes under its screen: `- image _blob/<id> 1440x900`.
+- **Lanes:** an event is in the first lane of `events:` unless it names another: `event Order paid (Payments)`. `system:` names the lane processors sit in.
+- **Fields are written once,** with example values, in braces where the element first stands. A spec says only what differs: `{address: none}`; `{-items}` leaves one out; `{only reason: late}` is nothing but these.
+- **Specs** stand under their slice: a line each for `given`, `when` and `then`. `then refused: <why>` when the command can't succeed, `then nothing` when nothing happens. A view's spec has no `when`.
+- **`???` before a name** is a placeholder (`BOARD.md` → Notation): `event ??? Reply cancelled`, `view ??? Orders to retry`, `screen ??? Who records the payment? (Manager)`.
+- **Notes** stand under what they are about (the domain, a slice, an element) and start as `BOARD.md` → Findings says: `! Gap:`, `? `, `Assumed:`, `Accepted:`.
+- **The same slice again:** repeat its heading where the story returns to it, with the moment alone; its specs stay at its first place.
+- **A field's source** is worked out from the example values: the same value in the command, or in an event given before, is where it comes from. So give different things different examples. Write a source down only where the examples can't show it: `opened_by: anna ← signed-in user`, `branch: main ← Repository added.default_branch`, `customer_id: c-1 ← ?` when nobody knows.
+- **A name that holds the outline's own punctuation** (`, ` in a list, `: `, ` {`, `[`, or brackets at its end) goes in double quotes.
+- The other lines at the top: `replaces:` a board this one took over from; `place:`, `page:` and `timeline:` matter only on a Whiteboard.
+
+**The first steps** use less of it. Until there are commands, a line is just `- event <name>`, a screen with the events it leads to indented under it, or a screen alone that shows something. Once a workflow has slices, what belongs to none yet stands under `### (not sliced yet)`.
+
+## Changing it
+
+1. **Get the files** into a fresh folder: this domain's outline and, from a page, `board.md`; no other domain's. Keep the outline as it was: `cp ordering.md was.md`.
+2. **Edit the outline as text,** only the lines that change. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place that uses it.
+3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. It prints what changed and every warning, tidies the file, adds the change to the Log and brings this domain's lines in `board.md` up to date. Fix the warnings and save again. **Another domain** among them means that domain takes in an event which is gone or renamed here: tell the user, and change its outline too once they agree. A new domain is saved without `--was`, beside the board's `board.md`.
+4. **Put it on the board:** on a page, publish the changed files (`PAGE.md` → Changing it); on a Whiteboard, run `layout.py` (`WHITEBOARD.md` → Drawing it).
+
+When the board refuses because someone changed it since, get the files again. If this domain's outline is still as you had it, save again beside the new `board.md`; if not, make your change on the new outline. One batch of changes per step or run, inside one domain.
+
+## Checks
+
+`model.py check` (and `save`) gives **warnings**, each to be fixed in the model and named as in `CHECKLIST.md`: **No trigger**, **Broken chain**, **No to-do list**, **No source**, **Screen without view**, **Implausible order**, **Split step**, **Several state changes in one slice**, two slices under one name, and a spec, a note or a view that names something the model doesn't have. Checks that need commands wait until the workflow's status reaches Identify Inputs, those that need views until Identify Outputs.
+
+`--observe` adds **observations**: facts for the reviewer and `event-model-smells` to look into, never errors: an event stored by several commands and one nothing reads (outcomes that only scenarios show included), a view read in several slices, alternative outcomes drawn as columns, commands and views with no scenario yet, and scenarios given an event the domain never records.
+
+`model.py fields` is the completeness check on fields: each **Untraced field**, and the values that start inside the system (right for an id or a time, otherwise a source is missing).
+
+## Example
+
+[`examples/order-demo/`](../examples/order-demo/) holds a complete outline (the Order domain of fraktalio's `order-demo`) and its page.

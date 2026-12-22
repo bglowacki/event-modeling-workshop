@@ -6,13 +6,13 @@ this script decides every position. Nothing here is Event Modeling: it only
 draws the method's picture (time left to right, triggers on top, commands and
 views in the middle, events at the bottom, in swimlanes) the same way each time.
 
-    python3 layout.py model.json [--live FILE...] [--out DIR] [--html FILE] [--retire NAME]
-    python3 layout.py model.json --report          only check the model: print the report, write nothing
-    python3 layout.py --model saved.txt            print the model out of the board's saved-model document
-    python3 layout.py --group "<region name>"      print the region's group id (BOARD.md -> Reading the board cheaply)
-    python3 layout.py --merge a.json b.json [--region NAME]      print one model made of several regions' models
+    python3 layout.py MODEL [--live FILE...] [--out DIR] [--retire NAME]
+    python3 layout.py MODEL --report               only check the model: print the report, write nothing
+    python3 layout.py --model saved.txt            print the model (as JSON) out of the board's saved-model document
+    python3 layout.py --group "<region name>"      print the region's group id (WHITEBOARD.md -> Reading it cheaply)
+    python3 layout.py --merge MODEL MODEL [--region NAME]        print one model (as JSON) made of several regions' models
 
-model.json    see LAYOUT.md (next to this file) for the fields.
+MODEL         a region's outline, `<domain>.md` (MODEL.md), or the same model as JSON (`model.py json` prints it).
 --live FILE.. the live board, as the artifact server saves it to a file (one JSON object per line:
               id, data, version): all of `elements`, `board/meta`, and the saved model if there is one.
               A folder with one JSON file a document, or {"<id>": {element}, ...}, works too, without the
@@ -22,8 +22,6 @@ model.json    see LAYOUT.md (next to this file) for the fields.
 --out DIR     write what the board needs there: files-001.json ... with docs/ (for a tool that writes documents
               from files) and deletes-001.json ..., or the same writes as ops-001.json ... (for one that takes
               them in the call), and report.json. Without it, print one JSON object to stdout.
---html FILE   write the same layout as one self-contained HTML page (the HTML board:
-              for when no Whiteboard is available, or to look at a layout before writing it).
 --retire NAME with --live: also remove everything drawn for the region NAME (one merged into this model).
 
 Coordinates are top-left, as a Whiteboard stores them.
@@ -686,6 +684,10 @@ def merge(models, region=None):
             out["workflows"].append(w)
         for k in ("specs", "findings"):
             out[k] = out.get(k, []) + [i for i in m.get(k, []) if i not in out.get(k, [])]
+        if m.get("fields"):
+            out["fields"] = {**m["fields"], **out.get("fields", {})}
+        if m.get("log"):
+            out["log"] = sorted(out.get("log", []) + m["log"], reverse=True)[:20]
     ours = set(out["lanes"].get("events", []))                       # a lane that was outside one model can be inside the joined one
     out["lanes"]["external"] = [l for l in out["lanes"].get("external", []) if l not in ours]
     return out
@@ -864,6 +866,14 @@ def write_out(out, ops, report):
     (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+def read_model(path):
+    """A region's outline, or the same model as JSON."""
+    if str(path).endswith(".md"):
+        from model import load
+        return load(path)
+    return json.loads(pathlib.Path(path).read_text())
+
+
 def args_after(argv, flag):
     """The values that follow a flag, up to the next one."""
     if flag not in argv:
@@ -884,9 +894,9 @@ def main(argv):
         return
     if argv[1] == "--merge":                                         # several regions' models into one
         name = (args_after(argv, "--region") or [None])[0]
-        print(json.dumps(merge([json.loads(pathlib.Path(f).read_text()) for f in args_after(argv, "--merge")], name), indent=1, ensure_ascii=False))
+        print(json.dumps(merge([read_model(f) for f in args_after(argv, "--merge")], name), indent=1, ensure_ascii=False))
         return
-    model = json.loads(pathlib.Path(argv[1]).read_text())
+    model = read_model(argv[1])
     group = group_id(model["region"])
     live = Live(args_after(argv, "--live"), group)
     drawn = [e for e in live.els.values() if group in e.get("groups", [])]
@@ -922,19 +932,6 @@ def main(argv):
     if live.els and not any(live.versions.values()):
         report["versions"] = "the live listing had none: a board that wants ifVersion on each write will refuse updates and deletes"
     result = {"report": report, "order_of_region": order, "ops": ops}
-    if "--html" in argv:
-        from render_html import render_html
-        ids = dict(zip((k for k, _ in region.els), order))
-        final = {}
-        for key, el in region.els:
-            e = dict(el)
-            if e["type"] == "arrow":
-                for end in ("from", "to"):
-                    if isinstance(e[end], str):
-                        e[end] = ids[e[end]]
-            final[ids[key]] = e
-        pathlib.Path(argv[argv.index("--html") + 1]).write_text(
-            render_html(final, "Event model: " + model["region"], model, COLORS["placeholder"]))
     if "--report" in argv:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     elif "--out" in argv:

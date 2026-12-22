@@ -14,11 +14,11 @@ Review one domain's region on the project board against Event Modeling's rules, 
 
 - **domain**: the region to review.
 - **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
-- **migrate**: bring a region drawn under an older plugin version to the current notation, then review it. Snapshot the board first (`BOARD.md` → Hygiene) and send the snapshot to the user; then tell the user what the current notation changes for this region, run `layout.py` on its saved model, fix the warnings that only regroup or rename slices, write the result, and run the loop below. What the model says is not changed by a migration: only how it is grouped and drawn.
+- **migrate**: bring a region drawn under an older plugin version to the current notation, then review it. Send the user a copy of the board first (`BOARD.md` → Hygiene); then tell the user what the current notation changes for this region, check its outline, fix the warnings that only regroup or rename slices, put it on the board (`MODEL.md` → Changing it), and run the loop below. What the model says is not changed by a migration: only how it is grouped and drawn.
 
 ## The rules
 
-The reviewer checks against the shared reference: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Read them too, before the first fix.
+The reviewer checks against the shared reference: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Read them too, before the first fix, with [`MODEL.md`](../../reference/MODEL.md), which says how the outline is read and changed.
 
 ## The loop
 
@@ -26,7 +26,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
 **Live board only.** Every pass, the reviewer's and the fixes alike, reads the board live at the start of that pass. When a pass needs a local copy (an export, say), it goes in a fresh, empty directory made for that pass, and that directory is deleted when the pass ends. Never reuse a copy from an earlier pass or a shared scratch directory.
 
-1. **Locate.** Find the project board as `BOARD.md` describes and read the region; its status strip gives the steps in scope (every step *extracted* or *reviewed*).
+1. **Locate.** Find the project board as `BOARD.md` describes and read the domain's brief (`MODEL.md` → Reading it cheaply); its workflows' status gives the steps in scope (every step *extracted* or *reviewed*).
    *Done when:* you know the board, the region and the steps in scope.
 2. **Review.** Dispatch a **fresh** `event-model-reviewer` agent (from this plugin; it may be listed as `event-modeling-workshop:event-model-reviewer`), giving it the board link, the region, the steps in scope and, when the model came from code, the repository root. Use a new reviewer on every pass, never one that has already seen this region: its independence is the point.
    - When that agent type isn't available, dispatch a general-purpose agent with the reviewer's instructions (`agents/event-model-reviewer.md`, in this plugin or in this skill's folder) as its brief, with `${CLAUDE_PLUGIN_ROOT}/reference/` pointing to the folder that holds `PATTERNS.md`.
@@ -34,9 +34,9 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - A report without its **Checked** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish.
    *Done when:* the reviewer's complete report is in.
 3. **Fix.** Unless the run is *report-only*:
-   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the region's saved model and `layout.py`, as `LAYOUT.md` → Using it says; only hand-placed parts (legend, Landscape) are moved directly;
-   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Findings), each one sentence in domain language; a pass that only needs the notes already there, to avoid a duplicate or to report them, reads them as `BOARD.md` → Reading the board cheaply says;
-   - update the status strip.
+   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the domain's outline, as `MODEL.md` → Changing it says; only what a Whiteboard has placed by hand (legend, Landscape) is moved directly;
+   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Findings), each one sentence in domain language; a pass that only needs the notes already there, to avoid a duplicate or to report them, reads them with `model.py notes`;
+   - update the workflow's status.
    *Done when:* every violation of the pass is fixed or noted.
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
    - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold), or one that would undo an earlier pass's fix: that choice is settled and the violation is dropped;
@@ -45,13 +45,13 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
    **At the cap,** when fixable violations remain and none of the stop conditions above applies, show the user where the loop stands: the passes run, how the count of fixable violations changed from pass to pass, and what's left, by rule. Then ask (AskUserQuestion when available, otherwise in plain text):
    - **Continue** for another 5 passes (the same question comes back at the next cap);
-   - **Stop here**: the last pass's fixes are still unverified, so run `layout.py` on the region's model and fix every warning it reports (`LAYOUT.md` → Checks it runs), and say in the report that the final fixes were checked this way rather than by a full review; what's left is listed as stuck.
+   - **Stop here**: the last pass's fixes are still unverified, so run `model.py check` on the outline and fix every warning it gives (`MODEL.md` → Checks), and say in the report that the final fixes were checked this way rather than by a full review; what's left is listed as stuck.
 
    Recommend continuing when the count fell over the last two passes, and stopping when it didn't. In an unattended run (a scheduled run, `inverse-event-modeling ... all`, or after a question went unanswered), don't ask: stop as above and say in the report that the cap was reached.
 
 ## What the loop writes
 
-The board only: fixes, notes and the status strip. Nothing goes to the repository or anywhere else.
+The board only: fixes, notes and the workflows' status. Nothing goes to the repository or anywhere else.
 
 ## Report
 

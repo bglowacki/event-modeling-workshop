@@ -14,6 +14,6 @@ The wireframes, placed in time above the events, in swimlanes for the people or 
 - One swimlane per kind of person (or system) using the screens, named as the specs or glossary name them.
 - A screen or field in one source only is a drift.
 
-**Draw** by adding each screen to the region's model at the moment in the story where it's used, and running `layout.py` (`LAYOUT.md` → The first steps): one that leads to an event as that moment's `trigger`, one that only shows something as a moment with a `reader`. Give its title, its few key fields and its actions, taken from the screenshot when there is one, from the code when not. When there is a screenshot and the board takes images, upload it as the board's asset and name it as the screen's `image`.
+**Draw** by adding each screen to the outline at the moment in the story where it's used (`MODEL.md` → The first steps): one that leads to an event with that event under it, one that only shows something on its own. Give its lane, its few key fields and its actions, taken from the screenshot when there is one, from the code when not. When there is a screenshot and the board takes images, upload it as the board's asset and name it under the screen (`- image …`).
 
 **Done when:** every screen in scope has a wireframe in its lane with its fields and actions.

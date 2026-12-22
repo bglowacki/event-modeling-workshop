@@ -78,7 +78,7 @@ Not Event Modeling. Used by the skills, kept outside the model.
 ### The project board (all skills)
 
 - **Slice status:** every slice says whether it is planned, in progress or done. A slice marked *done* that the code doesn't have, or one the code has that is marked *planned*, is a drift. Changing a *done* slice makes it *planned* again: a changed step is a new version, so new work [WEM: Change Management].
-- **Workflow index, summary cards and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
+- **Workflow index, summaries and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
 - **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
 - **Hand-drawn copy:** another workflow's event drawn as a full event card, or a reference copy drawn or edited by hand; reference copies come only from `layout.py`.
 - **Variant as a moment:** a step drawn again on the timeline for a variant (a different *given*) instead of a spec.
@@ -95,5 +95,5 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 ### Board tooling
 
-- **Hand-placed layout:** on a Whiteboard, a region's elements not placed by `layout.py` (moved by hand, or drawn without it); fixed by running the script on the region's model. Fields on blueprint cards and notes on the blueprint are fixed the same way.
-- **Unreadable board:** only for what is placed by hand (title, legend, Landscape) and for HTML boards: overlaps, a container not holding its contents, arrows that can't be followed.
+- **Hand-placed layout:** on a Whiteboard, a region's elements not placed by `layout.py` (moved by hand, or drawn without it); fixed by running the script on the domain's outline. Fields on blueprint cards and notes on the blueprint are fixed the same way.
+- **Unreadable board:** only for what a Whiteboard has placed by hand (title, legend, Landscape): overlaps, a container not holding its contents, arrows that can't be followed.

@@ -10,7 +10,7 @@
     {
       "name": "event-modeling-workshop",
       "source": "./",
-      "description": "Event Modeling for real systems: a step-by-step workshop on one shared board, an as-is model built from OpenSpec specs and code, a review against the method's rules, a smell detector, and a query for what is still open.",
+      "description": "Event Modeling for real systems: a step-by-step workshop on one shared board, an as-is model built from OpenSpec specs and code, a review against the method's rules, a smell detector, and a query that lets any agent ask the board without loading it.",
       "category": "engineering",
       "keywords": ["event-modeling", "event-sourcing", "cqrs", "ddd", "workshop", "openspec"]
     }
