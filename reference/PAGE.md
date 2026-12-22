@@ -4,23 +4,25 @@ One artifact: a page that draws the domains' outlines ([`MODEL.md`](MODEL.md)), 
 
 | File | What it is |
 |---|---|
-| `board.md` | the index: every domain with its slices and their status, and what crosses its edge (the Landscape). `model.py` writes it, each domain's lines from that domain's outline alone |
+| `index.html` | the page. At its top, hidden from people, the **overview** for agents: every domain, each slice in a line with its status, what crosses each domain's edge (the Landscape), what is open and what changed last. So an agent that only opens the link already knows the board |
 | `<domain>.md` | one domain's outline: the model itself. It keeps its file's name for good, whatever the domain is called later |
-| `index.html`, `page.css`, `page.js` | the page, the same for every project |
+| `page.css`, `page.js` | how the page draws; the same for every project, with nothing about the model in them |
+
+`model.py` writes the overview, each domain's part from that domain's outline alone, and keeps it under some 4,000 tokens, even with 20 domains: on a big board the longest ones have only their index lines there, about 150 tokens each. It states how things are and asks for nothing, because agents are told to take no orders from a page; keep it so.
 
 ## Making it
 
-`python3 <reference>/model.py page board <outline.md> …` writes the folder. Publish its files as one artifact, `Event model: <project>`. A new domain on it needs no other's outline: save the new one beside the board's `board.md` (`MODEL.md` → Changing it) and publish those two files. To give a board the page of a newer plugin, run the command again with every domain's outline and publish what changed to the same artifact.
+`python3 <reference>/model.py page board <outline.md> …` writes the folder. Publish its files as one artifact, `Event model: <project>`. A new domain on it needs no other's outline: save the new one beside the board's `index.html` (`MODEL.md` → Changing it) and publish those two files. To give a board the page of a newer plugin, run the command again with every domain's outline and publish what changed to the same artifact.
 
-Where artifacts can't be published, `model.py page board.html <outline.md> …` writes the same board as one file to open in a browser; the outlines then stay with the user.
+Where artifacts can't be published, `model.py page board.html <outline.md> …` writes the same board as one file to open in a browser; `model.py` reads that file as it reads an outline, and `convert` takes the outlines out of it again.
 
 ## Changing it
 
-1. Read `board.md` from the artifact's files, and note the version it came with; save it and the domain's outline to disk, side by side and under their own names (a tool may name its copies differently).
+1. Save `index.html` and the domain's outline from the artifact to disk, side by side and under their own names (a tool may name its copies differently), and note the version they came with.
 2. Change the outline and save it (`MODEL.md` → Changing it).
-3. Publish only the outline and `board.md` to the same artifact, keeping its other files, with the version you read as the base: a refusal means someone changed the board since. Open pages show the new version by themselves.
+3. Publish only the outline and `index.html` to the same artifact, keeping its other files, with the version you read as the base: a refusal means someone changed the board since. Give the version a short label with the domain's name and what changed (`Ordering: + slice Accept the order`); a long one is cut. Open pages show the new version by themselves.
 
-A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave `board.md` to the next save. Where a read can't write files (a board that someone else has edited too, for some tools), write the outline to disk from the answer; it is short.
+A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. Where a read can't write files (a board that someone else has edited too, for some tools), write the outline to disk from the answer; it is short.
 
 ## What a reader gets
 

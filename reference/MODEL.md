@@ -8,17 +8,17 @@ Go down only as far as the question needs:
 
 | To know | Read | About |
 |---|---|---|
-| which domains there are, their slices, what is done, in progress or planned, what crosses between them, the last change | `board.md` | 200 tokens a domain |
-| one domain: each slice in a line, what crosses its edge, what is open, the last changes | `model.py brief <file>` | 800 |
+| what is on the board and what is going on: every domain, each slice in a line with its status, what crosses between domains, what is open, the last changes | the **overview** at the top of the page itself, or `model.py brief index.html`; for one domain, or on a Whiteboard, `model.py brief <file>` | 1,000 tokens a domain, 4,000 at most |
+| where a word stands: a field, a reason, a name, a piece of a note | `model.py find <file>… "<text>"` | 50 to 500 |
 | one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores | `model.py show <file> "<slice>"` | 500 |
-| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when `board.md` is beside the file), the specs it's in | `model.py show <file> "<name>"` | 250 |
+| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"` | 250 |
 | what is unsettled | `model.py notes <file> [problem \| question \| assumption \| placeholder \| accepted]` | 300 |
 | where a field comes from and goes, and which have no source | `model.py fields <file> ["<element>" or "<field>"]` | 200 |
 | everything | the file | 3,000 |
 
 The numbers are for a domain of 3 workflows, 9 slices and 32 specs. The same domain read as a Whiteboard's elements takes about 40,000.
 
-**Files first, then questions.** Save what you need to disk (a read with `paths`, `out_dir` or `as_file`), so that nothing passes through the conversation: from a page, `board.md` and the domain's file ([`PAGE.md`](PAGE.md)); from a Whiteboard, the saved model ([`WHITEBOARD.md`](WHITEBOARD.md)), which `model.py` reads as it is. Without Python, read `board.md` and then the outline itself: its headings are its index.
+**Files first, then questions.** Save what you need to disk (a read with `paths`, `out_dir` or `as_file`), so that nothing passes through the conversation: from a page, `index.html` and the domain's file ([`PAGE.md`](PAGE.md)); from a Whiteboard, the saved model ([`WHITEBOARD.md`](WHITEBOARD.md)), which `model.py` reads as it is. Without Python, open the page for its overview and then read the outline itself: its headings are its index.
 
 **Handing work on:** a subagent, a reviewer or a coding session gets the outline's path and the command to run, not a pasted model. For building a slice, `show` on that slice is the whole brief.
 
@@ -83,12 +83,12 @@ A customer orders from a restaurant and follows the order until it is accepted.
 
 ## Changing it
 
-1. **Get the files** into a fresh folder: this domain's outline and, from a page, `board.md`; no other domain's. Keep the outline as it was: `cp ordering.md was.md`.
+1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview; no other domain's. Keep the outline as it was: `cp ordering.md was.md`.
 2. **Edit the outline as text,** only the lines that change. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place that uses it.
-3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. It prints what changed and every warning, tidies the file, adds the change to the Log and brings this domain's lines in `board.md` up to date. Fix the warnings and save again. **Another domain** among them means that domain takes in an event which is gone or renamed here: tell the user, and change its outline too once they agree. A new domain is saved without `--was`, beside the board's `board.md`.
+3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. It prints what changed and every warning, tidies the file, adds the change to the Log and brings this domain's part of the page's overview up to date. Fix the warnings and save again. **Another domain** among them means that domain takes in an event which is gone or renamed here: tell the user, and change its outline too once they agree. A new domain is saved without `--was`, beside the board's `index.html`.
 4. **Put it on the board:** on a page, publish the changed files (`PAGE.md` → Changing it); on a Whiteboard, run `layout.py` (`WHITEBOARD.md` → Drawing it).
 
-When the board refuses because someone changed it since, get the files again. If this domain's outline is still as you had it, save again beside the new `board.md`; if not, make your change on the new outline. One batch of changes per step or run, inside one domain.
+When the board refuses because someone changed it since, get the files again. If this domain's outline is still as you had it, save again beside the new `index.html`; if not, make your change on the new outline. One batch of changes per step or run, inside one domain.
 
 ## Checks
 

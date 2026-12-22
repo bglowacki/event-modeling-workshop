@@ -10,7 +10,9 @@ Before creating anything, find the project board, in this order:
 
 1. **A link** the user gives.
 2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it. Several, or an unclear one: ask the user which one.
-3. **Create:** only when the first two find nothing. Title it `Event model: <project>`.
+3. **Create:** only when the first two find nothing. Title it `Event model: <project>`. Then offer the user two things that let other agents find it: a line for the repository's `CLAUDE.md` or `AGENTS.md` (`Event model: <link>. Before changing something it models, ask it with event-model-board-query.`), and the names of its domains and workflows in the artifact's description (`change_details`, 280 characters): a search among artifacts looks through titles and descriptions, not into pages, so without it nobody finds the board by a word such as "refund".
+
+**One project, one board.** Update the one there is, shared with others or not; a second copy beside it splits the model.
 
 The board carries its own state: the implementation language (used by extraction for names), the title of any board it replaces, and each workflow's **status** (the *status strip*) with every extracted step's watermark. An older board made for one domain is offered for merging into the project's; a reused one is renamed to the project.
 
@@ -41,11 +43,11 @@ A reader who didn't build the board, person or agent, must be able to answer wit
 2. **Which parts own which events?** → event swimlanes named after the owning part, and the part named in the workflow index.
 3. **Which events go to, or come from, other domains?** → the **Landscape**.
 
-All three are extension, kept in step with the model by both modeling skills at every Record and session end, and checked by the review. They are lines of the outline, so an agent reads them in `board.md` and in `model.py brief`; the page shows the same.
+All three are extension, kept in step with the model by both modeling skills at every Record and session end, and checked by the review. They are lines of the outline, so an agent reads them in the page's overview and in `model.py brief`; the page shows the same.
 
 ### Landscape
 
-What crosses from one domain or outside system to another, modeled on practitioners' *systems landscape* boards: only the crossing events, under their owner's name, with who receives them. It follows from the outlines (an event in an `outside:` lane, a processor that `calls` a system): a page's `board.md` and *Open points* list it by themselves; on a Whiteboard it is a small region drawn by hand (`WHITEBOARD.md` → What is placed by hand). A crossing that is still a placeholder is listed too, as its `???` name: an unknown crossing is exactly what a reader needs to see.
+What crosses from one domain or outside system to another, modeled on practitioners' *systems landscape* boards: only the crossing events, under their owner's name, with who receives them. It follows from the outlines (an event in an `outside:` lane, a processor that `calls` a system): a page's overview and *Open points* list it by themselves; on a Whiteboard it is a small region drawn by hand (`WHITEBOARD.md` → What is placed by hand). A crossing that is still a placeholder is listed too, as its `???` name: an unknown crossing is exactly what a reader needs to see.
 
 ### Workflow index and summaries
 

@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Read and change an event model without loading all of it. The model is a Markdown outline (MODEL.md).
 
-    python3 model.py brief FILE...                    what is on the board and what is going on: about a page
+    python3 model.py brief FILE...                    what is on the board and what is going on: about a page a domain
+    python3 model.py find FILE... TEXT                every line that holds a text, and the slice it stands in
     python3 model.py show FILE NAME...                one slice, workflow, element or spec, with what it needs from others
     python3 model.py notes FILE [problem|question|assumption|accepted|placeholder]
     python3 model.py fields FILE [NAME]               where each field comes from, and which have no source; NAME is an element or a field
     python3 model.py check FILE [--was OLD] [--observe]   warnings against the method's rules; what changed; what to look into
-    python3 model.py save FILE --was OLD [--by WHO]   check, tidy the file, add the change to its Log and to the board.md beside it
-    python3 model.py save FILE [--by WHO]             the same for a new domain: its first lines in the board.md beside it
+    python3 model.py save FILE --was OLD [--by WHO]   check, tidy the file, add the change to its Log and to the overview in the page beside it
+    python3 model.py save FILE [--by WHO]             the same for a new domain, which joins the overview in the page beside it
     python3 model.py rename FILE OLD NEW              a name, everywhere it is used
     python3 model.py convert FILE                     print the outline of a model kept as JSON, or of a Whiteboard's saved model
     python3 model.py json FILE                        print the model as JSON, as layout.py takes it
-    python3 model.py page DIR FILE...                 the board as a page: the page, board.md and each domain's outline, ready to publish
+    python3 model.py page DIR FILE...                 the board as a page, with each domain's outline beside it, ready to publish
     python3 model.py page FILE.html FILE...           the same as one file, to open in a browser
 
-FILE is a domain's outline (.md), a model as JSON, or `event-models/<id>` as a Whiteboard's database gave it.
+FILE is a domain's outline (.md), a model as JSON, `event-models/<id>` as a Whiteboard's database gave it, or a board made as one .html file.
+`brief index.html` prints the overview a page carries for agents: every domain at once.
 """
 import json
 import pathlib
@@ -546,7 +548,30 @@ def write(m):
     return text
 
 
+# A page holds text for agents, and in a one-file board the outlines, in script elements: people don't see them, a reader of the page's source does.
+HOLDS = {i: re.compile(rf'(<script type="text/markdown" id="{i}">)(.*?)(</script>)', re.S) for i in ("overview", "model")}
+shut = lambda text: text.replace("</", "<\\/").replace("<!--", "<\\!--")       # nothing in the text may end the element early
+opened = lambda text: text.replace("<\\/", "</").replace("<\\!--", "<!--")
+held = lambda html, i: opened((HOLDS[i].search(html) or [""] * 3)[2]).strip()
+
+
+def load_all(path):
+    """The domains a file holds: one, or several in a board made as one .html file."""
+    text = pathlib.Path(path).read_text()
+    if not str(path).endswith(".html"):
+        return [load(path)]
+    own = held(text, "model")
+    if not own:
+        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named"))
+    return [parse(t) for t in re.split(r"^(?=# (?!Log\s*$))", own, flags=re.M) if t.strip()]
+
+
 def load(path):
+    if str(path).endswith(".html"):
+        models = load_all(path)
+        if len(models) > 1:
+            sys.exit(f"{path} holds several domains: " + ", ".join(m["region"] for m in models) + ". `convert` prints their outlines; keep each in a file")
+        return models[0]
     text = pathlib.Path(path).read_text()
     start = text.lstrip()[:1]
     if start == "{":
@@ -627,9 +652,12 @@ def summary(m):
     return ", ".join(parts + [count(kinds.count(k), k) for k in ("problem", "question", "assumption") if k in kinds])
 
 
-def brief(m):
-    out = [f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else ""), "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it."]
-    specs, seen = {}, set()
+LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it."
+
+
+def told(m):
+    """Every slice in a line, under its workflow, and what is open."""
+    out, specs, seen = [], {}, set()
     for s in m.get("specs", []):
         specs[s["slice"]] = specs.get(s["slice"], 0) + 1
     for w in m["workflows"]:
@@ -639,12 +667,34 @@ def brief(m):
             tail = "" if again or not name or not specs.get(name) else f" · {count(specs[name], 'spec')}"
             out.append(f"  {MARK.get(status, '-')} " + (f"{name}{' again' if again else ''}: " if name else "") + flow_of(moments, name) + tail)
             seen.add(name)
-    cross = crossings(m)
-    out += ["", "Crosses the edge:"] + [f"  {c}" for c in cross] if cross else []
-    if m.get("findings"):
-        out += ["", "Open:"] + [f"  {f['text']}" + (f" ({f.get('on') or f.get('slice')})" if f.get("on") or f.get("slice") else "") for f in m["findings"] if f.get("kind") != "accepted"]
-    out += ["", "Last changes:"] + [f"  {l}" for l in m["log"][:5]] if m.get("log") else []
-    return "\n".join(out)
+    still = [f for f in m.get("findings", []) if f.get("kind") != "accepted"]
+    return out + (["", "Open:"] + [f"  {f['text']}" + (f" ({f.get('on') or f.get('slice')})" if f.get("on") or f.get("slice") else "") for f in still] if still else [])
+
+
+def brief(m):
+    part = lambda title, lines: ["", title] + [f"  {l}" for l in lines] if lines else []
+    return "\n".join([f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else ""), LEGEND] + told(m) +
+                     part("Crosses the edge:", crossings(m)) + part("Last changes:", m.get("log", [])[:5]))
+
+
+def find(models, text, most=40):
+    """Every line of the outlines that holds the text, under the slice it stands in: names, fields, specs and notes alike."""
+    low, hits = text.lower(), []
+    for m in models:
+        at, on = [m["region"]], ""
+        for l in write(m).splitlines():
+            level = len(l) - len(l.lstrip("#")) if re.match(r"#{1,3} ", l) else 0
+            title = l.lstrip("# ")
+            if level:
+                at = at[:1] + (["Log"] if l == "# Log" else at[1:2] + [title] if level == 3 else [title] if level == 2 else [])
+            elif l.startswith("- "):                                  # inside a slice, a spec has its own name
+                at = at[:3] + ([l[2:]] if l.startswith("- spec ") else [])
+            if low in l.lower():
+                i = l.lower().index(low)
+                a, z = (0, 200) if i < 150 else (i - 60, i + 140)     # a long line is cut around the text
+                hits.append((" \u203a ".join(at), "" if level or l[2:] == at[-1] else ("\u2026" if a else "") + l[a:z].strip(" -") + ("\u2026" if z < len(l) else "")))
+    places = uniq(p for p, _ in hits[:most])
+    return "\n".join([f"{count(len(hits), 'line')} with '{text}'" + (f"; the first {most}:" if len(hits) > most else ":")] + [x for p in places for x in [p] + [f"  {l}" for q, l in hits[:most] if q == p and l]]) if hits else f"Nothing on the board holds '{text}'."
 
 
 def match(m, wanted):
@@ -656,7 +706,7 @@ def match(m, wanted):
     low, everything = plain(wanted).lower(), uniq(everything)
     found = [e for e in everything if e[1].lower() == low] or [e for e in everything if low in e[1].lower()]
     if not found:
-        sys.exit(f"Nothing on the board is called '{wanted}'. `brief` lists the names.")
+        sys.exit(f"Nothing on the board is called '{wanted}'. `brief` lists the names; `find` looks in fields, specs and notes too.")
     if len({n for _, n in found}) > 1:
         more = f"; and {len(found) - 12} more" if len(found) > 12 else ""
         sys.exit(f"'{wanted}' could be: {'; '.join(f'{n} ({k})' for k, n in found[:12])}{more}")
@@ -681,22 +731,23 @@ def links(m):
     return stored, feeds, reads
 
 
-def heard(m, names, index):
-    """Which other domains on the same board take these events in, as their lines in board.md say. Their outlines aren't needed for it."""
+def heard(m, names, seen):
+    """Which other domains on the same board take these events in, as the page's overview says. Their outlines aren't needed for it."""
     owners, out = {m["region"], *m["lanes"].get("events", [])}, []
-    for owner, to, what in re.findall(r"^  - (.+?) \u2192 (.+?): (.*)$", index or "", re.M):
+    for owner, to, what in re.findall(r"^- (.+?) \u2192 (.+?): (.*)$", seen or "", re.M):
         hit = [n for n in map(plain, split_list(what)) if n in names]
         if hit and owner in owners and to != m["region"]:
             out += [(n, to) for n in hit]
     return uniq(out)
 
 
-def index_beside(path):
-    index = pathlib.Path(path).parent / "board.md"
-    return index.read_text() if index.exists() else None
+def overview_beside(path):
+    """What the page next to an outline tells agents, or None where there is no page."""
+    html = pathlib.Path(path).parent / "index.html"
+    return held(html.read_text(), "overview") or None if html.exists() else None
 
 
-def show(m, wanted, index=None):
+def show(m, wanted, seen=None):
     kind, name = match(m, wanted)
     lines, (stored, feeds, reads) = write(m).splitlines(), links(m)
     fields = usual_fields(m)
@@ -725,7 +776,7 @@ def show(m, wanted, index=None):
             needs = [n for n in needs if n not in own]
             if needs:
                 out += ["", "Needs, from other slices:"] + [f"- {n}{differ([], fields[n]) if fields.get(n) else ''} from slice {', '.join(uniq(s for _, s, _ in stored.get(n, []))) or '??? (nothing stores it)'}" for n in needs]
-            used = [f"- {e} is taken in by another domain: {to}" for e, to in heard(m, own, index)]
+            used = [f"- {e} is taken in by another domain: {to}" for e, to in heard(m, own, seen)]
             used += [f"- {e} is read by {named(feeds[e])}" for e in own if e and feeds.get(e)] + [f"- {v} is read by {named(reads[v])}" for v in own if v and reads.get(v) and any(s != name for _, s in reads[v])]
             out += ["", "Used by:"] + sorted(used) if used else []
             out += ["", f"On the timeline: after {order[i - 1] if i else 'the start'}, before {next((n for n in order[i + 1:] if n != name), 'the end')}."]
@@ -737,7 +788,7 @@ def show(m, wanted, index=None):
         out.append("lane: " + ", ".join(uniq(e.get("lane", "") for _, _, e in stored.get(name, []))))
         out.append("stored by: " + named([(a, s) for a, s, _ in stored.get(name, [])]))
         out.append("read by: " + (named(feeds[name]) if feeds.get(name) else "nothing on the timeline"))
-        out += [f"taken in by another domain: {to}" for _, to in heard(m, {name}, index)]
+        out += [f"taken in by another domain: {to}" for _, to in heard(m, {name}, seen)]
     for w, sl, status, moments in runs_of(m):
         for mo in moments:
             if name in names_of(mo) and kind != "event":
@@ -945,23 +996,24 @@ def changes(old, new):
 
 
 def save(path, was=None, who=None):
-    """The outline checked, tidied and logged, and its own lines in board.md brought up to date: no other domain's file is needed, or touched."""
+    """The outline checked, tidied and logged, and its own part of the page's overview brought up to date: no other domain's file is needed, or touched."""
     path = pathlib.Path(path)
-    new, index = load(path), index_beside(path)
-    if not was and (index is None or at_in(index, new, path.name)[1] is not None):
-        sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if index else "; a new domain needs the board's board.md beside it"))
+    new, seen = load(path), overview_beside(path)
+    if not was and (seen is None or cut(seen, new, path.name)[1] is not None):
+        sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if seen else "; a new domain needs the board's index.html beside it"))
     old = load(was) if was else {}
     said = changes(old, new) if was else [f"+ domain {new['region']}"]
     ws = check(new)[0]
     gone = set(kinds_in(old)) - set(kinds_in(new)) if was else set()
-    ws += [f"Another domain: {to} takes in '{n}', which this domain no longer has. Its outline and the board need the same change" for n, to in heard(old, gone, index)] if gone else []
+    ws += [f"Another domain: {to} takes in '{n}', which this domain no longer has. Its outline and the board need the same change" for n, to in heard(old, gone, seen)] if gone else []
     if said:
         short = "; ".join(said) if len("; ".join(said)) <= 240 else "; ".join(said[:3]) + f"; and {len(said) - 3} more"
         new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + [l for l in old.get("log", [])][:19]
     path.write_text(write(new))
-    if index is not None:
-        (path.parent / "board.md").write_text(index_with(index, new, path.name))
-    return said, ws, index is not None
+    if seen is not None:
+        html = path.parent / "index.html"
+        html.write_text(tell(html.read_text(), overview_with(seen, new, path.name)))
+    return said, ws, seen is not None
 
 
 def rename(m, old, new):
@@ -989,61 +1041,79 @@ def rename(m, old, new):
 
 
 # ---- the board as a page -------------------------------------------------
-ENTRY = re.compile(r"- \[(.*)\]\(([^()]+\.md)\)")
+LIMIT = 14000                                                         # characters: opening a board costs an agent some 4,000 tokens at most, however many domains it has
+PIECE = re.compile(r"^## \[.*\]\(([^()]+\.md)\)", re.M)
 
 
-def entry(m, file):
-    """One domain in board.md, from its own outline alone."""
-    out = [f"- [{m['region']}]({file}): {summary(m)}"]
+def piece(m, file=None):
+    """One domain in the overview, from its own outline alone: its index lines, then after an empty line every slice in a line and what is open."""
+    out = [f"## [{m['region']}]({file}): {summary(m)}" if file else f"## {m['region']}: {summary(m)}"]
     for w in m["workflows"]:
         own = {name: v["status"] for (wf, name), v in slices_of(m).items() if wf == w["name"]}
-        out.append(f"  - {w['name']}" + (": " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items()) if own else ""))
-    out += [f"  - {c}" for c in crossings(m)]
-    out += [f"  - last change: {m['log'][0][:160]}"] if m.get("log") else []
-    return "\n".join(out) + "\n"
+        out.append(f"- {w['name']}" + (": " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items()) if own else ""))
+    out += [f"- {c}" for c in crossings(m)] + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
+    before = [f"  {l[:200]}" for l in m.get("log", [])[1:4]]
+    return "\n".join(out + told(m) + (["", "Before the last change:"] + before if before else [])) + "\n\n"
 
 
-def board_index(models, files=None):
-    """board.md: what an agent reads first (every domain with its slices, their status and what crosses its edge), and where the page finds its domains."""
+def fit(pieces, mine=None):
+    """On a big board, the longest domains keep their index lines alone; the one just changed is the last to be cut."""
+    while sum(map(len, pieces)) > LIMIT and (long := [i for i, p in enumerate(pieces) if "\n\n" in p.strip()]):
+        i = max(long, key=lambda i: (i != mine, len(pieces[i])))
+        pieces[i] = pieces[i].split("\n\n")[0] + "\n- its slices' steps and open points are in the file\n\n"
+    return pieces
+
+
+def overview(models, files=None):
+    """What a page tells agents. It says how things are and asks for nothing: a careful agent takes no orders from a page."""
     project = next((m["project"] for m in models if m.get("project")), models[0]["region"])
-    return f"# Event model: {project}\nOne outline per domain, in the file named here: `##` a workflow, `###` a slice [status], under it its command or view with its events, then its specs. " \
-           "\u25cf done \u25d0 in progress \u25cb planned. A \u2192 B: what B takes in from A. Written by model.py with every change; where a domain's file says otherwise, the file counts.\n\n" + \
-           "".join(entry(m, f) for m, f in zip(models, files or [f"{slug(m['region'])}.md" for m in models]))
+    where = "one Markdown file per domain, named below and stored beside this page" if files else "stored in this file, in the element `model`"
+    return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
+           "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts.\n" + LEGEND + \
+           " A \u2192 B: what B takes in from A.\n\n" + "".join(fit([piece(m, f) for m, f in zip(models, files or [None] * len(models))]))
 
 
-def at_in(index, m, file):
-    """board.md cut into its head and a piece per domain, and which piece is this domain's: by its file's name, or by its own when the copy was saved under another."""
-    head, *pieces = re.split(r"^(?=- \[)", index, flags=re.M)
-    said = [ENTRY.match(p) for p in pieces]
-    at = next((i for i, e in enumerate(said) if e and e[2] == file), next((i for i, e in enumerate(said) if e and e[1] == m["region"]), None))
-    return [head, *pieces], at, said[at][2] if at is not None else file
+def cut(seen, m, file):
+    """An overview in its head and a piece per domain, and which piece is this domain's: by its file's name, or by its own when the copy was saved under another."""
+    head, *pieces = re.split(r"^(?=## )", seen.strip() + "\n", flags=re.M)
+    files = [(PIECE.match(p) or [None] * 2)[1] for p in pieces]
+    at = files.index(file) if file in files else next((i for i, p in enumerate(pieces) if p.startswith(f"## [{m['region']}](")), None)
+    return [head, *(p.rstrip("\n") + "\n\n" for p in pieces)], at, files[at] if at is not None else file
 
 
-def index_with(index, m, file):
-    """board.md with this domain's lines brought up to date, and every other domain's as they were."""
-    (head, *pieces), at, file = at_in(index, m, file)
-    pieces = [p.rstrip("\n") + "\n" for p in pieces]
-    pieces[at if at is not None else len(pieces):at + 1 if at is not None else len(pieces)] = [entry(m, file)]
-    return head + "".join(pieces)
+def overview_with(seen, m, file):
+    """The overview with this domain brought up to date, and every other domain's part as it was."""
+    (head, *pieces), at, file = cut(seen, m, file)
+    if at is None:
+        at = len(pieces)
+        pieces.append("")
+    pieces[at] = piece(m, file)
+    return head + "".join(fit(pieces, at))
+
+
+def tell(html, text):
+    """The page with this overview in it."""
+    return HOLDS["overview"].sub(lambda g: f"{g[1]}\n{shut(text.strip())}\n{g[3]}", html, count=1)
 
 
 def page(target, paths):
     """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it."""
-    target, models = pathlib.Path(target), [load(p) for p in paths]
-    names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in zip(paths, models)]     # an outline keeps its file's name
-    if len({*names, "board.md"}) <= len(names):
-        sys.exit("Every domain needs a file name of its own, other than board.md: " + ", ".join(names))
+    target, found = pathlib.Path(target), [(p, m) for p in paths for m in load_all(p)]
+    models = [m for _, m in found]
+    names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in found]     # an outline keeps its file's name
+    if len(set(names)) < len(names):
+        sys.exit("Every domain needs a file name of its own: " + ", ".join(names))
     parts = {n: (HERE / "page" / n).read_text() for n in ("index.html", "page.css", "page.js")}
-    index = board_index(models, names)
-    parts["index.html"] = parts["index.html"].replace("<title>Event model</title>", f"<title>{index.splitlines()[0][2:].replace('&', '&amp;').replace('<', '&lt;')}</title>")
-    if target.suffix == ".html":
-        inside = "\n".join(write(m) for m in models).replace("</", "<\\/")
-        html = parts["index.html"].replace('<link rel="stylesheet" href="page.css">', f"<style>\n{parts['page.css']}</style>")
-        html = html.replace('<script type="text/markdown" id="model"></script>\n<script src="page.js"></script>', f'<script type="text/markdown" id="model">\n{inside}</script>\n<script>\n{parts["page.js"]}</script>')
-        target.write_text(html)
+    alone = target.suffix == ".html"
+    text = overview(models, None if alone else names)
+    html = tell(parts["index.html"], text).replace("<title>Event model</title>", f"<title>{text.splitlines()[0][2:].replace('&', '&amp;').replace('<', '&lt;')}</title>", 1)
+    if alone:
+        html = html.replace('<link rel="stylesheet" href="page.css">', f"<style>\n{parts['page.css']}</style>")
+        html = HOLDS["model"].sub(lambda g: g[1] + "\n" + shut("\n".join(write(m) for m in models)) + g[3], html, count=1)
+        target.write_text(html.replace('<script src="page.js"></script>', f"<script>\n{parts['page.js']}</script>"))
         return [str(target)]
     target.mkdir(parents=True, exist_ok=True)
-    files = {**parts, "board.md": index, **{n: write(m) for n, m in zip(names, models)}}
+    files = {**parts, "index.html": html, **{n: write(m) for n, m in zip(names, models)}}
     for name, text in files.items():
         (target / name).write_text(text)
     return [str(target / n) for n in files]
@@ -1063,10 +1133,12 @@ def main(argv):
     what, path, rest = argv[1], argv[2], argv[3:]
     warned = lambda ws: "\n".join([f"{count(len(ws), 'warning')}:"] + [f"- {w}" for w in ws]) if ws else "No warnings."
     if what == "brief":
-        print("\n\n".join(brief(load(p)) for p in argv[2:]))
+        print("\n\n".join(seen for p in argv[2:] for seen in ([held(pathlib.Path(p).read_text(), "overview")] if p.endswith(".html") else [brief(load(p))])))
+    elif what == "find" and rest:
+        print(find([m for p in argv[2:-1] for m in load_all(p)], argv[-1]))
     elif what == "show" and rest:
         m = load(path)
-        print("\n\n".join(show(m, n, index_beside(path)) for n in rest))
+        print("\n\n".join(show(m, n, overview_beside(path)) for n in rest))
     elif what == "notes":
         print(notes(load(path), rest[0] if rest else None))
     elif what == "fields":
@@ -1078,13 +1150,15 @@ def main(argv):
         print("\n".join(said + [warned(warnings)] + (["", "To look into, not errors:"] + [f"- {f}" for f in facts] if observe and facts else [])))
     elif what == "save":
         said, ws, indexed = save(path, was, who)
-        print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(ws) + ("" if indexed else "\n\nNo board.md beside it: on a page, get it too and save again, or the board's index falls behind."))
+        print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(ws) + ("" if indexed else "\n\nThe page beside it is from an older version and has no overview for agents: `page` makes a new one from every domain's outline."
+                                                                                       if (pathlib.Path(path).parent / "index.html").exists() else
+                                                                                       "\n\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind."))
     elif what == "rename" and len(rest) == 2:
         m, n = rename(load(path), *rest)
         pathlib.Path(path).write_text(write(m))
         print(f"{rest[0]} \u2192 {rest[1]}: {count(n, 'place')}")
     elif what == "convert":
-        print(write(load(path)), end="")
+        print("\n".join(write(m) for m in load_all(path)), end="")
     elif what == "json":
         print(json.dumps(load(path), indent=1, ensure_ascii=False))
     elif what == "page" and rest:

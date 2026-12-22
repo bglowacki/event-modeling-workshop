@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.35.0: the page itself tells agents what it holds
+
+An agent that opened a board's link got an empty shell with a comment that sent it to `board.md`. That is one step too many, and agents are told to follow no orders they find in a page.
+
+- **The overview is in the page.** At the top of `index.html`, hidden from people: every domain, each slice in a line with its status, what crosses between domains, what is open, what changed last. Opening the link is enough to know the board: about 1,600 tokens for a domain of 9 slices and 32 specs, page included. A board of 20 domains stays under 4,000, because the longest domains keep only their index lines there. It states facts and gives no orders.
+- **`board.md` is gone.** `model.py save` brings the overview up to date in the `index.html` beside the outline, as it did `board.md`: this domain's part only, no other file needed.
+- **`model.py find <file>… "<text>"`** searches names, fields, specs and notes, and says which slice and spec each hit stands in.
+- **A board made as one `.html` file answers too:** `brief`, `find`, `show` and the others read it, and `convert` takes the outlines out of it.
+- **Agents have to know the board exists.** When a skill creates one, it offers a line for the repository's `CLAUDE.md` or `AGENTS.md`, and the names of domains and workflows for the artifact's description: a search among artifacts looks through titles and descriptions, not into pages.
+- **One project, one board:** update the one there is, shared or not, never a second copy.
+
+**A page made with 0.34.0:** run `model.py page` with its outlines, publish the result to the same artifact and remove `board.md`.
+
 ## 0.34.0: the model is a text file, the board is a page, and agents read either for a few hundred tokens
 
 The board used to be the thing agents worked on: hundreds of Whiteboard elements, or a model in JSON that had to be read whole. Now the model is one Markdown outline per domain, and every kind of board is drawn from it.
