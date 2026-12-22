@@ -21,6 +21,10 @@ A card's journey used to end at its domain's edge. Now it runs on into the next 
 - **A page:** run `model.py page` with every domain's outline and publish what changed. The outlines don't.
 - **An outline saved before** may have lost the `[planned]` or `[in progress]` of a slice with only an outside event. In `model.py brief` such a slice stands with a `-`; write the word again.
 
+### Checked, and not
+
+Every walk of the example and of the made-up board in a browser, step by step to the end and back, at phone size and on a desktop. On 20 boards, the walk from each of 566 cards against an independent count, and every crossing against the script's arrows. The example's walk and the choice also in a copy of claude.ai's viewer. **Not checked:** a real phone, where its own Back button may leave the board; a new version arriving in the live viewer in the middle of a walk; and a board whose models a team drew apart.
+
 ## 0.37.0: the Landscape, drawn
 
 A board of several domains opens on a picture of how they talk to each other. It is worked out from the outlines, which stay as they are: nothing is placed by hand or stored. It is an extension of Event Modeling, and the page says so; the timelines stay the model.
