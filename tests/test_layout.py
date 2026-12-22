@@ -172,6 +172,16 @@ def test_observations_for_smells():
     assert "stored by several commands" in obs and "read in several slices" in obs
 
 
+def test_a_view_that_has_a_scenario_is_not_said_to_have_none():
+    none_yet = lambda m: next((o for o in run(m)["report"]["observations"] if o.startswith("No scenario yet in ")), "")
+    assert "OrderModel" not in none_yet(EXAMPLE) and "Orders awaiting a restaurant order" in none_yet(EXAMPLE)
+    for word in ("view", "query"):                                     # an outline's word for a view's side, and the one a model saved before 0.34.0 has
+        m = tiny(specs=[{"slice": "See cart", "side": word, "title": "An empty cart", "given": [{"name": "ItemAdded"}], "then": []}])
+        assert none_yet(m) == "No scenario yet in 'Buy': AddItem", none_yet(m)
+        texts = [e.get("text") for e in apply(run(m)["ops"]).values()]
+        assert "*query side*\n**An empty cart**" in texts and "unchanged" in texts      # and it is drawn as BOARD.md says
+
+
 def test_wide_frames_are_cut_into_segments():
     m = tiny()
     m["workflows"][0]["moments"] = [{"slice": f"S{i}", "command": f"C{i}", "trigger": {"caller": "x"},
