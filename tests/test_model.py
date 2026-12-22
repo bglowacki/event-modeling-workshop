@@ -8,8 +8,9 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "reference"))
+sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
 import model as M  # noqa: E402
+from made_up_board import OUTLINES, THIRD_PARTIES  # noqa: E402
 
 ORDER = (ROOT / "examples" / "order-demo" / "order.md").read_text()
 SAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")]      # three systems that talk to each other
@@ -429,6 +430,60 @@ def test_a_third_party_that_joins_the_board_becomes_a_domain():
     assert "- Payments \u2192 Shop floor: \u25cb Order paid\n" in seen and "- ! Event nobody sends (Payments \u2192 Shop floor): Order paid\n" in seen and "- Courier \u2192 Order: 3 in " in seen
 
 
+BUILT = SHOP.replace("[planned]", "[done]")
+AGAIN = BUILT + "".join(f"\n### {name} [planned]\n- event Order paid (Payments)\n- view {view}\n  - from Order paid\n" for name, view in (("See them again", "Paid today"), ("See paid orders", "Paid orders")))      # one event taken in three times
+READS = PAYMENTS + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n"
+ASKED = SHOP + ASK.replace("[planned]", "[done]")
+TWICE = ASKED + ASK + ASK.replace("Ask for the money", "Ask once more").replace("Charge the customer", "Remind the customer")      # two that call, one of them again later in the story
+
+
+def drawn(*texts):
+    """The Landscape's arrows between these domains, in short: {(kind, from, to): (how many, how many of them planned, how many without a match)}."""
+    return {(a["kind"], a["from"], a["to"]): (len(a["items"]), sum(i["planned"] for i in a["items"]), sum(bool(i["off"]) for i in a["items"])) for a in M.arrows([M.ends(M.parse(t)) for t in texts])}
+
+
+def test_the_sample_is_four_arrows_around_order():
+    assert drawn(*(f.read_text() for f in SAMPLE)) == {("call", "Order", "Restaurant"): (1, 0, 0), ("event", "Restaurant", "Order"): (3, 0, 0), ("call", "Order", "Courier"): (1, 0, 0), ("event", "Courier", "Order"): (3, 0, 1)}
+
+
+def test_an_arrow_is_planned_until_both_ends_are_built():
+    paid, built = ("event", "Payments", "Shop floor"), BUILT
+    assert drawn(PAYMENTS, built)[paid] == (1, 0, 0) and drawn(PAYMENTS, SHOP)[paid] == (1, 1, 0) == drawn(PAYMENTS.replace("[done]", "[in progress]"), built)[paid]
+    assert drawn(built)[paid] == (1, 0, 0) and drawn(SHOP)[paid] == (1, 1, 0)      # a third party: only our end counts
+    assert drawn(PAYMENTS, AGAIN)[paid] == (1, 0, 0)                   # one event, however often it is taken in; built once is built
+    assert [p[1:] for p in M.arrows([M.ends(M.parse(x)) for x in (PAYMENTS, AGAIN)])[-1]["items"][0]["to"]] == [("See paid orders", "Hand over an order", ""), ("See them again", "Hand over an order", "\u25cb ")]
+    lost = built.replace("Order paid", "Order lost")
+    assert drawn(PAYMENTS, lost)[paid] == (1, 0, 1) and drawn(PAYMENTS, lost.replace("[done]", "[planned]"))[paid] == (1, 1, 1)      # without a match, the end we know counts
+    assert drawn(REFUSED.replace("[done]", "[planned]"), built.replace("Order paid", "Payment refused"))[paid] == (1, 1, 0)      # an outcome only a scenario tells is built with its slice
+
+
+def test_a_call_is_counted_at_the_end_that_names_more():
+    call, two = ("call", "Shop floor", "Payments"), TAKES + "\n### Give it back [planned]\n- command Refund\n  - caller Shop floor: POST /refunds\n  - event Order refunded\n"
+    slices = lambda *texts: [(i["what"], [p[1] for p in i["from"]], [p[1] for p in i["to"]]) for a in M.arrows([M.ends(M.parse(x)) for x in texts]) if (a["kind"], a["from"], a["to"]) == call for i in a["items"]]
+    assert drawn(TAKES, ASKED)[call] == (1, 0, 0) and drawn(two, ASKED)[call] == (2, 1, 0) == drawn(TAKES, TWICE)[call]
+    assert slices(TAKES, TWICE) == [("\u2699 Charge the customer", ["Ask for the money"], ["Record a payment"]), ("\u2699 Remind the customer", ["Ask once more"], ["Record a payment"])]
+    assert slices(two, ASKED) == [("Record payment", ["Ask for the money"], ["Record a payment"]), ("Refund", ["Ask for the money"], ["Give it back"])]
+    assert drawn(PAYMENTS, ASKED)[call] == (1, 0, 1) == drawn(TAKES, SHOP + CLOSE)[call]      # nobody takes it, nobody makes it
+    assert drawn(ASKED)[call] == (1, 0, 0)                             # to a third party
+    assert call not in drawn(READS, SHOP) and drawn(READS)[call] == (1, 0, 0)      # another domain that reads a view is no arrow, a third party is
+    assert slices(READS, ASKED) == [("Payments made", ["Ask for the money"], ["See the payments"])]      # unless its outline says that it calls
+    assert drawn(TAKES.replace("- events: Payments", "- events: Till"), ASKED.replace("calls Payments", "calls Till"))[call] == (1, 0, 0)      # a part's name means its domain
+
+
+def test_the_made_up_board_has_all_there_is_to_draw():
+    ways, board = drawn(*OUTLINES.values()), [M.ends(M.parse(t)) for t in OUTLINES.values()]
+    assert len(board) == 10 and {n for _, a, b in ways for n in (a, b)} == {e["region"] for e in board} | set(THIRD_PARTIES) and len(THIRD_PARTIES) == 5
+    for kind in ("event", "call"):
+        states = {"built" if not late else "planned" if late == n else "mixed" for (k, *_), (n, late, _) in ways.items() if k == kind}
+        assert states == {"built", "planned", "mixed"} and any(off for (k, *_), (_, _, off) in ways.items() if k == kind), kind
+    assert ("call", "Price comparison", "Catalog") in ways             # a third party that calls us
+    assert {x["rule"] for x in M.loose_ends(board)} == {"Event nobody sends", "Field nobody sends", "Call nobody takes", "Direct read"}
+    d = folder()
+    for name, text in OUTLINES.items():
+        (d / f"{name}.md").write_text(text)
+    assert cli("check", *(d / f"{name}.md" for name in OUTLINES)).count("no warnings") == 10
+
+
 def test_a_kept_copy_is_no_domain_of_the_board():
     d = folder()
     cli("page", d / "b", *SAMPLE)
@@ -544,23 +599,70 @@ def test_the_page_reads_an_outline_as_the_script_does():
         t = M.Trail(m)
         assert page["from"] == {f"{el}.{k}": t.of(el, k) for el, by in t.usual.items() for k in by}, n
         assert page["broken"] == [], page["broken"]
-    js = """require(process.argv[1]); const { parse, ends, looseEnds, says } = globalThis.eventModel, fs = require('fs');
-    for (const board of JSON.parse(process.argv[2])) console.log(JSON.stringify(looseEnds(board.map(t => ends(parse(t)))).map(says)));"""      # on several domains, the same ends without a match
+    js = """require(process.argv[1]); const { parse, ends, looseEnds, arrows, says } = globalThis.eventModel, fs = require('fs'), at = places => places.map(p => [p.what, p.slice ?? null, p.wf, p.mark]);
+    for (const texts of JSON.parse(process.argv[2])) { const board = texts.map(t => ends(parse(t)));
+      console.log(JSON.stringify({ loose: looseEnds(board).map(says), arrows: arrows(board).map(a => ({ ...a, items: a.items.map(i => ({ ...i, from: at(i.from), to: at(i.to), off: i.off.map(says) })) })) })); }"""      # on several domains, the same ends without a match and the same arrows
     fields = SHOP.replace("Order paid (Payments) {ref: o-1}", "Order paid (Payments) {ref: o-1, tip: 2}") + CLOSE
     reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
     boards = [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
-              [PAYMENTS, SHOP.replace("Payments", "payments")], [texts["odd"], ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")]]
+              [PAYMENTS, SHOP.replace("Payments", "payments")], [texts["odd"], ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED]]
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js"), json.dumps(boards)], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
-    rules = set()
+    rules, count = set(), 0
     for texts_, line in zip(boards, out.stdout.splitlines()):
-        ours = [M.says(x) for x in M.loose_ends([M.ends(M.parse(t)) for t in texts_])]
-        assert json.loads(line) == ours, (line, ours)
-        rules |= {x.split(": ")[0] for x in ours}
+        board, page = [M.ends(M.parse(t)) for t in texts_], json.loads(line)
+        ours = [M.says(x) for x in M.loose_ends(board)]
+        assert page["loose"] == ours, (page["loose"], ours)
+        assert page["arrows"] == json.loads(json.dumps(M.arrows(board))), (page["arrows"], M.arrows(board))
+        rules, count = rules | {x.split(": ")[0] for x in ours}, count + 1
+    assert count == len(boards)
     assert rules == {"Event nobody sends", "Field nobody sends", "Call nobody takes", "Call nobody makes", "Direct read", "One system, two names"}, rules
     seen = M.overview([M.parse(ORDER), M.parse(texts["odd"])], ["order.md", "the desk.md"])      # and find the same outlines in the page's overview
     out = subprocess.run(["node", "-e", "require(process.argv[1]); console.log(JSON.stringify(globalThis.eventModel.named(process.argv[2])))", str(ROOT / "reference" / "page" / "page.js"), seen], capture_output=True, text=True)
     assert json.loads(out.stdout) == M.PIECE.findall(seen) == ["order.md", "the desk.md"], out.stdout + out.stderr
+
+
+def test_the_landscape_is_the_same_every_time_and_fits_a_phone():
+    """Where the boxes stand and which way each arrow goes is worked out in page.js before anything is drawn."""
+    if not shutil.which("node"):
+        return print("     (no node here: the Landscape's layout wasn't checked)")
+    js = """require(process.argv[1]); const { parse, ends, arrows, inColumn, lay, widths } = globalThis.eventModel, [boards, small] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+    const long = (order, ways) => ways.reduce((sum, w) => sum + Math.abs(order.indexOf(w.from) - order.indexOf(w.to)), 0), all = a => a.length < 2 ? [a] : a.flatMap((x, i) => all([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+    console.log(JSON.stringify({ plans: boards.map(texts => { const ways = arrows(texts.map(t => ends(parse(t)))), plan = lay([...new Set([...texts.map(t => parse(t).region), ...ways.flatMap(w => [w.from, w.to])])], ways);
+        return { ...plan, ways: plan.ways.map(({ items, ...w }) => w), at: [320, 390, 1280].map(room => widths(plan.tracks, room)) }; }),
+      shortest: small.map(([names, ways]) => { const w = ways.map(([from, to]) => ({ from, to })); return [long(inColumn(names, w), w), Math.min(...all(names).map(o => long(o, w)))]; }) }));"""
+    demo, shop = [f.read_text() for f in SAMPLE], list(OUTLINES.values())
+    many = [ORDER.replace("# Order\n", f"# Domain {i}\n", 1).replace("Courier", f"Courier {i % 7}") for i in range(20)]      # 28 boxes: past the exact search
+    boards = [demo, demo[::-1], shop, shop[::-1], many, many[::-1]]
+    small = [["ABCDEFG", [["ABCDEFG"[a * k % 7], "ABCDEFG"[(b * k + a) % 7]] for a in range(1, 4) for b in range(1, 5) if a * k % 7 != (b * k + a) % 7]] for k in range(1, 7)]
+    out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps([boards, [[list(n), w] for n, w in small]]), capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout)
+    assert len(got["shortest"]) == 6 and all(ours == least > 0 for ours, least in got["shortest"]), got["shortest"]
+    plans = got["plans"]
+    assert plans[0]["order"] == ["Courier", "Order", "Restaurant"] and all(w["among"] == 1 and "track" not in w for w in plans[0]["ways"])      # Order in the middle, every arrow straight
+    for plan, again in zip(plans[::2], plans[1::2]):
+        assert plan["order"] == again["order"] and plan["tracks"] == again["tracks"]      # whatever order the files come in
+        beside = {}
+        for w in plan["ways"]:
+            assert (w["far"] == 1) == ("among" in w) == ("track" not in w) and plan["order"][w["a"]] == w["from"] and plan["order"][w["b"]] == w["to"]
+            if "track" in w:
+                beside.setdefault((w["kind"], w["track"]), []).append(sorted([(w["a"], w["leaves"]), (w["b"], w["enters"])]))
+                for box, place in ((w["a"], w["leaves"]), (w["b"], w["enters"])):
+                    beside.setdefault((w["kind"], "box", box), []).append(place)
+        for (kind, *at), spans in beside.items():
+            if at[0] == "box":                                         # every arrow has a place of its own on the box's side
+                assert sorted(spans) == list(range(plan["places"][at[1]][kind])), (kind, at)
+            else:                                                      # and no two on one track ever meet
+                assert at[0] < plan["tracks"][kind] and all(a[1] < b[0] for a, b in zip(sorted(spans), sorted(spans)[1:])), (kind, at, spans)
+        for room, w in zip((320, 390, 1280), plan["at"]):
+            assert w["box"] >= 150 and w["box"] + 2 * w["side"] <= room, (room, w)
+    row = {n: i for i, n in enumerate(plans[4]["order"])}              # past the exact search, no box moved alone makes the arrows shorter
+    long = lambda at: sum(abs(at[w["from"]] - at[w["to"]]) for w in plans[4]["ways"])
+    for x in row:
+        rest = [n for n in row if n != x]
+        assert all(long({n: i for i, n in enumerate(rest[:k] + [x] + rest[k:])}) >= long(row) for k in range(len(row))), x
+    assert plans[2]["tracks"]["call"] and plans[2]["tracks"]["event"] and len(plans[2]["order"]) == 15 and len(plans[4]["order"]) == 28      # the made-up board has arrows round both sides
 
 
 if __name__ == "__main__":

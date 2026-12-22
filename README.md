@@ -16,7 +16,7 @@ They work together, step by step: extract a step (which reviews and fixes itself
 
 The skills follow Event Modeling as its author describes it, and say so rule by rule: [`reference/PATTERNS.md`](reference/PATTERNS.md) holds the method, each rule with its source ([*What is it?*](https://eventmodeling.org/posts/what-is-event-modeling/), [*Traditional Systems*](https://eventmodeling.org/posts/event-modeling-traditional-systems/), the [cheat sheet](https://eventmodeling.org/posts/event-modeling-cheatsheet/)). Whatever we add is in [`reference/CHECKLIST.md`](reference/CHECKLIST.md) → Extension, with the reason we keep it, and is drawn apart from the model:
 
-- **a region per domain** on one project board, with a **Landscape** of what crosses between them and a check that both ends agree;
+- **a region per domain** on one project board, with a **Landscape** that draws what crosses between them and a check that both ends agree;
 - **findings** (problems, open questions, assumptions) in a band of their own, and grey `???` **placeholders** for what is missing or has no name yet;
 - a **workflow index** with each step's state, and a **summary card** per workflow;
 - **slice status**, and the action **pills** on the wireframes;
@@ -54,7 +54,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show.
 
 ## Install (Claude Code)
 
@@ -109,6 +109,8 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 | *the same model as a Whiteboard's elements* | *41,000* |
 
 **Both ends of what crosses are checked.** One board can hold the models of many systems, from many repositories. Where one takes in another's event or calls it, two outlines have to agree, so `model.py check` with all of them names each event nobody sends, each field its sender doesn't have, each call nobody takes, and each view read directly from another system. On the example's three systems it finds two, and both are really in the code: Order waits for an event that Courier declares and never raises, and Order's page reads Restaurant's menus directly.
+
+**Zoomed out, a board of several systems shows how they talk to each other.** It opens on its Landscape: a box for each domain and each third party, orange arrows for events and blue ones for calls, dashed until both ends are built, with a red `!` where the two ends don't match. Tap a box to list what crosses and which slice stands at either end, then open its timeline. The picture is worked out from the outlines and fits a phone.
 
 The kind of board is picked when it is created:
 

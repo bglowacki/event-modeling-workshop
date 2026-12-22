@@ -651,24 +651,27 @@ def summary(m):
 # ---- both ends of what crosses, from one domain to another or to a third party: an outside name that is no domain on the board, nor a part of one
 bare = lambda name: re.sub(r"[\W_]+", "", name.lower())
 AHEAD = {"planned": "\u25cb ", "in progress": "\u25d0 "}               # before what crosses, until the slice it stands in is done
+ARROW_RULES = {"event": ("Event nobody sends", "Field nobody sends"), "call": ("Call nobody takes", "Call nobody makes")}      # the ends without a match that an arrow carries
 
 
 def ends(m):
     """What a domain shows at its edge. `names`: what others may call it, its own name first, then its parts'. `records`: the events it stores, those that only a
-    scenario's outcome tells included, with the names of their fields. `crosses`: (kind, the other's name, what, its fields' names, slice, workflow, mark). The kinds:
-    an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`."""
+    scenario's outcome tells included, with the names of their fields; `stored`: where, as (slice, workflow, mark). `crosses`: (kind, the other's name, what, its fields'
+    names, slice, workflow, mark). The kinds: an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`."""
     beside, told, status = m.get("fields", {}), usual_fields({**m, "fields": {}}), {k: v["status"] for k, v in slices_of(m).items()}
     keys = lambda n: uniq(k for k in map(key_of, beside.get(n, []) + told.get(n, [])) if k)       # a field may stand in a scenario only
     names = uniq([m["region"]] + [re.sub(r" \(from code\)$", "", l) for l in m["lanes"].get("events", [])])
-    records, crosses = {}, []
+    records, stored, crosses = {}, {}, []
+    place = lambda sl, wf: (sl, wf, AHEAD.get(status.get((wf, sl)), ""))
     for w, sl, _, moments in runs_of(m):
-        at = (sl, w["name"], AHEAD.get(status.get((w["name"], sl)), ""))
+        at = place(sl, w["name"])
         for mo in moments:
             for e in mo.get("events", []):
                 if e.get("lane") in m["lanes"].get("external", []):
                     crosses.append(("event", e["lane"], ("??? " if e.get("placeholder") else "") + e["name"], keys(e["name"]), *at))
                 else:
                     records[e["name"]] = keys(e["name"])
+                    stored.setdefault(e["name"], []).append(at)
             for t in (mo.get("trigger") or {}, mo.get("reader") or {}):
                 if t.get("calls"):
                     crosses.append(("calls", t["calls"], "\u2699 " + (t.get("processor") or "?"), [], *at))
@@ -678,21 +681,28 @@ def ends(m):
     for s in m.get("specs", []):
         for x in s["then"] if s["when"] else []:
             records.setdefault(plain(x["name"]), keys(plain(x["name"])))
-    return {"region": m["region"], "names": names, "records": records, "crosses": [x for x in crosses if x[1] not in names],
+            stored.setdefault(plain(x["name"]), []).append(place(s["slice"], s.get("workflow") or next((wf for wf, sl in status if sl == s["slice"]), None)))
+    return {"region": m["region"], "names": names, "records": records, "stored": {n: uniq(at) for n, at in stored.items()}, "crosses": [x for x in crosses if x[1] not in names],
             "commands": any(mo.get("command") for w in m["workflows"] for mo in w["moments"]), "model": m}
 
 
-def loose_ends(board):
-    """Every end that has no match in the other domain (CHECKLIST.md -> Between domains), each once: {rule, from, to, what, slice}, or {rule, names} for one system under
-    two names. A name is the same on both ends or it doesn't match: nothing is guessed. A domain with no events, no fields or no commands yet isn't asked for them."""
-    home, out, spelt = {}, {}, {}
+def homes(board):
+    """Whose name each is: the domain that goes by it, its own name before another's part. Any other name is a third party's."""
+    home = {}
     for e in board:
         for n in e["names"][1:]:
             home.setdefault(n, e)
-    home.update((e["region"], e) for e in board)                      # a domain's own name comes before a part's
+    return {**home, **{e["region"]: e for e in board}}
 
-    def loose(rule, a, b, what, sl):
-        out.setdefault((rule, a["region"], b["region"], what), {"rule": rule, "from": a["region"], "to": b["region"], "what": what, "slice": sl})
+
+def loose_ends(board):
+    """Every end that has no match in the other domain (CHECKLIST.md -> Between domains), each once: {rule, from, to, what, slice, of}, `of` being the event or call it is
+    about, or {rule, names} for one system under two names. A name is the same on both ends or it doesn't match: nothing is guessed. A domain with no events, no fields or
+    no commands yet isn't asked for them."""
+    home, out, spelt = homes(board), {}, {}
+
+    def loose(rule, a, b, what, sl, of=None):
+        out.setdefault((rule, a["region"], b["region"], what), {"rule": rule, "from": a["region"], "to": b["region"], "what": what, "slice": sl, "of": of or what})
     for e in board:
         for kind, other, what, keys, sl, *_ in e["crosses"]:
             o = home.get(other)
@@ -706,7 +716,7 @@ def loose_ends(board):
                 elif any(o["records"].values()):
                     for k in keys:
                         if k not in sent:
-                            loose("Field nobody sends", o, e, f"{plain(what)}.{k}", sl)
+                            loose("Field nobody sends", o, e, f"{plain(what)}.{k}", sl, what)
             elif kind == "calls" and o["commands"] and not back & {"command", "view"}:
                 loose("Call nobody takes", e, o, what, sl)
             elif kind == "command" and o["commands"] and "calls" not in back:
@@ -731,6 +741,35 @@ def says(x):
         "Call nobody takes": f"{a} calls {b}{at}, but nothing in {b} has {a} as its caller",
         "Call nobody makes": f"{b} has {a} as the caller of '{what}'{at}, but nothing in {a} calls {b}",
         "Direct read": f"{a} reads '{what}' straight from {b}{at}; by the book, it would have a view of its own, fed by events from {b}"}[x["rule"]]
+
+
+def arrows(board):
+    """The arrows of the Landscape, as the page draws them; the tests compare the two. One for each two boxes, kind and direction: {kind, from, to, items}. An item is one
+    event, or one call: {what, from, to, planned, off}. `from` and `to` are the places that name it at either end, as (name, slice, workflow, mark), none where no outline
+    does; `planned`, whether an end that is known isn't built yet; `off`, its ends without a match, in words. No outline says which \u2699 sends which command of the other
+    domain, so there are as many calls as the end that names more of them has, each with everything the other end names."""
+    home, off, ways, out = homes(board), loose_ends(board), {}, []
+    for e in board:
+        for kind, other, what, _, *at in e["crosses"]:
+            o, name = home.get(other), plain(what)
+            there = o["region"] if o else other
+            a, b = (e["region"], there) if kind == "calls" else (there, e["region"])
+            sent, taken, read = ways.setdefault(("event" if kind == "event" else "call", a, b), ({}, {}, {}))      # what each end names, and where; a domain's views that another reads stand apart
+            (sent if kind == "calls" else read if kind == "view" and o else taken).setdefault(name, []).append((what, *at))
+            if kind == "event" and o:
+                sent[name] = [(what, *place) for place in o["stored"].get(name, [])]
+    every = lambda end: [place for places in end.values() for place in places]
+    ahead = lambda places: bool(places) and all(mark for *_, mark in places)       # built once is built
+    for (kind, a, b), (sent, taken, read) in ways.items():
+        if not sent and not taken:                                    # a view read directly is no arrow, but an end without a match
+            continue
+        taken, items = taken or read, []
+        for name in taken if kind == "event" or len(taken) >= len(sent) else sent:
+            start, end = uniq(sent.get(name, every(sent) if kind == "call" else [])), uniq(taken.get(name, every(taken)))
+            items.append({"what": (end if name in taken else start)[0][0], "from": start, "to": end, "planned": ahead(start) or ahead(end),
+                          "off": [says(x) for x in off if x["rule"] in ARROW_RULES[kind] and (x["from"], x["to"], plain(x["of"])) == (a, b, name)]})
+        out.append({"kind": kind, "from": a, "to": b, "items": items})
+    return out
 
 
 def nearest(x, board):
@@ -1218,7 +1257,7 @@ def told_ends(p):
     r, parts, crosses = re.escape(region), re.search(r"^- parts: (.*)$", index, re.M), []
     for kind, line in (("event", rf"^- (.+?) \u2192 {r}: (.*)$"), ("calls", rf"^- {r} (?:calls|\u2192) (.+?): (.*)$"), ("command", rf"^- (.+?) calls {r}: (.*)$")):
         crosses += [("counted" if re.match(r"\d+ in ", what) else kind, other, re.sub(r"^[\u25cb\u25d0] ", "", what), [], None, "", "") for other, names in re.findall(line, index, re.M) for what in split_list(names)]
-    return {"region": region, "names": [region] + split_list(parts[1] if parts else ""), "records": None, "crosses": crosses, "commands": None, "model": None}
+    return {"region": region, "names": [region] + split_list(parts[1] if parts else ""), "records": None, "stored": {}, "crosses": crosses, "commands": None, "model": None}
 
 
 def landscape(board, kept=(), unsure=()):

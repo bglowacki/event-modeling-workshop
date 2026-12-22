@@ -22,13 +22,14 @@ Where artifacts can't be published, `model.py page board.html <outline.md> …` 
 
 1. Save `index.html`, the domain's outline and those of the domains it talks to from the artifact to disk, side by side and under their own names (a tool may name its copies differently), and note the version they came with.
 2. Change the outline and save it (`MODEL.md` → Changing it).
-3. Publish only the outline and `index.html` to the same artifact, keeping its other files, with the version you read as the base: a refusal means someone changed the board since. Give the version a short label with the domain's name and what changed (`Ordering: + slice Accept the order`); a long one is cut. Open pages show the new version by themselves.
+3. Publish only the outline and `index.html` to the same artifact, keeping its other files, with the version you read as the base: a refusal means someone changed the board since. Give the version a short label with the domain's name and what changed (`Ordering: + slice Accept the order`); a long one is cut. Open pages show the new version by themselves, and whoever is on a card stays on it.
 
 A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. Where a read can't write files (a board that someone else has edited too, for some tools), write the outline to disk from the answer; it is short.
 
 ## What a reader gets
 
-- **Pointing at a card** (tapping, on a phone) lights its journey: what led to it, the screens it ends on, and every spec that mentions it.
+- **A board of several domains opens on its Landscape** (`BOARD.md` → Landscape), also for someone who was on a card last time; only the address of a card or a spec goes past it. Pointing at a box lights its arrows and lists what crosses, by workflow, with the slice at both ends; pointing at an arrow's count lists that arrow alone, and a row leads to its card. **Open timeline** goes into the domain, the button at the top left goes back out. A board of one domain opens on its timeline and has no Landscape.
+- **Pointing at a card** (tapping, on a phone) lights its journey: what led to it, the screens it ends on, and every spec that mentions it. A card at the domain's edge also names the domain at the other end, and leads there.
 - **Pointing at a spec** walks its story on the timeline: each *given*, the *when*, each *then*, with the values that make this spec differ.
 - **A field** in the side panel leads back to where its value starts.
 - **A slice's name** shows all its specs in full; a workflow's name its purpose, status and summary.

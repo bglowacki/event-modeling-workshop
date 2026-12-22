@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.37.0: the Landscape, drawn
+
+A board of several domains opens on a picture of how they talk to each other. It is worked out from the outlines, which stay as they are: nothing is placed by hand or stored. It is an extension of Event Modeling, and the page says so; the timelines stay the model.
+
+- **A box for each domain, a dashed one for each third party,** in one column on a phone and a desktop alike. The order keeps the arrows as short as they can be (up to 16 boxes; beyond that nearly so) and is the same every time, whatever order the files come in.
+- **Orange arrows for events taken in, blue ones for calls,** one for each direction and kind, with a count. Neighbours are joined straight; other arrows go round the sides, calls left and events right. An arrow is dashed until the slices at both ends are done; when only some of what it carries is planned, it is solid and says how many.
+- **What doesn't match shows where it is:** a red `!` on the arrow, or a label on the box: `! Gap` for another domain's view read directly, `! Naming` for one system under two names.
+- **Tapping a box** (or pointing at it) lights its arrows and lists what crosses, by workflow, with the slice at both ends. A row leads to its card, *Open timeline* into the domain, and the button at the top back out, to the box you came from.
+- **The Landscape always comes first,** also for someone who was on a card last time. Only the address of a card or a spec goes past it. A board of one domain opens on its timeline, as before.
+- **A card at a domain's edge** names the domain at the other end and leads there. A journey still ends at the edge.
+- **`model.py` works out the same arrows** (`arrows()`), so that a test can compare the two; no command prints them. `tests/made_up_board.py` writes the board of 15 boxes the tests use, to try the page on.
+
+### Fixed
+
+- `check --observe` said that a view had no scenario when it had one: an outline calls a view's side `view`, and `layout.py` looked for `query`. On a Whiteboard, the same slip wrote *view side* over such a spec where `BOARD.md` says *query side*, and *no events* where it says *unchanged*.
+
+### On an existing board
+
+- **A page:** run `model.py page` with every domain's outline and publish what changed. The outlines don't.
+- **A Whiteboard:** the next run corrects the label over each view's spec. The Landscape there is still drawn by hand.
+
+### Checked, and not
+
+The page in a browser, on the example's three systems, on the made-up board and on six others (among them 107 arrows between 15 boxes, 28 boxes, very long names, one domain alone), at 320, 360 and 390 px and on a desktop: every box, count, row and way back clicked through by script, nothing overlapping, no sideways scrolling, no error. The opening rule also in claude.ai's own viewer. The script and the page against each other on 15 boards. **Not checked:** a real phone, where its own Back button may leave the board instead of going up a level; a board whose models a team drew apart; and a new version arriving while someone has a card open, in the live viewer.
+
 ## 0.36.0: both ends of what crosses between domains
 
 Where one domain takes in another's event, or calls it, two outlines have to agree, and nothing compared them. Now the script does. Nothing is drawn yet: this release finds the breaks, as text.

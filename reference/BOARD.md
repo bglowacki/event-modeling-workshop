@@ -47,7 +47,14 @@ All three are extension, kept in step with the model by both modeling skills at 
 
 ### Landscape
 
-What crosses from one domain to another, or to a third party, modeled on practitioners' *systems landscape* boards: the events, under their owner's name, with who receives them, and the calls. It follows from the outlines (an event in an `outside:` lane, a processor that `calls` a system, an outside `caller`), and so does every end that has no match in the other domain (`CHECKLIST.md` → Between domains). A page's overview starts with it and its *Open points* list it, by themselves; on a Whiteboard it is a small region drawn by hand (`WHITEBOARD.md` → What is placed by hand). A crossing that is still a placeholder is listed too, as its `???` name: an unknown crossing is exactly what a reader needs to see.
+What crosses from one domain to another, or to a third party, modeled on practitioners' *systems landscape* boards: the events, under their owner's name, with who receives them, and the calls. It follows from the outlines (an event in an `outside:` lane, a processor that `calls` a system, an outside `caller`), and so does every end that has no match in the other domain (`CHECKLIST.md` → Between domains). A page of several domains opens on it, drawn, and its overview starts with it as text; on a Whiteboard it is a small region drawn by hand (`WHITEBOARD.md` → What is placed by hand). A crossing that is still a placeholder is listed too, as its `???` name: an unknown crossing is exactly what a reader needs to see.
+
+On a page the script places everything, the same way every time:
+
+- **Boxes,** in one column: one per domain, and a dashed one per third party, which has nothing inside to open.
+- **Arrows:** orange for events, from the domain that records them to the one that takes them in; blue for calls, from the caller. One for each direction and kind, with a count. An event counts once, however many slices take it in; of calls, there are as many as the end that names more of them has. Neighbours are joined straight; other arrows go round the sides, calls on the left, events on the right.
+- **Built or planned:** an arrow is dashed until the slices at both ends are done. When only some of what it carries is planned, it is solid and says how many (`3 events, 1 planned`, or `3 (1 ○)`). Of a third party, only our end counts.
+- **What doesn't match** (`CHECKLIST.md` → Between domains) gets a red `!` on its arrow. What has no arrow is a label on the box: `! Gap` on a domain that reads another's view directly, `! Naming` on one system under two names.
 
 ### Workflow index and summaries
 
@@ -138,6 +145,7 @@ Where a card sits is worked out from the model, on every kind of board; nobody p
 | Assumption | lavender note `Assumed: …` in the findings | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <name in business terms>` on the timeline, where it happens or belongs: something that happens in the code with no event class (`CHECKLIST.md` → As-is fact without a class), a fact a source asks for and the code lacks, a view the code keeps with no name of its own, or a trigger nobody is known to pull | such a fact needs its moment in the story to be discussed; it's never drawn like a method element |
 | Accepted smell | light-grey note `Accepted: <element> · <smell> · <reason>` in the findings (only when the project has no workshop log) | a smell the user called intentional must not be raised again on every run |
+| Landscape | boxes and arrows on a view of their own, never on a timeline (Landscape, above) | the method draws one system; with several on one board, a reader needs to see how they talk to each other |
 | Part lane from code | event swimlane titled `<part> (from code)` | in an as-is model the code's module boundaries are evidence; showing them from step 1 makes ownership visible before Apply Conway's Law confirms it |
 
 The workflow's status and summary are extension too (What the board must answer), and so are reference copies, which only a Whiteboard drawn in blocks has.

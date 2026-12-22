@@ -12,7 +12,7 @@ Three systems from three repositories, a well-known Event Modeling demo by frakt
 
 Each is an outline (`reference/MODEL.md`) on one timeline, with specs and findings. Try `python3 reference/model.py brief examples/order-demo/order.md`, or `show … "Accept the order"`.
 
-`board.html` is their board as one page; open it in a browser. Rebuild it with
+`board.html` is their board as one page; open it in a browser. It starts on the Landscape: Order in the middle, a call to each of the other two, and three events back from each. One of Courier's carries a red `!`, and Order has a `! Gap`: the two ends without a match below. Rebuild it with
 `python3 reference/model.py page examples/order-demo/board.html examples/order-demo/order.md examples/order-demo/restaurant.md examples/order-demo/courier.md`.
 
 ### Between the three
