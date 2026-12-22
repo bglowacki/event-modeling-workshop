@@ -8,7 +8,7 @@ Five Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmod
 | `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
 | `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. `migrate` brings a region drawn by an older version to the current notation. |
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
-| `event-model-board-query [domain] [workflow] [kind]` | Claude lists what is noted on a board: findings, open questions, assumptions, placeholders, accepted smells or specs, and the sticky notes people added themselves. Read-only, and it asks the board only for those notes instead of reading every element. |
+| `event-model-board-query [domain] [slice \| element \| workflow] [question]` | Any agent asks the board without loading it: what is on it and what is going on, one slice with its specs and contracts (enough to build it), who stores or reads an event, where a field comes from, what is open, what changed. Read-only. |
 
 They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
 
@@ -54,7 +54,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project (fraktalio's `order-demo`), with the board the layout script draws from it ([`board.html`](examples/order-demo/board.html)). `python3 tests/test_layout.py` runs the layout script's tests against it.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project (fraktalio's `order-demo`): its outline ([`order.md`](examples/order-demo/order.md)) and its board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed.
 
 ## Install (Claude Code)
 
@@ -95,11 +95,24 @@ All skills share **one project board** per project (`Event model: <project>`), f
 
 The picture is Event Modeling's: time left to right on **one timeline**, wireframes and processors at the top, commands and views in the middle, events at the bottom, swimlanes for people and for the parts teams own, vertical slices, Given/When/Then per command or view. The region's workflows follow each other along the timeline; a separate block per workflow is drawn only when you ask for it. Cards carry names; the fields are in the specs, with example values.
 
-Every position is computed by `reference/layout.py` from a description of the model, so runs are repeatable and reviews never argue about placement. The model itself is saved on the board, and the next run starts from it. The board kind is picked when the board is created:
+**The model is a text file; the board is its picture.** Each domain's model is one Markdown outline ([`reference/MODEL.md`](reference/MODEL.md)): workflows as headings, slices with their status, under each its command or view, its events and its Given/When/Then. Fields are written once, with example values, and a spec says only what differs. You can read it, diff it and edit it; nothing on the board is placed by hand.
 
-- **Whiteboard artifact** wherever the Whiteboard type is available (claude.ai, the desktop app, and Claude Code): a canvas you can also edit directly. What you change by hand is found on the next run and taken into the model; your sticky notes and comments are read and left alone.
-- **HTML artifact** (fallback when no Whiteboard type is available): the same drawing on one self-contained page, republished in place. It is for looking at, not for editing; its *Copy as prompt* button copies the model, to continue in another session. Publishing any artifact from Claude Code needs a claude.ai login (`/login`); see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
-- **Without artifacts**, the board stays a local HTML file you open in a browser.
+**Agents read it cheaply.** `reference/model.py` answers from the outline, so no agent has to load a board to know what is on it. For a domain of 3 workflows, 9 slices and 32 specs:
+
+| An agent reads | Tokens, about |
+|---|---|
+| the board's index: domains, slices, what is done or planned | 200 |
+| a brief of one domain: every slice in a line, what is open, what changed last | 800 |
+| one slice, with everything needed to build it | 500 |
+| the whole model | 3,000 |
+| *the same model as JSON (up to 0.33.0)* | *11,000* |
+| *the same model as a Whiteboard's elements* | *41,000* |
+
+The kind of board is picked when it is created:
+
+- **A page** (the default, wherever Claude can publish artifacts): the outlines with a page that draws them. Point at a card and its journey lights up; point at a spec and its story is walked on the timeline; follow a field back to where its value starts. To change something, tell Claude, comment on a card, or copy a card's lines into a chat with *Copy for Claude*. Publishing any artifact from Claude Code needs a claude.ai login (`/login`); see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
+- **A Whiteboard**, when you ask for one: a canvas you and others can edit directly, drawn by `reference/layout.py` from the same outline. What you change by hand is found on the next run and taken into the model; your sticky notes and comments are read and left alone.
+- **Without artifacts**, the same page as one local HTML file.
 
 ## Layout
 
@@ -111,9 +124,9 @@ skills/event-model-review/SKILL.md
 skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
 agents/event-model-reviewer.md         the independent, read-only reviewer
-reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, LAYOUT + layout.py, HTML-BOARD + render_html.py
+reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board)
 examples/       a complete model of a demo project and its board
-tests/          tests of the layout script
+tests/          tests of the outline, the page's reader and the layout script
 scripts/        packages single skills for claude.ai
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 ```

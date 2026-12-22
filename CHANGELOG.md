@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.34.0: the model is a text file, the board is a page, and agents read either for a few hundred tokens
+
+The board used to be the thing agents worked on: hundreds of Whiteboard elements, or a model in JSON that had to be read whole. Now the model is one Markdown outline per domain, and every kind of board is drawn from it.
+
+### For agents
+
+- **The outline** (`MODEL.md`): workflows as headings, slices with their status, under each its command or view, its events and its Given/When/Then. Fields are written once, with example values, beside the element; a spec says only what differs (`{port: 4322}`, `{-user_id}`, `{only reason: expired}`). Adding a field is one edit, where a JSON model needed it in every spec that shows the element.
+- **`model.py`** answers from it: `brief` (a domain in about a page), `show` (one slice with everything needed to build it, or one element with who stores and reads it, other domains included), `notes`, `fields` (where each value comes from, and which have no source), `check` (the method's warnings, and what changed since an earlier copy). It changes it too: `rename` reaches every use of a name, `save` checks, tidies and writes the change into the outline's Log.
+- **The index** (`board.md`): the first file to read: domains, slices with their status, the last change, what crosses each domain's edge.
+- **One domain at a time.** Changing a domain needs its outline and the index, and leaves every other domain's lines alone, so two agents can work on two domains. `save` says so when another domain takes in an event that is gone or renamed.
+- **Measured** on a real domain (3 workflows, 9 slices, 32 specs), with Anthropic's last published tokenizer, so read them as proportions: index 200 tokens, brief 800, one slice 500, the whole outline 3,000; the same model as JSON 11,000, as a Whiteboard's elements 41,000.
+- **`event-model-board-query` stands on its own.** It sent an agent through all of `BOARD.md` first; asking a board now costs about 900 tokens of instructions instead of 7,500. It answers more: what is going on, one slice for whoever builds it, where a field comes from, what changed.
+- **Rules without tool mechanics:** what only a Whiteboard needs moved out of `BOARD.md` and `LAYOUT.md` into `WHITEBOARD.md`, read only for a Whiteboard.
+- Skills hand subagents an outline's path and a command, not a pasted model.
+
+### For people
+
+- **The board is a page** by default (`PAGE.md`), and replaces the HTML board. Point at a card and its journey lights up; point at a spec and its story is walked on the timeline, step by step; follow a field back to where its value starts. Open points, untraced fields and the last changes are in one list, and every card and spec has its own address.
+- **Whiteboards stay,** for sketching together, when you ask for one. Existing ones go on as before; `PAGE.md` → From a Whiteboard says how to move one.
+
+### Changed or gone
+
+- `LAYOUT.md` and `HTML-BOARD.md` are replaced by `MODEL.md`, `PAGE.md` and `WHITEBOARD.md`; `render_html.py` and `layout.py --html` by `model.py page`. `layout.py` takes an outline, or JSON as before.
+- The example is an outline (`examples/order-demo/order.md`).
+- `tests/test_model.py`: nothing is lost between outline and model, whatever the names hold; the page's reader and the script's agree on every model, source and complaint.
+
+### On an existing Whiteboard
+
+Nothing has to change. The next run turns its saved model into an outline, and spec stickies that had no fields now show the element's usual ones.
+
+### Checked, and not
+
+The page: every card, field, spec, slice and step of three domains clicked through by script, at desktop and phone size, without an error; and in claude.ai's own viewer. Reading an artifact's files to disk and refusing a change on an old version: on a live artifact. **Not checked:** an agent building a slice from `show` in a real repository, Claude Code's own artifact tool, and moving a live Whiteboard to a page.
+
 ## 0.33.0
 
 Every rule in the plugin was compared again with what Event Modeling's own texts say, and the layout script was run against a real Whiteboard.

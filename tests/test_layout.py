@@ -9,7 +9,10 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAYOUT = ROOT / "reference" / "layout.py"
-EXAMPLE = json.loads((ROOT / "examples" / "order-demo" / "model.json").read_text())
+sys.path.insert(0, str(ROOT / "reference"))
+from model import load  # noqa: E402
+
+EXAMPLE = load(ROOT / "examples" / "order-demo" / "order.md")
 
 
 class Board:
@@ -47,7 +50,7 @@ class Board:
         return {p.split("/")[1]: d for p, (d, _) in self.docs.items() if p.startswith("elements/")}
 
 
-def run(model, live=None, html=False, more=()):
+def run(model, live=None, more=()):
     """One run of the script; `live` is a Board, or a plain {id: element} map."""
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
@@ -58,13 +61,9 @@ def run(model, live=None, html=False, more=()):
         elif live is not None:
             (d / "live.json").write_text(json.dumps(live))
             args += ["--live", str(d / "live.json")]
-        if html:
-            args += ["--html", str(d / "b.html")]
         out = subprocess.run(args, capture_output=True, text=True)
         assert out.returncode == 0, out.stderr
         res = json.loads(out.stdout)
-        if html:
-            res["html"] = (d / "b.html").read_text()
         return res
 
 
@@ -192,12 +191,6 @@ def test_budget_is_reported():
     assert run(m, other)["report"]["budget"].startswith("over 3000")
 
 
-def test_html_board_carries_the_model():
-    html = run(EXAMPLE, html=True)["html"]
-    assert html.startswith("<!DOCTYPE html>") and "PlaceOrderCommand" in html and 'id="model"' in html
-    assert "http://" not in html.replace("http://www.w3.org", "")       # self-contained
-
-
 def test_specs_and_notes_spread_under_a_wide_slice():
     m = tiny()
     mo = m["workflows"][0]["moments"][0]
@@ -259,7 +252,7 @@ def test_board_doc_lists_the_fills_the_script_draws():
     sys.path.insert(0, str(ROOT / "reference"))
     import layout
     doc = (ROOT / "reference" / "BOARD.md").read_text()
-    section = doc[doc.index("## Findings"):doc.index("## Legend")]
+    section = doc[doc.index("## Findings"):doc.index("## Hygiene")]
     for kind in ("problem", "question", "assumption", "accepted", "placeholder"):
         assert layout.COLORS[kind] in section, kind
     printed = subprocess.run([sys.executable, str(LAYOUT), "--group", "Shop"], capture_output=True, text=True).stdout.strip()

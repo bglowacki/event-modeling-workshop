@@ -1,0 +1,747 @@
+// The board as a page: reads the outlines (reference/MODEL.md), draws them, lights journeys. No build step, no library.
+const $ = s => globalThis.document?.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const name = s => esc(s).replace(/([a-z0-9])(?=[A-Z])/g, '$1<wbr>').replace(/(\w[._])(?=\w)/g, '$1<wbr>');   // long names break between their words
+const wire = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]/g, '<u>$1</u>').replace(/(\w[._])(?=\w)/g, '$1<wbr>');
+const slug = s => s.replace(/ł/gi, 'l').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const plain = s => s.replace(/^\?\?\? /, '');
+const uniq = a => [...new Set(a)];
+const LABEL = { event: 'Event', command: 'Command', view: 'View', screen: 'Screen', processor: 'Automation', caller: 'Outside caller' };
+const NOTES = 'Findings', MID = 'Commands and views', SPECS = 'Specs';
+
+/* ---------- 1. The outline → the model ----------
+   One Markdown file a region, as reference/MODEL.md describes it. model.py reads it the same way; tests/test_model.py compares the two. */
+const source = new Map();                                                      // a moment or a spec → its lines, for "Copy for Claude"
+function parse(text) {
+  const KEY = '[\\w.\\[\\]-]+', LOOSE = '(not sliced yet)', PEOPLE = { people: 'roles', events: 'events', outside: 'external' }, PARTS = ['given', 'when', 'then'];
+  const NOTE = { '! ': 'problem', '? ': 'question', 'Assumed:': 'assumption', 'Accepted:': 'accepted' };
+  const m = { region: '', lanes: { roles: [], events: [], external: [] }, workflows: [], specs: [], findings: [], fields: {}, log: [] }, lanes = m.lanes, bad = [], levels = [];
+  const keyOf = l => l.match(RegExp(`^(${KEY}):`))?.[1], any = names => names.filter(Boolean).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '.^', no = why => { throw new Error(why); };
+  const string = t => { const q = t.match(/^"(?:[^"\\]|\\.)*"/) || no('a quote is not closed'); return [JSON.parse(q[0]), t.slice(q[0].length)]; };
+  const upTo = (t, end) => { let v; if (t[0] === '"') [v, t] = string(t); const e = t.match(end); return [v ?? (e ? t.slice(0, e.index) : t).trim(), e?.[0], e ? t.slice(e.index + e[0].length) : '']; };
+  const list = t => { const out = []; for (t = t.trim(); t; t = t.trim()) { const [v, , rest] = upTo(t, /, /); out.push(v); t = rest; } return out; };
+  const nameIn = (t, ends) => { if (t[0] === '"') { const [v, rest] = string(t); return [v, rest.trim(), true]; } const at = Math.min(t.length, ...ends.map(e => t.search(e)).filter(i => i >= 0)); return [t.slice(0, at).trim(), t.slice(at).trim(), false]; };
+  const fieldsIn = t => { const out = []; for (t = t.trim(); t; t = t.replace(/^[, ]+/, '')) { let v; if (t[0] === '"') [v, t] = string(t); else { const e = t.match(RegExp(`, (?=-?${KEY}(?::|, |$)|")`)); [v, t] = e ? [t.slice(0, e.index), t.slice(e.index)] : [t, '']; } out.push(v.trim()); } return out; };
+  const merged = (base, parts) => { const out = [...base]; for (const p of parts) { const gone = p.match(RegExp(`^-(${KEY})$`))?.[1], k = gone || keyOf(p), at = k ? out.findIndex(l => keyOf(l) === k) : -1; if (gone) { if (at >= 0) out.splice(at, 1); } else if (at < 0) out.push(p); else out[at] = p; } return out; };
+  const braces = t => { const q = t.match(/^(?:(?:event|command|view) )?"(?:[^"\\]|\\.)*"/), at = t.indexOf(' {', q ? q[0].length : 0); return at >= 0 && t.endsWith('}') ? [t.slice(0, at), t.slice(at + 2, -1)] : [t, null]; };
+  const declare = (n, inner) => { if (inner !== null) m.fields[n] = fieldsIn(inner); return n; };
+  const ghost = n => n.startsWith('??? ') ? { placeholder: true } : {};
+
+  const event = body => {
+    const [head, inner] = braces(body), all = [...lanes.events, ...lanes.external], [n, rest, quoted] = nameIn(head, [RegExp(` \\((?:${any(all)})\\)$`)]), lane = rest.match(/^\((.*)\)$/)?.[1];
+    return { name: declare(plain(n), inner), lane: lane !== undefined && (quoted || all.includes(lane)) ? lane : lanes.events[0] || m.region, ...ghost(n) };
+  };
+  const who = (kind, body) => {
+    let [n, rest] = nameIn(body, [/: /, / \[/, RegExp(` \\((?:${any([...lanes.roles, lanes.processors])})\\)`), ...(kind === 'processor' ? [/ reads /, / calls /] : [])]), fields = [], actions = [], v, end;
+    const t = { [n.startsWith('??? ') ? 'placeholder' : kind]: plain(n) }, role = rest.match(/^\(([^()]*)\)\s*/);
+    if (role) { t.role = role[1]; rest = rest.slice(role[0].length); }
+    for (const w of ['reads', 'calls']) if (rest.startsWith(w + ' ')) [t[w], rest] = nameIn(rest.slice(6), [/: /, / \[/, / calls /]);
+    for (rest = rest.replace(/^[: ]+/, ''); rest; rest = rest.trim()) { if (rest[0] === '[') { [v, end, rest] = upTo(rest.slice(1), /\]/); actions.push(v); } else { [v, end, rest] = upTo(rest, /, | (?=\[)/); fields.push(v); } }
+    return { ...t, ...(fields.length ? { fields } : {}), ...(actions.length ? { actions } : {}) };
+  };
+  const item = body => { let [n, inner] = braces(body), kind = n.match(/^(event|command|view) (?=")/)?.[1]; if (kind) n = n.slice(kind.length + 1); return { name: n[0] === '"' ? JSON.parse(n) : n.trim(), kind, inner }; };
+
+  let wf, sl, moment, spec, actor, where, log = false, piece;
+  text.split('\n').forEach((raw, n) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('<!--')) return;
+    try {
+      if (line.startsWith('# ')) { log = line === '# Log' && !!m.region; if (!log) m.region = line.slice(2).trim(); return; }
+      if (log) return m.log.push(line.replace(/^[- ]+/, ''));
+      if (line.startsWith('## ')) { m.workflows.push(wf = { name: line.slice(3).trim(), moments: [] }); sl = moment = spec = where = undefined; return; }
+      if (line.startsWith('### ')) {
+        const [, title, status] = line.match(/^### (.*?)(?: \[([^[\]]*)\])?$/);
+        if (!wf) no('a slice (###) stands in a workflow (##)');
+        sl = title === LOOSE ? undefined : { slice: title.trim(), ...(status ? { status } : {}) }; moment = spec = where = undefined; return;
+      }
+      if (line.startsWith('>') && wf) { wf.summary = (wf.summary ? wf.summary + '\n' : '') + line.slice(1).trim(); return; }
+      if (!line.startsWith('- ')) {
+        if (wf && !sl && !wf.moments.length) { wf.purpose = (wf.purpose ? wf.purpose + ' ' : '') + line; return; }
+        no("expected a heading, or a list line starting with '- '");
+      }
+      const wide = raw.replace(/\t/g, '    '), indent = wide.length - wide.trimStart().length, body = line.slice(2).trim();
+      while (levels.length && levels.at(-1) >= indent) levels.pop();
+      const depth = levels.length; levels.push(indent);
+      if (depth && piece) source.get(piece)[1] = n;
+
+      const note = Object.keys(NOTE).find(p => body.startsWith(p));
+      if (note) {                                                               // a note is about the line it stands under
+        const f = { kind: NOTE[note], text: body };
+        if (wf) Object.assign(f, depth && where ? { on: where } : sl ? { slice: sl.slice } : no('a note stands under the region, a slice or an element'), { workflow: wf.name });
+        m.findings.push(f); return;
+      }
+      const at = body.indexOf(' '), word = at < 0 ? body : body.slice(0, at), rest = at < 0 ? '' : body.slice(at + 1);
+      if (!wf) {
+        const c = body.indexOf(': '), k = body.slice(0, c), v = body.slice(c + 2);
+        if (PEOPLE[k]) lanes[PEOPLE[k]].push(...list(v));
+        else if (k === 'system') lanes.processors = v;
+        else if (k === 'place') [m.x, m.y] = v.split(' ').map(Number);
+        else if (['project', 'language', 'replaces', 'page', 'timeline'].includes(k)) m[k] = v;
+        else no(`'${k}' is not one of project, language, replaces, people, system, events, outside, place, page, timeline`);
+        return;
+      }
+      if (body.startsWith('status: ') && !sl) { wf.status = body.slice(8); return; }
+      if (!depth) {
+        spec = actor = undefined;
+        if (word === 'command' || word === 'view') {
+          let [head, inner] = braces(rest); if (head[0] === '"') head = JSON.parse(head);
+          moment = { ...sl, [word]: where = declare(plain(head), inner), ...ghost(head) };
+        } else if (word === 'event') { const e = event(rest); moment = { ...(sl ? { slice: sl.slice } : {}), events: [e] }; where = e.name; }
+        else if (['screen', 'caller', 'processor'].includes(word)) { actor = who(word, rest); moment = { ...sl, reader: actor }; where = actor[word] || actor.placeholder; }
+        else if (word === 'spec') { if (!sl) no('a spec stands in a slice (###)'); m.specs.push(piece = spec = { slice: sl.slice, home: wf.name, title: rest, given: [], when: [], then: [] }); source.set(spec, [n, n]); return; }
+        else no(`'${word}' is not one of command, view, event, screen, caller, processor, spec, or a note`);
+        wf.moments.push(piece = moment); source.set(moment, [n, n]); return;
+      }
+      if (spec) {
+        if (!PARTS.includes(word)) no(`a spec has given, when and then, not '${word}'`);
+        if (word === 'then' && rest.startsWith('refused')) spec.refused = rest.slice(7).replace(/^[: ]+/, '');
+        else if (rest !== 'nothing' && rest !== 'no events') spec[word].push(item(rest));
+        return;
+      }
+      if (!moment) no(`'${word}' stands under a command, a view or a screen`);
+      if (word === 'image' && actor) { const [, src, w, h] = rest.match(/^(.*) (\d+)x(\d+)$/); actor.image = { src, w: +w, h: +h }; }
+      else if (['screen', 'caller', 'processor'].includes(word)) { actor = who(word, rest); moment[moment.view ? 'reader' : 'trigger'] = actor; where = actor[word] || actor.placeholder; }
+      else if (word === 'event') {
+        if (moment.view) no("a view is fed with 'from', it stores no event");
+        if (moment.reader && !moment.command) { moment.trigger = moment.reader; delete moment.reader; }     // a screen and the events it leads to, before there are commands
+        const e = event(rest); (moment.events ??= []).push(e); where = e.name;
+      } else if (word === 'from' && moment.view) (moment.fed_by ??= []).push(rest[0] === '"' ? JSON.parse(rest) : plain(rest));
+      else no(`'${word}' can't stand here: under a command a screen, caller or processor and its events; under a view 'from <event>' and who reads it`);
+    } catch (err) { bad.push(`line ${n + 1}: ${err.message}: ${line.slice(0, 80)}`); }
+  });
+  if (!m.region) bad.unshift("line 1: the file starts with '# <region>'");
+  if (bad.length) no(bad.slice(0, 12).join('\n'));
+
+  const moments = m.workflows.flatMap(w => w.moments.map(mo => [w.name, mo])), kinds = {}, homes = {};
+  for (const [w, mo] of moments) { for (const e of mo.events || []) kinds[plain(e.name)] ??= 'event'; for (const k of ['command', 'view']) if (mo[k]) kinds[mo[k]] = k; if (mo.slice) (homes[mo.slice] ??= []).push(w); }
+  for (const s of m.specs) {
+    for (const k of PARTS) s[k] = s[k].map(({ name: n, kind, inner }) => {
+      kind ||= n.startsWith('??? ') ? 'placeholder' : kinds[n] || 'event';
+      const only = inner !== null && /^only(?: |$)/.test(inner), parts = fieldsIn(only ? inner.slice(4) : inner || ''), fields = only ? parts : merged(m.fields[plain(n)] || [], parts);
+      return { name: n, ...(kind !== 'event' ? { kind } : {}), ...(fields.length ? { fields } : {}) };
+    });
+    if (homes[s.slice][0] !== s.home) s.workflow = s.home;
+    delete s.home; s.side = s.when.length ? 'command' : 'view';
+  }
+  return Object.fromEntries(Object.entries(m).filter(([k, v]) => ['region', 'lanes', 'workflows', 'x', 'y'].includes(k) || (Array.isArray(v) ? v.length : typeof v === 'object' ? Object.keys(v).length : v)));
+}
+
+/* ---------- 2. The model → cards and arrows ----------
+   A moment takes one column, or one per event.
+   An arrow with `miss` stands for a command nobody has modelled yet; one with `rule` says that only a spec gives the event to that command or view. */
+function build(m) {
+  const cards = [], arrows = [], slices = [], chapters = [], broken = [];
+  const events = {}, views = {}, screens = {}, ids = {}, asked = {};
+  const system = m.lanes.processors || 'System', outside = new Set(m.lanes.external || []);
+  let col = -1, here = null, last = null, chapter;
+  const id = s => { ids[s] = (ids[s] || 0) + 1; return ids[s] > 1 ? s + '-' + ids[s] : s; };
+  const add = (kind, title, lane, c, more) => {
+    const n = { id: id(slug(kind + '-' + title)), kind, name: title, lane, col: c, chapter, in: [], out: [], ...more };
+    cards.push(n); here?.push(n);
+    return n;
+  };
+  const link = (a, b, more) => { const e = { a, b, ...more }; arrows.push(e); a.out.push(e); b.in.push(e); };
+  const latest = (map, key, who) => { const n = map[key]?.at(-1); if (!n) broken.push({ who, text: `names “${key}”, which nothing earlier records` }); return n; };
+  const laneOf = t => t.role || t.caller || system;
+  const actor = (t, c) => {
+    const title = t.placeholder || t.screen || t.caller || t.processor;
+    const n = add(t.screen || t.placeholder ? 'screen' : t.caller ? 'caller' : 'processor', title, laneOf(t), c, { lines: t.fields, actions: t.actions, calls: t.calls, ghost: !!t.placeholder });
+    if (t.screen) screens[t.screen] = n;
+    if (t.calls) asked[t.calls] = n;
+    return n;
+  };
+  const sends = new Set(m.workflows.flatMap(w => w.moments).filter(o => o.command && o.trigger?.processor).map(o => o.trigger.processor + '|' + o.trigger.reads));
+
+  for (const wf of m.workflows) {
+    const start = col + 1;
+    chapter = wf.name; last = null;
+    for (const mo of wf.moments) {
+      here = [];
+      const t = mo.trigger, r = mo.reader, evs = mo.events || [];
+      if (mo.view) {
+        const v = add('view', mo.view, MID, ++col, { ghost: mo.placeholder });
+        for (const e of mo.fed_by || []) { const n = latest(events, e, mo.view); if (n) link(n, v); }
+        (views[mo.view] ??= []).push(v);
+        if (r && !(r.processor && sends.has(r.processor + '|' + mo.view))) link(v, actor(r, col));      // a processor stands once, over the command it sends
+      } else if (r && !mo.command && !evs.length) {                             // a screen whose view isn't modelled yet
+        actor(r, ++col);
+      } else {
+        const c = ++col;
+        let from = null;
+        if (t) {
+          const s = screens[t.screen], same = s && !t.fields && !t.actions && s.col >= c - 1;            // the screen just drawn is the one acted on
+          from = same ? s : actor(t, c);
+          if (t.reads) { const v = latest(views, t.reads, t.processor); if (v) link(v, from); }
+          else if (t.processor) last?.cards.filter(n => last.name === mo.slice && outside.has(n.lane)).forEach(n => link(n, from));
+        }
+        const cmd = mo.command && add('command', mo.command, MID, c);
+        if (cmd && from) link(from, cmd);
+        const made = evs.map((e, i) => {
+          const n = add('event', plain(e.name), e.lane, col = c + i, { ghost: e.placeholder });
+          (events[n.name] ??= []).push(n);
+          return n;
+        });
+        evs.forEach((e, i) => {
+          if (cmd) link(cmd, made[i]);
+          else if (from) link(from, made[i], { miss: 'command' });
+          if (outside.has(e.lane) && asked[e.lane]) { link(asked[e.lane], made[i]); delete asked[e.lane]; }   // an outside system answers what we last asked of it
+        });
+      }
+      if (mo.slice) {
+        if (last?.name !== mo.slice) slices.push(last = { name: mo.slice, chapter, from: here[0].col, to: here[0].col, cards: [] });
+        last.status ||= mo.status;
+        last.cards.push(...here); last.from = Math.min(last.from, ...here.map(n => n.col)); last.to = Math.max(last.to, ...here.map(n => n.col));
+      } else last = null;
+      for (const n of here) { n.moment = mo; n.slice = mo.slice; }
+    }
+    chapters.push({ ...wf, from: start, to: Math.max(start, col) });
+  }
+  here = null;
+
+  const find = (title, c = 0, side = 1) => {                                    // the card of that name nearest to a column, looking right (1) or left (-1) first
+    const all = cards.filter(n => n.name === title && n.lane !== NOTES);
+    return (side < 0 ? all.findLast(n => n.col <= c) : all.find(n => n.col >= c)) || all[0];
+  };
+  const specs = (m.specs || []).map((sp, i) => {
+    const run = slices.find(s => s.name === sp.slice && (!sp.workflow || s.chapter === sp.workflow)), part = k => (sp[k] || []).map(x => ({ ...x, name: plain(x.name) }));
+    const s = { ...sp, i, id: id('spec-' + slug(sp.title)), query: !!sp.side && sp.side !== 'command', run, given: part('given'), when: part('when'), then: part('then') };
+    s.names = new Set([...s.given, ...s.when, ...s.then].map(x => x.name));
+    return s;
+  });
+  const told = new Set(specs.flatMap(s => s.then.map(x => x.name)));            // an outcome only its specs tell needs no card
+  for (const s of specs) {
+    const who = `Spec “${s.title}”`, own = s.run?.cards.find(n => n.kind === (s.query ? 'view' : 'command'));
+    if (!s.run) { broken.push({ who, text: `belongs to the slice “${s.slice}”, which isn’t on the board` }); continue; }
+    for (const x of [...s.given, ...s.when]) if (!find(x.name) && !told.has(x.name)) broken.push({ who, text: `uses “${x.name}”, which isn’t on the board` });
+    for (const x of s.given) {
+      const e = find(x.name, own?.col, -1);
+      if (!e || !own || e.kind !== 'event') continue;
+      if (!e.in.some(a => a.a === own) && !cards.some(n => n.name === own.name && n.in.some(a => a.a.name === e.name))) link(e, own, { rule: true });
+    }
+  }
+
+  const loose = uniq([...told]).filter(x => !find(x)).map(x => ({ name: x, specs: specs.filter(s => s.names.has(x)) }));
+  const wide = [];
+  for (const f of m.findings || []) {
+    const about = f.on ? cards.find(n => n.name === f.on && (!f.workflow || n.chapter === f.workflow)) : slices.find(s => s.name === f.slice)?.cards.at(-1);
+    if (about) add(f.kind || 'problem', f.text, NOTES, about.col, { about });
+    else if (f.on || f.slice) broken.push({ who: f.on || f.slice, text: 'has a note, but isn’t on the board' });
+    else wide.push(f);
+  }
+  const used = new Set(cards.map(n => n.lane)), lanesOf = k => cards.filter(n => n.kind === k).map(n => n.lane);
+  const top = uniq([...lanesOf('caller'), system, ...(m.lanes.roles || []), ...lanesOf('screen')]).filter(l => used.has(l));
+  const lanes = [...top, MID, ...uniq([...m.lanes.events, ...outside, ...lanesOf('event')]).filter(l => used.has(l)), ...(used.has(NOTES) ? [NOTES] : []), ...(specs.length ? [SPECS] : [])];
+  return { cards, arrows, slices, chapters, specs, lanes, top, broken, loose, wide, outside, find, cols: col + 1 };
+}
+
+/* ---------- 3. Fields: where does each value come from? ----------
+   The example values in the specs answer that. A value is copied when the command, or an event given before it, holds the same field with the same value;
+   renamed when only the value is the same; made from others when it contains theirs. What the examples can't show is written into the field:
+   "enabled_by: anna ← signed-in user" (a source outside the model), "branch: main ← RepositoryAdded.default_branch", or "customer_id: c-1 ← ?" (nobody knows yet).
+   `model.py fields` answers the same questions in words. */
+function trail(m, g) {
+  const parse = l => { const [, key, value, from] = String(l).match(/^([\w.\[\]-]+):\s*(.*?)(?:\s*←\s*(.+))?$/) || []; return key && { name: key, value, from }; };
+  const declared = m.fields || {}, told = new Set(g.specs.flatMap(s => s.then.map(x => x.name)));
+  const item = x => ({ name: x.name, raw: x.fields || [] }), own = n => ({ name: n, raw: declared[n] || [] });
+  const tales = [
+    ...g.specs.map(s => ({ given: s.given.map(item), when: s.when.map(item), then: s.then.map(item), query: s.query })),
+    ...m.workflows.flatMap(w => w.moments).flatMap(mo => (mo.view ? [mo.view] : (mo.events || []).map(e => plain(e.name))).filter(n => declared[n] && !told.has(n))      // what no spec tells yet, as the timeline has it
+      .map(n => ({ given: (mo.fed_by || []).map(own), when: mo.command ? [own(mo.command)] : [], then: [own(n)], query: !!mo.view, early: true }))),
+  ];
+  const parts = t => [...t.given, ...t.when, ...t.then];
+  const examples = new Set(tales.flatMap(parts).flatMap(x => x.raw.map(l => parse(l)?.value)));
+  const F = {};                                                                 // element → Map(field → Map(example → times used))
+  for (const x of tales.flatMap(parts)) {
+    x.fields = x.raw.map(parse).filter(f => f && !examples.has(f.name));         // "s-1: revoked" is a row of a list, not a field
+    for (const f of x.fields) { const k = (F[x.name] ??= new Map()), v = k.get(f.name) || new Map(); v.set(f.value, (v.get(f.value) || 0) + 1); k.set(f.name, v); }
+  }
+  const said = {};                                                              // the example written beside the element, once
+  for (const el in declared) for (const f of declared[el].map(parse)) if (f) { said[el + '|' + f.name] = f.value; const k = (F[el] ??= new Map()); if (!k.has(f.name)) k.set(f.name, new Map([[f.value, 0]])); }
+  const usual = (el, field) => said[el + '|' + field] ?? [...(F[el]?.get(field) || [['']])].sort((a, b) => b[1] - a[1])[0][0];
+  const known = uniq([...g.cards.map(n => n.name), ...Object.keys(F)]);
+
+  const S = {}, born = new Map(), found = new Set(), bare = t => t.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const keep = (el, field, list) => { const k = (S[el + '|' + field] ??= []), w = k.find(o => o.worked); for (const s of list) if (s.worked && w) w.worked = uniq([...w.worked, ...s.worked]); else if (!k.some(o => o.el === s.el && o.field === s.field && o.out === s.out && o.gap === s.gap && o.actor === s.actor)) k.push(s); };
+  const written = (text, pool) => {
+    if (text === '?') return { gap: 'Nobody knows yet where it comes from.' };
+    const el = known.filter(k => text === k || text.startsWith(k + '.')).sort((a, b) => b.length - a.length)[0], field = el && text.slice(el.length + 1);
+    if (el) return field && F[el] && !F[el].has(field) ? { gap: `${el} has no field “${field}”.` } : { el, field };
+    const p = pool.find(x => x.fields.some(f => f.name === text));
+    return p ? { el: p.name, field: text } : /^\S+\.\S+$/.test(text) ? { gap: `Nothing in the model is called “${text}”.` } : { out: text };
+  };
+  const holds = x => [...x.fields.map(o => ({ el: x.name, field: o.name, value: o.value })),      // a spec may leave out fields it doesn't need: take those from the other specs
+    ...[...(F[x.name]?.keys() || [])].filter(k => !x.fields.some(o => o.name === k)).map(k => ({ el: x.name, field: k, value: usual(x.name, k), left: true }))];
+  const evidence = (f, pool, copiesOnly) => {
+    const all = pool.flatMap(holds), said = copiesOnly || !/[^*]/.test(f.value) ? [] : all.filter(o => !o.left);
+    const same = all.find(o => o.field === f.name && o.value === f.value) || said.find(o => o.value === f.value);
+    return same ? [same] : said.filter(o => o.value.length > 2 && f.value.includes(o.value)).map(o => ({ ...o, part: true }));
+  };
+  for (const t of tales) {
+    for (const x of t.when) for (const f of x.fields) {                         // a command takes what its screen asks for, else what an earlier event holds; never from an event it stores itself
+      const c = g.cards.find(n => n.kind === 'command' && n.name === x.name), who = c?.in.find(e => !e.rule)?.a, asked = who?.lines?.some(l => bare(l).length > 2 && bare(f.name).startsWith(bare(l)));
+      const hit = f.from ? [written(f.from, [...t.given, ...(who?.in || []).map(e => ({ name: e.a.name, fields: [...(F[e.a.name]?.keys() || [])].map(k => ({ name: k })) }))])] : asked ? [{ actor: who }] : evidence(f, t.given.filter(y => !c?.out.some(e => e.b.name === y.name)), true);
+      if (hit.length) keep(x.name, f.name, hit);
+    }
+    for (const x of t.then) for (const f of x.fields) {
+      const pool = [...t.when, ...t.given], hit = f.from ? [written(f.from, pool)] : evidence(f, pool), by = t.when[0]?.name, key = [x.name, f.name, by].join('|');
+      if (hit.length) { keep(x.name, f.name, hit); found.add(key); }
+      else if (t.query) keep(x.name, f.name, [{ worked: uniq(t.given.map(y => y.name)) }]);
+      else if (!t.early) born.set(key, { el: x.name, field: f.name, by });
+      else if (pool.some(y => y.fields.length)) keep(x.name, f.name, [{ gap: `${pool[0].name} doesn’t carry it.` }]);
+    }
+  }
+  const sources = (el, field) => {
+    const lane = g.cards.find(n => n.name === el && g.outside.has(n.lane))?.lane, who = g.cards.find(n => n.name === el && n.kind === 'command')?.in.find(e => !e.rule)?.a;
+    return lane ? [{ out: lane }] : S[el + '|' + field] || (who ? [{ actor: who }] : [...born.values()].some(b => b.el === el && b.field === field) ? [{ starts: true }] : []);
+  };
+  const pairs = Object.keys(F).flatMap(el => [...F[el].keys()].map(field => ({ el, field })));
+  return { F, parse, usual, sources,
+    varies: (el, field) => (F[el]?.get(field)?.size || 0) > 1,
+    goes: (el, field) => pairs.filter(p => sources(p.el, p.field).some(s => s.el === el && s.field === field)),
+    gaps: pairs.flatMap(p => sources(p.el, p.field).filter(s => s.gap).map(s => ({ ...p, why: s.gap }))),
+    born: [...born].filter(([k]) => !found.has(k)).map(([, b]) => b) };
+}
+
+/* ---------- 4. What lights up ----------
+   A shape is { lit: Map(card → 'core' | 'far'), lines: [{ a, b, kind }], steps: [card], tags, chips, specs }. */
+const isData = n => ['event', 'command', 'view'].includes(n.kind);
+
+function journey(g, start) {                                                    // from what started it to every screen it ends on. A person's decision, or a rule that checks the fact, starts another journey: that part stays pale
+  const lit = new Map([[start, 'core']]), lines = new Map();
+  for (const [dir, end] of [['in', 'a'], ['out', 'b']]) {
+    const reach = (from, kind) => {
+      const queue = [...from], seen = new Set(from), core = kind === 'core';
+      while (queue.length) {
+        const n = queue.shift();
+        if (core && n.kind === 'screen' && n !== start) continue;
+        for (const e of n[dir]) {
+          if (core && e.rule && n !== start) continue;
+          if (!lines.has(e)) lines.set(e, kind);
+          const next = e[end];
+          if (!lit.has(next)) lit.set(next, kind);
+          if (seen.has(next)) continue;
+          seen.add(next);
+          if (!(core && e.rule)) queue.push(next);
+        }
+      }
+      return seen;
+    };
+    reach(reach([start], 'core'), 'far');
+  }
+  return inOrder({ lit, lines: [...lines].map(([e, kind]) => ({ ...e, kind })), specs: isData(start) ? g.specs.filter(s => s.names.has(start.name)) : [] });
+}
+
+const telling = (T, part, x) => (x.fields || []).map(l => T.parse(l) || { line: l })      // the values that make a spec differ from the others
+  .filter(o => part === 'then' ? o.line || T.varies(x.name, o.name) || !T.F[x.name]?.has(o.name) : !o.line && o.value !== T.usual(x.name, o.name))
+  .slice(0, 3).map(o => o.line || `${o.name}: ${o.value}`);
+
+function story(g, T, sp) {                                                      // a spec walks its own route: each Given in its order, the When, each Then
+  const lit = new Map(), lines = [], tags = new Map(), chips = new Map(), steps = [], items = [], q = sp.query, own = sp.run?.cards.find(n => n.kind === 'command');
+  const put = (map, n, x) => map.set(n, [...(map.get(n) || []), x]);
+  const stop = (n, part, x, word = part) => {
+    if (!n) return;
+    lit.set(n, 'core'); steps.push(n); items.push({ part, x });
+    put(tags, n, { no: steps.length, word, bad: part === 'when' && !!sp.refused });
+    telling(T, part, x).forEach(text => put(chips, n, { text }));
+  };
+  const line = (a, b) => a && b && a !== b && lines.push({ a, b, kind: 'core' });
+  const pale = e => { for (const n of [e.a, e.b]) if (!lit.has(n)) lit.set(n, 'far'); lines.push({ ...e, kind: 'far' }); };
+  const given = sp.given.map(x => [g.find(x.name, q ? 0 : own?.col, q ? 1 : -1), x]), before = given.at(-1)?.[0];
+  given.forEach(([n, x], i) => { stop(n, 'given', x); if (i) line(given[i - 1][0], n); });
+  const ends = [];
+  if (q) {
+    const views = g.cards.filter(n => n.kind === 'view' && n.name === sp.run?.cards.find(c => c.kind === 'view')?.name);
+    const v = views.find(n => n.col >= Math.max(0, ...given.map(([n]) => n?.col ?? 0))) || views.at(-1);
+    stop(v, 'then', sp.then[0] || {}, sp.then.length ? 'then' : 'then: nothing'); line(before, v);
+    for (const e of v?.out || []) { lit.set(e.b, 'core'); lines.push({ ...e, kind: 'core' }); }
+  } else if (own) {
+    stop(own, 'when', sp.when[0] || {}, sp.refused ? 'when: refused' : sp.then.length ? 'when' : 'when: nothing happens'); line(before, own);
+    for (const e of own.in) if (!e.rule) { lit.set(e.a, 'core'); lines.push({ ...e, kind: 'core' }); }
+    for (const x of sp.then) { const n = g.find(x.name, own.col, 1); if (n) { stop(n, 'then', x); line(own, n); ends.push(n); } else put(chips, own, { text: 'then: ' + x.name }); }
+  }
+  for (const [n] of given) for (const e of n?.in || []) { pale(e); e.a.in.filter(o => !o.rule).forEach(pale); }          // how each Given came to be
+  for (const n of ends) for (const e of n.out) if (!e.rule) { pale(e); if (e.b.kind === 'view') e.b.out.forEach(pale); }   // and where the outcome is seen
+  return { lit, lines, tags, chips, steps, items, specs: [sp] };
+}
+
+function fieldPath(g, T, el, field, at) {                                       // one value, back to where it starts and on to where it ends up
+  const lit = new Map(), lines = [], chips = new Map(), back = [], on = [], seen = new Set();
+  const say = (n, text, bad) => { lit.set(n, 'core'); if (text && !chips.get(n)?.some(c => c.text === text)) chips.set(n, [...(chips.get(n) || []), { text, bad }]); };
+  const chip = (x, f) => `${f}: ${T.usual(x, f)}`;
+  const join = (a, b) => {                                                      // along the drawn arrows: straight, or through the one card between them
+    const e = a.out.find(e => e.b === b), mid = !e && a.out.find(x => x.b.out.some(y => y.b === b));
+    for (const w of e ? [e] : mid ? [mid, mid.b.out.find(y => y.b === b)] : [{ a, b, rule: true }]) { lines.push({ ...w, kind: 'core' }); for (const n of [w.a, w.b]) if (!lit.has(n)) lit.set(n, 'core'); }
+  };
+  const first = (way, n, f) => { const k = way + n.name + '|' + f; return !seen.has(k) && seen.add(k); };
+  const up = (n, f, depth) => {
+    if (!first('<', n, f)) return;
+    for (const s of T.sources(n.name, f)) {
+      back.push({ ...s, depth });
+      if (s.gap) say(n, `${f} ✕ no source`, true);
+      if (s.actor) { say(s.actor); join(s.actor, n); }
+      for (const w of s.worked || []) { const a = g.find(w, n.col, -1); if (a) { say(a); join(a, n); } }
+      const a = s.el && g.find(s.el, n.col, -1);
+      if (a) { say(a, s.field ? chip(s.el, s.field) : 'happened'); join(a, n); if (s.field) up(a, s.field, depth + 1); }
+    }
+  };
+  const down = (n, f, depth) => {
+    if (!first('>', n, f)) return;
+    if (n.kind === 'view') for (const e of n.out) if (e.b.kind !== 'processor') { say(e.b); join(n, e.b); on.push({ el: e.b.name, screen: true, depth }); }
+    for (const x of T.goes(n.name, f)) { const b = g.find(x.el, n.col, 1); if (b) { on.push({ ...x, depth }); say(b, chip(x.el, x.field)); join(n, b); down(b, x.field, depth + 1); } }
+  };
+  const start = at?.name === el ? at : g.find(el, at?.col, 1);
+  say(start, chip(el, field)); down(start, field, 0); up(start, field, 0);
+  return { ...inOrder({ lit, lines, chips }), back, on, start };
+}
+
+function together(cards) {                                                      // a slice or a whole workflow, with what it touches kept pale
+  const lit = new Map(cards.map(n => [n, 'core'])), lines = uniq(cards.flatMap(n => [...n.in, ...n.out])).map(e => ({ ...e, kind: lit.has(e.a) && lit.has(e.b) ? 'core' : 'far' }));
+  for (const e of lines) for (const n of [e.a, e.b]) if (!lit.has(n)) lit.set(n, 'far');
+  return inOrder({ lit, lines });
+}
+function inOrder(shape) {                                                       // time first, then cause before effect inside a column
+  const core = [...shape.lit].filter(([, k]) => k === 'core').map(([n]) => n), rank = new Map();
+  const depth = n => { if (!rank.has(n)) { rank.set(n, 0); rank.set(n, 1 + Math.max(-1, ...n.in.filter(e => !e.rule && core.includes(e.a)).map(e => depth(e.a)))); } return rank.get(n); };
+  return { ...shape, steps: core.sort((a, b) => a.col - b.col || depth(a) - depth(b)) };
+}
+
+/* ---------- 5. Drawing ---------- */
+const board = $('#board'), scroll = $('#scroll'), panel = $('#panel');
+let regions = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];
+
+function draw() {
+  const row = l => 3 + g.lanes.indexOf(l), cells = {};
+  for (const n of g.cards) (cells[n.col + '|' + n.lane] ??= []).push(n);
+  board.style.gridTemplateColumns = `repeat(${g.cols},168px)`;
+  board.innerHTML =
+    g.lanes.map(l => `<div class="band" style="grid-row:${row(l)}"></div><div class="lane" style="grid-row:${row(l)}">${esc(l)}${g.outside.has(l) ? ' (outside)' : ''}</div>`).join('') +
+    g.chapters.map((c, i) => `<div class="chapter" style="grid-area:1/${c.from + 1}/2/${c.to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>${i ? `<div class="edge" style="grid-area:1/${c.from + 1}/${3 + g.lanes.length}"></div>` : ''}`).join('') +
+    g.slices.map((s, i) => `<button type="button" class="slice" data-slice="${i}" style="grid-area:2/${s.from + 1}/3/${s.to + 2}">${esc(s.name)}${s.status ? `<small>${{ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || ''}${esc(s.status)}</small>` : ''}</button>`).join('') +
+    Object.values(cells).map(list => `<div class="cell${g.top.includes(list[0].lane) ? ' top' : list[0].lane === NOTES ? '' : ' data'}" style="grid-area:${row(list[0].lane)}/${list[0].col + 1}">${list.map(cardHtml).join('')}</div>`).join('') +
+    uniq(g.specs.map(s => s.run).filter(Boolean)).map(s => `<div class="cell specs" style="grid-area:${row(SPECS)}/${s.from + 1}/auto/${s.to + 2};grid-template-columns:repeat(${s.to - s.from + 1},168px)">${g.specs.filter(x => x.run === s).map(specHtml).join('')}</div>`).join('') +
+    '<svg id="base"></svg><svg id="lines"></svg>';
+  for (const n of [...g.cards, ...g.specs]) n.dom = document.getElementById(n.id);
+  measure();
+}
+function cardHtml(n) {
+  const mark = T.gaps.some(x => x.el === n.name) ? '!' : g.cards.some(q => q.about === n && q.kind === 'question') ? '?' : '';
+  const text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '');
+  return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${n.id}"${mark && ` data-mark="${mark}"`}>${text}${(n.lines || []).map(l => `<span>${wire(l)}</span>`).join('')}${(n.actions || []).map(a => `<em>${esc(a)}</em>`).join('')}</button>`;
+}
+const swatch = x => x.kind === 'placeholder' || g.cards.some(n => n.name === x.name && n.ghost) ? 'ghost' : x.kind || 'event';
+const outcome = s => s.refused ? 'refused: ' + esc(s.refused) : 'nothing happens';
+function specHtml(s) {                                                          // Given, When, Then in words, with only the values that make this spec differ; the panel has them all
+  const say = (part, word) => s[part].map((x, i) => `<span class="${swatch(x)}"><i>${i ? 'and' : word}</i> ${name(x.name)}${telling(T, part, x).map(t => `<small>${esc(t)}</small>`).join('')}</span>`).join('');
+  return `<button type="button" class="spec" id="${s.id}">${esc(s.title)}${say('given', 'Given')}${say('when', 'When')}${say('then', 'Then') || `<span class="${s.refused ? 'no' : 'none'}"><i>Then</i> ${outcome(s)}</span>`}</button>`;
+}
+
+function measure() {                                                            // the browser lays the cards out, so nothing in the model says where one sits
+  const pos = el => { let x = 0, y = 0; while (el && el !== board) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; };
+  for (const n of [...g.cards, ...g.specs]) if (n.dom) { const [x, y] = pos(n.dom), w = n.dom.offsetWidth, h = n.dom.offsetHeight; n.box = { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; }
+  whole = { w: board.offsetWidth, h: board.offsetHeight };
+  labels = [...board.querySelectorAll('.lane')].map(el => ({ el, from: 0, room: 1e9 })).concat([...board.querySelectorAll('.chapter button')].map(el => ({ el, from: el.parentNode.offsetLeft - 14, room: el.parentNode.offsetWidth - el.offsetWidth })));
+  resize();
+  const far = e => Math.abs(e.a.col - e.b.col) > 2, below = (n, o) => o.box.y >= n.box.y + n.box.h, real = g.arrows.filter(e => !e.rule);
+  const stub = (n, x, under, inward, count) => { const y = under ? n.box.y + n.box.h : n.box.y, end = y + (under ? 21 : -21), near = y + (under ? 5 : -5); return `<path d="M${x},${inward ? end : y} V${inward ? near : end}" marker-end="url(#h)"/>${count > 1 ? `<text x="${x + 8}" y="${under ? end : end + 9}">${count}</text>` : ''}`; };
+  $('#base').innerHTML = tip('h', 'var(--line)') + real.filter(e => !far(e)).map(e => path(e, '', 'h')).join('') + g.cards.map(n => {   // an arrow over more than two columns shows only when lit; until then a stub at each end says it's there
+    const i = n.in.filter(e => !e.rule && far(e)), o = n.out.filter(e => !e.rule && far(e));
+    return (i.length ? stub(n, n.box.x + 13, below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - 13, below(n, o[0].b), false, 0) : '');
+  }).join('');
+  if (now?.shape) light(now.shape);
+}
+const tip = (id, colour) => `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,.8 L9.5,5 L0,9.2 z" style="fill:${colour};stroke:none"/></marker></defs>`;
+const path = (e, cls, id, step = 0) => `<path class="${cls} ${e.miss ? 'miss' : e.rule ? 'rule' : ''}" style="--s:${step}" marker-end="url(#${id})" d="${route(e.a, e.b)}"/>`;
+
+function route(from, to) {                                                      // right-angled, through the gaps between lanes and columns, never across a card. What goes down runs down the middle of a card, what goes up beside it
+  const a = from.box, b = to.box, G = 12, R = 12 + (to.col % 3) * 6, right = to.col >= from.col, UP = 24;
+  const hit = (x, y1, y2) => g.cards.some(n => n !== from && n !== to && n.box.x < x && x < n.box.x + n.box.w && n.box.y < Math.max(y1, y2) - 1 && n.box.y + n.box.h > Math.min(y1, y2) + 1);
+  const up = b.y + b.h <= a.y, down = a.y + a.h <= b.y;
+  let p;
+  if (from.col === to.col && (up || down)) {
+    const y1 = up ? a.y : a.y + a.h, y2 = up ? b.y + b.h : b.y, x = a.cx + (up ? UP : 0), side = up ? [a.x, a.x - G, b.x] : [a.x + a.w, a.x + a.w + G, b.x + b.w];
+    p = hit(x, y1, y2) ? [[side[0], a.cy], [side[1], a.cy], [side[1], b.cy], [side[2], b.cy]] : [[x, y1], [x, y2]];
+  } else {
+    const ax = right ? a.x + a.w : a.x, bx = right ? b.x : b.x + b.w, ga = ax + (right ? G : -G), gb = bx + (right ? -G : G);
+    if (!up && !down && Math.abs(to.col - from.col) === 1) p = [[ax, a.cy], [gb, a.cy], [gb, b.cy], [bx, b.cy]];
+    else {
+      const lane = g.cards.filter(n => n.lane === to.lane && n.box).map(n => n.box);
+      const rail = up ? (g.top.includes(to.lane) ? b.y + b.h : Math.max(...lane.map(l => l.y + l.h))) + R : Math.min(...lane.map(l => l.y)) - R;
+      const y1 = rail < a.y ? a.y : a.y + a.h, y2 = rail < b.y ? b.y : b.y + b.h, x1 = a.cx + (rail < a.y ? UP : 0), x2 = b.cx + (rail < b.y ? 0 : UP);
+      p = [...(hit(x1, y1, rail) ? [[ax, a.cy], [ga, a.cy], [ga, rail]] : [[x1, y1], [x1, rail]]), ...(hit(x2, rail, y2) ? [[gb, rail], [gb, b.cy], [bx, b.cy]] : [[x2, rail], [x2, y2]])];
+    }
+  }
+  p = p.filter((q, i) => !i || Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) > .5);
+  const n = p.length - 1, cut = (q, r, d) => { const l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; d = Math.min(d, l / 2); return [q[0] + (r[0] - q[0]) / l * d, q[1] + (r[1] - q[1]) / l * d]; };
+  p[n] = cut(p[n], p[n - 1], 5);                                                // stop short, so a lit card's ring doesn't cover the arrowhead
+  return p.map((q, i) => { if (!i || i === n) return (i ? 'L' : 'M') + q; const s = cut(q, p[i - 1], 8), e = cut(q, p[i + 1], 8); return `L${s} Q${q} ${e}`; }).join(' ');
+}
+
+function resize() {
+  Object.assign($('#size').style, { width: whole.w * zoom + 'px', height: whole.h * zoom + 'px' });
+  board.style.transform = `scale(${zoom})`;
+  stick();
+}
+function stick() {                                                              // lane and workflow names stay in view while the board moves under them
+  const x = scroll.scrollLeft / zoom;
+  for (const l of labels) l.el.style.transform = `translateX(${Math.max(0, Math.min(x - l.from, l.room))}px)`;
+}
+
+function light(shape, run) {
+  board.classList.toggle('lit', !!shape);
+  board.classList.toggle('run', !!run);
+  board.querySelectorAll('.card>i').forEach(i => i.remove());
+  const place = new Map((shape?.steps || []).map((n, i) => [n, i]).reverse()), pinned = shape && shape === now?.shape;
+  for (const n of g.cards) {
+    const kind = shape?.lit.get(n) || (n.about && shape?.lit.get(n.about)), tags = shape?.tags?.get(n);
+    n.dom.classList.toggle('core', kind === 'core');
+    n.dom.classList.toggle('far', kind === 'far');
+    n.dom.classList.toggle('cur', !!pinned && now.at === n);
+    n.dom.style.setProperty('--s', place.get(n) ?? 0);
+    if (tags) n.dom.insertAdjacentHTML('beforeend', `<i class="tag${tags.some(t => t.bad) ? ' bad' : ''}">${tags.map(t => t.no).join(', ')} ${esc(uniq(tags.map(t => t.word)).join(', '))}</i>`);
+    shape?.chips?.get(n)?.forEach((c, i) => n.dom.insertAdjacentHTML('beforeend', `<i${c.bad ? ' class="bad"' : ''} style="top:calc(100% + ${i * 20 - 7}px)">${esc(c.text)}</i>`));
+  }
+  for (const s of g.specs) s.dom?.classList.toggle('core', !!shape?.specs?.includes(s));
+  board.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
+  $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
+}
+
+/* ---------- 6. The panel ---------- */
+const whence = (el, field) => {
+  const s = T.sources(el, field), say = x => x.out || x.actor?.name || x.el + (x.field && x.field !== field ? '.' + x.field : '');
+  if (s.some(x => x.gap)) return '<span class="no">✕ no source</span>';
+  if (!s.length) return 'not traced yet';
+  if (s[0].starts) return 'starts here';
+  if (s.every(x => x.worked)) return 'worked out from ' + esc(uniq(s.flatMap(x => x.worked)).join(', '));
+  return (s.every(x => x.part) ? 'made from ' : '← ') + esc(uniq(s.filter(x => !x.worked).map(say)).join(', '));
+};
+const fieldRow = (el, f) => `<li><button type="button" class="row" data-el="${esc(el)}" data-field="${esc(f)}"><q>${esc(T.usual(el, f))}</q><b>${esc(f)}</b><small>${whence(el, f)}</small></button></li>`;
+const head = (dot, over, title) => `<div class="top"><div><small>${dot ? `<i class="dot ${dot}"></i>` : ''}${esc(over)}</small><h2>${name(title)}</h2></div>${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close">×</button></div>`;
+const walk = () => { const n = now.shape.steps.length, i = now.i; return `<div class="walk"><span>${n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button>${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}</div>`; };
+const specRows = list => list.length ? `<h3>Specs</h3><ul>${list.map(s => `<li><button type="button" class="row" data-spec="${s.i}">${esc(s.title)}${s.refused ? `<small class="no">Refused: ${esc(s.refused)}</small>` : ''}</button></li>`).join('')}</ul>` : '';
+const steps = title => `<h3>${title}</h3><ol>${now.shape.steps.map((n, i) => `<li><button type="button" class="row step${i === now.i ? ' now' : ''}" data-step="${i}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}</span></button></li>`).join('')}</ol>`;
+const block = (title, rows, lead = '') => rows.length ? `<h3>${title}</h3>${lead}<ul>${rows.join('')}</ul>` : '';
+
+const capital = w => w[0].toUpperCase() + w.slice(1);
+function gwt(s, items = [], at) {                                               // the whole spec, with every example value; the ones that differ are bold
+  const part = (k, none) => `<dt>${capital(k)}</dt>` + (s[k].map(x => {
+    const i = items.findIndex(o => o.x === x), lines = (x.fields || []).map(l => { const f = T.parse(l); return f && f.value !== T.usual(x.name, f.name) ? `<b>${esc(l)}</b>` : esc(l); });
+    return `<dd><button type="button" class="row${i >= 0 && i === at ? ' now' : ''}"${i < 0 ? ' disabled' : ` data-step="${i}"`}><i class="dot ${swatch(x)}"></i><span>${name(x.name)}</span>${lines.length ? `<small>${lines.join('<br>')}</small>` : ''}</button></dd>`;
+  }).join('') || `<dd><p${s.refused && k === 'then' ? ' class="no"' : ''}>${none}</p></dd>`);
+  return `<dl class="gwt">${part('given', 'Nothing has happened yet')}${s.query ? '' : part('when', '')}${part('then', capital(outcome(s)))}</dl>`;
+}
+
+const pages = {
+  card() {
+    const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
+    const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
+    return head(n.ghost ? 'ghost' : n.kind, LABEL[n.kind] + (n.slice ? ' · ' + n.slice : ''), n.name) + walk() + '<div class="more">' +
+      (n.ghost ? '<p>Drawn as ??? because the code has nothing of this name.</p>' : '') + g.cards.filter(q => q.about === n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('') +
+      block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine) + steps('Journey') + '<button type="button" class="wide" data-do="copy">Copy for Claude</button></div>';
+  },
+  spec() {
+    const s = now.sp, n = now.at, items = now.shape.items, { part, x } = items[now.i] || {};
+    const told = x ? `<div class="told"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i>${capital(part)} <b>${name(n.name)}</b><small>${(x.fields || []).map(esc).join(', ')}</small>${s.then.length || now.i < items.length - 1 ? '' : `<small${s.refused ? ' class="no"' : ''}>Then ${outcome(s)}</small>`}</div>` : '';
+    return head(s.query ? 'view' : 'command', 'Spec · ' + s.slice, s.title) + told + walk() + `<div class="more">${gwt(s, items, now.i)}<button type="button" class="wide" data-do="copy">Copy for Claude</button></div>`;
+  },
+  field() {
+    const { el, field, shape } = now;
+    const hop = (x, arrow) => { const i = shape.steps.findIndex(n => n === x.actor || n.name === x.el); return `<li><button type="button" class="row${i >= 0 && i === now.i ? ' now' : ''}"${i < 0 ? ' disabled' : ` data-step="${i}"`} style="padding-inline-start:${6 + x.depth * 14}px">` + (x.gap ? `<span class="no">✕ No source</span><small>${esc(x.gap)}</small>` :
+      x.starts ? 'Starts here<small>No command and no earlier event in the specs carries it. Fine for an id or a time the system makes; otherwise something is missing.</small>' :
+      x.worked ? `Worked out, not copied<small>from ${esc(x.worked.join(', '))}</small>` : x.out ? `${arrow} ${esc(x.out)}` : x.actor ? `${arrow} <b>${name(x.actor.name)}</b><small>entered or sent there</small>` :
+      `${arrow} <b>${name(x.el)}</b><small>${x.screen ? 'shows it' : x.field ? `${esc(x.field)}: ${esc(T.usual(x.el, x.field))}${x.part ? ' (part of it)' : ''}` : 'the event itself says so'}</small>`) + '</button></li>'; };
+    return head(shape.start.ghost ? 'ghost' : shape.start.kind, 'Field of ' + el, field) + `<div class="more"><p>Example: ${esc(T.usual(el, field))}</p><h3>Comes from</h3><ul>${shape.back.map(x => hop(x, '←')).join('') || '<li class="row">Not traced yet</li>'}</ul>` +
+      `<h3>Goes to</h3><ul>${shape.on.map(x => hop(x, '→')).join('') || '<li class="row">Nothing in the specs uses it</li>'}</ul></div>`;
+  },
+  slice() { return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice) + walk() + '<div class="more">' + g.specs.filter(s => s.slice === now.slice).map(s => `<button type="button" class="row spec-title" data-spec="${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') + steps('Cards') + '</div>'; },
+  chapter() {
+    const c = now.chapter, own = uniq(g.slices.filter(s => s.chapter === c.name).map(s => s.name));
+    return head('', 'Workflow', c.name) + walk() + `<div class="more"><p>${esc(c.purpose)}</p>${(c.summary || '').split('\n').filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}<p>${esc(c.status)}</p>` +
+      block('Slices', own.map(s => `<li><button type="button" class="row" data-slice="${g.slices.findIndex(x => x.name === s)}">${esc(s)}<small>${esc(g.slices.find(x => x.name === s && x.status)?.status)}</small></button></li>`)) + '</div>';
+  },
+  points() {
+    const bare = s => esc(s.replace(/^[?!] /, '')), notes = k => [...g.wide.filter(f => (f.kind || 'problem') === k).map(f => `<li class="row">${bare(f.text)}<small>The whole model</small></li>`),
+      ...g.cards.filter(n => n.kind === k).map(q => `<li><button type="button" class="row" data-card="${q.about.id}">${bare(q.name)}<small>${esc(q.about.name)}</small></button></li>`)];
+    const fields = list => list.map(x => `<li><button type="button" class="row" data-el="${esc(x.el)}" data-field="${esc(x.field)}"><b>${esc(x.field)}</b> on ${name(x.el)}${x.why || x.by ? `<small>${esc(x.why || 'by ' + x.by)}</small>` : ''}</button></li>`);
+    const orphans = g.cards.filter(n => n.kind === 'event' && !g.outside.has(n.lane) && !n.in.some(e => e.a.kind === 'command')).length;
+    const to = (n, text) => `<li><button type="button" class="row" data-card="${n.id}">${name(text)}</button></li>`, away = regions.filter(r => r.m !== m).flatMap(r => r.g.cards.filter(n => n.kind === 'event' && n.lane === m.region).map(n => `<li class="row">${name(n.name)} → ${esc(r.m.region)}</li>`));
+    return '<div class="top"><div><h2>Open points</h2></div><button type="button" class="plain" data-do="close" aria-label="Close">×</button></div>' +
+      block('Doesn’t add up', g.broken.map(b => `<li class="row"><b>${esc(b.who)}</b> ${esc(b.text)}</li>`)) +
+      block('Only in specs, not on the timeline', g.loose.map(l => `<li><button type="button" class="row" data-spec="${l.specs[0].i}"><b>${name(l.name)}</b><small>${esc(l.specs.map(s => s.title).join(', '))}</small></button></li>`), '<p>Fine for an outcome that happens only sometimes. After a rename, it is the old name.</p>') + block('Fields with no source', fields(T.gaps)) + block('Problems', notes('problem')) + block('Questions', notes('question')) +
+      block('Values that start inside the system', fields(T.born), '<p>No command and no earlier event in the specs carries these. Fine for an id or a time the system makes; otherwise something is missing.</p>') +
+      block('Crosses the edge of this domain', [...g.cards.filter(n => n.kind === 'event' && g.outside.has(n.lane)).map(n => to(n, `${n.lane} → ${n.name}`)), ...g.cards.filter(n => n.calls).map(n => to(n, `⚙ ${n.name} → ${n.calls}`)), ...uniq(away)]) +
+      (orphans ? `<h3>Dashed arrows</h3><p>${orphans} of our events have no command yet.</p>` : '') + block('Last changes', (m.log || []).map(l => `<li class="row">${esc(l)}</li>`)) + '<button type="button" class="wide" data-do="model">Copy the whole model</button>';
+  },
+};
+
+/* ---------- 7. What people do ---------- */
+function show(next, { keep, move } = {}) {                                       // next: one of the views below, or null
+  settle(); seat = null;
+  past = keep && now?.shape ? [...past, now] : [];
+  now = next;
+  panel.innerHTML = now ? pages[now.page]() : innerWidth > 820 ? pages.points() : '';
+  panel.scrollTop = 0;
+  light(now?.shape, true);
+  if (now?.at) requestAnimationFrame(() => reveal(now?.at, move));
+  remember();
+}
+const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
+const views = {                                                                 // what the board and the panel show for each thing one can point at
+  card: n => { const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.steps.indexOf(c)); },
+  spec: s => view('spec', story(g, T, s), 0, { sp: s, id: s.id }),
+  field: (el, field) => { const shape = fieldPath(g, T, el, field, now?.at); return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
+  slice: s => view('slice', together(g.cards.filter(n => n.slice === s.name)), 0, { slice: s.name, status: s.status }),
+  chapter: c => view('chapter', together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)), 0, { chapter: c }),
+  id: id => { const n = g.cards.find(n => n.id === id), s = g.specs.find(s => s.id === id); return n ? views.card(n) : s && views.spec(s); },
+};
+function step(i) {
+  if (!now?.shape?.steps[i]) return;
+  if (now.page === 'slice' || now.page === 'chapter') { past = [...past, now]; now = { ...now, page: 'card' }; }
+  now.i = i; now.at = now.shape.steps[i];
+  const y = panel.scrollTop; panel.innerHTML = pages[now.page](); panel.scrollTop = y;
+  const r = panel.querySelector('.now')?.getBoundingClientRect(), p = panel.getBoundingClientRect();
+  if (r) panel.scrollTop += r.bottom > p.bottom ? Math.min(r.bottom - p.bottom + 14, r.top - p.top - 14) : r.top < p.top ? r.top - p.top - 14 : 0;
+  light(now.shape); reveal(now.at, true); remember();
+}
+let wait = [], seat = null;
+function peek(next, fill = true) {                                              // pointing at something lights it and, after a moment, describes it; pointing away brings back what is pinned
+  settle();
+  wait = [setTimeout(() => light((next || now)?.shape), next ? 40 : 90), fill && setTimeout(() => {
+    const kept = [now, past];
+    if (next) { seat ??= panel.scrollTop; [now, past] = [next, []]; }
+    panel.innerHTML = now ? pages[now.page]() : innerWidth > 820 ? pages.points() : '';
+    [now, past] = kept;
+    panel.scrollTop = next ? 0 : seat ?? panel.scrollTop;
+    if (!next) seat = null;
+  }, 140)];
+}
+const settle = () => wait.forEach(clearTimeout);
+
+function reveal(n, always) {
+  if (!n?.box) return;
+  const z = zoom, b = n.box, w = scroll.clientWidth, h = scroll.clientHeight, x = scroll.scrollLeft, y = scroll.scrollTop, pad = 26;
+  const seen = b.x * z > x + pad && (b.x + b.w) * z < x + w - pad && b.y * z > y + pad && (b.y + b.h) * z < y + h - pad;
+  if (always || !seen) scroll.scrollTo({ left: b.cx * z - w / 2, top: b.cy * z - h / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+}
+function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
+  z = Math.min(1.6, Math.max(.2, z));
+  const x = (scroll.scrollLeft + mx) / zoom, y = (scroll.scrollTop + my) / zoom;
+  zoom = z; resize();
+  scroll.scrollLeft = x * z - mx; scroll.scrollTop = y * z - my;
+}
+function fit() {                                                                // everything lit, or the whole board
+  const b = (now?.shape ? [...now.shape.lit].filter(([, k]) => k === 'core').map(([n]) => n) : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
+  const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
+  setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1)));
+  scroll.scrollLeft = (x1 + x2) / 2 * zoom - scroll.clientWidth / 2; scroll.scrollTop = (y1 + y2) / 2 * zoom - scroll.clientHeight / 2;
+  remember();
+}
+const KEY = 'event-model-view';
+function remember() {                                                           // a new version reloads the page: come back to the same place
+  const at = now?.id || now?.at?.id, link = regions.length > 1 ? slug(m.region) + (at ? '--' + at : '') : at;
+  try { localStorage.setItem(KEY, JSON.stringify({ link, zoom })); if (link) history.replaceState(null, '', '#' + link); } catch {}
+}
+function openLink(link) {                                                        // "event-order-placed", or "ordering--event-order-placed" when the board has several domains
+  const [a, b] = String(link || '').split('--'), i = regions.length > 1 ? regions.findIndex(r => slug(r.m.region) === a) : 0;
+  if (i < 0) return false;
+  if (i !== cur || !g) openRegion(i);
+  const next = views.id(regions.length > 1 ? b : a);
+  if (next) show(next, { move: true });
+  return !!next;
+}
+function openRegion(i) {
+  cur = i; ({ m, g, T } = regions[i]); now = null; past = [];
+  $('#title').innerHTML = regions.length > 1 ? `<select id="region" aria-label="Domain">${regions.map((r, n) => `<option value="${n}"${n === i ? ' selected' : ''}>${esc(r.m.region)}</option>`).join('')}</select>` : esc(m.region);
+  $('#points').innerHTML = `${T.gaps.length + g.broken.length + [...g.cards, ...g.wide].filter(n => ['question', 'problem'].includes(n.kind)).length} open<span> points</span>`;
+  draw();
+}
+const firstView = () => { const s = g.specs.find(s => s.given.length > 1 && s.run) || g.specs.find(s => s.run), n = g.cards.find(n => n.kind === 'event') || g.cards[0]; return s ? views.spec(s) : n ? views.card(n) : null; };
+
+function wireUp() {
+  const target = e => {
+    const el = e.target.closest?.('.card,.spec,[data-slice],[data-chapter]'); if (!el) return null;
+    const n = g.cards.find(n => n.dom === el), s = !n && g.specs.find(s => s.dom === el), sl = g.slices[el.dataset.slice], ch = g.chapters[el.dataset.chapter];
+    return { el, next: () => n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
+  };
+  let over = null;                                                              // moves only: a board scrolling under a resting pointer lights nothing
+  board.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const t = target(e); if (t?.el === over) return; over = t?.el; peek(t?.next()); });
+  panel.addEventListener('pointermove', e => {
+    const r = e.pointerType === 'mouse' ? e.target.closest('[data-spec],[data-field],[data-card]') : over; if (r === over) return; over = r;
+    peek(r && (r.dataset.spec ? views.spec(g.specs[r.dataset.spec]) : r.dataset.field ? views.field(r.dataset.el, r.dataset.field) : views.id(r.dataset.card)), false);
+  });
+  board.addEventListener('pointerleave', () => { over = null; peek(); });
+  panel.addEventListener('pointerleave', () => { over = null; peek(null, false); });
+  scroll.addEventListener('click', e => { const t = target(e); if (t) show(t.next()); else if (now) show(null); });
+  panel.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    settle();
+    const d = b.dataset, keep = { keep: true, move: true }, copy = async (text, said) => { try { await navigator.clipboard.writeText(text); b.textContent = said; } catch { b.textContent = 'Copying was blocked here'; } };
+    if (d.spec) show(views.spec(g.specs[d.spec]), keep);
+    else if (d.field) show(views.field(d.el, d.field), keep);
+    else if (d.card) show(views.id(d.card), { move: true });
+    else if (d.slice) show(views.slice(g.slices[d.slice]), keep);
+    else if (d.step) step(+d.step);
+    else if (d.do === 'next' || d.do === 'prev') step(now.i + (d.do === 'next' ? 1 : -1));
+    else if (d.do === 'back') { const rest = past.slice(0, -1), prev = past.at(-1); show(prev); past = rest; panel.innerHTML = pages[now.page](); }
+    else if (d.do === 'close') { if (now) show(null); else panel.innerHTML = ''; }
+    else if (d.do === 'fold') { panel.classList.toggle('peek'); panel.innerHTML = pages[now.page](); requestAnimationFrame(() => reveal(now?.at)); }
+    else if (d.do === 'model') copy(regions[cur].text, 'Copied');
+    else if (d.do === 'copy') {
+      const n = now.at, s = now.sp, slice = (s || n).slice, [a, b] = source.get(s ? m.specs[s.i] : n.moment);
+      copy(`Event model “${m.region}”${regions[cur].file ? ` (${regions[cur].file})` : ''}${slice ? `, slice “${slice}”` : ''}:\n${regions[cur].text.split('\n').slice(a, b + 1).join('\n')}\n\nChange: `, 'Copied: paste it in a chat, add the change');
+    }
+  });
+  $('#points').onclick = () => { settle(); panel.classList.remove('peek'); past = []; now = { page: 'points' }; panel.innerHTML = pages.points(); panel.scrollTop = 0; light(null); };
+  $('#in').onclick = () => { setZoom(zoom * 1.25); remember(); }; $('#out').onclick = () => { setZoom(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
+  scroll.addEventListener('scroll', stick, { passive: true });
+  scroll.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = scroll.getBoundingClientRect(); setZoom(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  let pinch;                                                                    // two fingers zoom the board, not the page
+  const two = e => { const [a, b] = e.touches, r = scroll.getBoundingClientRect(); return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top]; };
+  scroll.addEventListener('touchstart', e => { pinch = e.touches.length === 2 ? { d: two(e)[0], z: zoom } : null; }, { passive: true });
+  scroll.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e); setZoom(pinch.z * d / pinch.d, x, y); }, { passive: false });
+  scroll.addEventListener('touchend', () => { if (pinch) { pinch = null; remember(); } });
+
+  const box = $('#find'), hits = $('#hits');
+  const search = () => {
+    const q = box.value.trim().toLowerCase(), seen = new Set(), has = s => s.toLowerCase().includes(q);
+    const list = !q ? [] : [...g.cards.filter(n => n.lane !== NOTES && has(n.name) && !seen.has(n.kind + n.name) && seen.add(n.kind + n.name)).map(n => ({ id: n.id, dot: n.ghost ? 'ghost' : n.kind, text: n.name })), ...g.specs.filter(s => has(s.title)).map(s => ({ id: s.id, text: 'Spec: ' + s.title }))].slice(0, 14);
+    hits.innerHTML = list.map(h => `<li><button type="button" data-id="${h.id}">${h.dot ? `<i class="dot ${h.dot}"></i>` : ''}<span>${name(h.text)}</span></button></li>`).join('') || (q ? '<li><button type="button" disabled>Nothing has that name</button></li>' : '');
+    hits.hidden = !q;
+    return list;
+  };
+  const go = id => { hits.hidden = true; box.value = ''; box.blur(); show(views.id(id), { move: true }); };
+  box.addEventListener('input', search);
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { const [h] = search(); if (h) go(h.id); } });
+  hits.addEventListener('click', e => { const id = e.target.closest('button')?.dataset.id; if (id) go(id); });
+  addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now) show(null); }
+    if (e.target.matches('input')) return;
+    if (e.key === '/') { e.preventDefault(); box.focus(); }
+    if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
+  });
+  addEventListener('hashchange', () => { if (!location.hash.endsWith(now?.id || now?.at?.id)) openLink(location.hash.slice(1)); });
+  $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(firstView(), { move: true }); });
+  addEventListener('resize', () => { if (!now) panel.innerHTML = innerWidth > 820 ? pages.points() : ''; });
+}
+
+async function read() {                                                         // the regions' outlines: inside this file, or beside it as board.md names them
+  const own = $('#model').textContent.trim();
+  if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ text: text.replace(/<\\\//g, '</') }));
+  const get = async file => { const r = await fetch(file, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${file} can’t be read (${r.status})`); return r.text(); };
+  return Promise.all([...(await get('board.md')).matchAll(/^- \[.*\]\(([^()]+\.md)\)/gm)].map(async ([, file]) => ({ file, text: await get(file) })));
+}
+async function start() {
+  try {
+    regions = await read();
+    for (const r of regions) { try { r.m = parse(r.text); } catch (err) { throw new Error(`${r.file || 'the outline'}: ${err.message}`); } r.g = build(r.m); r.T = trail(r.m, r.g); }
+    if (!regions.length) throw new Error('board.md names no region');
+  } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
+  let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  zoom = old.zoom || (innerWidth > 820 ? .9 : .8);
+  if (innerWidth <= 820) { panel.classList.add('peek'); $('#find').placeholder = 'Find'; }
+  wireUp();
+  if (!openLink(location.hash.slice(1)) && !openLink(old.link)) { if (!g) openRegion(0); show(firstView(), { move: true }); }
+  document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
+}
+globalThis.eventModel = { parse, build, trail, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+if (globalThis.document) start();

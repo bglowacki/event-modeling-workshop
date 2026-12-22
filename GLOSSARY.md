@@ -57,7 +57,7 @@ _Avoid_: impact analysis
 ## Model and record
 
 **Project board**:
-The single canvas artifact holding a project's whole event model (a Whiteboard, or an HTML artifact as fallback), found by its title and carrying its own state (header line, status strips); edited incrementally, never redrawn.
+The single artifact holding a project's whole event model (a page, or a Whiteboard when the user wants one), found by its title and carrying its own state; drawn from the outlines, never worked on as a picture.
 _Avoid_: diagram, canvas file, per-domain board
 
 **Swimlane**:
@@ -73,7 +73,7 @@ The fixed look of every mark on the board, defined once in `reference/BOARD.md`:
 _Avoid_: color scheme, style
 
 **Legend**:
-The one key under the board's title showing every mark in the notation, method marks and extension marks under separate headings.
+On a Whiteboard, the one key under its title showing every mark in the notation, method marks and extension marks under separate headings. A page needs none.
 _Avoid_: key, caption
 
 **Problem**:
@@ -89,7 +89,7 @@ The band between the blueprint and the specs where the findings sit, each under 
 _Avoid_: notes area, anchoring, pinning
 
 **People's note**:
-A sticky note, vote or comment a person put on the board themselves. Read at the start of a session and when asked what is open; never moved or removed by a skill.
+A comment, or on a Whiteboard a sticky note or a vote, that a person put on the board themselves. Read at the start of a session and when asked what is open; never moved or removed by a skill.
 _Avoid_: finding
 
 **Placeholder**:
@@ -97,7 +97,7 @@ A grey `???` card at the moment in the story where something is missing, or happ
 _Avoid_: stub, ghost card
 
 **Status strip**:
-The workflow index at the top of each region: one row per workflow with its purpose and the furthest step it reached, *extracted* or *reviewed*, with the date and the watermark (extension, for extraction's review gate).
+The workflow index: for each workflow its purpose and its `status`, the furthest step it reached, *extracted* or *reviewed*, with the date and the watermark (extension, for extraction's review gate). A line of the outline; a Whiteboard draws it above the region.
 _Avoid_: progress bar, dashboard
 
 **Review gate**:
@@ -105,23 +105,35 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Landscape**:
-The small region at the top of the project board: one lane per domain and outside system, one empty frame per workflow, and only the events crossing between them.
-_Avoid_: context map (when meaning this board region), overview diagram
+What crosses between domains and to outside systems: only the crossing events, under their owner's name. It follows from the outlines and stands in the board's index; on a Whiteboard it is also a small region at the top.
+_Avoid_: context map (when meaning this), overview diagram
 
 **Summary card**:
-The 3-5 line white card for each workflow, beside its row of the index: what starts it, what it produces, who owns its events, whom it talks to.
+The summary of a workflow in 3-5 lines: what starts it, what it produces, who owns its events, whom it talks to. A Whiteboard shows it as a white card beside its row of the index.
 _Avoid_: description, abstract
 
+**Outline**:
+The Markdown file that is one domain's model (`reference/MODEL.md`): what agents read and change, and what every kind of board is drawn from.
+_Avoid_: export, model.json, notes
+
+**Brief**:
+What `model.py brief` says about a domain in about a page: each slice in a line with its status, what crosses the edge, what is open, what changed last.
+_Avoid_: summary (a workflow's three to five lines), report
+
+**Index**:
+`board.md`, the first file an agent reads on a page: the domains, their slices and status, and the Landscape.
+_Avoid_: table of contents, README
+
 **Layout script**:
-`reference/layout.py`: computes every position of a region from a description of the model, checks the model, and gives the writes needed to bring the live board to it.
+`reference/layout.py`: computes every position of a region on a Whiteboard from its outline, checks the model, and gives the writes needed to bring the live board to it.
 _Avoid_: hand placement, re-fit
 
 **Saved model**:
-The region's model as `layout.py` last drew it, kept in the board's own database at `event-models/<group id>`. The next run starts from it instead of rebuilding the model from the board's elements. Never a file in the repository.
+On a Whiteboard, the region's model as `layout.py` last drew it, kept in the board's own database at `event-models/<group id>`; `model.py` turns it into the outline. Never a file in the repository.
 _Avoid_: export, backup
 
 **Moment**:
-One step of the story in the layout script's model: a command with its trigger and events, a view with its reader, or outside events arriving. An automation or a translation is one slice of two or three moments.
+One step of the story, a line at the margin of the outline: a command with its trigger and events, a view with its reader, or an outside event arriving. An automation or a translation is one slice of two or three moments.
 _Avoid_: column (as a modeling term), step instance
 
 **Smell**:

@@ -15,6 +15,6 @@ The events: every state-changing fact in the domain (`PATTERNS.md` → The seven
 - Name each card as the code's class (Extension → Code name, a deliberate deviation from the method's naming rule); a name that isn't business language gets a naming note proposing one, to be settled in the workshop. When the glossary already maps a business name to this class, use the business name.
 - Each fact in only one of spec and code is a drift (Extension → Drift).
 
-**Draw** by adding each event to the region's model as a moment of its own, with no slice yet, and running `layout.py` (`LAYOUT.md` → The first steps): our events in the event lane of the part that owns them in the code (`<part> (from code)`, from the survey's code boundaries; one lane named after the domain when the code has no parts); other domains' and outside systems' events in a lane named after each, unordered for now. A finding names the event it is `on`.
+**Draw** by adding each event to the domain's outline as a line of its own, with no slice yet (`MODEL.md` → The first steps): our events in the event lane of the part that owns them in the code (`<part> (from code)`, from the survey's code boundaries; one lane named after the domain when the code has no parts); other domains' and outside systems' events in a lane named after each, unordered for now. A finding stands under the event it is about.
 
 **Done when:** every publisher, persisted fact and THEN clause in scope maps to an event card or a placeholder, and every drift and naming problem is noted.

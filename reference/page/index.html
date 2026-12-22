@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event model</title>
+<!-- Agents: the model isn't in this page. Read board.md beside it: it lists the domains, their slices and status, and names each domain's outline. -->
+<meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Hover or tap a card to light its journey, a spec to walk its story on the timeline, a field to follow it back to where it starts. Lists gaps, open questions and recent changes. Other names: event modeling board, data trail, storyboard viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <h1 id="title">Event model</h1>
+  <div class="find"><input id="find" type="search" placeholder="Find a card or spec" autocomplete="off" aria-label="Find a card or spec"><ul id="hits" hidden></ul></div>
+  <button id="points" type="button"></button>
+</header>
+<main>
+  <section class="stage">
+    <div id="scroll" tabindex="0" aria-label="Event model timeline"><div id="size"><div id="board"></div></div></div>
+    <div class="zoom"><button id="out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button">Fit</button><button id="in" type="button" aria-label="Zoom in">+</button></div>
+  </section>
+  <aside id="panel"></aside>
+</main>
+<!-- A copy in one file carries its outlines here; left empty, the page reads board.md and the files it names. -->
+<script type="text/markdown" id="model"></script>
+<script src="page.js"></script>
+</body>
+</html>

@@ -14,6 +14,6 @@ The views that carry stored events back to every screen and every processor, the
 - Every outside event is read by a view of ours; one nobody here reads doesn't belong on the board.
 - Trace every field: each screen and processor field to a view and an event, each event field to a command. An untraced field is a gap, naming the hidden source when the code has one.
 
-**Draw** by adding each view to the region's model as a moment after the events that feed it, with its reader, and running `layout.py` (`LAYOUT.md`). A to-do list goes right before its command, under the same slice name. List a view again later only when the story returns to it.
+**Draw** by adding each view to the outline after the events that feed it, with a `from` line for each of them, its fields and its reader (`MODEL.md` → The outline). A to-do list goes right before its command, in the same slice. Repeat a view's slice later only when the story returns to it.
 
 **Done when:** every screen and processor reads a view, every view is fed by events, and every field in the region has been traced, each failed trace a gap.

@@ -10,9 +10,9 @@ Given/When/Then specs, each tied to exactly one command or one view, in the form
 - Each command and view gets its specs: how the command can succeed, and how it can't (a refusal, with its reason in business terms, `BOARD.md` → Specs). A to-do list gets the event that puts a row on it and the outcomes that take it off; an outcome that never does is a gap. A view that is only a translation usually has none of its own, its values showing as command parameters.
 - A scenario with no test, or a test with no scenario, is a drift.
 - A command or view with no spec in either source is a gap; when many have none, one note about the whole domain says which kinds are missing.
-- An event a command stores only under a condition, read by nothing, moves from the timeline into the *then* of its own scenario (`BOARD.md` → Blueprint → Alternative outcomes); `layout.py`'s `observations` lists the candidates, and which outcomes nothing reads.
+- An event a command stores only under a condition, read by nothing, moves from the timeline into the *then* of its own scenario (`BOARD.md` → Blueprint → Alternative outcomes); `model.py check --observe` lists the candidates, and which outcomes nothing reads.
 - Extracted specs are drafts (Extension → Draft specs): the method writes specs together, so they count as settled only once the workshop has reviewed them with the user. Say so in the report.
 
-**Draw** by adding each spec to the region's model (`LAYOUT.md`) with its given / when / then items, their fields and example values, and running `layout.py`; each spec lands under its slice (`BOARD.md` → Specs).
+**Draw** by adding each spec under its slice in the outline (`MODEL.md` → The outline), its *given*, *when* and *then* with only the fields and example values that differ from the element's usual ones (`BOARD.md` → Specs).
 
 **Done when:** every command and view has its specs from a scenario or a test, or a gap saying what is missing.

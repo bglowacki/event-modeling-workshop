@@ -12,6 +12,6 @@ The events grouped into swimlanes, one per autonomous part a team can own (`PATT
 - Other domains' and outside systems' events stay in their own lanes, and are read through translations (`PATTERNS.md` → The four patterns). A scenario of ours that has one as a *given* is a **Missing translation**.
 - Ownership the sources leave unclear is an open question.
 
-**Draw** by giving each event its lane in the region's model and running `layout.py` (`LAYOUT.md`); its place in the story stays.
+**Draw** by naming the parts in the outline's `events:` and giving each event its lane (`MODEL.md` → The outline); its place in the story stays.
 
 **Done when:** every event sits in its part's lane or its source's lane, no lane still says `(from code)`, each mismatch between code parts and event clusters is a finding, and the events passing between parts and to other domains are in the report and in the Landscape.

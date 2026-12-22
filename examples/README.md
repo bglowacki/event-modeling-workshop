@@ -4,9 +4,9 @@
 
 The **Order** domain of [fraktalio/order-demo](https://github.com/fraktalio/order-demo) (Java, Axon; Apache-2.0), a well-known Event Modeling demo: a customer orders from a restaurant, and an order saga follows the Restaurant and Courier models until the order is delivered, rejected or expired. Read at commit `5143a83`. Nothing from that repository is copied here; the model describes it.
 
-- `model.json`: the region's model as `reference/layout.py` reads it (`reference/LAYOUT.md`): one workflow of 12 slices on one timeline, with specs and findings.
-- `board.html`: the page the script makes from it. Open it in a browser. Rebuild with
-  `python3 reference/layout.py examples/order-demo/model.json --html examples/order-demo/board.html`.
+- `order.md`: the domain's outline (`reference/MODEL.md`): one workflow of 12 slices on one timeline, with specs and findings. Try `python3 reference/model.py brief examples/order-demo/order.md`, or `show … "Accept the order"`.
+- `board.html`: the board as one page. Open it in a browser. Rebuild with
+  `python3 reference/model.py page examples/order-demo/board.html examples/order-demo/order.md`.
 
 What it shows of the plugin's rules:
 
@@ -29,4 +29,4 @@ Clone `fraktalio/order-demo`, open Claude Code in it with this plugin installed,
 /event-model-smells order
 ```
 
-The repository has no OpenSpec specs, so every element comes out *code-only*. Compare what you get with `model.json`: the same slices and the findings listed here are what a good run produces.
+The repository has no OpenSpec specs, so every element comes out *code-only*. Compare what you get with `order.md`: the same slices and the findings listed here are what a good run produces.
