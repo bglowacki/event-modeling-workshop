@@ -23,7 +23,7 @@ A board of several domains opens on a picture of how they talk to each other. It
 
 ### Checked, and not
 
-The page in a browser, on the example's three systems, on the made-up board and on six others (among them 107 arrows between 15 boxes, 28 boxes, very long names, one domain alone), at 320, 360 and 390 px and on a desktop: every box, count, row and way back clicked through by script, nothing overlapping, no sideways scrolling, no error. The opening rule also in claude.ai's own viewer. The script and the page against each other on 15 boards. **Not checked:** a real phone, where its own Back button may leave the board instead of going up a level; a board whose models a team drew apart; and a new version arriving while someone has a card open, in the live viewer.
+The page in a browser, on the example's three systems, on the made-up board and on six others (among them 107 arrows between 15 boxes, 28 boxes, very long names, one domain alone), at 320, 360 and 390 px and on a desktop: every box, count, row and way back clicked through by script, nothing overlapping, no sideways scrolling, no error. The opening rule also in a copy of claude.ai's viewer. The script and the page against each other on 15 boards. **Not checked:** a real phone, where its own Back button may leave the board instead of going up a level; a board whose models a team drew apart; and a new version arriving while someone has a card open, in the live viewer.
 
 ## 0.36.0: both ends of what crosses between domains
 
