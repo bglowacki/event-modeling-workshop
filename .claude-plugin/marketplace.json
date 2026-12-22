@@ -4,15 +4,15 @@
     "name": "Bartosz Glowacki"
   },
   "metadata": {
-    "description": "Event Modeling workshop skill as an installable Claude Code plugin."
+    "description": "Event Modeling skills for Claude: a workshop, an as-is model from specs and code, a review, a smell detector and a board query."
   },
   "plugins": [
     {
       "name": "event-modeling-workshop",
       "source": "./",
-      "description": "Collaborative, step-by-step Event Modeling workshop built incrementally on a canvas.",
+      "description": "Event Modeling for real systems: a step-by-step workshop on one shared board, an as-is model built from OpenSpec specs and code, a review against the method's rules, a smell detector, and a query for what is still open.",
       "category": "engineering",
-      "keywords": ["event-modeling", "cqrs", "ddd", "workshop"]
+      "keywords": ["event-modeling", "event-sourcing", "cqrs", "ddd", "workshop", "openspec"]
     }
   ]
 }

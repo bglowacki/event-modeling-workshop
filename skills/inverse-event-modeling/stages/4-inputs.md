@@ -11,12 +11,12 @@ What triggers each state change: a command, sent by a screen, an outside caller 
 - Each action pill on a wireframe either sends a command (draw the arrow from the wireframe to it) or changes no state (a read or a test that stores nothing); the latter stays a pill with no command, and joins the workflow's one candidates question.
 - A handler that only reads is not a command: it belongs to a view in Identify Outputs.
 - Each sender of a command is its trigger: a screen's action, an outside caller, or a processor. When the code names the sender, draw it; a gap ("no trigger") is filed only when the search for senders found none, saying what was searched.
-- **Extraction mapping:** code that sends commands without a person is a processor, whatever the code calls it (a saga, a service, a command handler that calls other commands). Each command it sends is its own automation slice: to-do list → ⚙ → that command → its events. What a saga or service keeps as state is the to-do list view.
-- Another model's or outside system's events reach our commands only through the translation pattern: their events → view → ⚙ → our command.
+- **Extraction mapping:** code that sends commands without a person is a processor, whatever the code calls it (a saga, a service, a command handler that calls other commands). Each command it sends is its own automation slice: to-do list → ⚙ → that command → its events. What a saga or service keeps as state is the to-do list view. When the command goes to an outside system or another domain, the ⚙ says which one it calls, and what that system answers is an outside event.
+- Another domain's or outside system's event that makes something happen here comes in through a translation: their event → view → ⚙ → our command → our event. One whose values are only shown or passed on as a command's parameters needs just the view, drawn in Identify Outputs.
 - Each command's fields come from its trigger; a field with no origin is a gap.
 
 **Re-plot:** the triggers found here can show the story's order was wrong. Re-check The Plot against them and move events where needed.
 
-**Draw** by adding each command to the region's model as a moment with its trigger and events, and running `layout.py` (`LAYOUT.md`); the fields go into the specs in Elaborate Scenarios.
+**Draw** by giving each moment of the region's model its command, trigger and slice name, and running `layout.py` (`LAYOUT.md`); the fields go into the specs in Elaborate Scenarios. The to-do lists come with the outputs.
 
 **Done when:** every sender of every command in scope is drawn as its trigger, every event comes from a command or a translation (or is a gap with its search), and the plot has been re-checked.

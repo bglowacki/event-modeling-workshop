@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.33.0
+
+Every rule in the plugin was compared again with what Event Modeling's own texts say, and the layout script was run against a real Whiteboard.
+
+### Against the method, now corrected
+
+- **An automation, or a translation into an event of ours, is one slice,** its to-do list included: a slice holds everything needed to build it. The to-do list and the command used to be two slices.
+- **A translation can be just a view.** When outside information is only shown, or passed on as a command's parameters, a view of ours fed by the outside events is enough. The longer form (⚙, our command, our event) is for a fact one of our rules depends on. It used to be demanded for every outside event.
+- **One timeline, however long.** Regions past 24 columns no longer fall apart into a block per workflow; blocks are drawn only when the user asks. A region already drawn as blocks stays so.
+- **"One model per domain" is ours, not the method's.** It was credited to a sentence about read models. A region per domain stays, now marked as an extension, and a story that runs through two domains can be one region with a swimlane for each.
+- **Slices don't wait for each other.** Steps touch only through their contracts, so slices go to `/to-tickets` without blocking edges, except for shared groundwork the model doesn't show.
+- **Changing a slice that is already built is new work:** its status goes back to *planned*.
+- **Systems that store only state have events too.** Dymitruk's *Event Modeling Traditional Systems* is now a source. Extraction draws what such a system stores as plain events, with one note about it, instead of a `???` card for every fact.
+- **Outside software that calls our API is a trigger,** with its route and a lane of its own.
+- **How a command can fail:** specs can now say *refused* and why. The method asks for such scenarios; the notation is ours, and says so.
+- **Rules and smells no longer overlap.** A rule is broken by what the model shows; anything that needs a look at the code or at someone's intention is a smell (*Business logic in the processor* moved there). *Endpoint as screen* is marked as an extension.
+
+### Broken, now fixed
+
+- **The first three steps could not be drawn.** An event with no slice yet stopped the script, a Story Board screen with no command yet was left out, and every early event was reported as a *Broken chain*. The script now reads from the workflow's status which step it has reached and checks only what that step should have. A survey (workflows with nothing in them yet) can be drawn too.
+- **Changes to an existing Whiteboard were refused:** the board now wants each document's version with every update and delete. The script reads the versions and sends them.
+- **A rerun with nothing changed still changed things** (28 of 198 elements in the example), because identical cards were matched in the wrong order.
+- **Text was cut off** on the real page, and long names broke in the middle. Cards are now sized with the page's own font.
+- **A finding or spec naming a slice that doesn't exist** disappeared without a word; it is now a warning.
+- **The element limit was out of date:** a Whiteboard holds 3,000 elements, not 800. A split is proposed at 2,400, and a region can have a page of its own on the same board.
+- README: five skills, not four; the HTML board can't be edited by hand; how to add the whole plugin on claude.ai.
+
+### Ours, kept and brought up to date
+
+Regions, the Landscape, the workflow index and its status, summary cards, slice status, action pills, findings, `???` placeholders, drift and watermarks, names from the code, assumptions and the smell catalogue all stay, each listed as an extension with its reason. New or changed:
+
+- The *Notes area* is called **Findings**, the word the skills already used for what is in it.
+- **What people put on the board themselves** (sticky notes, votes, comments) is read at the start of a session and by `event-model-board-query`, and never moved or removed.
+- **Screenshots** of the running system stand in their wireframes.
+- **A processor that calls an outside system** says which one.
+- The smell detector gets more to look into: outcomes that only scenarios show, events nothing reads, commands and views with no scenario, scenarios given an event the model doesn't have.
+- `layout.py` takes the board as files, so a large board never passes through the conversation, and writes the saved model and the board's order itself. `--report` checks a model and writes nothing.
+- Packages for claude.ai no longer carry a dead link or a cache folder.
+
+### On an existing board
+
+The next run on a region redraws it once, and nearly every element moves. Before that it will warn about to-do lists that are slices of their own (*Split step*) and processors that don't say whom they call; both are fixed by renaming in the model. `/event-model-review <domain> migrate` does all of it, after sending you a copy of the board.
+
+### Checked, and not
+
+On a live Whiteboard: drawing the example, updating and deleting with versions, writing documents from files, the saved model beside the elements, and a rerun that changes nothing. Also an upgrade of the example from its 0.32.0 drawing, on a simulated board. **Not checked:** the field names Claude Code's own artifact tool uses for the same writes (`LAYOUT.md` says how to rename them), and a full extraction of a real project with this version. **Not there yet:** the method's picture of a state-only system's tables, as lanes under the events; `layout.py` doesn't draw them.
+
 ## 0.32.0
 
 From merging a to-be workflow into an as-is region.

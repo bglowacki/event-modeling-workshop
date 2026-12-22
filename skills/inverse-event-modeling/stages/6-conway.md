@@ -8,10 +8,10 @@ The events grouped into swimlanes, one per autonomous part a team can own (`PATT
 - **Supporting sources:** context maps, architecture diagrams, team ownership docs.
 
 **Reconcile**
-- Confirm or correct the `(from code)` lanes: group the events by which slices need them together (the events a command's *given* and a view read side by side). Where the clusters match a code part, the lane drops `(from code)`. Where they don't (a cluster spread over parts, or a part holding unrelated clusters), redraw the lanes by the clusters and file a *smell*: the code's boundary doesn't fit the process.
-- Other models' and outside systems' events stay in their own lanes and reach ours through translations.
+- Confirm or correct the `(from code)` lanes: group the events by which slices need them together (the events a command's *given* and a view read side by side). Where the clusters match a code part, the lane drops `(from code)`. Where they don't (a cluster spread over parts, or a part holding unrelated clusters), redraw the lanes by the clusters and file it as a question: does the code's boundary fit the process?
+- Other domains' and outside systems' events stay in their own lanes, and are read through translations (`PATTERNS.md` → The four patterns). A scenario of ours that has one as a *given* is a **Missing translation**.
 - Ownership the sources leave unclear is an open question.
 
-Positions come from `layout.py` (`LAYOUT.md`): put this into the region's model and run it. **Draw** the events into their lanes, keeping their place in the story.
+**Draw** by giving each event its lane in the region's model and running `layout.py` (`LAYOUT.md`); its place in the story stays.
 
-**Done when:** every event sits in its part's lane or its source's lane, no lane still says `(from code)`, each mismatch between code parts and event clusters is a finding, and the events passing between parts and to other models are in the report and in the Landscape.
+**Done when:** every event sits in its part's lane or its source's lane, no lane still says `(from code)`, each mismatch between code parts and event clusters is a finding, and the events passing between parts and to other domains are in the report and in the Landscape.

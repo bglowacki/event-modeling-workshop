@@ -52,11 +52,11 @@ A session writes to the project board, the log, and (through `domain-modeling`) 
 
 The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's own files go in the system's repository under `docs/event-model/` (`log.md`), or else in claude.ai Project docs (`model-log.md`) or local files the user keeps; when the location is unclear, ask once at setup.
 
-- **Log:** one section per session, naming its domain when the project has several, with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
+- **Log:** one section per session, naming its domain when the project has several, with these headings: *Step / settled decisions*, *Inventory* (events, commands, views, slices), *Recurring mistakes*, *Open questions*, *Assumptions*, *Reversals*, *Accepted smells*, *Not yet specified*, *Out of scope* (ruled out, with the reason; stays out unless the scope changes), *Next step*.
 
 ## Session protocol
 
-**Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log and the domain's region; call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
+**Start:** read the shared reference this skill applies throughout: [`PATTERNS.md`](../../reference/PATTERNS.md), [`CHECKLIST.md`](../../reference/CHECKLIST.md) and [`BOARD.md`](../../reference/BOARD.md). Find the project board as `BOARD.md` describes, then read the log, the domain's region and what people left on the board themselves since last time (`BOARD.md` → Findings); call `domain-modeling`. In 3-5 lines: where we are on the roadmap, which decisions stand, which assumptions await confirmation, the open-question check (see "Open questions"), and this session's step.
 *Done when:* the user confirms the step for this session.
 
 **End:** bring the region's workflow index, the summary card of each workflow touched and the **Landscape** up to date (`BOARD.md` → What the board must answer); write each summary card with the user in three to five lines. Then run `event-model-review <domain> report-only` and walk the user through its violations: fix the agreed ones now, park the rest as open questions. Then, on the corrected model, run `event-model-smells <domain>` for the workflow of the session and go through what stands with the user (answer, accept or leave open). Then summarize what was settled, the open questions and the next step. Write the log section, make sure every settled term and decision went through `domain-modeling`, and suggest any user-run skill now due.
@@ -87,8 +87,8 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 
 ### Open questions
 
-- Draw each as an open-question note in the notes area, under the slice it's about (`BOARD.md` → Notes area), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
-- At every session start, ask the still-open ones again, briefly; read them from the board with the notes query (`BOARD.md` → Reading the board cheaply), not a full listing.
+- Draw each as an open-question note under the slice it's about (`BOARD.md` → Findings), and log it with `raised: session <n>` and who can answer it: *user*, *research* or *someone else*.
+- At every session start, ask the still-open ones again, briefly; read them from the board as `BOARD.md` → Reading the board cheaply says.
 - After 2 sessions open, escalate: suggest `/to-questionnaire` when someone else holds the answer, or ask the user to decide now, with your recommendation.
 
 ### Assumptions
@@ -97,7 +97,7 @@ A provisional answer to an open question that blocks the current step. It overri
 
 - Make one only when the question blocks the step and the user hasn't answered. A decision `domain-modeling` would record as an ADR stays with the user: park it and model around it.
 - Use your recommended answer from the grilling round; if another option is cheaper to undo, assume that one and say why in a line.
-- Draw it as an assumption note in the notes area, where its question sat (`BOARD.md` → Notes area), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
+- Draw it as an assumption note where its question sat (`BOARD.md` → Findings), mark it in the log as *unconfirmed*, and tell the user: "I'm assuming X for now; object if not."
 - Once the user confirms or rejects it, record the decision, remove the marker, and fix anything built on a rejected assumption.
 
 ### Reversals
@@ -106,7 +106,7 @@ When an answer contradicts a recorded decision:
 
 1. Name the decision being reversed (what it said, which session) and get the user's explicit confirmation.
 2. Update the board and log `reverses <decision> (session <n>)`. If an ADR is affected, have `domain-modeling` supersede it.
-3. Run the **knock-on check**: list every event, view and GWT spec that depended on the old decision, and fix each one.
+3. Run the **knock-on check**: list every event, view and GWT spec that depended on the old decision, and fix each one. A slice it changes that was already *done* becomes *planned* again: a changed step is a new version, so new work [WEM: Change Management].
 
 ### Drift notes from code changes
 
@@ -133,18 +133,18 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
 3. **The Story Board:** wireframes placed in time, so every field shows where it comes from and where it goes, from the user's side. Includes UX concurrency: one swimlane per user role (or outside system) that sees or uses the system, and each state change as its own vertical slice.
    *Coverage:* every role, every screen in scope with its fields and actions, and the states a screen can be in (empty, in progress, failed, withdrawn…), noted for the specs: a state is a variant of the screen, not another wireframe on the timeline.
    *Done when:* every user-facing interaction in scope has a wireframe in its lane, at its moment in the story, and every field on it is listed.
-4. **Identify Inputs:** connect each state change to what triggers it, through a command in the imperative: a screen's action, or a processor (`⚙`) reacting to events (automation) or to an outside system (translation).
+4. **Identify Inputs:** connect each state change to what triggers it, through a command in the imperative: a screen's action, an outside caller, or a processor (`⚙`) acting on events of ours (automation) or on what an outside system told us (translation).
    *Coverage:* every action on every wireframe, every processor and what it reacts to, and each command's fields (recorded in its spec) and business errors, with the failure, retry, timeout and compensation paths of every processor.
-   *Done when:* every event comes from a command, and every command has a trigger (a screen or a processor).
-5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list. By default each slice gets its own view, named for what that reader needs (practitioners' guidance: a view shared between slices couples them; the canon allows a repeated view). Share one only when the user says the readers ask the same question. Then check information completeness (`PATTERNS.md`).
+   *Done when:* every event of ours comes from a command, and every command has a trigger (a screen, an outside caller or a processor).
+5. **Identify Outputs:** connect stored events back to what reads them, through views, each defined by the events that feed it: every screen, and every processor's to-do list, which belongs to the same slice as the processor's command. By default each slice gets its own view, named for what that reader needs (practitioners' guidance: a view shared between slices couples them; the canon allows a repeated view). Share one only when the user says the readers ask the same question. Then check information completeness (`PATTERNS.md`).
    *Coverage:* every wireframe field and every processor input.
    *Done when:* every field on every screen and processor traces back to an event, and every event field to a command, an outside system or a processor; each gap is fixed or logged as an open question.
-6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. Facts from outside systems reach ours only through translations. When an extraction left `(from code)` lanes, the step confirms or corrects them against how the events cluster.
-   *Coverage:* every part's events, every outside system, every inbound event type, and what we send out.
-   *Done when:* every event sits in its part's lane, every outside event reaches ours through a translation, and the events passing between parts are listed.
-7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn under their slice as `BOARD.md` → Specs shows, with each sticky's fields and example values. Each alternative outcome of a command is its own scenario, and comes off the timeline unless something reads it (`BOARD.md` → Blueprint).
-   *Done when:* every command and view has its specs. Every slice designed here starts as *planned*. Then suggest `/to-tickets`, with each *planned* slice as a ticket, its specs as acceptance criteria, and slice dependencies as blocking edges.
-8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd`. Keep each slice's **status** on the board in step: *planned* until work starts, *in progress* while its tests are being written, *done* when they pass. Suggest `/handoff` if coding happens in another session.
+6. **Apply Conway's Law:** split the events into swimlanes, one per autonomous part a team can own, plus one per outside system whose events we receive. For each outside event, decide which of the two translations it needs (`PATTERNS.md` → The four patterns): a view of ours is enough when we only show it or pass it on; it becomes an event of ours, in our own words, when a rule depends on it. When an extraction left `(from code)` lanes, the step confirms or corrects them against how the events cluster.
+   *Coverage:* every part's events, every outside system, every inbound event type, and what we send out (a processor calling an outside system, and the reply we keep).
+   *Done when:* every event sits in its part's lane, every outside event is read by a translation, no scenario or command of ours leans on an outside event directly, and the events passing between parts are listed.
+7. **Elaborate Scenarios:** Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` gives, drawn under their slice as `BOARD.md` → Specs shows, with each sticky's fields and example values. For each command, ask how it can succeed and how it can't: each alternative outcome is its own scenario, and comes off the timeline unless something reads it (`BOARD.md` → Blueprint); a refusal says why. For each to-do list, ask what puts a row on it and what takes the row off, failures included.
+   *Done when:* every command and view has its specs, and every event in a *then* has something that reads it, or a recorded decision to keep it. Every slice designed here starts as *planned*. Then suggest `/to-tickets`, with each *planned* slice as a ticket and its specs as acceptance criteria. The contracts between slices are settled on the board, so they can be built in any order [WEM: Strong Contracts, Flat Cost Curve]: a ticket gets a blocking edge only for groundwork the model doesn't show (a message bus to set up, say), never because another slice comes earlier in the story.
+8. **Model → code (optional):** ask for the user's code layout, then map slices to it, events to contracts, and GWT specs to tests via `tdd` (a refusal is a test that the command fails for that reason and stores nothing). Write the event contracts first; with them fixed, slices can be built side by side. Keep each slice's **status** on the board in step: *planned* until work starts, *in progress* while its tests are being written, *done* when they pass. Suggest `/handoff` if coding happens in another session.
    *Done when:* the agreed slices have passing tests derived from their GWT specs.
 
 A final pass (a workshop addition, not a method step) hunts edge cases: duplicate or out-of-order deliveries, renames, revocation, immutability, concurrent changes. Each becomes a GWT spec, a recorded decision or an open question.

@@ -14,7 +14,7 @@ Review one domain's region on the project board against Event Modeling's rules, 
 
 - **domain**: the region to review.
 - **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
-- **migrate**: bring a region drawn under an older plugin version to the current notation, then review it. Snapshot the region first (`BOARD.md` → Hygiene) and send the snapshot to the user; then list what the current notation changes for this region (marks, areas, layout guidance), apply it element by element in batches, keeping element ids and anything a person added by hand, and run the loop below. Model content is not changed by a migration: only how it is drawn.
+- **migrate**: bring a region drawn under an older plugin version to the current notation, then review it. Snapshot the board first (`BOARD.md` → Hygiene) and send the snapshot to the user; then tell the user what the current notation changes for this region, run `layout.py` on its saved model, fix the warnings that only regroup or rename slices, write the result, and run the loop below. What the model says is not changed by a migration: only how it is grouped and drawn.
 
 ## The rules
 
@@ -34,8 +34,8 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - A report without its **Checked** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish.
    *Done when:* the reviewer's complete report is in.
 3. **Fix.** Unless the run is *report-only*:
-   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the region's model and `layout.py` (`LAYOUT.md`): take the region's saved model (`BOARD.md` → Hygiene → The saved model; rebuilt from the elements only when none is saved or the board no longer matches it), apply the fixes to it, run the script, and write its ops; only hand-placed parts (legend, Landscape) are moved directly;
-   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Notes area), each one sentence in domain language; a pass that only needs the notes already there, to avoid a duplicate or to report them, reads them with the notes query (`BOARD.md` → Reading the board cheaply);
+   - change the board for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch. The loop runs the fixes, never the reviewer, which is read-only. Fixes go through the region's saved model and `layout.py`, as `LAYOUT.md` → Using it says; only hand-placed parts (legend, Landscape) are moved directly;
+   - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Findings), each one sentence in domain language; a pass that only needs the notes already there, to avoid a duplicate or to report them, reads them as `BOARD.md` → Reading the board cheaply says;
    - update the status strip.
    *Done when:* every violation of the pass is fixed or noted.
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
