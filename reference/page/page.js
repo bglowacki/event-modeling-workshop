@@ -724,17 +724,18 @@ function wireUp() {
   addEventListener('resize', () => { if (!now) panel.innerHTML = innerWidth > 820 ? pages.points() : ''; });
 }
 
-async function read() {                                                         // the regions' outlines: inside this file, or beside it as board.md names them
-  const own = $('#model').textContent.trim();
-  if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ text: text.replace(/<\\\//g, '</') }));
+const named = overview => [...overview.matchAll(/^## \[.*\]\(([^()]+\.md)\)/gm)].map(([, file]) => file);
+async function read() {                                                         // the regions' outlines: inside this file, or beside it as the overview names them
+  const held = id => $(id).textContent.replace(/<\\(?=\/|!--)/g, '<').trim(), own = held('#model');
+  if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ text }));
   const get = async file => { const r = await fetch(file, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${file} can’t be read (${r.status})`); return r.text(); };
-  return Promise.all([...(await get('board.md')).matchAll(/^- \[.*\]\(([^()]+\.md)\)/gm)].map(async ([, file]) => ({ file, text: await get(file) })));
+  return Promise.all(named(held('#overview')).map(async file => ({ file, text: await get(file) })));
 }
 async function start() {
   try {
     regions = await read();
     for (const r of regions) { try { r.m = parse(r.text); } catch (err) { throw new Error(`${r.file || 'the outline'}: ${err.message}`); } r.g = build(r.m); r.T = trail(r.m, r.g); }
-    if (!regions.length) throw new Error('board.md names no region');
+    if (!regions.length) throw new Error('the overview in the page names no outline');
   } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   zoom = old.zoom || (innerWidth > 820 ? .9 : .8);
@@ -743,5 +744,5 @@ async function start() {
   if (!openLink(location.hash.slice(1)) && !openLink(old.link)) { if (!g) openRegion(0); show(firstView(), { move: true }); }
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

@@ -105,7 +105,7 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Landscape**:
-What crosses between domains and to outside systems: only the crossing events, under their owner's name. It follows from the outlines and stands in the board's index; on a Whiteboard it is also a small region at the top.
+What crosses between domains and to outside systems: only the crossing events, under their owner's name. It follows from the outlines and stands in the page's overview; on a Whiteboard it is also a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
 
 **Summary card**:
@@ -120,9 +120,9 @@ _Avoid_: export, model.json, notes
 What `model.py brief` says about a domain in about a page: each slice in a line with its status, what crosses the edge, what is open, what changed last.
 _Avoid_: summary (a workflow's three to five lines), report
 
-**Index**:
-`board.md`, the first file an agent reads on a page: the domains, their slices and status, and the Landscape.
-_Avoid_: table of contents, README
+**Overview**:
+What a page tells agents, as text hidden from people at the top of its `index.html`: every domain, each slice in a line with its status, the Landscape, what is open and what changed last. Made from the outlines at every save.
+_Avoid_: index, board.md, README, metadata
 
 **Layout script**:
 `reference/layout.py`: computes every position of a region on a Whiteboard from its outline, checks the model, and gives the writes needed to bring the live board to it.

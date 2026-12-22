@@ -113,7 +113,7 @@ def test_fields_are_written_once_and_specs_say_what_differs():
 def test_an_agent_reads_little():
     m = M.parse(ORDER)
     brief, one = M.brief(m), M.show(m, "Accept the order")
-    assert len(brief) < len(ORDER) / 2 and len(one) < len(ORDER) / 4 and len(M.board_index([m])) < len(ORDER) / 3
+    assert len(brief) < len(ORDER) / 2 and len(one) < len(ORDER) / 4 and len(M.piece(m).split("\n\n")[0]) < len(ORDER) / 6
     assert "\u25cf Accept the order" in brief and "RestaurantOrderPlacedEvent \u21d2 Orders the restaurant has taken \u2192 \u2699 AcceptOrderCommand \u2192 OrderAcceptedEvent" in brief
     assert "Restaurant \u2192 Order: RestaurantOrderPlacedEvent" in brief
     assert all(f["text"] in brief for f in m["findings"] if f["kind"] != "accepted")
@@ -160,7 +160,8 @@ def test_saving_says_what_changed_and_logs_it():
     said = out.split("\n\n")[0].splitlines()
     assert said == ["~ slice Accept the order: done \u2192 planned", "~ fields of PlaceOrderCommand: +note"], said       # not every spec that carries the command
     assert "# Log\n- 20" in f.read_text() and " test: ~ slice Accept the order" in f.read_text()
-    assert "\u25cb Accept the order" in (d / "board" / "board.md").read_text() and "last change: 20" in (d / "board" / "board.md").read_text()
+    seen = M.held((d / "board" / "index.html").read_text(), "overview")
+    assert "\u25cb Accept the order" in seen and "- last change: 20" in seen
     cli("rename", f, "OrderAcceptedEvent", "Order accepted")
     assert "renamed OrderAcceptedEvent \u2192 Order accepted" in cli("check", f, "--was", d / "was.md")
     assert "Nothing changed." in cli("check", f, "--was", f)
@@ -206,20 +207,21 @@ def test_changing_one_domain_needs_no_other_and_loses_none():
     for name, text in (("payments", PAYMENTS), ("shop-floor", SHOP), ("order", ORDER)):
         (d / f"{name}.md").write_text(text)
     cli("page", d / "board", d / "payments.md", d / "shop-floor.md", d / "order.md")
-    before = (d / "board" / "board.md").read_text()
-    mine = d / "mine"                                                  # what an agent gets: the index and the one outline it works on
+    mine = d / "mine"                                                  # what an agent gets: the page and the one outline it works on
     mine.mkdir()
-    for f in ("board.md", "payments.md"):
+    for f in ("index.html", "payments.md"):
         shutil.copy(d / "board" / f, mine / f)
     shutil.copy(mine / "payments.md", mine / "was.md")
-    f, index = mine / "payments.md", mine / "board.md"
+    f, html = mine / "payments.md", mine / "index.html"
+    was, before = html.read_text(), M.overview_beside(f)
     assert "taken in by another domain: Shop floor" in cli("show", f, "Order paid")
     assert "- Order paid is taken in by another domain: Shop floor" in cli("show", f, "Record a payment")
     f.write_text(f.read_text().replace("[done]", "[in progress]"))
     assert "Another domain" not in cli("save", f, "--was", mine / "was.md")
-    after = index.read_text()
-    piece = lambda text, name: next(p for p in text.split("\n- [") if p.startswith(name)).strip()
-    assert [l[:12] for l in after.splitlines() if l.startswith("- [")] == [l[:12] for l in before.splitlines() if l.startswith("- [")]
+    after = M.overview_beside(f)
+    piece = lambda text, name: next(p for p in text.split("\n## [") if p.startswith(name)).strip()
+    assert M.PIECE.findall(after) == M.PIECE.findall(before) == ["payments.md", "shop-floor.md", "order.md"]
+    assert html.read_text().replace(after, "") == was.replace(before, "")      # the page around it is as it was
     assert piece(after, "Shop floor") == piece(before, "Shop floor") and piece(after, "Order") == piece(before, "Order")
     assert "\u25d0 Record a payment" in piece(after, "Payments") and "Bank \u2192 Payments: Transfer arrived" in piece(after, "Payments")
     cli("rename", f, "Order paid", "Payment recorded")
@@ -227,7 +229,7 @@ def test_changing_one_domain_needs_no_other_and_loses_none():
     # a copy saved under another name is still the same domain
     shutil.move(f, mine / "working.md")
     cli("save", mine / "working.md", "--was", mine / "was.md")
-    assert index.read_text().count("- [Payments](payments.md)") == 1 and "working.md" not in index.read_text()
+    assert M.PIECE.findall(html.read_text()) == ["payments.md", "shop-floor.md", "order.md"]
 
 
 def test_a_new_domain_joins_the_board_by_itself():
@@ -238,13 +240,15 @@ def test_a_new_domain_joins_the_board_by_itself():
     new = d / "board" / "shop-floor.md"
     new.write_text(SHOP)
     assert "+ domain Shop floor" in cli("save", new, "--by", "test")
-    index = (d / "board" / "board.md").read_text()
-    assert index.count("- [Payments](p.md)") == 1 and index.count("- [Shop floor](shop-floor.md)") == 1 and "Payments \u2192 Shop floor: Order paid" in index
+    seen = M.overview_beside(new)
+    assert M.PIECE.findall(seen) == ["p.md", "shop-floor.md"] and "- Payments \u2192 Shop floor: Order paid" in seen
     assert "What was it before?" in cli("save", new, ok=False)          # from then on, a change is told from the copy before it
     (d / "alone").mkdir()
     shutil.copy(d / "p.md", d / "alone" / "p.md")
     assert "What was it before?" in cli("save", d / "alone" / "p.md", ok=False)
-    assert "No board.md beside it" in cli("save", d / "alone" / "p.md", "--was", d / "p.md")
+    assert "No index.html beside it" in cli("save", d / "alone" / "p.md", "--was", d / "p.md")
+    (d / "alone" / "index.html").write_text("<!DOCTYPE html><title>made with 0.34.0</title>")
+    assert "from an older version" in cli("save", d / "alone" / "p.md", "--was", d / "p.md")
     assert "a file name of its own" in cli("page", d / "x", d / "p.md", d / "alone" / "p.md", ok=False)
 
 
@@ -264,14 +268,65 @@ def test_the_page_is_built_from_the_outlines():
     d = folder()
     (d / "odd.json").write_text(json.dumps(ODD))
     cli("page", d / "b", ROOT / "examples" / "order-demo" / "order.md", d / "odd.json")
-    assert sorted(p.name for p in (d / "b").iterdir()) == ["board.md", "desk.md", "index.html", "order.md", "page.css", "page.js"]
-    index = (d / "b" / "board.md").read_text()
-    assert "- [Order](order.md): 1 workflow, 12 slices (10 done, 2 in progress)" in index and "- Mail \u2192 Desk: Mail arrived" in index
-    head = (d / "b" / "index.html").read_text()
-    assert len(head) < 3000 and "board.md" in head and "<title>Event model: Shop</title>" in head      # an agent that opens the link is sent on, not drowned
+    assert sorted(p.name for p in (d / "b").iterdir()) == ["desk.md", "index.html", "order.md", "page.css", "page.js"]
+    html = (d / "b" / "index.html").read_text()
+    assert "\n## [Order](order.md): 1 workflow, 12 slices (10 done, 2 in progress)" in html and "\n- Mail \u2192 Desk: Mail arrived" in html
+    assert "<title>Event model: Shop</title>" in html and "function parse" not in html
     cli("page", d / "one.html", ROOT / "examples" / "order-demo" / "order.md")
     one = (d / "one.html").read_text()
     assert "### Accept the order [done]" in one and 'src="page.js"' not in one and "function parse(text)" in one
+
+
+def test_an_agent_that_opens_the_page_learns_the_board():
+    d = folder()
+    cli("page", d / "b", ROOT / "examples" / "order-demo" / "order.md")
+    seen, m = cli("brief", d / "b" / "index.html"), M.parse(ORDER)
+    assert seen.strip() == M.overview([m], ["order.md"]).strip()
+    assert all(k[1] in seen for k in M.slices_of(m)) and all(f["text"] in seen for f in m["findings"] if f["kind"] != "accepted")
+    assert len((d / "b" / "index.html").read_text()) < 9000             # with everything around it
+    err = cli("show", d / "b" / "index.html", "Accept the order", ok=False)
+    assert "order.md" in err and "Traceback" not in err                  # the page isn't an outline; the error names the ones it draws
+
+
+def test_a_big_board_stays_cheap_to_open():
+    d, names = folder(), [f"Domain {i}" for i in range(12)]
+    for n in names:
+        (d / f"{M.slug(n)}.md").write_text(ORDER.replace("# Order\n", f"# {n}\n", 1))
+    cli("page", d / "b", *(d / f"{M.slug(n)}.md" for n in names))
+    seen = M.overview_beside(d / "b" / "x")
+    assert len(M.PIECE.findall(seen)) == 12 and seen.count("\u25cf Accept the order") >= 12 and len(seen) < M.LIMIT + 1500
+    f = d / "b" / "domain-7.md"
+    f.write_text(f.read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
+    cli("save", f, "--was", d / "domain-7.md")
+    seen = M.overview_beside(f)
+    mine = next(p for p in seen.split("\n## [") if p.startswith("Domain 7"))
+    assert "\u25cb Accept the order: " in mine and len(M.PIECE.findall(seen)) == 12      # the domain just changed keeps its details
+
+
+def test_text_is_found_wherever_it_stands():
+    d = folder()
+    for name, text in (("payments", PAYMENTS), ("order", ORDER)):
+        (d / f"{name}.md").write_text(text)
+    out = cli("find", d / "payments.md", d / "order.md", "deliveryaddress")
+    assert out.splitlines()[0].endswith("lines with 'deliveryaddress':") and "Order \u203a Order a meal and have it delivered \u203a Place an order" in out and "Payments" not in out
+    assert "Payments \u203a Take a payment \u203a Record a payment" in cli("find", d / "payments.md", "record a payment")
+    assert "Nothing on the board holds 'zebra'." in cli("find", d / "order.md", "zebra")
+    assert "`find` looks in fields" in cli("show", d / "order.md", "zebra", ok=False)
+
+
+def test_a_board_in_one_file_gives_its_outlines_back():
+    d = folder()
+    nasty = PAYMENTS.replace("## Take a payment\n", "## Take a payment\nEnds </script> and <!-- <script> here.\n")
+    for name, text in (("payments", nasty), ("order", ORDER)):
+        (d / f"{name}.md").write_text(text)
+    cli("page", d / "one.html", d / "order.md")
+    assert cli("convert", d / "one.html") == ORDER and cli("brief", d / "one.html").startswith("# Event model: ") and "Accept the order" in cli("show", d / "one.html", "Accept the order")
+    cli("page", d / "two.html", d / "payments.md", d / "order.md")
+    html = (d / "two.html").read_text()
+    assert html.count("</script>") == 3 and "](payments.md)" not in html  # overview, outlines, code: nothing ends early, and no file is promised
+    assert cli("convert", d / "two.html") == M.write(M.parse(nasty)) + "\n" + ORDER
+    assert "Payments \u203a Take a payment \u203a Record a payment" in cli("find", d / "two.html", "(Bank)")
+    assert "holds several domains: Payments, Order" in cli("show", d / "two.html", "Order paid", ok=False)
 
 
 def test_the_page_reads_an_outline_as_the_script_does():
@@ -298,6 +353,9 @@ def test_the_page_reads_an_outline_as_the_script_does():
         t = M.Trail(m)
         assert page["from"] == {f"{el}.{k}": t.of(el, k) for el, by in t.usual.items() for k in by}, n
         assert page["broken"] == [], page["broken"]
+    seen = M.overview([M.parse(ORDER), M.parse(texts["odd"])], ["order.md", "the desk.md"])      # and find the same outlines in the page's overview
+    out = subprocess.run(["node", "-e", "require(process.argv[1]); console.log(JSON.stringify(globalThis.eventModel.named(process.argv[2])))", str(ROOT / "reference" / "page" / "page.js"), seen], capture_output=True, text=True)
+    assert json.loads(out.stdout) == M.PIECE.findall(seen) == ["order.md", "the desk.md"], out.stdout + out.stderr
 
 
 if __name__ == "__main__":

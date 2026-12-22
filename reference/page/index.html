@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Event model</title>
-<!-- Agents: the model isn't in this page. Read board.md beside it: it lists the domains, their slices and status, and names each domain's outline. -->
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Hover or tap a card to light its journey, a spec to walk its story on the timeline, a field to follow it back to where it starts. Lists gaps, open questions and recent changes. Other names: event modeling board, data trail, storyboard viewer.">
+<!-- What the board holds, as text for agents. People don't see it: they see the board. -->
+<script type="text/markdown" id="overview"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="page.css">
 </head>
@@ -22,7 +23,7 @@
   </section>
   <aside id="panel"></aside>
 </main>
-<!-- A copy in one file carries its outlines here; left empty, the page reads board.md and the files it names. -->
+<!-- A board in one file holds its outlines here; empty, the page draws the files the overview names. -->
 <script type="text/markdown" id="model"></script>
 <script src="page.js"></script>
 </body>

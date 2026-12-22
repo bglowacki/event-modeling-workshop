@@ -101,9 +101,9 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 | An agent reads | Tokens, about |
 |---|---|
-| the board's index: domains, slices, what is done or planned | 200 |
-| a brief of one domain: every slice in a line, what is open, what changed last | 800 |
+| the board's link: the page carries an overview for agents, hidden from people, with every slice in a line, what is done or planned, what is open and what changed last | 1,600 |
 | one slice, with everything needed to build it | 500 |
+| every place a word stands: a field, a reason, a name | 50 to 500 |
 | the whole model | 3,000 |
 | *the same model as JSON (up to 0.33.0)* | *11,000* |
 | *the same model as a Whiteboard's elements* | *41,000* |
