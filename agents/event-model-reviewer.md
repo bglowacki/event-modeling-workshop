@@ -27,18 +27,20 @@ Report only violations of these rules. Placement is the layout script's job and 
 ## Review
 
 1. **Read the region** from the live board, at the start of this pass, never from a copy read earlier or left in a shared scratch directory. If you need a local copy, put it in a fresh, empty directory made for this pass and delete it before you report.
-2. **Rebuild the model** from what you read: each element with its kind, lane, place in time and connections.
+2. **Rebuild the model** from what you read: each element with its kind, lane, place in time and connections. The region's saved model (`BOARD.md` → Reading the board cheaply) gives you the structure and the specs; `${CLAUDE_PLUGIN_ROOT}/reference/layout.py model.json --report` on it gives you warnings and observations to start from. Where the board and the saved model differ, the board counts.
 3. **Check every element** within the steps in scope against every rule in `CHECKLIST.md` → The method that applies to it, element by element:
    - each command: its trigger and its events;
-   - each event: the command or translation that produces it, and where its information goes;
+   - each event, those that only a scenario's *then* shows included: the command or translation that produces it, and where its information goes;
+   - each outside event: the view of ours that reads it, and that no scenario or command of ours leans on it directly;
    - each view: the events that feed it, and the screens or processors that read it;
-   - each processor: the view it reads and the one command it sends;
-   - each slice: one command or one view;
+   - each processor: the view it reads, and the one command it sends or the outside system it calls;
+   - each slice: one pattern instance, an automation with its to-do list included;
    - each field in the specs: its origin and destination;
    - each spec: one command or view, in its pattern's form.
+
    When the repository is given, you may read it (read-only) to decide whether a fix can be derived from it.
-4. **Check the answers at a glance** (`BOARD.md` → What the board must answer): every workflow is a distinct process (a workflow that starts from another workflow's command, or holds only another workflow's failure outcomes, or shares more than half its slices with one, is **Split workflow**, *fixable* by merging); every workflow has its index row and summary card; no step is drawn again for a mere variant (`BOARD.md` → Layout: one moment per story beat); every event lane is named after its owning part; every event that crosses to or from another model or outside system in this region appears in the Landscape, and every Landscape event of this domain exists here. A missing or stale one is *fixable*.
-5. **Check the extension:** notes in their workflow's findings band and never in the blueprint, no event of another workflow drawn as a full card (**Hand-drawn copy**), a legend laid out as `BOARD.md` → Legend says, no marks or colors outside `BOARD.md` → Notation, and another model's events shown under their own model's names.
+4. **Check the answers at a glance** (`BOARD.md` → What the board must answer): every workflow is a distinct process (a workflow that starts from another workflow's command, or holds only another workflow's failure outcomes, or shares more than half its slices with one, is **Split workflow**, *fixable* by merging); every workflow has its index row and summary card; no step is drawn again for a mere variant (`BOARD.md` → Layout: one moment per story beat); every event lane is named after its owning part; every event that crosses to or from another domain or outside system in this region appears in the Landscape, and every Landscape event of this domain exists here. A missing or stale one is *fixable*.
+5. **Check the extension:** notes in the findings band under the slice they concern and never in the blueprint, no event of another workflow drawn as a full card (**Hand-drawn copy**), a legend laid out as `BOARD.md` → Legend says, no marks or colors outside `BOARD.md` → Notation, and another domain's events shown under the names they have there.
 6. **Check the drawing:** fields on blueprint cards or notes on the blueprint; a region whose elements don't carry the layout script's group or sit where it wouldn't put them (**Hand-placed layout**, fixed by running `layout.py`); and, for hand-placed parts (title, legend, Landscape) and HTML boards only, overlaps and containers not holding their contents (**Unreadable board**). Placement the script produced is never a violation: if it reads badly, say so once under *decision* as a note for the plugin's maintainer, not as something to move.
 7. **Skip settled choices:** don't report something an earlier pass changed (the loop tells you which elements its fixes touched) unless it now breaks a method rule.
 8. **Skip what's already flagged:** a violation that an existing note already raises is not reported again.
@@ -49,7 +51,7 @@ Report only violations of these rules. Placement is the layout script's job and 
 
 - **fixable:** the fix only changes how the model is drawn or connected, everything it needs is on the board or in the sources, and the loop can apply it with the board's tools; otherwise it is a *decision*.
 - **decision:** fixing it needs a business answer the board and sources don't give.
-- **as-is:** the model correctly shows how the system really is, and the system breaks a method rule (the code really names an event technically); it needs a note, not a different drawing.
+- **as-is:** the model correctly shows how the system really is, and the system breaks a method rule (the code really names an event technically, or keeps a fact nobody reads); it needs a note, not a different drawing.
 
 ## Report
 

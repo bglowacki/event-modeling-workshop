@@ -6,50 +6,62 @@ this script decides every position. Nothing here is Event Modeling: it only
 draws the method's picture (time left to right, triggers on top, commands and
 views in the middle, events at the bottom, in swimlanes) the same way each time.
 
-    python3 layout.py model.json [--live live.json] [--out DIR] [--html FILE]
+    python3 layout.py model.json [--live FILE...] [--out DIR] [--html FILE] [--retire NAME]
+    python3 layout.py model.json --report          only check the model: print the report, write nothing
+    python3 layout.py --model saved.txt            print the model out of the board's saved-model document
     python3 layout.py --group "<region name>"      print the region's group id (BOARD.md -> Reading the board cheaply)
     python3 layout.py --merge a.json b.json [--region NAME]      print one model made of several regions' models
 
---retire NAME  with --live: also remove everything drawn for the region NAME (one merged into this model).
-
-model.json  see LAYOUT.md (next to this file) for the fields.
-live.json   optional: the board's current elements, {"<id>": {element}, ...},
-            as read from the live board. With it, the script reuses the ids of
-            matching elements and emits only what changed, plus removals of
-            elements it drew before that the model no longer has. Elements it
-            did not draw (no region group) are never touched.
---out DIR   write ops-001.json, ops-002.json ... (at most 50 writes each,
-            ready for db_write `ops`), order.json and report.json there.
-            Without it, print one JSON object to stdout.
-
---html FILE write the same layout as one self-contained HTML page (the HTML board:
-            for when no Whiteboard is available, or to look at a layout before writing it).
+model.json    see LAYOUT.md (next to this file) for the fields.
+--live FILE.. the live board, as the artifact server saves it to a file (one JSON object per line:
+              id, data, version): all of `elements`, `board/meta`, and the saved model if there is one.
+              A folder with one JSON file a document, or {"<id>": {element}, ...}, works too, without the
+              versions a board asks for on each update and delete. With it, the script reuses the ids of
+              matching elements and writes only what changed, and removes elements it drew before that the
+              model no longer has. Elements it did not draw (no region group) are never touched.
+--out DIR     write what the board needs there: files-001.json ... with docs/ (for a tool that writes documents
+              from files) and deletes-001.json ..., or the same writes as ops-001.json ... (for one that takes
+              them in the call), and report.json. Without it, print one JSON object to stdout.
+--html FILE   write the same layout as one self-contained HTML page (the HTML board:
+              for when no Whiteboard is available, or to look at a layout before writing it).
+--retire NAME with --live: also remove everything drawn for the region NAME (one merged into this model).
 
 Coordinates are top-left, as a Whiteboard stores them.
 """
 import hashlib
 import json
+import math
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-COL = 288          # one moment of time
-CARD_W, CARD_H = 200, 64
+GAP = 88           # between the cards of two neighbouring moments
+CARD_WIDTHS = range(200, 401, 40)      # a region uses the narrowest in which none of its names is broken
+CARD_H = 64
 LANE_PAD = 24      # inside a lane, top and bottom
 LANE_GAP = 52      # between lanes (their titles stand 28 above)
-SEG = 6400         # widest container the page draws reliably
-NOTE_W, NOTE_H = 300, 64
+SEG = 6400         # widest container the page draws reliably (it stops at 8,000)
+NOTE_W = 300       # a note about the whole domain
 GUTTER = 200       # left of the first column, where lane names sit
-ONE_TIMELINE = 24  # columns: up to here a region's workflows share one timeline, past it each gets a block
 BUS_LEVELS = 6     # levels that arrows into views travel on; views far apart can share one
+MAX_ELEMENTS, SPLIT_AT = 3000, 2400    # what a Whiteboard holds, and where the report proposes a split
+MAX_OPS, MAX_CALL, MAX_FILES_CALL = 50, 60_000, 900_000    # one write: documents, and bytes in the call or in files
+STATUS = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 COLORS = {"command": "#74C0FC", "event": "#FFA94D", "view": "#8CE99A",
           "placeholder": "#ADB5BD", "action": "#99E9F2", "problem": "#F783AC",
           "question": "#FFE066", "assumption": "#D0BFFF", "status": "#DEE2E6",
-          "summary": "#FFFFFF", "accepted": "#DEE2E6"}
+          "summary": "#FFFFFF", "accepted": "#DEE2E6", "slice": "#ADB5BD"}
 
-
-STATUS = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
+# How the Whiteboard page sets text: small is 14 px, a line is 1.35 times that, a card keeps 6% clear on every side
+# and cuts off the lines that don't fit. Widths of the characters 32-126 at 14 px, measured on the page.
+LINE = 18.9
+W14 = dict(zip(map(chr, range(32, 127)), (
+    3.9, 4.0, 6.9, 9.0, 8.4, 14.2, 9.9, 4.0, 5.9, 5.9, 7.8, 8.4, 4.0, 6.3, 4.0, 5.3, 8.9, 5.9, 8.8, 8.6, 9.3, 8.6, 8.6, 8.1, 8.6,
+    8.6, 4.0, 4.0, 8.4, 8.4, 8.4, 7.7, 12.6, 10.3, 9.4, 10.6, 10.3, 8.7, 8.4, 11.1, 10.6, 4.0, 7.7, 9.6, 8.0, 12.5, 10.6, 11.4,
+    8.8, 11.4, 9.2, 8.4, 8.5, 10.4, 10.3, 14.3, 9.4, 9.3, 9.0, 5.9, 5.3, 5.9, 8.4, 7.4, 7.0, 7.6, 8.7, 8.0, 8.7, 8.2, 5.6, 8.7,
+    8.2, 3.5, 3.5, 7.8, 3.5, 12.1, 8.2, 8.4, 8.7, 8.7, 5.6, 7.2, 5.6, 8.1, 7.7, 11.4, 7.8, 7.9, 6.9, 5.9, 4.0, 5.9, 8.4)))
 
 
 def group_id(region):
@@ -57,48 +69,89 @@ def group_id(region):
     return "g" + hashlib.sha1(region.encode()).hexdigest()[:8]
 
 
-def wrapped(text, chars):
-    """How many lines the page will need for this text in a box that fits about `chars` characters a line."""
-    return sum(max(1, -(-len(line) // chars)) for line in text.split("\n"))
+def text_w(text, px=14):
+    """How wide the page sets this text (a little generous: bold is up to 3% wider)."""
+    return sum(W14.get(c, 9.0) for c in text) * px / 14 * 1.03
 
 
-def lines_h(text, per_line=18, pad=28, minimum=CARD_H, chars=10 ** 6):
-    return max(minimum, pad + per_line * wrapped(text, chars))
+def line_count(text, room, px=14):
+    """How many lines the page needs for this text in `room`: words wrap, a word too long for a line is broken."""
+    n = 0
+    for line in re.sub(r"\*+", "", text).split("\n"):
+        n, left = n + 1, room
+        for word in line.split(" "):
+            w = text_w(word, px)
+            if w > left and left < room:
+                n, left = n + 1, room
+            while w > room:
+                n, w = n + 1, w - room
+            left -= w + text_w(" ", px)
+    return n
 
 
-NOTE_CHARS, WORD_CHARS = 30, 26      # characters a line: in a finding card, in a screen's words
+def card_h(text, room, minimum=0):
+    """A card as tall as its text needs, so the page never cuts it."""
+    return max(minimum, math.ceil(line_count(text, room) * LINE / 0.88 / 4) * 4 + 12)
 
 
-def note_h(text):
-    return lines_h(text, 17, 22, NOTE_H, NOTE_CHARS)       # as tall as its text, so the page never cuts it
+def step_of(wf):
+    """The step a workflow has reached: the number its status starts with. It decides which checks apply yet."""
+    m = re.match(r"\s*([0-7])\b", str(wf.get("status", "")))
+    return int(m.group(1)) if m else 7
+
+
+def names_in(mo):
+    """Every name a finding or spec can point at in a moment."""
+    t = [mo.get("trigger") or {}, mo.get("reader") or {}]
+    return ({mo.get("slice"), mo.get("command"), mo.get("view")} | {e["name"] for e in mo.get("events", [])} |
+            {x.get(k) for x in t for k in ("screen", "processor", "caller")}) - {None}
+
+
+def one_event_each(moments):
+    """Events with nothing else to them (brainstormed, or arriving from outside) each get a moment of their own."""
+    out = []
+    for mo in moments:
+        alone = len(mo.get("events", [])) > 1 and not any(mo.get(k) for k in ("command", "view", "trigger", "reader"))
+        out += [{**mo, "events": [e]} for e in mo["events"]] if alone else [mo]
+    return out
 
 
 class Region:
     def __init__(self, model):
-        self.m = model
+        self.m = {**model, "workflows": [{**wf, "moments": one_event_each(wf["moments"])} for wf in model["workflows"]]}
         self.x0, self.y0 = model.get("x", 0), model.get("y", 0)
         self.group = group_id(model["region"])
         self.els = []          # (key, element) in back-to-front order
-        self.warnings = []
+        self.warnings, self.observations = [], []
         self.cards = {}        # key -> element, for arrows
+        names = [n for wf in model["workflows"] for mo in wf["moments"] for n in names_in(mo) - {mo.get("slice")}]
+        need = max([text_w(w) for n in names for w in n.split()] or [0]) / 0.88
+        self.card_w = next((w for w in CARD_WIDTHS if w >= need), CARD_WIDTHS[-1])
+        self.card_h = max([card_h("??? " + n, self.card_w * 0.88, CARD_H) for n in names] or [CARD_H])
+        self.col = self.card_w + GAP
 
     # ---- element helpers -------------------------------------------------
     def add(self, key, el):
         el["groups"] = [self.group]
+        if self.m.get("page"):
+            el["page"] = self.m["page"]
         self.els.append((key, el))
         self.cards[key] = el
         return key
 
     def shape(self, key, x, y, w, h, text, color=None, kind="rounded", **kw):
         el = {"type": "shape", "kind": kind, "x": x, "y": y, "w": w, "h": h, "text": text}
-        if h == CARD_H and "\n" not in text and len(text) > 19:
-            el["size"] = "small"                                      # long class names still fit their card
+        if "size" not in kw and text and (line_count(text, w * 0.88, 15) > 2 or max(text_w(t, 15) for t in text.split()) > w * 0.88):
+            el["size"] = "small"                                      # a long name still fits its card, unbroken
         if color:
             el["color"] = color
         else:
             el.update(hollow=True, stroke="ink")
         el.update(kw)
         return self.add(key, el)
+
+    def note(self, key, x, y, w, h, text, kind):
+        return self.shape(key, x, y, w, h, text, COLORS[kind], size="small", textAlign="left")
 
     def text(self, key, x, y, text, size="body", **kw):
         return self.add(key, dict({"type": "text", "x": x, "y": y, "text": text, "size": size}, **kw))
@@ -116,22 +169,92 @@ class Region:
     def arrow(self, a, b, from_side, to_side):
         self.add(f"arrow|{a}|{b}", {"type": "arrow", "from": a, "to": b, "fromSide": from_side, "toSide": to_side})
 
-    def line(self, key, x1, y1, x2, y2):
-        """A plain straight line: part of a route the script draws itself."""
-        self.add(key, {"type": "stroke", "x": x1, "y": y1, "points": [0, 0, x2 - x1, y2 - y1], "color": "ink", "width": 2})
+    def line(self, key, x1, y1, x2, y2, color="ink", width=2):
+        """A plain straight line: part of a route the script draws itself, or the bar over a slice."""
+        self.add(key, {"type": "stroke", "x": x1, "y": y1, "points": [0, 0, x2 - x1, y2 - y1], "color": color, "width": width})
 
     def drop(self, key, x, y, target, to_side):
         """A short straight arrow from a point on a rail into a card."""
         self.add(key, {"type": "arrow", "from": [x, y], "to": target, "toSide": to_side})
 
-    # ---- one workflow, one block ---------------------------------------------
+    # ---- the model, read -------------------------------------------------
+    def runs(self, wf, report=False):
+        """Cut a workflow's moments into slices as they appear on the timeline.
+
+        Neighbouring moments under one slice name are one slice drawn over several columns: an automation or a
+        translation with its to-do list and its command [CS]. A run holds at most one command and one view.
+        """
+        out = []
+        for mo in wf["moments"]:
+            name, last = mo.get("slice"), out[-1] if out else None
+            kind = "command" if mo.get("command") else "view" if mo.get("view") else None
+            join = last and name and last["slice"] == name and last["wf"] == mo.get("_wf", wf["name"]) and not (kind and last.get(kind))
+            if join and kind and last.get("view" if kind == "command" else "command"):
+                t = mo.get("trigger") or {}
+                if not (kind == "command" and t.get("processor") and t.get("reads") == last["view"]):
+                    join = False
+                    if report:
+                        self.warnings.append(f"Two slices under one name: '{name}' has the view '{mo.get('view') or last['view']}' and the command "
+                                             f"'{mo.get('command') or last['command']}', and no processor joins them; name each for what it does")
+            if not join:
+                last = {"slice": name, "wf": mo.get("_wf", wf["name"]), "moments": [], "status": None}
+                out.append(last)
+            last["moments"].append(mo)
+            if kind:
+                last[kind] = mo[kind]
+            last["status"] = last["status"] or mo.get("status")
+        return out
+
+    def check_model(self):
+        """What the method's rules say about the model as a whole, whatever its layout."""
+        seen, cmd_slices = {}, {}
+        for wf in self.m["workflows"]:
+            lists = {}                                                # view -> [its slice, who reads it]
+            for r in self.runs(wf, report=True):
+                for kind in ("command", "view"):
+                    if r["slice"] and r.get(kind):
+                        seen.setdefault((wf["name"], r["slice"], kind), set()).add(r[kind])
+                if r.get("command"):
+                    cmd_slices.setdefault(r["command"], set()).add(r["slice"])
+                for mo in r["moments"]:
+                    t = mo.get("trigger") or {}
+                    if mo.get("view"):
+                        info = lists.setdefault(mo["view"], [r["slice"], set()])
+                        if mo.get("reader"):
+                            info[1].add(None)                         # a screen, a caller or another processor reads it too
+                    if t.get("processor") and t.get("reads") in lists:
+                        lists[t["reads"]][1].add((r["slice"], mo.get("command")))
+            for view, (slc, readers) in lists.items():
+                if step_of(wf) >= 5 and len(readers) == 1 and None not in readers:
+                    (other, cmd), = readers
+                    if other != slc:
+                        self.warnings.append(f"Split step: the to-do list '{view}' and the command '{cmd}' are one automation; give both the slice name '{other}'")
+        for (w, slc, kind), els in sorted(seen.items()):
+            if len(els) > 1:
+                self.warnings.append(f"Several state changes in one slice: '{slc}' has the {kind}s {', '.join(sorted(els))}")
+        for cmd, slices in sorted(cmd_slices.items()):
+            if len(slices - {None}) > 1:
+                self.warnings.append(f"Split step: command '{cmd}' is drawn as the slices {', '.join(sorted(slices - {None}))}; a later use is the same slice repeated")
+        for kind in ("specs", "findings"):                            # nothing the model says may vanish from the board
+            for item in self.m.get(kind, []):
+                if (item.get("slice") or item.get("on") or kind == "specs") and not any(self.holds(item, mo, wf["name"]) for wf in self.m["workflows"] for mo in wf["moments"]):
+                    self.warnings.append(f"Not drawn: a {kind[:-1]} names '{item.get('slice') or item.get('on')}', which the model doesn't have: \"{item.get('title') or item.get('text')}\"")
+
+    @staticmethod
+    def holds(item, mo, wf_name):
+        if item.get("workflow", wf_name) != wf_name:
+            return False
+        return mo.get("slice") == item["slice"] if item.get("slice") else item.get("on") in names_in(mo)
+
+    # ---- one timeline ----------------------------------------------------
     def workflow(self, wf, top, merged=False):
         """Draw one block: one workflow, or (merged) every workflow of the region on one timeline. Returns its bottom edge."""
         lanes, name = self.m["lanes"], wf["name"]
+        CARD_W, CARD_H, COL = self.card_w, self.card_h, self.col
         moments = wf["moments"]
-        K = lambda *parts: "|".join((name,) + parts)
+        K = lambda *parts: "|".join((name,) + tuple(str(p) for p in parts))
         wf_of = lambda mo: mo.get("_wf", name)
-        sk = lambda mo: (wf_of(mo), mo["slice"])                      # a slice is its workflow's
+        steps = {w["name"]: step_of(w) for w in self.m["workflows"]}
         proc = lanes.get("processors", "System")
         external = lanes.get("external", [])
 
@@ -144,20 +267,35 @@ class Region:
         width = GUTTER + 40 + ncol * COL
         x_of = lambda c: self.x0 + GUTTER + c * COL + (COL - CARD_W) // 2   # the gutter keeps lane names clear of the first column
 
+        # the slices, as they appear: which columns each covers
+        runs, c = self.runs(wf), 0
+        first = {}                                                    # (workflow, slice) -> its first appearance
+        for r in runs:
+            r["col"], r["n"] = c, sum(span(mo) for mo in r["moments"])
+            c += r["n"]
+            r["first"] = r["slice"] is None or first.setdefault((r["wf"], r["slice"]), r) is r
+
         def trig_text(t):
-            body = "**" + (t.get("screen") or t.get("processor") or t.get("caller") or t.get("placeholder", "")) + "**"
-            if t.get("fields"):
-                body += "\n" + "\n".join(t["fields"][:4])
-            return body
-        trig_h = lambda t: lines_h(trig_text(t), chars=WORD_CHARS) + 30 * len(t.get("actions", [])[:4]) + (6 if t.get("actions") else 0)
+            if t.get("placeholder"):
+                return "??? " + t["placeholder"]
+            if t.get("processor"):
+                return "⚙ " + t["processor"] + (f"\ncalls {t['calls']}" if t.get("calls") else "")
+            return "**" + (t.get("screen") or t.get("caller") or "") + "**" + "".join("\n" + f for f in t.get("fields", []) if not t.get("image"))
+        TRIG_W = CARD_W + 20
+        pic_h = lambda t: round(CARD_W * t["image"].get("h", 10) / t["image"].get("w", 16)) + 8 if t.get("image") else 0
+        def trig_h(t):
+            acts = len(t.get("actions", []))
+            return max(64, 12 + math.ceil(line_count(trig_text(t), CARD_W) * LINE) + 12 + pic_h(t) + 30 * acts)
+        lane_of = lambda t: t.get("role") or t.get("caller") or proc  # whoever uses the system has a lane of their own
 
         role_h = {}
         for mo in moments:
             for t in (mo.get("trigger"), mo.get("reader")):
                 if t:
-                    lane = t.get("role") or proc
-                    role_h[lane] = max(role_h.get(lane, 0), trig_h(t))
+                    role_h[lane_of(t)] = max(role_h.get(lane_of(t), 0), trig_h(t))
+        callers = {t["caller"] for mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("caller") and not t.get("role")}
         top_lanes = [r for r in lanes.get("roles", []) if r in role_h]
+        top_lanes += sorted(callers - set(top_lanes))
         if proc in role_h and proc not in top_lanes:
             top_lanes.append(proc)
         for lane in role_h:
@@ -175,42 +313,42 @@ class Region:
             ev_lanes = ev_lanes + [l]
         ev_lanes = [l for l in ev_lanes if l in used]            # no empty lanes
 
-        # specs and notes sit under the slice they belong to
-        specs, notes = {}, {}
-        def home_slice(item):                                        # the first moment of the slice it names
-            for mo in moments:
-                if mo["slice"] == item.get("slice") and item.get("workflow", wf_of(mo)) == wf_of(mo):
-                    return sk(mo)
+        # specs and findings sit under the slice (or, before slices exist, the element) they belong to
+        for r in runs:
+            r["specs"], r["notes"] = [], []
+        def place(item, kind):
+            for r in runs:
+                if any(self.holds(item, mo, r["wf"]) for mo in r["moments"]):
+                    return r[kind].append(item)
         for sp in self.m.get("specs", []):
-            if home_slice(sp):
-                specs.setdefault(home_slice(sp), []).append(sp)
+            place(sp, "specs")
         for n in self.m.get("findings", []):
-            if n.get("slice") and home_slice(n):
-                notes.setdefault(home_slice(n), []).append(n)
-
-        def spec_h(sp):
-            h = 64
-            for part in ("given", "when", "then"):
-                if part == "when" and not sp.get("when"):
-                    continue
-                items = sp.get(part, [])
-                h += 22 + (sum(lines_h("x" + "\n" * len(i.get("fields", [])), 17, 24, 44) + 8 for i in items) or 28)
-            return h + 12
+            if n.get("slice") or n.get("on"):
+                place(n, "notes")
+        NOTE_ROOM, SPEC_W = CARD_W + 40 - 36, CARD_W + 40
+        note_h = lambda n: card_h(n["text"], NOTE_ROOM, 64)
 
         # vertical positions
         y = top
         head_y = y
-        sum_h = lines_h(wf.get("summary", ""), 18, 24, 0) if wf.get("summary") else 0
-        chapters, c = [], 0                                          # merged: (workflow, first column, columns)
-        for mo in moments:
-            if not chapters or chapters[-1][0] != wf_of(mo):
-                chapters.append([wf_of(mo), c, 0])
-            chapters[-1][2] += span(mo); c += span(mo)
+        sum_h = card_h(wf["summary"], 560 - 36) if wf.get("summary") else 0
+        chapters = []                                                # merged: (workflow, first column, columns)
+        for r in runs:
+            if not chapters or chapters[-1][0] != r["wf"]:
+                chapters.append([r["wf"], r["col"], 0])
+            chapters[-1][2] += r["n"]
         if merged:
-            y += max(wrapped(w, max(8, (n * COL - 24) // 15)) for w, _, n in chapters) * 34 + 24
+            y += max(line_count(w, max(80, n * COL - 24), 28) for w, _, n in chapters) * 38 + 20
         else:
-            y += 60 + sum_h + 20
-        slice_y = y; y += 44
+            y += 60 + (sum_h + 20 if sum_h else 0)
+        slice_y = y
+        for r in runs:                                               # another system's event is no work of ours: it has no state
+            if not (r.get("command") or r.get("view")) and all(e["lane"] in external for mo in r["moments"] for e in mo.get("events", [])):
+                r["status"] = None
+        slice_text = lambda r: f"**{r['slice']}**" + (f"\n{STATUS[r['status']]} {r['status']}" if r["status"] in STATUS else "")
+        named = [r for r in runs if r["slice"]]
+        y += math.ceil(max([line_count(slice_text(r), r["n"] * COL - 40) for r in named] or [0]) * LINE) + 14
+        bar_y = y - 8
         lane_y = {}
         for l in top_lanes:
             y += LANE_GAP; lane_y[l] = y; y += role_h[l] + 2 * LANE_PAD
@@ -226,19 +364,15 @@ class Region:
         for l in ev_lanes:
             y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
         lanes_bottom = y
-        width_of = {}                                                # columns a slice spans at its first appearance
-        for mo in moments:
-            width_of.setdefault(sk(mo), span(mo))
         rows = lambda items, k: [items[i:i + k] for i in range(0, len(items), k)]
         spec_top = notes_top = None
-        if notes:                                                    # findings first: short, and what a reader should see
+        if any(r["notes"] for r in runs):                            # findings first: short, and what a reader should see
             y += LANE_GAP; notes_top = y
-            row_hs = lambda ns, k: [max(note_h(n["text"]) for n in row) for row in rows(ns, k)]
-            y += max(sum(h + 10 for h in row_hs(ns, width_of[sl])) for sl, ns in notes.items()) + 2 * LANE_PAD
+            y += max(sum(max(map(note_h, row)) + 10 for row in rows(r["notes"], r["n"])) for r in runs) + 2 * LANE_PAD
         notes_bottom = y
-        if specs:
+        if any(r["specs"] for r in runs):
             y += LANE_GAP; spec_top = y
-            y += max(sum(max(spec_h(sp) for sp in row) + 24 for row in rows(sps, width_of[sl])) for sl, sps in specs.items()) + 2 * LANE_PAD
+            y += max(sum(max(self.spec_h(sp, SPEC_W) for sp in row) + 24 for row in rows(r["specs"], r["n"])) for r in runs) + 2 * LANE_PAD
         bottom = y + 24
 
         # frames first (they lie behind)
@@ -247,9 +381,9 @@ class Region:
             self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, role_h[l] + 2 * LANE_PAD, l)
         for l in ev_lanes:
             self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, CARD_H + 2 * LANE_PAD, l)
-        if specs:
+        if spec_top:
             self.band(K("specs"), self.x0 + 12, spec_top, width - 24, bottom - 24 - spec_top, "Specs")
-        if notes:
+        if notes_top:
             self.band(K("findings"), self.x0 + 12, notes_top, width - 24, notes_bottom - notes_top, "Findings")
         self.add(K("axis"), {"type": "arrow", "from": [self.x0 + 24, axis_y],
                              "to": [self.x0 + width - 24, axis_y], "label": "time"})
@@ -265,215 +399,274 @@ class Region:
             self.shape(K("summary"), self.x0 + 24, head_y + 52, 560, sum_h, wf["summary"],
                        COLORS["summary"], "rect", size="small", textAlign="left")
 
-        last_event, last_view, seen, col = {}, {}, {}, 0
-        for mo in moments:
-            x = x_of(col)
-            n = seen[sk(mo)] = seen.get(sk(mo), 0) + 1
-            tag = (wf_of(mo) + "/" if merged else "") + f"{mo['slice']}#{n}"
-            st = mo.get("status")
-            if st and st not in STATUS:
-                self.warnings.append(f"Unknown status '{st}' on slice '{mo['slice']}' (use planned, in progress or done)")
-            self.text(K("slice", tag), x, slice_y, f"**{mo['slice']}**" + (f"\n{STATUS[st]} {st}" if st in STATUS else ""), "small", wrap=COL - 24)
-            if st in STATUS and n == 1:
-                self.status_count[st] = self.status_count.get(st, 0) + 1
-
-            def trigger_card(t, role_key):
-                lane = t.get("role") or proc
-                label = trig_text(t) if not t.get("processor") else "⚙ " + t["processor"]
-                h = trig_h(t)
-                if t.get("placeholder"):                              # nobody is known to do this
-                    return self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h,
-                                      "??? " + t["placeholder"], COLORS["placeholder"], size="small")
-                if t.get("screen"):                                   # a frame, its words at the top, its buttons at the bottom
-                    key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, "", None, "rect")
-                    self.text(K(role_key, tag, "words"), x, lane_y[lane] + LANE_PAD + 8, label, "small", wrap=CARD_W)
-                else:
-                    key = self.shape(K(role_key, tag), x - 10, lane_y[lane] + LANE_PAD, CARD_W + 20, h, label, None, "rect", size="small")
-                acts = t.get("actions", [])[:4]
-                for i, a in enumerate(acts):                          # one button per row, so labels never wrap
-                    self.shape(K("action", tag, role_key, a), x, lane_y[lane] + LANE_PAD + h - 30 * (len(acts) - i) - 2,
-                               CARD_W, 24, a, COLORS["action"], "pill", size="small")
-                return key
-
-            if mo.get("command"):
-                cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, mo["command"], COLORS["command"])
-                t = mo.get("trigger")
-                if t:
-                    tk = trigger_card(t, "trigger")
-                    self.arrow(tk, cmd, "bottom", "top")
-                    if t.get("reads"):
-                        src = last_view.get(t["reads"])
-                        if src:
-                            self.arrow(src[1], tk, "top", "left")
-                        else:
-                            self.warnings.append(f"No to-do list: '{t.get('processor')}' in '{name}' reads view '{t['reads']}', which no earlier moment of the workflow draws")
-                    elif t.get("processor") and not t.get("placeholder"):
-                        self.warnings.append(f"No to-do list: processor '{t['processor']}' in '{name}' reads no view")
-                else:
-                    self.warnings.append(f"No trigger: command '{mo['command']}' in slice '{mo['slice']}'")
-                if not mo.get("events"):
-                    self.warnings.append(f"Broken chain: command '{mo['command']}' in slice '{mo['slice']}' has no event")
-            elif mo.get("view"):
-                vph = mo.get("placeholder")
-                view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
-                                  COLORS["placeholder" if vph else "view"], **({"size": "small"} if vph else {}))
-                self.readers.setdefault(mo["view"], set()).add(sk(mo))
-                prev = last_view.get(mo["view"], (-1, None))[0]
-                level = view_cols.index(col) % BUS_LEVELS
-                rail_y = bus_y0 + 12 * level                           # this view's own level
-                tap = CARD_W // 2 - 16 - 14 * level                     # where its lines leave an event, right of centre
-                taps, fed = [], 0
-                for i, ev in enumerate(refs_of(mo)):                # facts recorded in another workflow
-                    wf_from, lane = self.home[ev]
-                    rk = self.add(K("ref", tag, ev), {"type": "shape", "kind": "rounded", "x": x_of(col + i),
-                                                       "y": lane_y[lane] + LANE_PAD, "w": CARD_W, "h": CARD_H,
-                                                       "hollow": True, "stroke": COLORS["event"], "size": "small",
-                                                       "text": f"{ev}\n*from {wf_from}*"})
-                    if i == 0:
-                        self.arrow(rk, view, "top", "bottom")
-                    else:
-                        taps.append((K("ref", tag, ev), x_of(col + i) + CARD_W // 2, lane_y[lane] + LANE_PAD))
-                    fed += 1
-                for ev in mo.get("fed_by", []):
-                    if ev in refs_of(mo):
-                        continue
-                    src = last_event.get(ev)
-                    if not src:
-                        self.warnings.append(f"Implausible order: view '{mo['view']}' in slice '{mo['slice']}' is fed by '{ev}', which no earlier moment records" if ev in local
-                                             else f"No source: view '{mo['view']}' in slice '{mo['slice']}' is fed by '{ev}', which no workflow records")
-                        continue
-                    if src[0] < prev:
-                        continue                                      # already shown feeding the earlier occurrence
-                    fed += 1
-                    taps.append((src[1], self.cards[src[1]]["x"] + CARD_W // 2 + tap, self.cards[src[1]]["y"]))
-                if taps:                                              # one rail per view: stubs up from the events, one arrow in
-                    vx = x + CARD_W // 2
-                    for k, tx, ty in taps:
-                        self.line(K("feed", tag, k), tx, ty, tx, rail_y)
-                    self.line(K("feed", tag, "rail"), min(t[1] for t in taps), rail_y, max(vx, max(t[1] for t in taps)), rail_y)
-                    self.drop(K("feed", tag, "in"), vx, rail_y, view, "bottom")
-                if not fed and prev < 0:
-                    self.warnings.append(f"No source: view '{mo['view']}' in slice '{mo['slice']}' has no feeding event")
-                last_view[mo["view"]] = (col, view)
-                if mo.get("reader"):
-                    self.arrow(view, trigger_card(mo["reader"], "reader"), "top", "bottom")
-            elif not all(e["lane"] in external for e in mo.get("events", [])):
-                self.warnings.append(f"Broken chain: slice '{mo['slice']}' has our events but no command")
-
-            for i, e in enumerate(mo.get("events", [])):             # each event at its own moment
-                ph = e.get("placeholder")
-                key = self.shape(K("event", tag, e["name"]), x_of(col + i), lane_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
-                                 ("??? " if ph else "") + e["name"], COLORS["placeholder" if ph else "event"])
-                last_event[e["name"]] = (col + i, key)
-                if mo.get("command"):
-                    if i == 0:
-                        self.arrow(K("command", tag), key, "bottom", "top")     # straight down
-                    else:                                                       # a rail under the command, a straight drop each
-                        self.drop(K("fan", tag, e["name"]), x_of(col + i) + CARD_W // 2, mid_y + CARD_H + 16, key, "top")
-                    self.made_by.setdefault(e["name"], set()).add(mo["command"])
-            if mo.get("command") and len(mo.get("events", [])) > 1:
-                self.line(K("fan", tag, "rail"), x + CARD_W // 2, mid_y + CARD_H + 16,
-                          x_of(col + len(mo["events"]) - 1) + CARD_W // 2, mid_y + CARD_H + 16)
-
-            if n == 1:                                               # specs and notes under the slice's first appearance
-                cy = (spec_top or 0) + LANE_PAD
-                for row in rows(specs.get(sk(mo), []), span(mo)):   # side by side under the slice's columns
-                    for k, sp in enumerate(row):
-                        self.spec(K("spec", tag, sp["title"]), x_of(col + k) - 20, cy, sp)
-                    cy += max(spec_h(sp) for sp in row) + 24
-                ny = (notes_top or 0) + LANE_PAD
-                for row in rows(notes.get(sk(mo), []), span(mo)):
-                    rh = max(note_h(n["text"]) for n in row)             # a row is as tall as its longest finding
-                    for k, note in enumerate(row):
-                        self.shape(K("note", tag, note["text"]), x_of(col + k) - 20, ny, CARD_W + 40, rh,
-                                   note["text"], COLORS[note.get("kind", "problem")], size="small", textAlign="left")
-                    ny += rh + 10
-            col += span(mo)
+        last_event, last_view, col = {}, {}, 0
+        for ri, r in enumerate(runs):
+            if r["slice"]:                                           # its name over a bar as wide as the slice
+                x = x_of(r["col"])
+                self.text(K("slice", ri), x, slice_y, slice_text(r), "small", wrap=r["n"] * COL - 40)
+                self.line(K("slice", ri, "bar"), x, bar_y, x_of(r["col"] + r["n"] - 1) + CARD_W, bar_y, COLORS["slice"], 3)
+                if r["status"] and r["status"] not in STATUS:
+                    self.warnings.append(f"Unknown status '{r['status']}' on slice '{r['slice']}' (use planned, in progress or done)")
+                elif r["status"] and r["first"]:
+                    self.status_count[r["status"]] = self.status_count.get(r["status"], 0) + 1
+            for mi, mo in enumerate(r["moments"]):
+                self.moment(mo, r, f"{ri}.{mi}", col, dict(
+                    K=K, name=name, step=steps.get(r["wf"], 7), x_of=x_of, lane_y=lane_y, lane_of=lane_of, trig_text=trig_text, trig_h=trig_h,
+                    TRIG_W=TRIG_W, pic_h=pic_h, mid_y=mid_y, bus_y0=bus_y0, view_cols=view_cols, refs_of=refs_of, local=local,
+                    external=external, last_event=last_event, last_view=last_view))
+                col += span(mo)
+            cy = (spec_top or 0) + LANE_PAD
+            for ro, row in enumerate(rows(r["specs"], r["n"])):      # side by side under the slice's columns
+                for k, sp in enumerate(row):
+                    self.spec(K("spec", ri, ro, k), x_of(r["col"] + k) - 20, cy, sp, SPEC_W)
+                cy += max(self.spec_h(sp, SPEC_W) for sp in row) + 24
+            ny = (notes_top or 0) + LANE_PAD
+            for ro, row in enumerate(rows(r["notes"], r["n"])):
+                rh = max(map(note_h, row))                           # a row is as tall as its longest finding
+                for k, n in enumerate(row):
+                    self.note(K("note", ri, ro, k), x_of(r["col"] + k) - 20, ny, CARD_W + 40, rh, n["text"], n.get("kind", "problem"))
+                ny += rh + 10
         return bottom
 
-    def spec(self, key, x, y, sp):
-        w = CARD_W + 40
-        self.text(key + "|head", x, y, f"*{sp.get('side', 'command')} side*\n**{sp['title']}**", "small", wrap=w)
-        cy = y + 56
-        for part in ("given", "when", "then"):
-            if part == "when" and not sp.get("when"):
-                continue
+    def moment(self, mo, r, tag, col, c):
+        """One moment: a command with its trigger and events, a view with its reader, a screen not yet connected, or outside events."""
+        K, x_of, lane_y, mid_y, CARD_W, CARD_H = c["K"], c["x_of"], c["lane_y"], c["mid_y"], self.card_w, self.card_h
+        x, where = x_of(col), f"in slice '{r['slice']}'" if r["slice"] else f"in '{r['wf']}'"
+        last_event, last_view, events = c["last_event"], c["last_view"], mo.get("events", [])
+
+        def trigger_card(t, role_key):
+            top, h, label = lane_y[c["lane_of"](t)] + LANE_PAD, c["trig_h"](t), c["trig_text"](t)
+            if t.get("placeholder"):                                  # nobody is known to do this
+                return self.shape(K(role_key, tag), x - 10, top, c["TRIG_W"], h, label, COLORS["placeholder"], size="small")
+            if not t.get("screen"):
+                return self.shape(K(role_key, tag), x - 10, top, c["TRIG_W"], h, label, None, "rect", size="small")
+            key = self.shape(K(role_key, tag), x - 10, top, c["TRIG_W"], h, "", None, "rect")      # a frame: words, picture, buttons
+            self.text(K(role_key, tag, "words"), x, top + 10, label, "small", wrap=CARD_W)
+            acts = t.get("actions", [])
+            if t.get("image"):
+                self.add(K(role_key, tag, "picture"), {"type": "image", "x": x, "y": top + 14 + math.ceil(line_count(label, CARD_W) * LINE), "w": CARD_W,
+                                                       "h": c["pic_h"](t) - 8, "src": t["image"]["src"], "alt": f"Screenshot: {t['screen']}"})
+            for i, a in enumerate(acts):                              # one button per row, so labels never wrap
+                self.shape(K("action", tag, role_key, a), x, top + h - 30 * (len(acts) - i) - 4, CARD_W, 24, a, COLORS["action"], "pill", size="small")
+            return key
+
+        if mo.get("command"):
+            cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, mo["command"], COLORS["command"])
+            t = mo.get("trigger")
+            if t:
+                tk = trigger_card(t, "trigger")
+                self.arrow(tk, cmd, "bottom", "top")
+                if t.get("reads"):
+                    src = last_view.get(t["reads"])
+                    if src:
+                        self.arrow(src[1], tk, "top", "left")
+                    else:
+                        self.warnings.append(f"No to-do list: '{t.get('processor')}' {where} reads view '{t['reads']}', which no earlier moment of the workflow draws")
+                elif t.get("processor") and c["step"] >= 5:
+                    self.warnings.append(f"No to-do list: processor '{t['processor']}' {where} reads no view")
+            else:
+                self.warnings.append(f"No trigger: command '{mo['command']}' {where}")
+            if not events:
+                self.warnings.append(f"Broken chain: command '{mo['command']}' {where} has no event")
+        elif mo.get("view"):
+            vph = mo.get("placeholder")
+            view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
+                              COLORS["placeholder" if vph else "view"], **({"size": "small"} if vph else {}))
+            self.readers.setdefault(mo["view"], set()).add((r["wf"], r["slice"]))
+            prev = last_view.get(mo["view"], (-1, None))[0]
+            level = c["view_cols"].index(col) % BUS_LEVELS
+            rail_y = c["bus_y0"] + 12 * level                      # this view's own level
+            tap = CARD_W // 2 - 16 - 14 * level                    # where its lines leave an event, right of centre
+            taps, fed = [], 0
+            refs = c["refs_of"](mo)
+            for i, ev in enumerate(refs):                             # facts recorded in another workflow
+                wf_from, lane = self.home[ev]
+                rk = self.add(K("ref", tag, ev), {"type": "shape", "kind": "rounded", "x": x_of(col + i),
+                                                   "y": lane_y[lane] + LANE_PAD, "w": CARD_W, "h": CARD_H,
+                                                   "hollow": True, "stroke": COLORS["event"], "size": "small",
+                                                   "text": f"{ev}\n*from {wf_from}*"})
+                if i == 0:
+                    self.arrow(rk, view, "top", "bottom")
+                else:
+                    taps.append((K("ref", tag, ev), x_of(col + i) + CARD_W // 2, lane_y[lane] + LANE_PAD))
+                fed += 1
+            for ev in mo.get("fed_by", []):
+                if ev in refs:
+                    continue
+                src = last_event.get(ev)
+                if not src:
+                    self.warnings.append(f"Implausible order: view '{mo['view']}' {where} is fed by '{ev}', which no earlier moment records" if ev in c["local"]
+                                         else f"No source: view '{mo['view']}' {where} is fed by '{ev}', which no workflow records")
+                    continue
+                if src[0] < prev:
+                    continue                                          # already shown feeding the earlier occurrence
+                fed += 1
+                taps.append((src[1], self.cards[src[1]]["x"] + CARD_W // 2 + tap, self.cards[src[1]]["y"]))
+            if taps:                                                  # one rail per view: stubs up from the events, one arrow in
+                vx = x + CARD_W // 2
+                for k, tx, ty in taps:
+                    self.line(K("feed", tag, k), tx, ty, tx, rail_y)
+                self.line(K("feed", tag, "rail"), min(t[1] for t in taps), rail_y, max(vx, max(t[1] for t in taps)), rail_y)
+                self.drop(K("feed", tag, "in"), vx, rail_y, view, "bottom")
+            if not fed and prev < 0:
+                self.warnings.append(f"No source: view '{mo['view']}' {where} has no feeding event")
+            last_view[mo["view"]] = (col, view)
+            t = mo.get("reader")
+            if t and (t.get("processor"), mo["view"]) not in self.senders:       # a processor is drawn once, over the command it sends
+                self.arrow(view, trigger_card(t, "reader"), "top", "bottom")
+                if t.get("processor") and not t.get("calls") and c["step"] >= 5:
+                    self.warnings.append(f"Broken chain: processor '{t['processor']}' {where} sends no command; name the outside system it calls (`calls`), "
+                                         "or draw the command it sends as the next moment")
+        else:                                                         # before inputs and outputs are identified, or events from outside
+            for role_key in ("trigger", "reader"):
+                if mo.get(role_key):
+                    trigger_card(mo[role_key], role_key)
+            if c["step"] >= 5 and (mo.get("reader") or {}).get("screen"):
+                self.warnings.append(f"Screen without view: '{mo['reader']['screen']}' {where} shows data no view provides")
+            if c["step"] >= 4 and not all(e["lane"] in c["external"] for e in events):
+                self.warnings.append(f"Broken chain: {', '.join(e['name'] for e in events)} {where}: our events, but no command stores them")
+
+        for i, e in enumerate(events):                                # each event at its own moment
+            ph = e.get("placeholder")
+            key = self.shape(K("event", tag, e["name"]), x_of(col + i), lane_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
+                             ("??? " if ph else "") + e["name"], COLORS["placeholder" if ph else "event"])
+            last_event[e["name"]] = (col + i, key)
+            if mo.get("command"):
+                if i == 0:
+                    self.arrow(K("command", tag), key, "bottom", "top")     # straight down
+                else:                                                       # a rail under the command, a straight drop each
+                    self.drop(K("fan", tag, e["name"]), x_of(col + i) + CARD_W // 2, mid_y + CARD_H + 16, key, "top")
+        if mo.get("command") and len(events) > 1:
+            self.line(K("fan", tag, "rail"), x + CARD_W // 2, mid_y + CARD_H + 16, x_of(col + len(events) - 1) + CARD_W // 2, mid_y + CARD_H + 16)
+
+    # ---- a spec ----------------------------------------------------------
+    @staticmethod
+    def spec_parts(sp):
+        """(label, items, the words that stand in for no items) for each part a spec has."""
+        nothing = f"refused: {sp['refused']}" if sp.get("refused") else "unchanged" if sp.get("side") == "query" else "no events"
+        return [(p, sp.get(p, []), nothing if p == "then" else "no events") for p in ("given", "when", "then") if p != "when" or sp.get("when")]
+
+    @staticmethod
+    def spec_item(item):
+        return "**" + item["name"] + "**" + "".join("\n" + str(f) for f in item.get("fields", []))
+
+    @staticmethod
+    def spec_head(sp):
+        return f"*{sp.get('side', 'command')} side*\n**{sp['title']}**"
+
+    def spec_h(self, sp, w):
+        h = line_count(self.spec_head(sp), w) * LINE + 14
+        for _, items, nothing in self.spec_parts(sp):
+            h += 22 + (sum(card_h(self.spec_item(i), w - 12 - 36, 44) + 8 for i in items) or line_count(nothing, w - 12) * LINE + 10)
+        return math.ceil(h) + 12
+
+    def spec(self, key, x, y, sp, w):
+        self.text(key + "|head", x, y, self.spec_head(sp), "small", wrap=w)
+        cy = y + math.ceil(line_count(self.spec_head(sp), w) * LINE) + 14
+        for part, items, nothing in self.spec_parts(sp):
             self.text(f"{key}|{part}", x, cy, part, "small")
             cy += 22
-            items = sp.get(part, [])
             if not items:
-                self.text(f"{key}|{part}|none", x + 12, cy, "unchanged" if part == "then" and sp.get("side") == "query" else "no events", "small")
-                cy += 28
+                self.text(f"{key}|{part}|none", x + 12, cy, nothing, "small", wrap=w - 12)
+                cy += math.ceil(line_count(nothing, w - 12) * LINE) + 10
             for i, item in enumerate(items):
-                text = "**" + item["name"] + "**" + "".join("\n" + f for f in item.get("fields", []))
-                h = lines_h(text, 17, 24, 44)
-                self.shape(f"{key}|{part}|{i}", x + 12, cy, w - 12, h, text, COLORS[item.get("kind", "event")], size="small", textAlign="left")
+                h = card_h(self.spec_item(item), w - 12 - 36, 44)
+                self.note(f"{key}|{part}|{i}", x + 12, cy, w - 12, h, self.spec_item(item), item.get("kind", "event"))
                 cy += h + 8
-        return cy
 
+    # ---- the whole region ------------------------------------------------
     def header(self):
-        """Region title, workflow index and domain-wide notes; returns where the first block starts."""
+        """Region title, workflow index and domain-wide findings; returns where the first block starts."""
         y = self.y0
         self.text("region", self.x0, y, self.m["region"], "title")
         y += 90
+        step_w = max([420] + [math.ceil(text_w(str(wf.get("status", ""))) / 0.86 / 20) * 20 for wf in self.m["workflows"]])
         for wf in self.m["workflows"]:
-            self.shape(f"status|{wf['name']}|name", self.x0, y, 900, 52, f"**{wf['name']}**\n{wf.get('purpose', '')}",
-                       COLORS["status"], "rounded", size="small", textAlign="left")
+            words = f"**{wf['name']}**\n{wf.get('purpose', '')}".strip()
+            row = card_h(words, 900 - 36, 52)
+            self.shape(f"status|{wf['name']}|name", self.x0, y, 900, row, words, COLORS["status"], "rounded", size="small", textAlign="left")
             if wf.get("status"):
-                self.shape(f"status|{wf['name']}|step", self.x0 + 916, y + 8, 420, 36, wf["status"], COLORS["status"], "pill", size="small")
-            row = 62
+                self.shape(f"status|{wf['name']}|step", self.x0 + 916, y + 8, step_w, 36, wf["status"], COLORS["status"], "pill", size="small")
             if self.one and wf.get("summary"):                       # on one timeline the summary card sits by its index row
-                sh = lines_h(wf["summary"], 18, 24, 0)
-                self.shape(f"{wf['name']}|summary", self.x0 + 1352, y, 560, sh, wf["summary"],
+                sh = card_h(wf["summary"], 560 - 36)
+                self.shape(f"{wf['name']}|summary", self.x0 + 932 + step_w, y, 560, sh, wf["summary"],
                            COLORS["summary"], "rect", size="small", textAlign="left")
-                row = max(row, sh + 10)
-            y += row
-        wide = [n for n in self.m.get("findings", []) if not n.get("slice")]
-        wide_h = max([lines_h(n["text"], 17, 22, NOTE_H, 38) for n in wide] or [NOTE_H])
+                row = max(row, sh)
+            y += row + 10
+        wide = [n for n in self.m.get("findings", []) if not n.get("slice") and not n.get("on")]
+        wide_h = max([card_h(n["text"], NOTE_W - 36, CARD_H) for n in wide] or [CARD_H])
         for k, n in enumerate(wide):
-            self.shape(f"note|region|{n['text']}", self.x0 + (k % 4) * (NOTE_W + 16), y + 16 + (k // 4) * (wide_h + 10),
-                       NOTE_W, wide_h, n["text"], COLORS[n.get("kind", "question")], size="small", textAlign="left")
+            self.note(f"note|region|{k}", self.x0 + (k % 4) * (NOTE_W + 16), y + 16 + (k // 4) * (wide_h + 10), NOTE_W, wide_h, n["text"], n.get("kind", "question"))
         return y + (16 + ((len(wide) + 3) // 4) * (wide_h + 10) if wide else 0) + 80
 
     def build(self):
-        self.made_by, self.readers, self.status_count = {}, {}, {}
-        self.home = {}                                               # event -> (workflow, lane) that records it first
-        for wf in self.m["workflows"]:
-            for mo in wf["moments"]:
-                for e in mo.get("events", []):
-                    self.home.setdefault(e["name"], (wf["name"], e["lane"]))
+        self.readers, self.status_count = {}, {}
+        self.home, self.senders = {}, set()                          # event -> (workflow, lane) that records it first; (processor, its list)
         wfs = self.m["workflows"]
-        self.columns = sum(max(1, len(mo.get("events", []))) for wf in wfs for mo in wf["moments"])
-        want = self.m.get("timeline", "one" if self.columns <= ONE_TIMELINE else "blocks")
-        if want not in ("one", "blocks"):
-            self.warnings.append(f"Unknown timeline '{want}' (use one or blocks)")
-            want = "blocks"
-        self.one = want == "one" and len(wfs) > 1
-        self.timeline = ("one timeline" if want == "one" else "a block per workflow") + f" ({self.columns} columns" + (
-            ", set in the model)" if "timeline" in self.m else f", limit {ONE_TIMELINE})")
-        y = self.header()
-        if self.one:
-            y = self.workflow({"name": self.m["region"],
-                               "moments": [dict(mo, _wf=wf["name"]) for wf in wfs for mo in wf["moments"]]}, y, merged=True) + 160
-        else:
-            for wf in wfs:
-                y = self.workflow(wf, y) + 160
-        alts = []                                                    # outcomes of one command that no scenario shows together
         for wf in wfs:
             for mo in wf["moments"]:
-                names = [e["name"] for e in mo.get("events", [])]
-                thens = [{i["name"].replace("??? ", "") for i in sp.get("then", [])} for sp in self.m.get("specs", [])
-                         if sp.get("slice") == mo["slice"] and sp.get("workflow", wf["name"]) == wf["name"] and sp.get("side", "command") == "command"]
-                if mo.get("command") and len(names) > 1 and thens:
-                    seen_in = lambda n: [t for t in thens if n in t]
-                    apart = [n for n in names[1:] if seen_in(n) and seen_in(names[0]) and not any(names[0] in t for t in seen_in(n))]
-                    if apart:
-                        alts.append(f"Command '{mo['command']}': {', '.join(apart)} never appear in a scenario together with {names[0]}. "
-                                    "Alternative outcomes belong in the specs; the timeline shows one path")
-        self.observations = alts + (
-            [f"Event '{e}' is stored by several commands: {', '.join(sorted(c))}" for e, c in sorted(self.made_by.items()) if len(c) > 1] +
-            [f"View '{v}' is read in several slices: {', '.join(sorted(s for _, s in r))}" for v, r in sorted(self.readers.items()) if len({s for _, s in r}) > 1])
+                t = mo.get("trigger") or {}
+                if mo.get("command") and t.get("processor"):
+                    self.senders.add((t["processor"], t.get("reads")))
+                for e in mo.get("events", []):
+                    self.home.setdefault(e["name"], (wf["name"], e["lane"]))
+        self.check_model()
+        self.columns = sum(max(1, len(mo.get("events", []))) for wf in wfs for mo in wf["moments"])
+        want = self.m.get("timeline", "one")
+        if want not in ("one", "blocks"):
+            self.warnings.append(f"Unknown timeline '{want}' (use one or blocks)")
+            want = "one"
+        self.one = want == "one" and len(wfs) > 1
+        self.timeline = ("one timeline" if want == "one" else "a block per workflow") + f" ({self.columns} columns)"
+        y = self.header()
+        begun = [wf for wf in wfs if wf["moments"]]                  # a survey lists workflows that have nothing in them yet
+        if self.one and begun:
+            self.workflow({"name": self.m["region"], "moments": [dict(mo, _wf=wf["name"]) for wf in begun for mo in wf["moments"]]}, y, merged=True)
+        else:
+            for wf in begun:
+                y = self.workflow(wf, y) + 160
+        self.observations = self.observe()
         return self
+
+    def observe(self):
+        """Facts for event-model-smells and the reviewer to look into: never errors by themselves."""
+        out, made_by, read, external = [], {}, set(), set(self.m["lanes"].get("external", []))
+        specs = self.m.get("specs", [])
+        plain = lambda n: n.replace("??? ", "")
+        element = lambda mo: mo.get("command") or mo.get("view")
+        specs_of = lambda mo, wf: [sp for sp in specs if self.holds(sp, mo, wf["name"]) and sp.get("side", "command") == ("command" if mo.get("command") else "query")]
+        told = {element(mo) for wf in self.m["workflows"] for mo in wf["moments"] if element(mo) and specs_of(mo, wf)}
+        for wf in self.m["workflows"]:
+            bare = []
+            for mo in wf["moments"]:
+                read |= {plain(e) for e in mo.get("fed_by", [])}
+                own = specs_of(mo, wf)
+                if element(mo) and element(mo) not in told and element(mo) not in bare:
+                    bare.append(element(mo))
+                if not mo.get("command"):
+                    continue
+                names = [e["name"] for e in mo.get("events", [])]
+                thens = [{plain(i["name"]) for i in sp.get("then", []) if i.get("kind", "event") != "view"} for sp in own]
+                for e in set(names).union(*thens):                    # the outcomes only its scenarios show count too
+                    made_by.setdefault(e, set()).add(mo["command"])
+                apart = [n for n in names[1:] if any(n in t for t in thens) and any(names[0] in t for t in thens) and not any(n in t and names[0] in t for t in thens)]
+                if apart:
+                    out.append(f"Command '{mo['command']}': {', '.join(apart)} never appear in a scenario together with {names[0]}. "
+                               "Alternative outcomes belong in the specs; the timeline shows one path")
+            if step_of(wf) >= 7 and bare:
+                out.append(f"No scenario yet in '{wf['name']}': {', '.join(bare)}")
+        given = {plain(i["name"]) for sp in specs for i in sp.get("given", []) if i.get("kind", "event") != "view"}
+        known = set(self.home) | set(made_by)
+        lost = sorted(given - {plain(n) for n in known})
+        if lost:
+            out.append(f"Scenarios are given events nothing in the region records: {', '.join(lost)}")
+        out += [f"Event '{e}' is stored by several commands: {', '.join(sorted(c))}" for e, c in sorted(made_by.items()) if len(c) > 1]
+        out += [f"View '{v}' is read in several slices: {', '.join(sorted(str(s) for _, s in r))}" for v, r in sorted(self.readers.items()) if len({s for _, s in r}) > 1]
+        if all(step_of(wf) >= 5 for wf in self.m["workflows"]):
+            idle = sorted(e for e in made_by if e not in read and e not in given and self.home.get(e, ("", ""))[1] not in external)
+            if idle:
+                out.append(f"No view and no scenario's given reads: {', '.join(idle)}")
+        return out
 
 
 def merge(models, region=None):
@@ -493,49 +686,96 @@ def merge(models, region=None):
             out["workflows"].append(w)
         for k in ("specs", "findings"):
             out[k] = out.get(k, []) + [i for i in m.get(k, []) if i not in out.get(k, [])]
+    ours = set(out["lanes"].get("events", []))                       # a lane that was outside one model can be inside the joined one
+    out["lanes"]["external"] = [l for l in out["lanes"].get("external", []) if l not in ours]
     return out
 
 
+# ---- the live board ------------------------------------------------------
+class Live:
+    """What the board holds now: its elements, their versions, its order and the saved model."""
+
+    def __init__(self, files, group):
+        self.els, self.versions, self.order, self.meta_version, self.model, self.model_version = {}, {}, None, None, None, None
+        for f in map(pathlib.Path, files):
+            for row in self.rows(f):
+                doc, data = row.get("id", ""), row.get("data") or {}
+                if "type" in data:
+                    self.els[doc], self.versions[doc] = data, row.get("version")
+                elif "order" in data:
+                    self.order, self.meta_version = data["order"], row.get("version")
+                elif "model" in data and doc == group:
+                    self.model, self.model_version = data["model"], row.get("version")
+
+    @staticmethod
+    def rows(path):
+        """The documents in a file (one a line, or a plain {id: element} map) or in a folder of files (one each)."""
+        if path.is_dir():
+            docs = [(f.stem, json.loads(f.read_text())) for f in sorted(path.rglob("*.json"))]
+            return [d if isinstance(d.get("data"), dict) else {"id": i, "data": d} for i, d in docs]
+        text = path.read_text()
+        try:
+            whole = json.loads(text)
+        except ValueError:                                            # one document a line
+            return [json.loads(l) for l in text.splitlines() if l.strip()]
+        return [whole] if isinstance(whole.get("data"), dict) else [{"id": i, "data": d} for i, d in whole.items()]
+
+
+STALE = ("size", "wrap", "textAlign", "bends", "fromSide", "toSide")    # fields an earlier layout may have set and this one doesn't
+
+
 def signature(el, name_of):
-    """What makes two elements 'the same thing' across runs."""
+    """What makes two elements 'the same thing' across runs, wherever they stand."""
     if el["type"] == "arrow":
-        f, t = el["from"], el["to"]
-        return ("arrow", name_of(f) if isinstance(f, str) else "pt", name_of(t) if isinstance(t, str) else "pt")
-    if el["type"] == "stroke":
-        return ("stroke", el["x"], el["y"], tuple(el["points"]))
-    return (el["type"], el.get("kind"), el.get("color"), el.get("text", ""))
+        return ("arrow", *(name_of(el[end]) if isinstance(el[end], str) else "pt" for end in ("from", "to")))
+    return (el["type"], el.get("kind"), el.get("color"), el.get("src", ""), el.get("text", ""))
+
+
+def pair(new, old, spot, sign_new, sign_old):
+    """Which live element each new one is: of those that are the same thing, the one on the same spot, then the rest in reading order."""
+    pool, out = {}, {}
+    for i, e in old.items():
+        pool.setdefault(sign_old(e), []).append(i)
+    again = []
+    for key, el in new:
+        cands = pool.get(sign_new(el), [])
+        hit = next((i for i in cands if spot(old[i]) == spot(el)), None)
+        if hit:
+            cands.remove(hit)
+            out[key] = hit
+        else:
+            again.append((key, el))
+    order = lambda e: str(spot(e)) if e["type"] == "arrow" else (e["x"], e["y"])
+    for c in pool.values():
+        c.sort(key=lambda i: order(old[i]))
+    for key, el in sorted(again, key=lambda k: (k[1]["type"] == "arrow", str(order(k[1])) if k[1]["type"] == "arrow" else order(k[1]))):
+        cands = pool.get(sign_new(el), [])
+        if cands:
+            out[key] = cands.pop(0)
+    return out
 
 
 def reconcile(region, live):
     """Give computed elements ids: reuse a live element's id when it is the same thing."""
-    mine = {i: e for i, e in live.items() if region.group in e.get("groups", [])}
-    nums = [int(i[1:]) for i in live if i[:1] == "e" and i[1:].isdigit()]
+    mine = {i: e for i, e in live.els.items() if region.group in e.get("groups", [])}
+    nums = [int(i[1:]) for i in live.els if i[:1] == "e" and i[1:].isdigit()]
     next_id = max(nums + [region.m.get("start_id", 1) - 1]) + 1
-    pool = {}
-    sig_live = lambda e: signature(e, lambda i: signature(live[i], str) if i in live and live[i]["type"] != "arrow" else i)
-    for i, e in mine.items():
-        pool.setdefault(sig_live(e), []).append(i)
     ids, ops, order = {}, [], []
-    sig_new = lambda e: signature(e, lambda k: signature(region.cards[k], str))
-    for key, el in region.els:                       # non-arrows first, so arrows can name ids
-        if el["type"] == "arrow":
-            continue
-        cands = pool.get(sig_new(el), [])
-        if cands:
-            ids[key] = cands.pop(0)
-        else:
-            ids[key] = f"e{next_id}"
-            next_id += 1
-    for key, el in region.els:
-        if el["type"] != "arrow":
-            continue
-        cands = pool.get(sig_new(el), [])
-        if cands:
-            ids[key] = cands.pop(0)
-        else:
-            ids[key] = f"e{next_id}"
-            next_id += 1
+    flat = lambda e: (e["x"], e["y"], e.get("w"), e.get("h"), tuple(e.get("points", ())))
+    ends = lambda e: tuple(ids.get(e[end], e[end]) if isinstance(e[end], str) else tuple(e[end]) for end in ("from", "to"))
+    name_new = lambda k: signature(region.cards[k], str)
+    name_old = lambda i: signature(live.els[i], str) if i in live.els and live.els[i]["type"] != "arrow" else i
+    for arrows, spot in ((False, flat), (True, ends)):   # non-arrows first, so arrows can name ids
+        new = [(k, e) for k, e in region.els if (e["type"] == "arrow") is arrows]
+        ids.update(pair(new, {i: e for i, e in mine.items() if (e["type"] == "arrow") is arrows}, spot,
+                        lambda e: signature(e, name_new), lambda e: signature(e, name_old)))
+        for key, _ in new:
+            if key not in ids:
+                ids[key] = f"e{next_id}"
+                next_id += 1
     added = changed = 0
+    def op(kind, i, **kw):
+        ops.append({"op": kind, "path": f"elements/{i}", **kw, **({"ifVersion": live.versions[i]} if live.versions.get(i) else {})})
     for key, el in region.els:
         out = dict(el)
         if out["type"] == "arrow":
@@ -544,27 +784,92 @@ def reconcile(region, live):
                     out[end] = ids[out[end]]
         i = ids[key]
         order.append(i)
-        if i in live:
-            diff = {k: v for k, v in out.items() if live[i].get(k) != v}
-            for gone_field in ("bends", "fromSide"):               # fields an earlier layout set and this one doesn't
-                if out["type"] == "arrow" and gone_field in live[i] and gone_field not in out:
-                    diff[gone_field] = None
+        if i in live.els:
+            diff = {k: v for k, v in out.items() if live.els[i].get(k) != v}
+            diff.update({k: {"__delete__": True} for k in STALE if k in live.els[i] and k not in out})
             if diff:
-                ops.append({"op": "update", "path": f"elements/{i}", "data": diff})
+                op("update", i, data=diff)
                 changed += 1
         else:
-            ops.append({"op": "set", "path": f"elements/{i}", "data": out})
+            op("set", i, data=out)
             added += 1
-    gone = [i for c in pool.values() for i in c]
+    gone = [i for i in mine if i not in set(order)]
     for i in gone:
-        ops.append({"op": "delete", "path": f"elements/{i}"})
-    others = [i for i in live if i not in mine]
-    report = {"elements_in_region": len(region.els), "elements_on_board_after": len(others) + len(region.els),
+        op("delete", i)
+    others = [i for i in live.els if i not in mine]
+    total = len(others) + len(region.els)
+    report = {"elements_in_region": len(region.els), "elements_on_board_after": total,
               "added": added, "changed": changed, "removed": len(gone), "warnings": region.warnings,
               "observations": region.observations, "slices": region.status_count, "timeline": region.timeline,
-              "budget": "over 800: split before writing" if len(others) + len(region.els) > 800
-                        else "past 640: propose a split" if len(others) + len(region.els) > 640 else "ok"}
+              "budget": budget(total)}
     return ops, order, others, report
+
+
+def budget(total):
+    return (f"over {MAX_ELEMENTS}: split before writing" if total > MAX_ELEMENTS else
+            f"past {SPLIT_AT}: propose a split" if total > SPLIT_AT else "ok")
+
+
+def overlaps(region, live):
+    """What the region would now cover that isn't its own: regions are placed by hand and grow."""
+    def box(els):
+        b = [(e["x"], e["y"], e["x"] + e.get("w", 0), e["y"] + e.get("h", 0)) for e in els if e["type"] in ("shape", "container", "image", "text")]
+        return b and (min(v[0] for v in b), min(v[1] for v in b), max(v[2] for v in b), max(v[3] for v in b))
+    mine = box([e for _, e in region.els])
+    page = region.m.get("page") or "p1"
+    hit = {}
+    for e in live.els.values():
+        if region.group in e.get("groups", []) or "x" not in e or (e.get("page") or "p1") != page:
+            continue
+        if e["x"] < mine[2] and e["x"] + e.get("w", 1) > mine[0] and e["y"] < mine[3] and e["y"] + e.get("h", 1) > mine[1]:
+            hit.setdefault((e.get("groups") or [""])[0], []).append(e)
+    names = {(e.get("groups") or [""])[0]: e["text"] for e in live.els.values() if e.get("type") == "text" and e.get("size") == "title"}
+    return [f"{len(v)} elements of {names.get(g, 'something drawn by hand')!r}" if g else f"{len(v)} elements drawn by hand" for g, v in hit.items()]
+
+
+def batches(items, size_of, limit):
+    """Cut writes into calls the board takes: at most MAX_OPS documents and `limit` bytes each."""
+    out, size = [], 0
+    for it in items:
+        n = size_of(it)
+        if not out or len(out[-1]) >= MAX_OPS or size + n > limit:
+            out.append([])
+            size = 0
+        out[-1].append(it)
+        size += n
+    return out
+
+
+def write_out(out, ops, report):
+    """The writes as files: from files (docs/ + files-*.json, then deletes-*.json), or in the call (ops-*.json)."""
+    out = out.resolve()
+    for old in [*out.glob("ops-*.json"), *out.glob("files-*.json"), *out.glob("deletes-*.json"), *(out / "docs").glob("*.json")]:
+        old.unlink()                                                  # an earlier run's writes must never be sent again
+    (out / "docs").mkdir(parents=True, exist_ok=True)
+    dump = lambda v: json.dumps(v, ensure_ascii=False)
+    files = []
+    for o in ops:
+        if o["op"] != "delete":
+            f = out / "docs" / (o["path"].replace("/", "_") + ".json")
+            f.write_text(dump(o["data"]))
+            files.append({"op": o["op"], "path": o["path"], "file_path": str(f), **({"ifVersion": o["ifVersion"]} if "ifVersion" in o else {})})
+    for name, items, size_of, limit in (("files", files, lambda o: pathlib.Path(o["file_path"]).stat().st_size, MAX_FILES_CALL),
+                                        ("deletes", [o for o in ops if o["op"] == "delete"], lambda o: len(dump(o)), MAX_CALL),
+                                        ("ops", ops, lambda o: len(dump(o).encode()), MAX_CALL)):
+        for n, batch in enumerate(batches(items, size_of, limit), 1):
+            (out / f"{name}-{n:03d}.json").write_text(dump(batch))
+    big = [o["path"] for o in ops if len(dump(o).encode()) > MAX_CALL]
+    if big:
+        report["only_from_files"] = big                              # too large to send in a call
+    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+def args_after(argv, flag):
+    """The values that follow a flag, up to the next one."""
+    if flag not in argv:
+        return []
+    rest = argv[argv.index(flag) + 1:]
+    return rest[:next((i for i, a in enumerate(rest) if a.startswith("--")), len(rest))]
 
 
 def main(argv):
@@ -573,24 +878,50 @@ def main(argv):
     if argv[1] == "--group":                                         # the id to filter a region's elements by
         print(group_id(argv[2]))
         return
+    if argv[1] == "--model":                                         # the model out of the saved document
+        rows = [json.loads(l) for l in pathlib.Path(argv[2]).read_text().splitlines() if l.strip()]
+        print(json.dumps((rows[0].get("data") or rows[0])["model"], indent=1, ensure_ascii=False))
+        return
     if argv[1] == "--merge":                                         # several regions' models into one
-        rest = argv[2:]
-        name = rest[rest.index("--region") + 1] if "--region" in rest else None
-        files = [a for i, a in enumerate(rest) if a != "--region" and (i == 0 or rest[i - 1] != "--region")]
-        print(json.dumps(merge([json.loads(pathlib.Path(f).read_text()) for f in files], name), indent=1, ensure_ascii=False))
+        name = (args_after(argv, "--region") or [None])[0]
+        print(json.dumps(merge([json.loads(pathlib.Path(f).read_text()) for f in args_after(argv, "--merge")], name), indent=1, ensure_ascii=False))
         return
     model = json.loads(pathlib.Path(argv[1]).read_text())
-    live = json.loads(pathlib.Path(argv[argv.index("--live") + 1]).read_text()) if "--live" in argv else {}
+    group = group_id(model["region"])
+    live = Live(args_after(argv, "--live"), group)
+    drawn = [e for e in live.els.values() if group in e.get("groups", [])]
+    pages = {e.get("page") for e in drawn}
+    if "page" not in model and len(pages) == 1 and None not in pages:
+        model["page"] = pages.pop()                                   # someone moved the region to a page of its own: follow it
+    if "timeline" not in model and len([e for e in drawn if e["type"] == "arrow" and e.get("label") == "time"]) > 1:
+        model["timeline"] = "blocks"                                  # drawn as blocks before: stays so until the user asks
     region = Region(model).build()
     ops, order, others, report = reconcile(region, live)
-    retired = [argv[i + 1] for i, a in enumerate(argv) if a == "--retire"]
-    for old in retired:                                              # a region merged into this one: its drawing goes
-        gone = [i for i, e in live.items() if group_id(old) in e.get("groups", []) and region.group not in e.get("groups", [])]
-        ops += [{"op": "delete", "path": f"elements/{i}"} for i in gone]
+    for old in args_after(argv, "--retire"):                         # a region merged into this one: its drawing goes
+        gone = [i for i, e in live.els.items() if group_id(old) in e.get("groups", []) and region.group not in e.get("groups", [])]
+        ops += [{"op": "delete", "path": f"elements/{i}", **({"ifVersion": live.versions[i]} if live.versions.get(i) else {})} for i in gone]
+        others = [i for i in others if i not in gone]
+        live.els = {i: e for i, e in live.els.items() if i not in gone}
         report["removed"] += len(gone)
         report["elements_on_board_after"] -= len(gone)
-    model_doc = {"path": f"event-models/{region.group}", "data": {"region": model["region"], "model": model}}
-    result = {"report": report, "order_of_region": order, "ops": ops, "model_doc": model_doc}
+        report["budget"] = budget(report["elements_on_board_after"])
+    hit = overlaps(region, live)
+    if hit:
+        report["warnings"].append(f"Overlap: the region would cover {', '.join(hit)}; give it a free place with x and y")
+    pinned = lambda v: {"ifVersion": v} if v else {}
+    rest = [i for i in live.order or [] if i in others] + [i for i in others if i not in (live.order or [])]
+    if not live.els:
+        ops.append({"op": "set", "path": "board/meta", "data": {"v": 1, "title": f"Event model: {model.get('project') or model['region']}", "order": order},
+                    **pinned(live.meta_version)})
+    elif live.order is None:
+        report["order"] = "board/meta was not in --live, so its order is not written: read it too"
+    elif rest + order != live.order:
+        ops.append({"op": "update", "path": "board/meta", "data": {"order": rest + order}, **pinned(live.meta_version)})
+    if model != live.model:
+        ops.append({"op": "set", "path": f"event-models/{region.group}", "data": {"region": model["region"], "model": model}, **pinned(live.model_version)})
+    if live.els and not any(live.versions.values()):
+        report["versions"] = "the live listing had none: a board that wants ifVersion on each write will refuse updates and deletes"
+    result = {"report": report, "order_of_region": order, "ops": ops}
     if "--html" in argv:
         from render_html import render_html
         ids = dict(zip((k for k, _ in region.els), order))
@@ -604,14 +935,10 @@ def main(argv):
             final[ids[key]] = e
         pathlib.Path(argv[argv.index("--html") + 1]).write_text(
             render_html(final, "Event model: " + model["region"], model, COLORS["placeholder"]))
-    if "--out" in argv:
-        out = pathlib.Path(argv[argv.index("--out") + 1])
-        out.mkdir(parents=True, exist_ok=True)
-        for n in range(0, len(ops), 50):
-            (out / f"ops-{n // 50 + 1:03d}.json").write_text(json.dumps(ops[n:n + 50], ensure_ascii=False))
-        (out / "order.json").write_text(json.dumps(order))
-        (out / "model-doc.json").write_text(json.dumps(model_doc, ensure_ascii=False))
-        (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    if "--report" in argv:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    elif "--out" in argv:
+        write_out(pathlib.Path(argv[argv.index("--out") + 1]), ops, report)
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
         print(json.dumps(result, ensure_ascii=False))

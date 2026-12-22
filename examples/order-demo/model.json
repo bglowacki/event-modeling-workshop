@@ -62,29 +62,29 @@
      }
     },
     {
-     "slice": "Orders to send to the restaurant",
+     "slice": "Place the restaurant order",
      "view": "Orders awaiting a restaurant order",
      "fed_by": [
       "OrderPlacedEvent"
      ],
      "status": "done",
      "reader": {
-      "processor": "Place the restaurant order"
+      "processor": "Place the restaurant order",
+      "calls": "Restaurant"
      },
      "placeholder": true
     },
     {
-     "slice": "Restaurant takes the order",
+     "slice": "Accept the order",
      "events": [
       {
        "name": "RestaurantOrderPlacedEvent",
        "lane": "Restaurant"
       }
-     ],
-     "status": "done"
+     ]
     },
     {
-     "slice": "Restaurant orders taken",
+     "slice": "Accept the order",
      "view": "Orders the restaurant has taken",
      "fed_by": [
       "RestaurantOrderPlacedEvent"
@@ -108,17 +108,16 @@
      "status": "done"
     },
     {
-     "slice": "Restaurant prepares the order",
+     "slice": "Mark the order as prepared",
      "events": [
       {
        "name": "RestaurantOrderPreparedEvent",
        "lane": "Restaurant"
       }
-     ],
-     "status": "done"
+     ]
     },
     {
-     "slice": "Restaurant orders prepared",
+     "slice": "Mark the order as prepared",
      "view": "Orders the restaurant has prepared",
      "fed_by": [
       "RestaurantOrderPreparedEvent"
@@ -142,29 +141,29 @@
      "status": "done"
     },
     {
-     "slice": "Orders to ship",
+     "slice": "Create the shipment",
      "view": "Prepared orders awaiting a shipment",
      "fed_by": [
       "OrderPreparedEvent"
      ],
      "status": "done",
      "reader": {
-      "processor": "Create the shipment"
+      "processor": "Create the shipment",
+      "calls": "Courier"
      },
      "placeholder": true
     },
     {
-     "slice": "Courier takes the shipment",
+     "slice": "Mark the order as collected",
      "events": [
       {
        "name": "ShipmentAssignedEvent",
        "lane": "Courier"
       }
-     ],
-     "status": "done"
+     ]
     },
     {
-     "slice": "Shipments taken",
+     "slice": "Mark the order as collected",
      "view": "Orders a courier has taken",
      "fed_by": [
       "ShipmentAssignedEvent"
@@ -188,17 +187,16 @@
      "status": "done"
     },
     {
-     "slice": "Courier delivers the shipment",
+     "slice": "Mark the order as delivered",
      "events": [
       {
        "name": "ShipmentDeliveredEvent",
        "lane": "Courier"
       }
-     ],
-     "status": "done"
+     ]
     },
     {
-     "slice": "Shipments delivered",
+     "slice": "Mark the order as delivered",
      "view": "Orders a courier has delivered",
      "fed_by": [
       "ShipmentDeliveredEvent"
@@ -242,7 +240,7 @@
     {
      "slice": "Mark the order as paid",
      "command": "MarkOrderAsPayedCommand",
-     "status": "planned",
+     "status": "in progress",
      "trigger": {
       "placeholder": "Who records the payment?",
       "role": "Customer"
@@ -255,17 +253,16 @@
      ]
     },
     {
-     "slice": "Restaurant rejects the order",
+     "slice": "Reject the order",
      "events": [
       {
        "name": "RestaurantOrderRejectedEvent",
        "lane": "Restaurant"
       }
-     ],
-     "status": "done"
+     ]
     },
     {
-     "slice": "Restaurant orders rejected",
+     "slice": "Reject the order",
      "view": "Orders the restaurant has rejected",
      "fed_by": [
       "RestaurantOrderRejectedEvent"
@@ -289,17 +286,16 @@
      "status": "done"
     },
     {
-     "slice": "Shipment expires",
+     "slice": "Mark the order as expired",
      "events": [
       {
        "name": "ShipmentExpiredEvent",
        "lane": "Courier"
       }
-     ],
-     "status": "done"
+     ]
     },
     {
-     "slice": "Shipments expired",
+     "slice": "Mark the order as expired",
      "view": "Orders whose shipment expired",
      "fed_by": [
       "ShipmentExpiredEvent"
@@ -372,6 +368,29 @@
    ]
   },
   {
+   "slice": "See my orders",
+   "side": "query",
+   "title": "A placed order is listed as placed",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17",
+      "userId: ann"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "kind": "view",
+     "name": "OrderModel",
+     "fields": [
+      "o-17 · PLACED · 2 × Margherita"
+     ]
+    }
+   ]
+  },
+  {
    "slice": "Accept the order",
    "side": "command",
    "title": "A placed order is accepted",
@@ -404,7 +423,7 @@
   {
    "slice": "Accept the order",
    "side": "command",
-   "title": "An order that isn't newly placed is not accepted",
+   "title": "An order that was already rejected can't be accepted",
    "given": [
     {
      "name": "OrderPlacedEvent",
@@ -428,27 +447,221 @@
      ]
     }
    ],
-   "then": []
+   "then": [],
+   "refused": "the order is no longer waiting for the restaurant"
   },
   {
-   "slice": "See my orders",
-   "side": "query",
-   "title": "A placed order is listed as placed",
+   "slice": "Mark the order as prepared",
+   "side": "command",
+   "title": "An accepted order is marked as prepared",
    "given": [
     {
      "name": "OrderPlacedEvent",
      "fields": [
-      "orderId: o-17",
-      "userId: ann"
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderAcceptedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "MarkOrderAsPreparedCommand",
+     "fields": [
+      "orderId: o-17"
      ]
     }
    ],
    "then": [
     {
-     "kind": "view",
-     "name": "OrderModel",
+     "name": "OrderPreparedEvent",
      "fields": [
-      "o-17 · PLACED · 2 × Margherita"
+      "orderId: o-17",
+      "restaurantId: r-1",
+      "lineItems: 2 × Margherita",
+      "deliveryAddress: 12 Mill Lane"
+     ]
+    }
+   ]
+  },
+  {
+   "slice": "Mark the order as collected",
+   "side": "command",
+   "title": "A prepared order is marked as collected",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderAcceptedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderPreparedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "MarkOrderAsCollectedCommand",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "name": "OrderCollectedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ]
+  },
+  {
+   "slice": "Mark the order as delivered",
+   "side": "command",
+   "title": "A collected order is marked as delivered",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderAcceptedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderPreparedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderCollectedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "MarkOrderAsDeliveredCommand",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "name": "OrderDeliveredEvent",
+     "fields": [
+      "orderId: o-17",
+      "restaurantId: r-1",
+      "lineItems: 2 × Margherita",
+      "deliveryAddress: 12 Mill Lane"
+     ]
+    }
+   ]
+  },
+  {
+   "slice": "Mark the order as paid",
+   "side": "command",
+   "title": "A delivered order is marked as paid",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderAcceptedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderPreparedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderCollectedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    },
+    {
+     "name": "OrderDeliveredEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "MarkOrderAsPayedCommand",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "name": "OrderPayedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ]
+  },
+  {
+   "slice": "Reject the order",
+   "side": "command",
+   "title": "A placed order is rejected",
+   "given": [
+    {
+     "name": "OrderPlacedEvent",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "when": [
+    {
+     "kind": "command",
+     "name": "RejectOrderCommand",
+     "fields": [
+      "orderId: o-17"
+     ]
+    }
+   ],
+   "then": [
+    {
+     "name": "OrderRejectedEvent",
+     "fields": [
+      "orderId: o-17"
      ]
     }
    ]
@@ -468,7 +681,7 @@
   {
    "slice": "Mark the order as collected",
    "kind": "problem",
-   "text": "! Drift: a collected order shows as prepared, though a collected state exists"
+   "text": "! Gap: a collected order still shows as prepared; nothing uses the collected state"
   },
   {
    "slice": "See all orders",
@@ -476,7 +689,7 @@
    "text": "! Gap: the manager's orders page shows nothing yet"
   },
   {
-   "slice": "Orders to send to the restaurant",
+   "slice": "Place the restaurant order",
    "kind": "problem",
    "text": "! Naming: what waits for the restaurant and courier is kept in the order's process, with no name of its own"
   },
@@ -484,6 +697,10 @@
    "slice": "Accept the order",
    "kind": "question",
    "text": "? Should an order the restaurant took a second time be accepted again, or refused?"
+  },
+  {
+   "kind": "problem",
+   "text": "! Gap: no test covers a refusal, an expiry, a list or a to-do list"
   },
   {
    "kind": "question",

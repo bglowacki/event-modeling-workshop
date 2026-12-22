@@ -3,7 +3,7 @@ import html as H
 import json
 import re
 
-PX = {"small": 13, "body": 15, "large": 26, "title": 44}
+PX = {"small": 14, "body": 16, "large": 28, "title": 48}      # as the Whiteboard page sets them; a card without a size is 15
 
 
 def md(t):
@@ -50,7 +50,8 @@ def render_html(els, title, model, placeholder_color):
     for e in els.values():
         if e["type"] == "stroke":
             x, y, (_, _, dx, dy) = e["x"], e["y"], e["points"]
-            out.append(f'<line class="arrow" x1="{x}" y1="{y}" x2="{x + dx}" y2="{y + dy}"/>')
+            look = "" if e.get("color", "ink") == "ink" else f' style="stroke:{e["color"]};stroke-width:{e.get("width", 2)}"'
+            out.append(f'<line class="arrow" x1="{x}" y1="{y}" x2="{x + dx}" y2="{y + dy}"{look}/>')
     for e in els.values():
         if e["type"] == "arrow":
             pts = route(e, els)
@@ -67,11 +68,17 @@ def render_html(els, title, model, placeholder_color):
             out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="{"#fafaf7" if hollow else e.get("color", "#fff")}" '
                        f'stroke="{stroke if hollow else "#0003"}" stroke-width="{2 if hollow else 1}"{dash}/>'
                        f'<foreignObject x="{x}" y="{y}" width="{w}" height="{h}"><div xmlns="http://www.w3.org/1999/xhtml" class="card" '
-                       f'style="font-size:{PX.get(e.get("size", "body"), 15)}px;text-align:{e.get("textAlign", "center")}">{md(e.get("text", ""))}</div></foreignObject>')
+                       f'style="font-size:{PX.get(e.get("size"), 15)}px;text-align:{e.get("textAlign", "center")}"><div>{md(e.get("text", ""))}</div></div></foreignObject>')
+        elif e["type"] == "image":
+            x, y, w, h = box(e)
+            if e["src"].startswith("data:"):
+                out.append(f'<image x="{x}" y="{y}" width="{w}" height="{h}" href="{H.escape(e["src"])}" preserveAspectRatio="xMidYMin slice"/>')
+            else:                                                    # an upload of the Whiteboard's: this page can't reach it
+                out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" class="band"/><text x="{x + 8}" y="{y + 20}" class="bandt">{H.escape(e.get("alt", ""))}</text>')
         elif e["type"] == "text":
             size = PX.get(e.get("size", "body"), 15)
-            lines = e["text"].count("\n") + 1
-            out.append(f'<foreignObject x="{e["x"]}" y="{e["y"]}" width="{e.get("wrap", 1400)}" height="{size * 1.4 * (lines + 1)}">'
+            lines = e["text"].count("\n") + 1 + len(e["text"]) * size // (2 * e.get("wrap", 1400))
+            out.append(f'<foreignObject x="{e["x"]}" y="{e["y"]}" width="{e.get("wrap", 1400)}" height="{size * 1.35 * (lines + 1)}">'
                        f'<div xmlns="http://www.w3.org/1999/xhtml" class="txt" style="font-size:{size}px">{md(e["text"])}</div></foreignObject>')
     W, Ht = x1 - x0, y1 - y0
     data = json.dumps(model, ensure_ascii=False).replace("</", "<\\/")
@@ -85,8 +92,8 @@ header h1{{font-size:16px;margin:0 auto 0 0}} button{{font:inherit;padding:4px 1
 #wrap{{overflow:auto;height:calc(100vh - 47px)}}
 .band{{fill:none;stroke:#bbb}} .bandt{{font-size:13px;fill:#666}}
 .arrow{{fill:none;stroke:#333;stroke-width:1.4}}
-.card{{box-sizing:border-box;height:100%;padding:6px 9px;display:flex;flex-direction:column;justify-content:center;line-height:1.25;overflow:hidden;color:#111}}
-.txt{{line-height:1.3;color:#222}}
+.card{{box-sizing:border-box;height:100%;padding:3px 14px;display:flex;flex-direction:column;justify-content:center;line-height:1.35;overflow:hidden;color:#111}}
+.txt{{line-height:1.35;color:#222}}
 </style></head><body>
 <header><h1>{H.escape(title)}</h1><button id="fit">Fit width</button><button id="full">100%</button><button id="copy">Copy as prompt</button></header>
 <div id="wrap"><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {W} {Ht}" width="{W}" height="{Ht}">
