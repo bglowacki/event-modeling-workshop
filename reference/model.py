@@ -7,6 +7,7 @@
     python3 model.py notes FILE [problem|question|assumption|accepted|placeholder]
     python3 model.py fields FILE [NAME]               where each field comes from, and which have no source; NAME is an element or a field
     python3 model.py check FILE [--was OLD] [--observe]   warnings against the method's rules; what changed; what to look into
+    python3 model.py check FILE...                    the same for all of a board's domains, and the ends without a match between them
     python3 model.py save FILE --was OLD [--by WHO]   check, tidy the file, add the change to its Log and to the overview in the page beside it
     python3 model.py save FILE [--by WHO]             the same for a new domain, which joins the overview in the page beside it
     python3 model.py rename FILE OLD NEW              a name, everywhere it is used
@@ -17,6 +18,7 @@
 
 FILE is a domain's outline (.md), a model as JSON, `event-models/<id>` as a Whiteboard's database gave it, or a board made as one .html file.
 `brief index.html` prints the overview a page carries for agents: every domain at once.
+With one file, `check` and `save` also compare it with the outlines beside it that the page's index.html names.
 """
 import json
 import pathlib
@@ -566,6 +568,14 @@ def load_all(path):
     return [parse(t) for t in re.split(r"^(?=# (?!Log\s*$))", own, flags=re.M) if t.strip()]
 
 
+def together(models):
+    """The domains of one board: each has a name of its own, because that is what the others call it."""
+    twice = uniq(m["region"] for i, m in enumerate(models) if m["region"] in [x["region"] for x in models[:i]])
+    if twice:
+        sys.exit(f"Two outlines of one domain: {', '.join(twice)}. A copy kept for --was isn't one of the board's")
+    return models
+
+
 def load(path):
     if str(path).endswith(".html"):
         models = load_all(path)
@@ -630,26 +640,135 @@ def slices_of(m):
     return out
 
 
-def crossings(m):
-    """What comes in from outside this domain, and whom it calls."""
-    came, calls = {}, {}
-    for w in m["workflows"]:
-        for mo in w["moments"]:
-            for e in mo.get("events", []):
-                if e.get("lane") in m["lanes"].get("external", []):
-                    came.setdefault(e["lane"], []).append(("??? " if e.get("placeholder") else "") + e["name"])
-            for t in (mo.get("trigger"), mo.get("reader")):
-                if t and t.get("calls"):
-                    calls.setdefault(t["calls"], []).append("\u2699 " + (t.get("processor") or "?"))
-    return [f"{lane} \u2192 {m['region']}: {join_list(uniq(es))}" for lane, es in came.items()] + [f"{m['region']} \u2192 {to}: {join_list(uniq(ps))}" for to, ps in calls.items()]
-
-
 def summary(m):
     sl = slices_of(m)
     states = [f"{n} {s}" for s in ("done", "in progress", "planned") if (n := sum(1 for v in {k[1]: x["status"] for k, x in sl.items()}.values() if v == s))]
     kinds = [f.get("kind", "problem") for f in m.get("findings", [])]
     parts = [count(len(m["workflows"]), "workflow"), count(len({k[1] for k in sl}), "slice") + (f" ({', '.join(states)})" if states else ""), count(len(m.get("specs", [])), "spec")]
     return ", ".join(parts + [count(kinds.count(k), k) for k in ("problem", "question", "assumption") if k in kinds])
+
+
+# ---- both ends of what crosses, from one domain to another or to a third party: an outside name that is no domain on the board, nor a part of one
+bare = lambda name: re.sub(r"[\W_]+", "", name.lower())
+AHEAD = {"planned": "\u25cb ", "in progress": "\u25d0 "}               # before what crosses, until the slice it stands in is done
+
+
+def ends(m):
+    """What a domain shows at its edge. `names`: what others may call it, its own name first, then its parts'. `records`: the events it stores, those that only a
+    scenario's outcome tells included, with the names of their fields. `crosses`: (kind, the other's name, what, its fields' names, slice, workflow, mark). The kinds:
+    an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`."""
+    beside, told, status = m.get("fields", {}), usual_fields({**m, "fields": {}}), {k: v["status"] for k, v in slices_of(m).items()}
+    keys = lambda n: uniq(k for k in map(key_of, beside.get(n, []) + told.get(n, [])) if k)       # a field may stand in a scenario only
+    names = uniq([m["region"]] + [re.sub(r" \(from code\)$", "", l) for l in m["lanes"].get("events", [])])
+    records, crosses = {}, []
+    for w, sl, _, moments in runs_of(m):
+        at = (sl, w["name"], AHEAD.get(status.get((w["name"], sl)), ""))
+        for mo in moments:
+            for e in mo.get("events", []):
+                if e.get("lane") in m["lanes"].get("external", []):
+                    crosses.append(("event", e["lane"], ("??? " if e.get("placeholder") else "") + e["name"], keys(e["name"]), *at))
+                else:
+                    records[e["name"]] = keys(e["name"])
+            for t in (mo.get("trigger") or {}, mo.get("reader") or {}):
+                if t.get("calls"):
+                    crosses.append(("calls", t["calls"], "\u2699 " + (t.get("processor") or "?"), [], *at))
+                if t.get("caller"):                                   # before there are commands, its route has to do
+                    kind = "view" if mo.get("view") else "command"
+                    crosses.append((kind, t["caller"], mo.get(kind) or (t.get("fields") or ["?"])[0], [], *at))
+    for s in m.get("specs", []):
+        for x in s["then"] if s["when"] else []:
+            records.setdefault(plain(x["name"]), keys(plain(x["name"])))
+    return {"region": m["region"], "names": names, "records": records, "crosses": [x for x in crosses if x[1] not in names],
+            "commands": any(mo.get("command") for w in m["workflows"] for mo in w["moments"]), "model": m}
+
+
+def loose_ends(board):
+    """Every end that has no match in the other domain (CHECKLIST.md -> Between domains), each once: {rule, from, to, what, slice}, or {rule, names} for one system under
+    two names. A name is the same on both ends or it doesn't match: nothing is guessed. A domain with no events, no fields or no commands yet isn't asked for them."""
+    home, out, spelt = {}, {}, {}
+    for e in board:
+        for n in e["names"][1:]:
+            home.setdefault(n, e)
+    home.update((e["region"], e) for e in board)                      # a domain's own name comes before a part's
+
+    def loose(rule, a, b, what, sl):
+        out.setdefault((rule, a["region"], b["region"], what), {"rule": rule, "from": a["region"], "to": b["region"], "what": what, "slice": sl})
+    for e in board:
+        for kind, other, what, keys, sl, *_ in e["crosses"]:
+            o = home.get(other)
+            if o is None:
+                continue
+            back = {x[0] for x in o["crosses"] if home.get(x[1]) is e}
+            if kind == "event" and o["records"]:
+                sent = o["records"].get(plain(what))
+                if sent is None:
+                    loose("Event nobody sends", o, e, what, sl)
+                elif any(o["records"].values()):
+                    for k in keys:
+                        if k not in sent:
+                            loose("Field nobody sends", o, e, f"{plain(what)}.{k}", sl)
+            elif kind == "calls" and o["commands"] and not back & {"command", "view"}:
+                loose("Call nobody takes", e, o, what, sl)
+            elif kind == "command" and o["commands"] and "calls" not in back:
+                loose("Call nobody makes", o, e, what, sl)
+            elif kind == "view":
+                loose("Direct read", o, e, what, sl)
+    outside = {x[1] for e in board for x in e["crosses"]}
+    for e in board:
+        for n in uniq(e["names"] + [x[1] for x in e["crosses"]]):
+            spelt.setdefault(bare(n), {}).setdefault(n, []).append(e["region"])
+    return list(out.values()) + [{"rule": "One system, two names", "names": by} for b, by in spelt.items() if b and len(by) > 1 and outside & set(by)]
+
+
+def says(x):
+    """An end without a match, in a sentence. The page says it in the same words."""
+    if "names" in x:
+        return f"{x['rule']}: " + ", ".join(f"'{n}' in {' and '.join(by)}" for n, by in x["names"].items())
+    a, b, what, at = x["from"], x["to"], x["what"], f" in slice '{x['slice']}'" if x["slice"] else ""
+    return f"{x['rule']}: " + {
+        "Event nobody sends": f"{b} takes in '{what}'{at}, but {a} doesn't record it",
+        "Field nobody sends": f"{b} knows '{what}'{at}, but {a} doesn't send it",
+        "Call nobody takes": f"{a} calls {b}{at}, but nothing in {b} has {a} as its caller",
+        "Call nobody makes": f"{b} has {a} as the caller of '{what}'{at}, but nothing in {a} calls {b}",
+        "Direct read": f"{a} reads '{what}' straight from {b}{at}; by the book, it would have a view of its own, fed by events from {b}"}[x["rule"]]
+
+
+def nearest(x, board):
+    """For an event nobody sends: the name its sender may have meant, when it has one that holds this name, is held by it, or differs in two letters at most."""
+    def apart(a, b):
+        row = list(range(len(b) + 1))
+        for i, c in enumerate(a, 1):
+            last, row[0] = row[0], i
+            for j, d in enumerate(b, 1):
+                last, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, last + (c != d))
+        return row[-1]
+    if x["rule"] != "Event nobody sends":
+        return ""
+    a = bare(plain(x["what"]))
+    far = {n: 0 if bare(n) in a or a in bare(n) else apart(a, bare(n)) for e in board if e["region"] == x["from"] for n in e["records"] or ()}
+    best = min(far, key=far.get, default=None)
+    return f". The nearest it has is '{best}'" if best and far[best] <= 2 else ""
+
+
+def crossings(e, known=None):
+    """What crosses a domain's edge, a line for each neighbour and direction. The overview passes the names `known` on the board: of a third party it only counts the events,
+    workflow by workflow, and it leaves out another domain that reads a view of this one, because that is an end without a match."""
+    lines = {}
+    for kind, other, what, _, _, wf, mark in e["crosses"]:
+        third = known is not None and other not in known
+        if kind == "view" and known is not None and not third:
+            continue
+        way = f"{other} \u2192 {e['region']}" if kind == "event" else f"{e['region']} calls {other}" if kind == "calls" else f"{other} calls {e['region']}"
+        seen = lines.setdefault(way, {}).setdefault(wf if kind == "event" and third else None, {})
+        seen[what] = min(seen.get(what, mark), mark, key=len)          # built once is built
+    out = []
+    for way, flows in lines.items():
+        said = [mark + what for what, mark in flows.pop(None, {}).items()]
+        for wf, seen in flows.items():
+            ahead = [f"{n} {mark.strip()}" for mark in AHEAD.values() if (n := list(seen.values()).count(mark))]
+            said.append(f"{len(seen)} in {wf}" + (f" ({' '.join(ahead)})" if ahead else ""))
+        out.append(f"{way}: {join_list(said)}")
+    return out
 
 
 LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it."
@@ -674,7 +793,7 @@ def told(m):
 def brief(m):
     part = lambda title, lines: ["", title] + [f"  {l}" for l in lines] if lines else []
     return "\n".join([f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else ""), LEGEND] + told(m) +
-                     part("Crosses the edge:", crossings(m)) + part("Last changes:", m.get("log", [])[:5]))
+                     part("Crosses the edge:", crossings(ends(m))) + part("Last changes:", m.get("log", [])[:5]))
 
 
 def find(models, text, most=40):
@@ -731,13 +850,24 @@ def links(m):
     return stored, feeds, reads
 
 
-def heard(m, names, seen):
-    """Which other domains on the same board take these events in, as the page's overview says. Their outlines aren't needed for it."""
-    owners, out = {m["region"], *m["lanes"].get("events", [])}, []
-    for owner, to, what in re.findall(r"^- (.+?) \u2192 (.+?): (.*)$", seen or "", re.M):
-        hit = [n for n in map(plain, split_list(what)) if n in names]
-        if hit and owner in owners and to != m["region"]:
-            out += [(n, to) for n in hit]
+def taken(m, board):
+    """Our events that other domains on the board take in: [(event, domain)]."""
+    ours = ends(m)["names"]
+    return uniq((plain(what), e["region"]) for e in board if e["region"] != m["region"] for kind, other, what, *_ in e["crosses"] if kind == "event" and other in ours)
+
+
+def other_end(m, names, board):
+    """Where these events, commands and processors of ours meet another domain on the board: [(ours, in words)]."""
+    me, out = ends(m), [(what, f"taken in by another domain: {to}") for what, to in taken(m, board) if what in names]
+    for e in board:
+        back = lambda kind: join_list(uniq(x[2] for x in e["crosses"] if x[0] == kind and x[1] in me["names"]))
+        for kind, other, what, *_ in me["crosses"]:
+            if e["region"] == me["region"] or other not in e["names"] or what.replace("\u2699 ", "", 1) not in names:
+                continue
+            if kind == "calls" and (back("command") or back("view")):
+                out.append((what, f"taken by another domain: {e['region']}, with {back('command') or back('view')}"))
+            elif kind == "command" and back("calls"):
+                out.append((what, f"called by another domain: {e['region']}, {back('calls')}"))
     return uniq(out)
 
 
@@ -747,7 +877,7 @@ def overview_beside(path):
     return held(html.read_text(), "overview") or None if html.exists() else None
 
 
-def show(m, wanted, seen=None):
+def show(m, wanted, board=()):
     kind, name = match(m, wanted)
     lines, (stored, feeds, reads) = write(m).splitlines(), links(m)
     fields = usual_fields(m)
@@ -776,7 +906,8 @@ def show(m, wanted, seen=None):
             needs = [n for n in needs if n not in own]
             if needs:
                 out += ["", "Needs, from other slices:"] + [f"- {n}{differ([], fields[n]) if fields.get(n) else ''} from slice {', '.join(uniq(s for _, s, _ in stored.get(n, []))) or '??? (nothing stores it)'}" for n in needs]
-            used = [f"- {e} is taken in by another domain: {to}" for e, to in heard(m, own, seen)]
+            gears = {t["processor"] for mo in mine for t in (mo.get("trigger") or {}, mo.get("reader") or {}) if t.get("calls") and t.get("processor")}
+            used = [f"- {n} is {said}" for n, said in other_end(m, own | gears, board)]
             used += [f"- {e} is read by {named(feeds[e])}" for e in own if e and feeds.get(e)] + [f"- {v} is read by {named(reads[v])}" for v in own if v and reads.get(v) and any(s != name for _, s in reads[v])]
             out += ["", "Used by:"] + sorted(used) if used else []
             out += ["", f"On the timeline: after {order[i - 1] if i else 'the start'}, before {next((n for n in order[i + 1:] if n != name), 'the end')}."]
@@ -788,11 +919,11 @@ def show(m, wanted, seen=None):
         out.append("lane: " + ", ".join(uniq(e.get("lane", "") for _, _, e in stored.get(name, []))))
         out.append("stored by: " + named([(a, s) for a, s, _ in stored.get(name, [])]))
         out.append("read by: " + (named(feeds[name]) if feeds.get(name) else "nothing on the timeline"))
-        out += [f"taken in by another domain: {to}" for _, to in heard(m, {name}, seen)]
     for w, sl, status, moments in runs_of(m):
         for mo in moments:
             if name in names_of(mo) and kind != "event":
                 out.append(f"in slice {sl or w['name']}{f' [{status}]' if status else ''}: {flow(mo)}")
+    out += [said for _, said in other_end(m, {name}, board)]
     where = {}
     for s in m.get("specs", []):
         for part in ("given", "when", "then"):
@@ -937,10 +1068,10 @@ def fields(m, wanted=None):
 
 
 # ---- checking and changing it --------------------------------------------
-def check(m):
-    """Warnings against the method's rules (CHECKLIST.md), names that a spec or a view uses and nothing records, and what to look into."""
+def check(m, board=()):
+    """Warnings against the method's rules (CHECKLIST.md), names that a spec or a view uses and nothing records, and what to look into. An event another domain on the board takes in counts as read."""
     from layout import Region
-    region = Region(json.loads(json.dumps(m))).build()
+    region = Region(json.loads(json.dumps(m)), {n for n, _ in taken(m, board)}).build()
     known = {n for w in m["workflows"] for mo in w["moments"] for n in names_of(mo)} | {plain(x["name"]) for s in m.get("specs", []) for x in s["then"]}
     out = list(region.warnings)
     for s in m.get("specs", []):
@@ -995,25 +1126,47 @@ def changes(old, new):
     return out
 
 
+def beside(path, m, seen):
+    """The board around a domain, as far as this folder holds it: the edge of every domain, in the board's order, from its outline where that lies beside this one under the
+    name the overview gives it, else from what the overview tells. And why an outline couldn't be read: {domain: reason}."""
+    path, pieces = pathlib.Path(path), cut(seen)[2] if seen else []
+    at, board, away = place(pieces, m, path.name)[0], [], {}
+    for i, p in enumerate(pieces):
+        file = PIECE.match(p)
+        if i == at or not file:
+            board += [ends(m)] if i == at else []
+            continue
+        try:
+            board.append(ends(load(path.parent / file[1])))
+        except (OSError, Bad) as err:
+            board.append(told_ends(p))
+            away[board[-1]["region"]] = f"{file[1]} " + ("can't be read" if isinstance(err, Bad) else "isn't beside this file")
+    return board + ([ends(m)] if at is None else []), away
+
+
+def shared(e, o):
+    """What lies between two domains, as the first one has it: what it says crosses, and those of its events that the other takes in, with their fields."""
+    return [x[:4] for x in e["crosses"] if x[1] in o["names"]], [(x[2], e["records"].get(plain(x[2]))) for x in o["crosses"] if x[1] in e["names"] and e["records"]]
+
+
 def save(path, was=None, who=None):
-    """The outline checked, tidied and logged, and its own part of the page's overview brought up to date: no other domain's file is needed, or touched."""
+    """The outline checked, tidied and logged, and its own part of the page's overview brought up to date with the Landscape: no other domain's file is touched. Those beside it
+    are read, to check both ends of what crosses."""
     path = pathlib.Path(path)
     new, seen = load(path), overview_beside(path)
-    if not was and (seen is None or cut(seen, new, path.name)[1] is not None):
+    if not was and (seen is None or place(cut(seen)[2], new, path.name)[0] is not None):
         sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if seen else "; a new domain needs the board's index.html beside it"))
     old = load(was) if was else {}
     said = changes(old, new) if was else [f"+ domain {new['region']}"]
-    ws = check(new)[0]
-    gone = set(kinds_in(old)) - set(kinds_in(new)) if was else set()
-    ws += [f"Another domain: {to} takes in '{n}', which this domain no longer has. Its outline and the board need the same change" for n, to in heard(old, gone, seen)] if gone else []
     if said:
         short = "; ".join(said) if len("; ".join(said)) <= 240 else "; ".join(said[:3]) + f"; and {len(said) - 3} more"
         new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + [l for l in old.get("log", [])][:19]
     path.write_text(write(new))
+    board, away = beside(path, new, seen)
     if seen is not None:
         html = path.parent / "index.html"
-        html.write_text(tell(html.read_text(), overview_with(seen, new, path.name)))
-    return said, ws, seen is not None
+        html.write_text(tell(html.read_text(), overview_with(seen, new, path.name, board, away, ends(old) if was else None)))
+    return said, new, board, away, seen is not None
 
 
 def rename(m, old, new):
@@ -1041,54 +1194,114 @@ def rename(m, old, new):
 
 
 # ---- the board as a page -------------------------------------------------
-LIMIT = 14000                                                         # characters: opening a board costs an agent some 4,000 tokens at most, however many domains it has
+LIMIT = 13500                                                         # characters: an overview stays under 4,000 tokens, with 20 domains as with three
 PIECE = re.compile(r"^## \[.*\]\(([^()]+\.md)\)", re.M)
 
 
-def piece(m, file=None):
-    """One domain in the overview, from its own outline alone: its index lines, then after an empty line every slice in a line and what is open."""
+def piece(m, file=None, known=()):
+    """One domain in the overview: its index lines, then after an empty line every slice in a line and what is open. It rests on this domain's outline alone, and on which outside names are domains on the board."""
+    e = ends(m)
     out = [f"## [{m['region']}]({file}): {summary(m)}" if file else f"## {m['region']}: {summary(m)}"]
     for w in m["workflows"]:
         own = {name: v["status"] for (wf, name), v in slices_of(m).items() if wf == w["name"]}
-        out.append(f"- {w['name']}" + (": " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items()) if own else ""))
-    out += [f"- {c}" for c in crossings(m)] + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
+        out += [f"- {w['name']}"] + (["  " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items())] if own else [])
+    out += [f"- parts: {join_list(e['names'][1:])}"] if e["names"][1:] else []
+    out += [f"- {c}" for c in crossings(e, known)] + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
     before = [f"  {l[:200]}" for l in m.get("log", [])[1:4]]
     return "\n".join(out + told(m) + (["", "Before the last change:"] + before if before else [])) + "\n\n"
 
 
-def fit(pieces, mine=None):
-    """On a big board, the longest domains keep their index lines alone; the one just changed is the last to be cut."""
-    while sum(map(len, pieces)) > LIMIT and (long := [i for i, p in enumerate(pieces) if "\n\n" in p.strip()]):
-        i = max(long, key=lambda i: (i != mine, len(pieces[i])))
-        pieces[i] = pieces[i].split("\n\n")[0] + "\n- its slices' steps and open points are in the file\n\n"
+def told_ends(p):
+    """What a domain's part of an overview tells of its edge: its names and what crosses, a third party's events `counted` only. What it records, and with which fields, only its
+    outline says."""
+    region, index = re.match(r"## \[(.*)\]\(", p)[1], p.split("\n\n")[0]
+    r, parts, crosses = re.escape(region), re.search(r"^- parts: (.*)$", index, re.M), []
+    for kind, line in (("event", rf"^- (.+?) \u2192 {r}: (.*)$"), ("calls", rf"^- {r} (?:calls|\u2192) (.+?): (.*)$"), ("command", rf"^- (.+?) calls {r}: (.*)$")):
+        crosses += [("counted" if re.match(r"\d+ in ", what) else kind, other, re.sub(r"^[\u25cb\u25d0] ", "", what), [], None, "", "") for other, names in re.findall(line, index, re.M) for what in split_list(names)]
+    return {"region": region, "names": [region] + split_list(parts[1] if parts else ""), "records": None, "crosses": crosses, "commands": None, "model": None}
+
+
+def landscape(board, kept=(), unsure=()):
+    """The top of the overview: the domains, the third parties, and every end without a match. From an earlier overview: `kept`, what this board can't tell for want of an
+    outline, and `unsure`, the pairs of domains that nobody could check."""
+    known, off = {n for e in board for n in e["names"]}, {}
+    third = uniq(x[1] for e in board for x in e["crosses"] if x[1] not in known)
+    for rule, a, b, what in [*kept, *((x["rule"], x["from"], x["to"], x["what"]) for x in loose_ends(board) if "from" in x)]:
+        off.setdefault(f"{rule} ({a} \u2192 {b})", {})[what] = 1
+    two = [says(x) for x in loose_ends(board) if "names" in x]
+    n = sum(map(len, off.values())) + len(two)
+    out = ["## Landscape", f"{count(len(board), 'domain')}: {join_list([e['region'] for e in board])}. " + (f"{count(len(third), 'third party', 'third parties')}: {join_list(third)}." if third else "No third parties.")]
+    out += [f"{count(n, 'end')} without a match:"] + [f"- ! {where}: {join_list(list(what))}" for where, what in off.items()] + [f"- ! {x}" for x in two] if n else ["Every end matches."] if len(board) > 1 and not unsure else []
+    return "\n".join(out + ([f"- Not checked: {join_list([f'{a} with {b}' for a, b in unsure])}"] if unsure else [])) + "\n\n"
+
+
+def fit(pieces, room, mine=None):
+    """On a big board the longest domains lose their slices' steps first, then their slices' names, the one just changed after the others. A workflow's name and what crosses always stay."""
+    for shorter in (lambda p: p.split("\n\n")[0] + "\n\n", lambda p: re.sub(r"\n  .*", "", p)):
+        while sum(map(len, pieces)) > room and (long := [i for i, p in enumerate(pieces) if shorter(p) != p]):
+            i = max(long, key=lambda i: (i != mine, len(pieces[i])))
+            pieces[i] = shorter(pieces[i])
     return pieces
 
 
-def overview(models, files=None):
-    """What a page tells agents. It says how things are and asks for nothing: a careful agent takes no orders from a page."""
-    project = next((m["project"] for m in models if m.get("project")), models[0]["region"])
+def head(project, files=True):
+    """What an overview says about itself. It says how things are and asks for nothing: a careful agent takes no orders from a page."""
     where = "one Markdown file per domain, named below and stored beside this page" if files else "stored in this file, in the element `model`"
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
-           "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts.\n" + LEGEND + \
-           " A \u2192 B: what B takes in from A.\n\n" + "".join(fit([piece(m, f) for m, f in zip(models, files or [None] * len(models))]))
+           "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts. " \
+           "What a big board leaves out here (slices, their steps, open points) is in the domain's file.\n" + LEGEND + \
+           " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
 
-def cut(seen, m, file):
-    """An overview in its head and a piece per domain, and which piece is this domain's: by its file's name, or by its own when the copy was saved under another."""
-    head, *pieces = re.split(r"^(?=## )", seen.strip() + "\n", flags=re.M)
+def overview(models, files=None):
+    """What a page tells agents: the Landscape, then every domain."""
+    project, board = next((m["project"] for m in models if m.get("project")), models[0]["region"]), [ends(m) for m in models]
+    top, known = head(project, files) + landscape(board), {n for e in board for n in e["names"]}
+    return top + "".join(fit([piece(m, f, known) for m, f in zip(models, files or [None] * len(models))], LIMIT - len(top)))
+
+
+def cut(seen):
+    """An overview in its head, its Landscape (none before 0.36.0) and a piece per domain."""
+    first, *pieces = re.split(r"^(?=## )", seen.strip() + "\n", flags=re.M)
+    land = pieces.pop(0) if pieces and pieces[0].startswith("## Landscape\n") else ""
+    return first, land, [p.rstrip("\n") + "\n\n" for p in pieces]
+
+
+def place(pieces, m, file):
+    """Which piece is this domain's, and its file: by the file's name, or by the domain's own when the copy was saved under another."""
     files = [(PIECE.match(p) or [None] * 2)[1] for p in pieces]
     at = files.index(file) if file in files else next((i for i, p in enumerate(pieces) if p.startswith(f"## [{m['region']}](")), None)
-    return [head, *(p.rstrip("\n") + "\n\n" for p in pieces)], at, files[at] if at is not None else file
+    return at, files[at] if at is not None else file
 
 
-def overview_with(seen, m, file):
-    """The overview with this domain brought up to date, and every other domain's part as it was."""
-    (head, *pieces), at, file = cut(seen, m, file)
+# Whose outline shows that an end has no match. Without it, an overview keeps what it said before.
+SHOWN_BY = {"Event nobody sends": ("from",), "Field nobody sends": ("from", "to"), "Call nobody takes": ("to",), "Call nobody makes": ("from",), "Direct read": ("to",)}
+
+
+def overview_with(seen, m, file, board, away, old=None):
+    """The overview with this domain and the Landscape brought up to date, and every other domain's part as it was. `old`: this domain's edge before the change."""
+    first, land, pieces = cut(seen)
+    at, file = place(pieces, m, file)
     if at is None:
         at = len(pieces)
-        pieces.append("")
-    pieces[at] = piece(m, file)
-    return head + "".join(fit(pieces, at))
+        pieces.append(piece(m, file))
+    known, by, me = {n for e in board for n in e["names"]}, {e["region"]: e for e in board}, ends(m)
+    pieces[at] = piece(m, file, known)
+    for i, p in enumerate(pieces):                                    # a third party that has joined the board: its events go by their names, wherever an outline is here to tell them
+        told = told_ends(p) if PIECE.match(p) else {"region": None, "crosses": []}
+        if by.get(told["region"], me)["model"] and any(kind == "counted" and other in known for kind, other, *_ in told["crosses"]):
+            pieces[i] = piece(by[told["region"]]["model"], PIECE.match(p)[1], known)
+    named = lambda e: {n for x in e["crosses"] for n in [plain(x[2])] + [f"{plain(x[2])}.{k}" for k in x[3]]}
+    still = lambda e, what: e["region"] in away or plain(what) in named(e)     # a domain that no longer names it has settled it
+    kept = [(rule, a, b, what) for rule, a, b, names in re.findall(r"^- ! (.+?) \((.+?) \u2192 (.+?)\): (.*)$", land, re.M) for what in split_list(names)
+            if a in by and b in by and any({"from": a, "to": b}[k] in away for k in SHOWN_BY.get(rule, ())) and still(by[a if rule == "Call nobody takes" else b], what)]
+    pairs = [(a, b) for i, a in enumerate(by) for b in list(by)[i + 1:] if a in away or b in away]
+    before = split_list((re.search(r"^- Not checked: (.*)$", land, re.M) or ["", ""])[1])
+    meet = lambda a, b: any(shared(x, y) != ([], []) for x, y in ((by[a], by[b]), (by[b], by[a])))
+    moved = lambda o: not old or shared(old, by[o]) != shared(me, by[o])
+    unsure = [(a, b) for a, b in pairs if meet(a, b) and (not land or f"{a} with {b}" in before or m["region"] in (a, b) and moved(b if a == m["region"] else a))]
+    top = head(re.sub(r"^# Event model: ", "", first.split("\n")[0])) + landscape(board, kept, unsure)
+    return top + "".join(fit(pieces, LIMIT - len(top), at))
 
 
 def tell(html, text):
@@ -1103,6 +1316,7 @@ def page(target, paths):
     names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in found]     # an outline keeps its file's name
     if len(set(names)) < len(names):
         sys.exit("Every domain needs a file name of its own: " + ", ".join(names))
+    together(models)
     parts = {n: (HERE / "page" / n).read_text() for n in ("index.html", "page.css", "page.js")}
     alone = target.suffix == ".html"
     text = overview(models, None if alone else names)
@@ -1117,6 +1331,16 @@ def page(target, paths):
     for name, text in files.items():
         (target / name).write_text(text)
     return [str(target / n) for n in files]
+
+
+def matched(board, away, m=None):
+    """Both ends of what crosses, in words: for a whole board, or for one domain on it, with the neighbours it couldn't be checked against."""
+    mine = lambda x: not m or m["region"] in [x.get("from"), x.get("to"), *(r for by in x.get("names", {}).values() for r in by)]
+    off = [x for x in loose_ends(board) if mine(x)]
+    near = [o["region"] for o in board if m and o["region"] in away and any(shared(ends(m), o))]
+    out = [f"{count(len(off), 'end')} without a match in the other domain:"] + [f"- {says(x)}{nearest(x, board)}" for x in off] if off else ["Every end matches."] if len(board) > 1 and not near else []
+    out += ([""] if off else []) + [f"Not checked against {', '.join(f'{n} ({away[n]})' for n in near)}."] if near else []
+    return "\n".join(["", *out, ""]) if out else ""
 
 
 def main(argv):
@@ -1138,21 +1362,28 @@ def main(argv):
         print(find([m for p in argv[2:-1] for m in load_all(p)], argv[-1]))
     elif what == "show" and rest:
         m = load(path)
-        print("\n\n".join(show(m, n, overview_beside(path)) for n in rest))
+        print("\n\n".join(show(m, n, beside(path, m, overview_beside(path))[0]) for n in rest))
     elif what == "notes":
         print(notes(load(path), rest[0] if rest else None))
     elif what == "fields":
         print(fields(load(path), rest[0] if rest else None))
     elif what == "check":
-        m = load(path)
-        warnings, facts = check(m)
-        said = (changes(load(was), m) or ["Nothing changed."]) + [""] if was else []
-        print("\n".join(said + [warned(warnings)] + (["", "To look into, not errors:"] + [f"- {f}" for f in facts] if observe and facts else [])))
+        models = together([m for p in argv[2:] for m in load_all(p)])
+        if was and len(models) > 1:
+            sys.exit("--was goes with one domain")
+        board, away = ([ends(m) for m in models], {}) if len(models) > 1 else beside(path, models[0], overview_beside(path))
+        for m in models:
+            warnings, facts = check(m, board)
+            said = (changes(load(was), m) or ["Nothing changed."]) + [""] if was else []
+            one = warned(warnings) if len(models) == 1 else f"{m['region']}: {warned(warnings)[0].lower()}{warned(warnings)[1:]}"
+            print("\n".join(said + [one] + (["", "To look into, not errors:"] + [f"- {f}" for f in facts] + [""] * (m is not models[-1]) if observe and facts else [])))
+        print(matched(board, away, models[0] if len(models) == 1 else None), end="")
     elif what == "save":
-        said, ws, indexed = save(path, was, who)
-        print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(ws) + ("" if indexed else "\n\nThe page beside it is from an older version and has no overview for agents: `page` makes a new one from every domain's outline."
-                                                                                       if (pathlib.Path(path).parent / "index.html").exists() else
-                                                                                       "\n\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind."))
+        said, m, board, away, indexed = save(path, was, who)
+        print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(check(m, board)[0]) + "\n" + matched(board, away, m), end="")
+        if not indexed:
+            print("\nThe page beside it is from an older version and has no overview for agents: `page` makes a new one from every domain's outline." if (pathlib.Path(path).parent / "index.html").exists() else
+                  "\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind.")
     elif what == "rename" and len(rest) == 2:
         m, n = rename(load(path), *rest)
         pathlib.Path(path).write_text(write(m))

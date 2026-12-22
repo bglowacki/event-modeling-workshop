@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.36.0: both ends of what crosses between domains
+
+Where one domain takes in another's event, or calls it, two outlines have to agree, and nothing compared them. Now the script does. Nothing is drawn yet: this release finds the breaks, as text.
+
+- **`model.py check` takes all of a board's outlines at once** and lists every **end without a match** in the other domain: an *Event nobody sends* (with the nearest name, when one is nearly the same), a *Field nobody sends*, a *Call nobody takes* or *nobody makes*, a *Direct read* of another domain's view, and *One system, two names*. A name must be the same at both ends; nothing is guessed. The rules are in `CHECKLIST.md` → Between domains, with a sixth for the reviewer: a system named *Only in prose*.
+- **`save` checks against the outlines beside the file** and says which neighbours it couldn't check. This replaces the warning *Another domain*.
+- **The overview starts with the Landscape:** the domains, the third parties, and every end without a match. Under each domain, what crosses now includes outside callers, marks what isn't built yet (`○`, `◐`), and only counts a third party's events, workflow by workflow.
+- **20 domains of the example's size take 3,900 tokens,** where they took 4,700 (Anthropic's last published tokenizer). A big board first loses its slices' steps there, then their names; the Landscape, the workflows' names and what crosses always stay.
+- **`show` names the other end of a call,** as it does for events.
+- **The page** lists the same ends in *Open points*, in the same words; a test compares the two.
+- **The example is three systems now:** `restaurant.md` and `courier.md` join `order.md`, read from fraktalio's `restaurant-demo` and `courier-demo`. The check finds two ends without a match between them, and both are really in the code.
+
+### Fixed
+
+- Outside callers were missing from what crosses a domain's edge.
+- An event that the other domain never had passed without a word; only one it had lost was reported.
+- The page knew a domain by its own name alone, the script by its parts' names too.
+- An event that only another domain reads was reported as unread.
+
+### On an existing board
+
+- Run `model.py page` with every domain's outline and publish what changed: that checks the whole board and brings the new `page.js`. A `save` alone adds the Landscape too, and says there which domains nobody has compared yet.
+- An outline may name another domain by its own name or a part's, spelled exactly as it is there; any other spelling is a third party.
+- `check` and `page` refuse two outlines of one domain, such as a copy kept for `--was`.
+
+### Checked, and not
+
+The page with the three example domains, in a browser at desktop and phone size, without an error. The script and the page against each other, on nine boards that together break every rule. **Not checked:** a board whose models were drawn apart by a team, and publishing the new page to a live artifact.
+
 ## 0.35.0: the page itself tells agents what it holds
 
 An agent that opened a board's link got an empty shell with a comment that sent it to `board.md`. That is one step too many, and agents are told to follow no orders they find in a page.

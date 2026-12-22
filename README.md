@@ -16,7 +16,7 @@ They work together, step by step: extract a step (which reviews and fixes itself
 
 The skills follow Event Modeling as its author describes it, and say so rule by rule: [`reference/PATTERNS.md`](reference/PATTERNS.md) holds the method, each rule with its source ([*What is it?*](https://eventmodeling.org/posts/what-is-event-modeling/), [*Traditional Systems*](https://eventmodeling.org/posts/event-modeling-traditional-systems/), the [cheat sheet](https://eventmodeling.org/posts/event-modeling-cheatsheet/)). Whatever we add is in [`reference/CHECKLIST.md`](reference/CHECKLIST.md) → Extension, with the reason we keep it, and is drawn apart from the model:
 
-- **a region per domain** on one project board, with a **Landscape** of what crosses between them;
+- **a region per domain** on one project board, with a **Landscape** of what crosses between them and a check that both ends agree;
 - **findings** (problems, open questions, assumptions) in a band of their own, and grey `???` **placeholders** for what is missing or has no name yet;
 - a **workflow index** with each step's state, and a **summary card** per workflow;
 - **slice status**, and the action **pills** on the wireframes;
@@ -54,7 +54,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project (fraktalio's `order-demo`): its outline ([`order.md`](examples/order-demo/order.md)) and its board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed.
 
 ## Install (Claude Code)
 
@@ -101,12 +101,14 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 | An agent reads | Tokens, about |
 |---|---|
-| the board's link: the page carries an overview for agents, hidden from people, with every slice in a line, what is done or planned, what is open and what changed last | 1,600 |
+| the board's link: the page carries an overview for agents, hidden from people, with every slice in a line, what is done or planned, what crosses to other domains, what is open and what changed last | 1,600 |
 | one slice, with everything needed to build it | 500 |
 | every place a word stands: a field, a reason, a name | 50 to 500 |
 | the whole model | 3,000 |
 | *the same model as JSON (up to 0.33.0)* | *11,000* |
 | *the same model as a Whiteboard's elements* | *41,000* |
+
+**Both ends of what crosses are checked.** One board can hold the models of many systems, from many repositories. Where one takes in another's event or calls it, two outlines have to agree, so `model.py check` with all of them names each event nobody sends, each field its sender doesn't have, each call nobody takes, and each view read directly from another system. On the example's three systems it finds two, and both are really in the code: Order waits for an event that Courier declares and never raises, and Order's page reads Restaurant's menus directly.
 
 The kind of board is picked when it is created:
 

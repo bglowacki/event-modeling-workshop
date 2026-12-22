@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "reference"))
 import model as M  # noqa: E402
 
 ORDER = (ROOT / "examples" / "order-demo" / "order.md").read_text()
+SAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")]      # three systems that talk to each other
 
 # What an outline has to carry without loss: names that hold its own punctuation, every kind of trigger, a slice that comes back in
 # another workflow, elements no slice holds yet, a screenshot, placeholders, sources written down.
@@ -76,7 +77,8 @@ def folder():
 
 
 def test_the_example_is_written_as_the_script_writes_it():
-    assert M.write(M.parse(ORDER)) == ORDER
+    for f in SAMPLE:
+        assert M.write(M.parse(f.read_text())) == f.read_text(), f.name
 
 
 def test_nothing_is_lost_between_the_outline_and_the_model():
@@ -217,15 +219,16 @@ def test_changing_one_domain_needs_no_other_and_loses_none():
     assert "taken in by another domain: Shop floor" in cli("show", f, "Order paid")
     assert "- Order paid is taken in by another domain: Shop floor" in cli("show", f, "Record a payment")
     f.write_text(f.read_text().replace("[done]", "[in progress]"))
-    assert "Another domain" not in cli("save", f, "--was", mine / "was.md")
+    assert "without a match" not in cli("save", f, "--was", mine / "was.md")
     after = M.overview_beside(f)
     piece = lambda text, name: next(p for p in text.split("\n## [") if p.startswith(name)).strip()
     assert M.PIECE.findall(after) == M.PIECE.findall(before) == ["payments.md", "shop-floor.md", "order.md"]
     assert html.read_text().replace(after, "") == was.replace(before, "")      # the page around it is as it was
     assert piece(after, "Shop floor") == piece(before, "Shop floor") and piece(after, "Order") == piece(before, "Order")
-    assert "\u25d0 Record a payment" in piece(after, "Payments") and "Bank \u2192 Payments: Transfer arrived" in piece(after, "Payments")
+    assert "\u25d0 Record a payment" in piece(after, "Payments") and "Bank \u2192 Payments: 1 in Take a payment (1 \u25d0)" in piece(after, "Payments")
     cli("rename", f, "Order paid", "Payment recorded")
-    assert "Another domain: Shop floor takes in 'Order paid'" in cli("save", f, "--was", mine / "was.md")
+    out = cli("save", f, "--was", mine / "was.md")                    # what Shop floor takes in is known from the overview alone
+    assert "- Event nobody sends: Shop floor takes in 'Order paid', but Payments doesn't record it\n" in out and "Not checked against Shop floor (shop-floor.md isn't beside this file)." in out
     # a copy saved under another name is still the same domain
     shutil.move(f, mine / "working.md")
     cli("save", mine / "working.md", "--was", mine / "was.md")
@@ -241,7 +244,7 @@ def test_a_new_domain_joins_the_board_by_itself():
     new.write_text(SHOP)
     assert "+ domain Shop floor" in cli("save", new, "--by", "test")
     seen = M.overview_beside(new)
-    assert M.PIECE.findall(seen) == ["p.md", "shop-floor.md"] and "- Payments \u2192 Shop floor: Order paid" in seen
+    assert M.PIECE.findall(seen) == ["p.md", "shop-floor.md"] and "- Payments \u2192 Shop floor: \u25cb Order paid" in seen
     assert "What was it before?" in cli("save", new, ok=False)          # from then on, a change is told from the copy before it
     (d / "alone").mkdir()
     shutil.copy(d / "p.md", d / "alone" / "p.md")
@@ -250,6 +253,188 @@ def test_a_new_domain_joins_the_board_by_itself():
     (d / "alone" / "index.html").write_text("<!DOCTYPE html><title>made with 0.34.0</title>")
     assert "from an older version" in cli("save", d / "alone" / "p.md", "--was", d / "p.md")
     assert "a file name of its own" in cli("page", d / "x", d / "p.md", d / "alone" / "p.md", ok=False)
+
+
+REFUSED = PAYMENTS + "- spec No such order\n  - when Record payment\n  - then Payment refused {ref: o-1}\n"      # an event only a scenario tells
+EMPTY = "# Payments\n\n## Take a payment\n"                             # a survey: a workflow with nothing in it yet
+ASK = "\n### Ask for the money [planned]\n- view Orders to charge\n  - from Order paid\n  - processor Charge the customer calls Payments\n"
+CLOSE = "\n### Close the till [done]\n- command Close the till\n  - screen Counter (Clerk) [Close]\n  - event Till closed\n"
+TAKES = PAYMENTS.replace("  - processor Record payments reads Transfers to record\n", "  - caller Shop floor: POST /payments\n")
+
+
+def loose(*texts):
+    """What has no match between these domains, in short."""
+    return [(x["rule"], x["names"]) if "names" in x else (x["rule"], x["from"], x["to"], x["what"]) for x in M.loose_ends([M.ends(M.parse(t)) for t in texts])]
+
+
+def test_the_sample_has_two_ends_without_a_match_and_no_other():
+    assert cli("check", *SAMPLE).splitlines() == ["Order: no warnings.", "Restaurant: no warnings.", "Courier: no warnings.", "", "2 ends without a match in the other domain:",
+        "- Event nobody sends: Order takes in 'ShipmentExpiredEvent' in slice 'Mark the order as expired', but Courier doesn't record it",
+        "- Direct read: Order reads 'MenuModel' straight from Restaurant in slice 'Let Order show the menus'; by the book, it would have a view of its own, fed by events from Restaurant"]
+    d = folder()
+    cli("page", d / "one.html", *SAMPLE)
+    assert cli("check", d / "one.html") == cli("check", *SAMPLE)        # a board in one file is checked the same way
+    assert "goes with one domain" in cli("check", *SAMPLE, "--was", SAMPLE[0], ok=False)
+
+
+def test_an_event_must_be_one_the_other_domain_records():
+    assert loose(PAYMENTS, SHOP) == [] == loose(SHOP)                  # alone on a board, Payments is a third party
+    typo = SHOP.replace("Order paid", "Order payed")
+    assert loose(PAYMENTS, typo) == [("Event nobody sends", "Payments", "Shop floor", "Order payed")]
+    d = folder()
+    for name, text in (("payments", PAYMENTS), ("typo", typo), ("other", SHOP.replace("Order paid", "Order shipped"))):
+        (d / f"{name}.md").write_text(text)
+    assert "but Payments doesn't record it. The nearest it has is 'Order paid'\n" in cli("check", d / "payments.md", d / "typo.md")
+    assert "'Order shipped' in slice 'See paid orders', but Payments doesn't record it\n" in cli("check", d / "payments.md", d / "other.md")      # no name is near: none is suggested
+    assert loose(REFUSED, SHOP.replace("Order paid", "Payment refused")) == []      # an outcome only a scenario tells is recorded too
+    assert loose(EMPTY, SHOP) == []                                    # a domain with nothing in it yet isn't asked
+
+
+def test_a_receiver_knows_no_more_fields_than_the_sender_sends():
+    more = lambda text, fields: text.replace("Order paid (Payments) {ref: o-1}", f"Order paid (Payments) {{ref: o-1, {fields}}}").replace("event Order paid {ref: o-1}", f"event Order paid {{ref: o-1, {fields}}}")
+    assert loose(PAYMENTS, more(SHOP, "tip: 2")) == [("Field nobody sends", "Payments", "Shop floor", "Order paid.tip")]
+    assert loose(more(PAYMENTS, "tip: 2, by: card"), SHOP) == [] == loose(more(PAYMENTS, "tip: 2"), more(SHOP, "tip: 3"))
+    assert loose(PAYMENTS + "- spec With a tip\n  - when Record payment\n  - then Order paid {tip: 2}\n", more(SHOP, "tip: 2")) == []       # sent, if only sometimes
+    assert loose(PAYMENTS.replace(" {ref: o-1}", ""), SHOP) == []       # a domain with no fields yet isn't asked for them
+
+
+def test_a_call_has_both_ends():
+    assert loose(TAKES, SHOP + ASK) == [] and TAKES != PAYMENTS
+    assert loose(PAYMENTS, SHOP + ASK) == [("Call nobody takes", "Shop floor", "Payments", "\u2699 Charge the customer")]
+    assert loose(TAKES, SHOP + CLOSE) == [("Call nobody makes", "Shop floor", "Payments", "Record payment")]
+    assert loose(TAKES, SHOP) == [] == loose(EMPTY, SHOP + ASK)         # a domain without commands yet isn't asked what it sends, or takes
+
+
+def test_a_domain_that_reads_anothers_view_is_no_crossing_but_a_third_party_is():
+    reads = PAYMENTS + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n"
+    assert loose(reads, SHOP) == [("Direct read", "Shop floor", "Payments", "Payments made")] and loose(reads, ORDER) == []
+    a, b = (M.overview([M.parse(x) for x in y], ["a.md", "b.md"]) for y in ((reads, SHOP), (reads, ORDER)))
+    assert "- ! Direct read (Shop floor \u2192 Payments): Payments made\n" in a and "Shop floor calls Payments" not in a
+    assert "- Shop floor calls Payments: Payments made\n" in b and "Every end matches." in b
+
+
+def test_one_system_has_one_name_and_a_part_means_its_domain():
+    assert loose(PAYMENTS, SHOP.replace("Payments", "payments")) == [("One system, two names", {"Payments": ["Payments"], "payments": ["Shop floor"]})]
+    two = SHOP.replace("- outside: Payments", "- outside: Payments, BANK") + "\n### Hear from the bank\n- event Card blocked (BANK)\n"
+    assert loose(PAYMENTS, two) == [("One system, two names", {"Bank": ["Payments"], "BANK": ["Shop floor"]})]
+    parts = PAYMENTS.replace("- events: Payments", "- events: Payments, Ledger (from code)").replace("- event Order paid {", "- event Order paid (Ledger (from code)) {")
+    assert "Ledger" in M.ends(M.parse(parts))["names"] and loose(parts, SHOP.replace("Payments", "Ledger")) == []
+    assert loose(parts, SHOP.replace("Payments", "Ledger").replace("Order paid", "Order lost")) == [("Event nobody sends", "Payments", "Shop floor", "Order lost")]
+
+
+def test_an_event_only_another_domain_reads_is_not_unread():
+    unread = "- No view and no scenario's given reads: "
+    assert unread + "RestaurantOrderRejectedEvent" in cli("check", SAMPLE[1], "--observe") and unread not in cli("check", *SAMPLE, "--observe")
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    for f in ("order.md", "courier.md"):
+        (d / "b" / f).unlink()
+    assert unread not in cli("check", d / "b" / "restaurant.md", "--observe")     # the page beside it says who takes the event in
+
+
+def test_an_overview_starts_with_the_landscape():
+    order, restaurant, courier = (M.parse(f.read_text()) for f in SAMPLE)
+    text = M.overview([order, restaurant, courier], ["order.md", "restaurant.md", "courier.md"])
+    head, land, pieces = M.cut(text)
+    assert land == "## Landscape\n3 domains: Order, Restaurant, Courier. No third parties.\n2 ends without a match:\n- ! Event nobody sends (Courier \u2192 Order): ShipmentExpiredEvent\n" \
+                   "- ! Direct read (Order \u2192 Restaurant): MenuModel\n\n" and len(pieces) == 3 and M.PIECE.findall(text) == ["order.md", "restaurant.md", "courier.md"]
+    assert "- Order calls Courier: \u2699 Create the shipment\n" in pieces[0] and "- Order calls Courier: CreateShipmentCommand\n" in pieces[2]      # both ends of one call
+    assert "- Courier \u2192 Order: ShipmentAssignedEvent, ShipmentDeliveredEvent, ShipmentExpiredEvent\n" in pieces[0]
+    alone = M.overview([order], ["order.md"])                          # until a domain of that name joins the board, it is a third party: its events are only counted
+    assert "\n1 domain: Order. 2 third parties: Restaurant, Courier.\n\n" in alone and "- Courier \u2192 Order: 3 in Order a meal and have it delivered\n" in alone
+    late = M.parse(ORDER.replace("### Mark the order as delivered [done]", "### Mark the order as delivered [planned]").replace("### Create the shipment [done]", "### Create the shipment [in progress]"))
+    lines = M.overview([late, courier], ["order.md", "courier.md"]).splitlines()      # what isn't built yet is marked
+    assert "- Courier \u2192 Order: ShipmentAssignedEvent, \u25cb ShipmentDeliveredEvent, ShipmentExpiredEvent" in lines and "- Order calls Courier: \u25d0 \u2699 Create the shipment" in lines
+    assert "- Courier \u2192 Order: 3 in Order a meal and have it delivered (1 \u25cb)" in M.overview([late]).splitlines()
+
+
+def test_saving_checks_both_ends_as_far_as_the_folder_holds_them():
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    land = lambda folder: M.cut(M.overview_beside(folder / "x"))[1]
+    def save(folder, name, *edits):
+        f = folder / name
+        shutil.copy(f, folder / "was.md")
+        for a, b in edits:
+            assert a in f.read_text(), a
+            f.write_text(f.read_text().replace(a, b))
+        return cli("save", f, "--was", folder / "was.md")
+    nobody = "- Event nobody sends: Order takes in 'ShipmentExpiredEvent' in slice 'Mark the order as expired', but Courier doesn't record it"
+    out = save(d / "b", "order.md", ("an empty basket", "nothing in it"))
+    assert nobody in out and "Direct read" in out and "Not checked" not in out     # the whole board is here
+    part = d / "part"                                                   # one outline and the page: the rest is what the overview tells
+    part.mkdir()
+    for f in ("index.html", "order.md"):
+        shutil.copy(d / "b" / f, part / f)
+    before = land(part)
+    out = save(part, "order.md", ("nothing in it", "an empty basket"))
+    assert "Not checked against Restaurant (restaurant.md isn't beside this file), Courier (courier.md isn't beside this file)." in out and land(part) == before
+    out = save(part, "order.md", ("- event ShipmentDeliveredEvent (Courier)", "- event ShipmentArrivedEvent (Courier)"), ("from ShipmentDeliveredEvent", "from ShipmentArrivedEvent"))
+    assert "Every end matches" not in out and land(part) == before.replace("\n\n", "\n- Not checked: Order with Courier\n\n")      # nobody can tell, and the overview says so
+    shutil.copy(d / "b" / "courier.md", part)
+    out = save(part, "order.md", ("an empty basket", "nothing in it"))
+    assert "'ShipmentArrivedEvent' in slice 'Mark the order as delivered', but Courier doesn't record it" in out and nobody in out
+    assert "(Courier \u2192 Order): ShipmentArrivedEvent, ShipmentExpiredEvent\n" in land(part) and "Not checked" not in land(part)
+    (part / "courier.md").unlink()
+    save(part, "order.md", ("- event ShipmentArrivedEvent (Courier)", "- event ShipmentDeliveredEvent (Courier)"), ("from ShipmentArrivedEvent", "from ShipmentDeliveredEvent"))
+    assert "(Courier \u2192 Order): ShipmentExpiredEvent\n" in land(part)      # what this domain no longer names is settled, whoever is away
+    (part / "restaurant.md").write_text("no outline")
+    assert "Restaurant (restaurant.md can't be read)" in save(part, "order.md", ("nothing in it", "an empty basket"))
+
+
+def test_a_page_nobody_checked_does_not_claim_that_every_end_matches():
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    html = d / "b" / "index.html"
+    seen = M.overview_beside(html)
+    html.write_text(M.tell(html.read_text(), seen.replace(M.cut(seen)[1], "")))    # as 0.35.0 wrote it
+    for f in ("order.md", "courier.md"):
+        (d / "b" / f).unlink()
+    f = d / "b" / "restaurant.md"
+    shutil.copy(f, d / "was.md")
+    f.write_text(f.read_text().replace("close a restaurant?", "close one?"))
+    cli("save", f, "--was", d / "was.md")
+    seen = M.overview_beside(f)
+    assert "- Not checked: Order with Restaurant, Order with Courier\n" in seen and "Every end matches" not in seen and M.PIECE.findall(seen) == ["order.md", "restaurant.md", "courier.md"]
+
+
+def test_a_slice_names_the_other_end_of_a_call():
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    (d / "part").mkdir()
+    for f in ("index.html", "order.md", "courier.md"):
+        shutil.copy(d / "b" / f, d / "part")
+    for here in (d / "b", d / "part"):                                 # from the outlines beside it, or from what the page tells
+        assert "- \u2699 Place the restaurant order is taken by another domain: Restaurant, with PlaceRestaurantOrderCommand\n" in cli("show", here / "order.md", "Place the restaurant order")
+        assert "\ncalled by another domain: Order, \u2699 Create the shipment\n" in cli("show", here / "courier.md", "CreateShipmentCommand")
+        assert "- ShipmentAssignedEvent is taken in by another domain: Order\n" in cli("show", here / "courier.md", "Assign the shipment")
+    assert "another domain" not in cli("show", d / "b" / "restaurant.md", "MenuModel")      # read straight, not called
+
+
+def test_a_third_party_that_joins_the_board_becomes_a_domain():
+    d = folder()
+    (d / "shop.md").write_text(SHOP)
+    (d / "order.md").write_text(ORDER)
+    for here in ("alone", "beside"):
+        cli("page", d / here, d / "shop.md", d / "order.md")
+        assert "\n2 domains: Shop floor, Order. 3 third parties: Payments, Restaurant, Courier.\nEvery end matches.\n" in M.overview_beside(d / here / "x")
+        assert "- Payments \u2192 Shop floor: 1 in Hand over an order (1 \u25cb)\n" in M.overview_beside(d / here / "x")
+        (d / here / "payments.md").write_text(PAYMENTS.replace("Order paid", "Bill paid"))
+    (d / "alone" / "shop.md").unlink()
+    out, seen = cli("save", d / "alone" / "payments.md"), M.overview_beside(d / "alone" / "x")
+    assert "Not checked against Shop floor (shop.md isn't beside this file)." in out and "without a match" not in out      # a count names no event
+    assert "- Not checked: Shop floor with Payments\n" in seen and "\n3 domains: Shop floor, Order, Payments. 3 third parties: Restaurant, Courier, Bank.\n" in seen
+    out, seen = cli("save", d / "beside" / "payments.md"), M.overview_beside(d / "beside" / "x")
+    assert "- Event nobody sends: Shop floor takes in 'Order paid' in slice 'See paid orders', but Payments doesn't record it" in out
+    assert "- Payments \u2192 Shop floor: \u25cb Order paid\n" in seen and "- ! Event nobody sends (Payments \u2192 Shop floor): Order paid\n" in seen and "- Courier \u2192 Order: 3 in " in seen
+
+
+def test_a_kept_copy_is_no_domain_of_the_board():
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    shutil.copy(d / "b" / "order.md", d / "b" / "was.md")
+    for what in (["check"], ["page", d / "x"]):
+        assert "Two outlines of one domain: Order." in cli(*what, *sorted((d / "b").glob("*.md")), ok=False)
 
 
 def test_mistakes_are_named_with_their_line():
@@ -270,7 +455,7 @@ def test_the_page_is_built_from_the_outlines():
     cli("page", d / "b", ROOT / "examples" / "order-demo" / "order.md", d / "odd.json")
     assert sorted(p.name for p in (d / "b").iterdir()) == ["desk.md", "index.html", "order.md", "page.css", "page.js"]
     html = (d / "b" / "index.html").read_text()
-    assert "\n## [Order](order.md): 1 workflow, 12 slices (10 done, 2 in progress)" in html and "\n- Mail \u2192 Desk: Mail arrived" in html
+    assert "\n## [Order](order.md): 1 workflow, 12 slices (10 done, 2 in progress)" in html and "\n- Mail \u2192 Desk: 1 in Answer a customer (1 \u25d0)" in html and "\n- parts: Tickets, Billing" in html
     assert "<title>Event model: Shop</title>" in html and "function parse" not in html
     cli("page", d / "one.html", ROOT / "examples" / "order-demo" / "order.md")
     one = (d / "one.html").read_text()
@@ -289,18 +474,24 @@ def test_an_agent_that_opens_the_page_learns_the_board():
 
 
 def test_a_big_board_stays_cheap_to_open():
-    d, names = folder(), [f"Domain {i}" for i in range(12)]
-    for n in names:
-        (d / f"{M.slug(n)}.md").write_text(ORDER.replace("# Order\n", f"# {n}\n", 1))
-    cli("page", d / "b", *(d / f"{M.slug(n)}.md" for n in names))
-    seen = M.overview_beside(d / "b" / "x")
-    assert len(M.PIECE.findall(seen)) == 12 and seen.count("\u25cf Accept the order") >= 12 and len(seen) < M.LIMIT + 1500
-    f = d / "b" / "domain-7.md"
+    d, names = folder(), [f"Domain {i}" for i in range(20)]
+    def built(n):
+        for name in names[:n]:
+            (d / f"{M.slug(name)}.md").write_text(ORDER.replace("# Order\n", f"# {name}\n", 1))
+        cli("page", d / f"b{n}", *(d / f"{M.slug(name)}.md" for name in names[:n]))
+        return M.overview_beside(d / f"b{n}" / "x")
+    for n in (3, 12, 20):                                               # first the steps go, then the slices' names; the Landscape, the workflows and what crosses never do
+        seen = built(n)
+        head, land, pieces = M.cut(seen)
+        assert len(seen) <= M.LIMIT and f"\n{n} domains: Domain 0, " in land and len(pieces) == n
+        assert all("\n- Order a meal and have it delivered\n" in p and "calls Courier: \u2699 Create the shipment\n" in p for p in pieces)
+        steps, slices = sum("[Orders] PlaceOrderCommand" in p for p in pieces), sum("  \u25cf Place an order, " in p for p in pieces)
+        assert (steps == slices == 3) if n == 3 else (0 < steps < slices == 12) if n == 12 else (steps == 0 < slices < 20), (n, steps, slices)
+    f = d / "b12" / "domain-7.md"
     f.write_text(f.read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
     cli("save", f, "--was", d / "domain-7.md")
-    seen = M.overview_beside(f)
-    mine = next(p for p in seen.split("\n## [") if p.startswith("Domain 7"))
-    assert "\u25cb Accept the order: " in mine and len(M.PIECE.findall(seen)) == 12      # the domain just changed keeps its details
+    head, land, pieces = M.cut(M.overview_beside(f))
+    assert "\u25cb Accept the order: " in next(p for p in pieces if p.startswith("## [Domain 7]")) and len(pieces) == 12       # the domain just changed keeps its details
 
 
 def test_text_is_found_wherever_it_stands():
@@ -353,6 +544,20 @@ def test_the_page_reads_an_outline_as_the_script_does():
         t = M.Trail(m)
         assert page["from"] == {f"{el}.{k}": t.of(el, k) for el, by in t.usual.items() for k in by}, n
         assert page["broken"] == [], page["broken"]
+    js = """require(process.argv[1]); const { parse, ends, looseEnds, says } = globalThis.eventModel, fs = require('fs');
+    for (const board of JSON.parse(process.argv[2])) console.log(JSON.stringify(looseEnds(board.map(t => ends(parse(t)))).map(says)));"""      # on several domains, the same ends without a match
+    fields = SHOP.replace("Order paid (Payments) {ref: o-1}", "Order paid (Payments) {ref: o-1, tip: 2}") + CLOSE
+    reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
+    boards = [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
+              [PAYMENTS, SHOP.replace("Payments", "payments")], [texts["odd"], ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")]]
+    out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js"), json.dumps(boards)], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    rules = set()
+    for texts_, line in zip(boards, out.stdout.splitlines()):
+        ours = [M.says(x) for x in M.loose_ends([M.ends(M.parse(t)) for t in texts_])]
+        assert json.loads(line) == ours, (line, ours)
+        rules |= {x.split(": ")[0] for x in ours}
+    assert rules == {"Event nobody sends", "Field nobody sends", "Call nobody takes", "Call nobody makes", "Direct read", "One system, two names"}, rules
     seen = M.overview([M.parse(ORDER), M.parse(texts["odd"])], ["order.md", "the desk.md"])      # and find the same outlines in the page's overview
     out = subprocess.run(["node", "-e", "require(process.argv[1]); console.log(JSON.stringify(globalThis.eventModel.named(process.argv[2])))", str(ROOT / "reference" / "page" / "page.js"), seen], capture_output=True, text=True)
     assert json.loads(out.stdout) == M.PIECE.findall(seen) == ["order.md", "the desk.md"], out.stdout + out.stderr

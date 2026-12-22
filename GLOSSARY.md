@@ -105,8 +105,16 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Landscape**:
-What crosses between domains and to outside systems: only the crossing events, under their owner's name. It follows from the outlines and stands in the page's overview; on a Whiteboard it is also a small region at the top.
+What crosses between domains and to third parties: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines and opens the page's overview; on a Whiteboard it is also a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
+
+**Third party**:
+An outside system that is no domain on the board, nor a part of one: we know only what crosses to it and from it. Once a domain of that name joins the board, the name means that domain.
+_Avoid_: external system (when another domain is meant)
+
+**End without a match**:
+One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/CHECKLIST.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
+_Avoid_: broken link, mismatch, dangling reference
 
 **Summary card**:
 The summary of a workflow in 3-5 lines: what starts it, what it produces, who owns its events, whom it talks to. A Whiteboard shows it as a white card beside its row of the index.
@@ -121,7 +129,7 @@ What `model.py brief` says about a domain in about a page: each slice in a line 
 _Avoid_: summary (a workflow's three to five lines), report
 
 **Overview**:
-What a page tells agents, as text hidden from people at the top of its `index.html`: every domain, each slice in a line with its status, the Landscape, what is open and what changed last. Made from the outlines at every save.
+What a page tells agents, as text hidden from people at the top of its `index.html`: the Landscape, then every domain, each slice in a line with its status, what crosses its edge, what is open and what changed last. Made from the outlines at every save.
 _Avoid_: index, board.md, README, metadata
 
 **Layout script**:

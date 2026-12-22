@@ -8,10 +8,11 @@ Go down only as far as the question needs:
 
 | To know | Read | About |
 |---|---|---|
-| what is on the board and what is going on: every domain, each slice in a line with its status, what crosses between domains, what is open, the last changes | the **overview** at the top of the page itself, or `model.py brief index.html`; for one domain, or on a Whiteboard, `model.py brief <file>` | 1,000 tokens a domain, 4,000 at most |
+| what is on the board and what is going on: every domain, each slice in a line with its status, what crosses between domains and where the two ends don't match, what is open, the last changes | the **overview** at the top of the page itself, or `model.py brief index.html`; for one domain, or on a Whiteboard, `model.py brief <file>` | 1,000 tokens a domain, 4,000 at most |
 | where a word stands: a field, a reason, a name, a piece of a note | `model.py find <file>… "<text>"` | 50 to 500 |
-| one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores | `model.py show <file> "<slice>"` | 500 |
+| one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores, and in another domain what takes its call or sends its command | `model.py show <file> "<slice>"` | 500 |
 | one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"` | 250 |
+| where domains don't fit together: an event nobody sends, a call nobody takes | `model.py check <every domain's file>` | 100 |
 | what is unsettled | `model.py notes <file> [problem \| question \| assumption \| placeholder \| accepted]` | 300 |
 | where a field comes from and goes, and which have no source | `model.py fields <file> ["<element>" or "<field>"]` | 200 |
 | everything | the file | 3,000 |
@@ -69,6 +70,7 @@ A customer orders from a restaurant and follows the order until it is accepted.
 - **Headings:** `##` a workflow, with its purpose in a line, its `status` (it starts with the step's number) and its summary in `>` lines; `###` a slice, with `[planned]`, `[in progress]` or `[done]`. From top to bottom is from left to right in time.
 - **A list line at the margin starts a moment** of the story: a `command`, a `view`, or an outside system's `event`. What belongs to it is indented under it: under a command, who sends it and the events it stores; under a view, `from` and each event that feeds it, and who reads it. An automation or a translation is one slice: the outside event, the to-do list, the command.
 - **Who sends or reads:** `screen <name> (<lane>): field, field [Action] [Action]`, `caller <name>: POST /orders`, `processor <name> reads <view>`. A processor that calls an outside system stands under its to-do list: `processor <name> calls <system>`; the answer comes back as an outside event. A screenshot goes under its screen: `- image _blob/<id> 1440x900`.
+- **Another domain, or a third party:** in `outside:`, after `calls` and as a `caller`, the name of a domain on the board, or of one of its parts, means that domain, so write it exactly as it is there. Any other name is a third party, until a domain of that name joins the board. A system named only in a summary shows up nowhere: give it the event, the call or the caller it stands for.
 - **Lanes:** an event is in the first lane of `events:` unless it names another: `event Order paid (Payments)`. `system:` names the lane processors sit in.
 - **Fields are written once,** with example values, in braces where the element first stands. A spec says only what differs: `{address: none}`; `{-items}` leaves one out; `{only reason: late}` is nothing but these.
 - **Specs** stand under their slice: a line each for `given`, `when` and `then`. `then refused: <why>` when the command can't succeed, `then nothing` when nothing happens. A view's spec has no `when`.
@@ -83,9 +85,9 @@ A customer orders from a restaurant and follows the order until it is accepted.
 
 ## Changing it
 
-1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview; no other domain's. Keep the outline as it was: `cp ordering.md was.md`.
+1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview, and the outlines of the domains it talks to (the overview's lines under it name them). Those are only read, to check both ends of what crosses. Keep the outline as it was: `cp ordering.md was.md`.
 2. **Edit the outline as text,** only the lines that change. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place that uses it.
-3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. It prints what changed and every warning, tidies the file, adds the change to the Log and brings this domain's part of the page's overview up to date. Fix the warnings and save again. **Another domain** among them means that domain takes in an event which is gone or renamed here: tell the user, and change its outline too once they agree. A new domain is saved without `--was`, beside the board's `index.html`.
+3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. It prints what changed, every warning, and every end without a match in another domain; it tidies the file, adds the change to the Log, and brings this domain's part of the page's overview and its Landscape up to date. Fix the warnings and save again. When your change left an end without a match (another domain takes in an event that is gone or renamed here), tell the user, and change that outline too once they agree. It also says which neighbours it couldn't check because their outlines aren't there. A new domain is saved without `--was`, beside the board's `index.html`.
 4. **Put it on the board:** on a page, publish the changed files (`PAGE.md` → Changing it); on a Whiteboard, run `layout.py` (`WHITEBOARD.md` → Drawing it).
 
 When the board refuses because someone changed it since, get the files again. If this domain's outline is still as you had it, save again beside the new `index.html`; if not, make your change on the new outline. One batch of changes per step or run, inside one domain.
@@ -94,10 +96,12 @@ When the board refuses because someone changed it since, get the files again. If
 
 `model.py check` (and `save`) gives **warnings**, each to be fixed in the model and named as in `CHECKLIST.md`: **No trigger**, **Broken chain**, **No to-do list**, **No source**, **Screen without view**, **Implausible order**, **Split step**, **Several state changes in one slice**, two slices under one name, and a spec, a note or a view that names something the model doesn't have. Checks that need commands wait until the workflow's status reaches Identify Inputs, those that need views until Identify Outputs.
 
-`--observe` adds **observations**: facts for the reviewer and `event-model-smells` to look into, never errors: an event stored by several commands and one nothing reads (outcomes that only scenarios show included), a view read in several slices, alternative outcomes drawn as columns, commands and views with no scenario yet, and scenarios given an event the domain never records.
+**Between domains,** `check` takes all of a board's outlines at once (or the board as one `.html` file) and lists the **ends without a match**: **Event nobody sends**, **Field nobody sends**, **Call nobody takes** or **makes**, **Direct read**, **One system, two names** (`CHECKLIST.md` → Between domains). Given one outline, `check` and `save` compare it with those beside it that the page's `index.html` names. An end without a match is a mistake in one of the two outlines, or how the systems really are; only the first is fixed in the model.
+
+`--observe` adds **observations**: facts for the reviewer and `event-model-smells` to look into, never errors: an event stored by several commands and one that nothing reads, here or in another domain it was checked with (outcomes that only scenarios show included), a view read in several slices, alternative outcomes drawn as columns, commands and views with no scenario yet, and scenarios given an event the domain never records.
 
 `model.py fields` is the completeness check on fields: each **Untraced field**, and the values that start inside the system (right for an id or a time, otherwise a source is missing).
 
 ## Example
 
-[`examples/order-demo/`](../examples/order-demo/) holds a complete outline (the Order domain of fraktalio's `order-demo`) and its page.
+[`examples/order-demo/`](../examples/order-demo/) holds three complete outlines that talk to each other (the Order, Restaurant and Courier systems of fraktalio's demo, from three repositories) and their page.

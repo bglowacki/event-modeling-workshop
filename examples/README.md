@@ -2,11 +2,29 @@
 
 ## `order-demo/`
 
-The **Order** domain of [fraktalio/order-demo](https://github.com/fraktalio/order-demo) (Java, Axon; Apache-2.0), a well-known Event Modeling demo: a customer orders from a restaurant, and an order saga follows the Restaurant and Courier models until the order is delivered, rejected or expired. Read at commit `5143a83`. Nothing from that repository is copied here; the model describes it.
+Three systems from three repositories, a well-known Event Modeling demo by fraktalio (all Axon, all Apache-2.0): a customer orders from a restaurant, the restaurant prepares the order, and a courier delivers it. Nothing from those repositories is copied here; the models describe them.
 
-- `order.md`: the domain's outline (`reference/MODEL.md`): one workflow of 12 slices on one timeline, with specs and findings. Try `python3 reference/model.py brief examples/order-demo/order.md`, or `show … "Accept the order"`.
-- `board.html`: the board as one page. Open it in a browser. Rebuild with
-  `python3 reference/model.py page examples/order-demo/board.html examples/order-demo/order.md`.
+| Outline | Read from | Holds |
+|---|---|---|
+| `order.md` | [order-demo](https://github.com/fraktalio/order-demo) (Java) at `5143a83` | one workflow, 12 slices: an order saga follows the other two until the order is delivered, rejected or expired |
+| `restaurant.md` | [restaurant-demo](https://github.com/fraktalio/restaurant-demo) (Kotlin) at `dec6c3e` | two workflows, 12 slices: a restaurant and its menu, and the orders its kitchen prepares |
+| `courier.md` | [courier-demo](https://github.com/fraktalio/courier-demo) (Java) at `40215f4` | two workflows, 9 slices: couriers, and the shipments they deliver |
+
+Each is an outline (`reference/MODEL.md`) on one timeline, with specs and findings. Try `python3 reference/model.py brief examples/order-demo/order.md`, or `show … "Accept the order"`.
+
+`board.html` is their board as one page; open it in a browser. Rebuild it with
+`python3 reference/model.py page examples/order-demo/board.html examples/order-demo/order.md examples/order-demo/restaurant.md examples/order-demo/courier.md`.
+
+### Between the three
+
+`python3 reference/model.py check examples/order-demo/order.md examples/order-demo/restaurant.md examples/order-demo/courier.md` compares both ends of everything that crosses: three events and a call between Order and Restaurant, three events and a call between Order and Courier. Two ends have no match, and both are really in the code:
+
+- **Event nobody sends:** Order waits for `ShipmentExpiredEvent`. Courier declares it, and its README lists it, but nothing ever raises it.
+- **Direct read:** the customer's page in Order queries Restaurant's `MenuModel` itself, instead of a view of Order's own that Restaurant's events feed.
+
+`RestaurantOrderRejectedEvent` shows the opposite case: nothing in Restaurant reads it, but Order does, so checked together with Order it isn't reported as unread.
+
+### In `order.md`
 
 What it shows of the plugin's rules:
 
@@ -19,9 +37,16 @@ What it shows of the plugin's rules:
 - **Slice status:** 10 done, 2 in progress.
 - **Observations for the smell detector:** `OrderModel` is read by the customer's and the manager's screens, and which commands and views have no scenario yet.
 
+### In the other two
+
+- **An outside caller:** Order sends `PlaceRestaurantOrderCommand` and `CreateShipmentCommand`, so it stands over them as their trigger. The same command can also be sent from a page of the system's own, so its slice comes back later in the story.
+- **An outcome that gets a column because someone reads it:** a rejected restaurant order (Order reads it), a shipment that couldn't be assigned (the list of shipments does).
+- **A decision that reads a view:** Courier decides who gets a shipment from a count kept in `CourierProjection`, which is drawn and raised as a smell.
+- **Findings the code really has:** a menu change that nothing sends and that leaves the old dishes on the page, a rejected order that no page of the restaurant shows, couriers who all see every shipment.
+
 ## Trying the skills on it
 
-Clone `fraktalio/order-demo`, open Claude Code in it with this plugin installed, and run:
+Clone one of the three, `fraktalio/order-demo` say, open Claude Code in it with this plugin installed, and run:
 
 ```
 /inverse-event-modeling order
@@ -29,4 +54,4 @@ Clone `fraktalio/order-demo`, open Claude Code in it with this plugin installed,
 /event-model-smells order
 ```
 
-The repository has no OpenSpec specs, so every element comes out *code-only*. Compare what you get with `order.md`: the same slices and the findings listed here are what a good run produces.
+The repositories have no OpenSpec specs, so every element comes out *code-only*. Compare what you get with `order.md`: the same slices and the findings listed here are what a good run produces.

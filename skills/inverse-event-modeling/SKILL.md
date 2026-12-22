@@ -149,7 +149,7 @@ A run produces exactly two things: edits to the project board, and the report in
 
 For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
-Every step ends with the **connectivity check** before Record: `model.py check --observe` gives no warnings (it knows from the workflow's status which connections the step should already have), and its observations have been looked at: each is explained by the evidence, closed by drawing what was missed, or filed. A break the evidence can close is drawn now, not filed.
+Every step ends with the **connectivity check** before Record: `model.py check --observe` gives no warnings (it knows from the workflow's status which connections the step should already have), and its observations have been looked at: each is explained by the evidence, closed by drawing what was missed, or filed. A break the evidence can close is drawn now, not filed. On a board with other domains, `check` with their outlines beside this one also gives no **end without a match** (`CHECKLIST.md` → Between domains) that comes from a mistake in this outline; one that the code of both really has is filed as a `! Gap:` at the end where it shows.
 
 ## Report
 

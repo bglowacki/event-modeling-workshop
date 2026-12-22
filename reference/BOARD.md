@@ -29,7 +29,7 @@ The method draws one blueprint of a system and divides its events into swimlanes
 
 - the user asked for one board per project, with a region per domain;
 - a region is small enough to verify, and to hand to the team that owns it;
-- another domain's events are treated as an outside system's are, so they reach this one through a translation, and with both ends in view their names can be checked to be identical.
+- another domain's events are treated as an outside system's are, so they reach this one through a translation, and with both ends on one board, `model.py check` can tell whether they agree.
 
 **Where one story runs through two domains,** the method's own form serves better: one region with a swimlane for each part (Hygiene → Merging domains). Offer it when a region's story makes no sense without the other's.
 
@@ -41,13 +41,13 @@ A reader who didn't build the board, person or agent, must be able to answer wit
 
 1. **Which workflows does each domain have?** → the **workflow index** and each workflow's **summary**.
 2. **Which parts own which events?** → event swimlanes named after the owning part, and the part named in the workflow index.
-3. **Which events go to, or come from, other domains?** → the **Landscape**.
+3. **What goes to, or comes from, other domains, and do both ends agree?** → the **Landscape**.
 
 All three are extension, kept in step with the model by both modeling skills at every Record and session end, and checked by the review. They are lines of the outline, so an agent reads them in the page's overview and in `model.py brief`; the page shows the same.
 
 ### Landscape
 
-What crosses from one domain or outside system to another, modeled on practitioners' *systems landscape* boards: only the crossing events, under their owner's name, with who receives them. It follows from the outlines (an event in an `outside:` lane, a processor that `calls` a system): a page's overview and *Open points* list it by themselves; on a Whiteboard it is a small region drawn by hand (`WHITEBOARD.md` → What is placed by hand). A crossing that is still a placeholder is listed too, as its `???` name: an unknown crossing is exactly what a reader needs to see.
+What crosses from one domain to another, or to a third party, modeled on practitioners' *systems landscape* boards: the events, under their owner's name, with who receives them, and the calls. It follows from the outlines (an event in an `outside:` lane, a processor that `calls` a system, an outside `caller`), and so does every end that has no match in the other domain (`CHECKLIST.md` → Between domains). A page's overview starts with it and its *Open points* list it, by themselves; on a Whiteboard it is a small region drawn by hand (`WHITEBOARD.md` → What is placed by hand). A crossing that is still a placeholder is listed too, as its `???` name: an unknown crossing is exactly what a reader needs to see.
 
 ### Workflow index and summaries
 

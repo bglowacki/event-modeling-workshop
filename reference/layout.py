@@ -115,12 +115,13 @@ def one_event_each(moments):
 
 
 class Region:
-    def __init__(self, model):
+    def __init__(self, model, taken=()):
         self.m = {**model, "workflows": [{**wf, "moments": one_event_each(wf["moments"])} for wf in model["workflows"]]}
         self.x0, self.y0 = model.get("x", 0), model.get("y", 0)
         self.group = group_id(model["region"])
         self.els = []          # (key, element) in back-to-front order
         self.warnings, self.observations = [], []
+        self.taken = set(taken)                                       # events of ours that another domain takes in: they are read, though not here
         self.cards = {}        # key -> element, for arrows
         names = [n for wf in model["workflows"] for mo in wf["moments"] for n in names_in(mo) - {mo.get("slice")}]
         need = max([text_w(w) for n in names for w in n.split()] or [0]) / 0.88
@@ -661,7 +662,7 @@ class Region:
         out += [f"Event '{e}' is stored by several commands: {', '.join(sorted(c))}" for e, c in sorted(made_by.items()) if len(c) > 1]
         out += [f"View '{v}' is read in several slices: {', '.join(sorted(str(s) for _, s in r))}" for v, r in sorted(self.readers.items()) if len({s for _, s in r}) > 1]
         if all(step_of(wf) >= 5 for wf in self.m["workflows"]):
-            idle = sorted(e for e in made_by if e not in read and e not in given and self.home.get(e, ("", ""))[1] not in external)
+            idle = sorted(e for e in made_by if e not in read | given | self.taken and self.home.get(e, ("", ""))[1] not in external)
             if idle:
                 out.append(f"No view and no scenario's given reads: {', '.join(idle)}")
         return out
