@@ -87,7 +87,7 @@ function parse(text) {
         if (word === 'command' || word === 'view') {
           let [head, inner] = braces(rest); if (head[0] === '"') head = JSON.parse(head);
           moment = { ...sl, [word]: where = declare(plain(head), inner), ...ghost(head) };
-        } else if (word === 'event') { const e = event(rest); moment = { ...(sl ? { slice: sl.slice } : {}), events: [e] }; where = e.name; }
+        } else if (word === 'event') { const e = event(rest); moment = { ...sl, events: [e] }; where = e.name; }
         else if (['screen', 'caller', 'processor'].includes(word)) { actor = who(word, rest); moment = { ...sl, reader: actor }; where = actor[word] || actor.placeholder; }
         else if (word === 'spec') { if (!sl) no('a spec stands in a slice (###)'); m.specs.push(piece = spec = { slice: sl.slice, home: wf.name, title: rest, given: [], when: [], then: [] }); source.set(spec, [n, n]); return; }
         else no(`'${word}' is not one of command, view, event, screen, caller, processor, spec, or a note`);
@@ -129,15 +129,16 @@ function parse(text) {
 
 /* ---------- 2. The model → cards and arrows ----------
    A moment takes one column, or one per event.
-   An arrow with `miss` stands for a command nobody has modelled yet; one with `rule` says that only a spec gives the event to that command or view. */
-function build(m) {
+   An arrow with `miss` stands for a command nobody has modelled yet; one with `rule` says that only a spec gives the event to that command or view.
+   `over` is for the cards in other domains where a walk goes on from this one: join() finds them. `home`: whose name each is, on a board of several domains. */
+function build(m, home = new Map()) {
   const cards = [], arrows = [], slices = [], chapters = [], broken = [];
   const events = {}, views = {}, screens = {}, ids = {}, asked = {};
   const system = m.lanes.processors || 'System', outside = new Set(m.lanes.external || []);
   let col = -1, here = null, last = null, chapter;
   const id = s => { ids[s] = (ids[s] || 0) + 1; return ids[s] > 1 ? s + '-' + ids[s] : s; };
   const add = (kind, title, lane, c, more) => {
-    const n = { id: id(slug(kind + '-' + title)), kind, name: title, lane, col: c, chapter, in: [], out: [], ...more };
+    const n = { id: id(slug(kind + '-' + title)), kind, name: title, lane, col: c, chapter, region: m.region, in: [], out: [], over: { in: [], out: [] }, ...more };
     cards.push(n); here?.push(n);
     return n;
   };
@@ -148,7 +149,7 @@ function build(m) {
     const title = t.placeholder || t.screen || t.caller || t.processor;
     const n = add(t.screen || t.placeholder ? 'screen' : t.caller ? 'caller' : 'processor', title, laneOf(t), c, { lines: t.fields, actions: t.actions, calls: t.calls, ghost: !!t.placeholder });
     if (t.screen) screens[t.screen] = n;
-    if (t.calls) asked[t.calls] = n;
+    if (t.calls && !home.has(t.calls)) asked[t.calls] = n;                      // of a third party we see no more than its answer; what another domain does with a call is on its own timeline
     return n;
   };
   const sends = new Set(m.workflows.flatMap(w => w.moments).filter(o => o.command && o.trigger?.processor).map(o => o.trigger.processor + '|' + o.trigger.reads));
@@ -372,6 +373,26 @@ function arrows(board) {                                                        
     }) };
   });
 }
+function join(regions) {                                                        // where a walk goes on in another domain: from card to card, over what the arrows between two domains carry. So not over an end without a match, nor to a view that another domain reads directly
+  const board = regions.map(r => r.e), home = homes(board), whose = name => regions.find(r => r.e === home.get(name));
+  const meet = (from, to) => { for (const n of from) n.over.out.push(...to); for (const n of to) n.over.in.push(...from); };
+  const sent = ({ g }, name) => {                                               // the event where it is stored; or, when only a scenario tells it, the command that stores it then
+    const own = g.cards.filter(n => n.kind === 'event' && n.name === name && !g.outside.has(n.lane));
+    return own.length ? own : uniq(g.specs.filter(s => !s.query && s.then.some(x => x.name === name)).flatMap(s => s.run?.cards.filter(n => n.kind === 'command') || []));
+  };
+  for (const { kind, from, to, items } of arrows(board)) {
+    const a = whose(from), b = whose(to); if (!a || !b) continue;               // a third party
+    if (kind === 'call') meet(a.g.cards.filter(n => n.calls && whose(n.calls) === b), b.g.cards.filter(n => n.kind === 'caller' && !n.moment.view && whose(n.name) === a));
+    else for (const { what, off } of items) if (!off.length) meet(sent(a, plain(what)), b.g.cards.filter(n => n.name === plain(what) && b.g.outside.has(n.lane) && whose(n.lane) === a));
+  }
+}
+function assemble(regions) {                                                    // a board, from its outlines: each domain read and drawn up, then joined to the others
+  for (const r of regions) { try { r.m = parse(r.text); } catch (err) { throw new Error(`${r.file || 'the outline'}: ${err.message}`); } r.e = ends(r.m); }
+  const home = homes(regions.map(r => r.e));
+  for (const r of regions) { r.g = build(r.m, home); r.T = trail(r.m, r.g); }
+  join(regions);
+  return regions;
+}
 function says(x) {
   if (x.names) return `${x.rule}: ` + Object.entries(x.names).map(([n, by]) => `'${n}' in ${by.join(' and ')}`).join(', ');
   const { rule, from: a, to: b, what } = x, at = x.slice ? ` in slice '${x.slice}'` : '';
@@ -432,33 +453,48 @@ function widths(tracks, room) {                                                 
 }
 
 /* ---------- 5. What lights up ----------
-   A shape is { lit: Map(card → 'core' | 'far'), lines: [{ a, b, kind }], steps: [card], tags, chips, specs }. */
+   A shape is { lit: Map(card → 'core' | 'far'), lines: [{ a, b, kind }], steps: [card], tags, chips, specs }. A journey can run through several domains. It also has
+   legs: its steps, a stretch in one domain after another; enters: card → the step where a stretch comes in; offers: card → what the reader can pick from there. */
 const isData = n => ['event', 'command', 'view'].includes(n.kind);
 const isEdge = n => isData(n) || n.kind === 'processor';
 
-function journey(g, start) {                                                    // from what started it to every screen it ends on. A person's decision, or a rule that checks the fact, starts another journey: that part stays pale
-  const lit = new Map([[start, 'core']]), lines = new Map();
-  for (const [dir, end] of [['in', 'a'], ['out', 'b']]) {
-    const reach = (from, kind) => {
-      const queue = [...from], seen = new Set(from), core = kind === 'core';
-      while (queue.length) {
-        const n = queue.shift();
-        if (core && n.kind === 'screen' && n !== start) continue;
-        for (const e of n[dir]) {
-          if (core && e.rule && n !== start) continue;
-          if (!lines.has(e)) lines.set(e, kind);
-          const next = e[end];
-          if (!lit.has(next)) lit.set(next, kind);
-          if (seen.has(next)) continue;
-          seen.add(next);
-          if (!(core && e.rule)) queue.push(next);
-        }
+const callAt = n => n.kind === 'caller' ? n.moment.command || n.lines?.[0] || '?' : n.name;      // what a call is known by at either end: the ⚙ that makes it, the command it leads to
+function journey(g, start, picks = new Map()) {                                 // from what started it to every screen it ends on, through every domain on the way. A person's decision, or a rule that checks the fact, starts another journey: that part stays pale
+  const lit = new Map(), lines = new Map(), offers = new Map(), entered = new Set([start]);
+  const put = (map, x, kind) => { if (kind === 'core' || !map.has(x)) map.set(x, kind); };
+  const reach = (from, dir, kind) => {                                          // inside one domain
+    const all = new Set(from), core = kind === 'core';
+    for (const n of all) {                                                      // it grows on the way
+      put(lit, n, kind);
+      if (core && n.kind === 'screen' && !n.calls && n !== start) continue;
+      for (const e of n[dir]) {
+        const next = dir === 'in' ? e.a : e.b, rule = core && e.rule;
+        if (rule && n !== start) continue;
+        put(lines, e, kind); put(lit, next, kind);
+        if (!rule) all.add(next);                                               // a rule that checks the start itself is lit with it, but nothing goes that way
       }
-      return seen;
-    };
-    reach(reach([start], 'core'), 'far');
-  }
-  return inOrder({ lit, lines: [...lines].map(([e, kind]) => ({ ...e, kind })), specs: isData(start) ? g.specs.filter(s => s.names.has(start.name)) : [] });
+    }
+    return [...all];
+  };
+  const follow = (from, dir) => { const cards = reach(from, dir, 'core'); reach(cards, dir, 'far'); return cards; };
+  const exits = (n, dir) => {                                                   // the cards where it goes on in other domains. No outline says which ⚙ sends which command: where a call could lead to several, or come from several, the reader picks one
+    const ends = n.over[dir], names = n.calls || n.kind === 'caller' ? uniq(ends.map(callAt)) : [];
+    if (names.length < 2) return ends;
+    offers.set(n, { dir, names, picked: picks.get(n) });
+    return ends.filter(x => callAt(x) === picks.get(n));
+  };
+  const onward = (cards, dir) => {                                              // a leg for each domain that these cards lead to, and each followed to its end before the next. Every way in is taken once, so a circle ends
+    const into = new Map();
+    for (const n of inTime(cards)) for (const x of exits(n, dir)) if (!entered.has(x)) { entered.add(x); into.set(x.region, [...(into.get(x.region) || []), x]); }
+    return [...into.values()].flatMap(from => {
+      const own = follow(from, dir), leg = { from, via: (dir === 'in' ? 'to ' : 'from ') + cards[0].region, steps: inTime(own) }, more = onward(own, dir);
+      return dir === 'in' ? [...more, leg] : [leg, ...more];
+    });
+  };
+  const back = follow([start], 'in'), on = follow([start], 'out'), enters = new Map(), steps = [];
+  const legs = [...onward(back, 'in'), { from: [start], steps: inTime(uniq([...back, ...on])) }, ...onward(on, 'out')];
+  for (const l of legs) { for (const n of l.from) enters.set(n, steps.length + l.steps.indexOf(n)); steps.push(...l.steps); }
+  return { start, picks, offers, enters, legs, steps, lit, lines: [...lines].map(([e, kind]) => ({ ...e, kind })), specs: isData(start) ? g.specs.filter(s => s.names.has(start.name)) : [] };
 }
 
 const telling = (T, part, x) => (x.fields || []).map(l => T.parse(l) || { line: l })      // the values that make a spec differ from the others
@@ -529,11 +565,12 @@ function together(cards) {                                                      
   for (const e of lines) for (const n of [e.a, e.b]) if (!lit.has(n)) lit.set(n, 'far');
   return inOrder({ lit, lines });
 }
-function inOrder(shape) {                                                       // time first, then cause before effect inside a column
-  const core = [...shape.lit].filter(([, k]) => k === 'core').map(([n]) => n), rank = new Map();
-  const depth = n => { if (!rank.has(n)) { rank.set(n, 0); rank.set(n, 1 + Math.max(-1, ...n.in.filter(e => !e.rule && core.includes(e.a)).map(e => depth(e.a)))); } return rank.get(n); };
-  return { ...shape, steps: core.sort((a, b) => a.col - b.col || depth(a) - depth(b)) };
+function inTime(cards) {                                                        // time first, then cause before effect inside a column
+  const own = new Set(cards), rank = new Map();
+  const depth = n => { if (!rank.has(n)) { rank.set(n, 0); rank.set(n, 1 + Math.max(-1, ...n.in.filter(e => !e.rule && own.has(e.a)).map(e => depth(e.a)))); } return rank.get(n); };
+  return [...cards].sort((a, b) => a.col - b.col || depth(a) - depth(b));
 }
+const inOrder = shape => ({ ...shape, steps: inTime([...shape.lit].filter(([, k]) => k === 'core').map(([n]) => n)) });
 
 /* ---------- 6. Drawing ---------- */
 const board = $('#board'), scroll = $('#scroll'), panel = $('#panel');
@@ -624,7 +661,7 @@ function light(shape, run) {
   if (cur < 0) return lightLand(shape);
   board.classList.toggle('run', !!run);
   board.querySelectorAll('.card>i').forEach(i => i.remove());
-  const place = new Map((shape?.steps || []).map((n, i) => [n, i]).reverse()), pinned = shape && shape === now?.shape;
+  const here = n => n.region === m.region, place = new Map((shape?.steps || []).filter(here).map((n, i) => [n, i]).reverse()), pinned = shape && shape === now?.shape;      // a walk can have steps in other domains
   for (const n of g.cards) {
     const kind = shape?.lit.get(n) || (n.about && shape?.lit.get(n.about)), tags = shape?.tags?.get(n);
     n.dom.classList.toggle('core', kind === 'core');
@@ -636,7 +673,7 @@ function light(shape, run) {
   }
   for (const s of g.specs) s.dom?.classList.toggle('core', !!shape?.specs?.includes(s));
   board.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
-  $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
+  $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.filter(e => here(e.a)).map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
 }
 
 /* ---------- 7. The Landscape ----------
@@ -708,9 +745,13 @@ const whence = (el, field) => {
 };
 const fieldRow = (el, f) => `<li><button type="button" class="row" data-el="${esc(el)}" data-field="${esc(f)}"><q>${esc(T.usual(el, f))}</q><b>${esc(f)}</b><small>${whence(el, f)}</small></button></li>`;
 const head = (dot, over, title) => `<div class="top"><div><small>${dot ? `<i class="dot ${dot}"></i>` : ''}${esc(over)}</small><h2>${name(title)}</h2></div>${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close">×</button></div>`;
-const walk = () => { const n = now.shape.steps.length, i = now.i; return `<div class="walk"><span>${n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button>${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}</div>`; };
+const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk"><span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button>${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}</div>`; };
 const specRows = list => list.length ? `<h3>Specs</h3><ul>${list.map(s => `<li><button type="button" class="row" data-spec="${s.i}">${esc(s.title)}${s.refused ? `<small class="no">Refused: ${esc(s.refused)}</small>` : ''}</button></li>`).join('')}</ul>` : '';
-const steps = title => `<h3>${title}</h3><ol>${now.shape.steps.map((n, i) => `<li><button type="button" class="row step${i === now.i ? ' now' : ''}" data-step="${i}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}</span></button></li>`).join('')}</ol>`;
+const steps = title => {                                                        // a walk through several domains says which one each stretch is in, and where it came from
+  const { legs = [now.shape] } = now.shape; let i = 0;
+  const row = n => `<li><button type="button" class="row step${i === now.i ? ' now' : ''}" data-step="${i++}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}</span></button></li>`;
+  return `<h3>${title}</h3>` + legs.map(l => (legs.length > 1 ? `<p class="flow"><b>${name(l.steps[0].region)}</b> ${esc(l.via)}</p>` : '') + `<ol>${l.steps.map(row).join('')}</ol>`).join('');
+};
 const block = (title, rows, lead = '') => rows.length ? `<h3>${title}</h3>${lead}<ul>${rows.join('')}</ul>` : '';
 
 const capital = w => w[0].toUpperCase() + w.slice(1);
@@ -731,10 +772,15 @@ function crossing(w, here) {                                                    
   };
   return Object.entries(flows).map(([wf, list]) => `<p class="flow">${esc(wf)}</p><ul>${list.map(row).join('')}</ul>`).join('');
 }
-function otherEnd(n) {                                                          // a card at the edge names the domain at the other end and leads there
-  const called = n.kind === 'caller' ? n.out[0]?.b || n.in[0]?.a : n, label = (n.kind === 'processor' ? '⚙ ' : '') + called?.name;
+function otherEnd(n) {                                                          // a card at the edge names the domain at the other end and leads there; a red ! on its arrow is said here too, because no walk goes on over it. Where a call could lead to several commands, the walk goes on with the one picked
+  const called = n.kind === 'caller' ? n.out[0]?.b || n.in[0]?.a : n, label = (n.kind === 'processor' ? '⚙ ' : '') + called?.name, offer = now.shape.offers?.get(n);
+  if (offer) {
+    const out = offer.dir === 'out', ends = n.over[offer.dir], slices = what => slicesOf(ends.filter(x => callAt(x) === what).map(x => ({ slice: x.slice, what, mark: AHEAD[x.moment.status] })));
+    return `<p>${out ? 'Could lead to any of these' : 'Any of these could have called'}. Pick one:</p><ul>${offer.names.map(what => `<li><button type="button" class="row" data-pick="${esc(what)}" aria-pressed="${what === offer.picked}"><b>${out ? '' : '⚙ '}${name(what)}</b><small>${esc(ends[0].region)} · ${esc(slices(what))}</small></button></li>`).join('')}</ul>`;
+  }
   const rows = (land?.ways || []).flatMap(w => [['from', 'to', 'Goes to'], ['to', 'from', 'Comes from']].filter(([mine, other]) => w[mine].i === cur && w[other].i >= 0).flatMap(([mine, other, word]) =>
-    w.items.filter(x => x[mine].some(p => plain(p.what) === label)).flatMap(x => x[other]).map(p => `<li><button type="button" class="row" data-go="${esc(cardAt(p, w[other].name))}">${word} <b>${name(w[other].name)}</b><small>${esc(slicesOf([p]))}</small></button></li>`)));
+    w.items.filter(x => x[mine].some(p => plain(p.what) === label)).flatMap(x => [...x[other].map(p => `<li><button type="button" class="row" data-go="${esc(cardAt(p, w[other].name))}">${word} <b>${name(w[other].name)}</b><small>${esc(slicesOf([p]))}</small></button></li>`),
+      ...x.off.map(o => `<li class="row"><b class="no">${o.rule}</b> ${esc(lacks(o))}</li>`)])));
   return rows.length ? `<ul>${uniq(rows).join('')}</ul>` : '';
 }
 
@@ -814,7 +860,7 @@ const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ..
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
-  card: n => { const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.steps.indexOf(c)); },
+  card: n => { const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.enters.get(c)); },
   spec: s => view('spec', story(g, T, s), 0, { sp: s, id: s.id }),
   field: (el, field) => { const shape = fieldPath(g, T, el, field, now?.at); return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
   slice: s => view('slice', together(g.cards.filter(n => n.slice === s.name)), 0, { slice: s.name, status: s.status }),
@@ -825,10 +871,17 @@ function step(i) {
   if (!now?.shape?.steps[i]) return;
   if (now.page === 'slice' || now.page === 'chapter') { past = [...past, now]; now = { ...now, page: 'card' }; }
   now.i = i; now.at = now.shape.steps[i];
+  const away = now.at.region !== m.region, kept = [now, past];
+  if (away) { openRegion(regions.findIndex(r => r.m.region === now.at.region)); [now, past] = kept; }      // the walk goes on in another domain: that timeline comes up, and the walk stays
   const y = panel.scrollTop; panel.innerHTML = pages[now.page](); panel.scrollTop = y;
   const r = panel.querySelector('.now')?.getBoundingClientRect(), p = panel.getBoundingClientRect();
   if (r) panel.scrollTop += r.bottom > p.bottom ? Math.min(r.bottom - p.bottom + 14, r.top - p.top - 14) : r.top < p.top ? r.top - p.top - 14 : 0;
-  light(now.shape); reveal(now.at, true); remember();
+  light(now.shape); reveal(now.at, true, away); remember();
+}
+function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
+  const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
+  now.shape = journey(regions.find(r => r.m.region === start.region).g, start, new Map([...picks, [now.at, what]]));
+  step(now.shape.enters.get(into));
 }
 let wait = [], seat = null;
 function peek(next, fill = true) {                                              // pointing at something lights it and, after a moment, describes it; pointing away brings back what is pinned
@@ -844,11 +897,11 @@ function peek(next, fill = true) {                                              
 }
 const settle = () => wait.forEach(clearTimeout);
 
-function reveal(n, always) {
+function reveal(n, always, jump) {
   if (!n?.box) return;
   const z = zoom, b = n.box, w = scroll.clientWidth, h = scroll.clientHeight, x = scroll.scrollLeft, y = scroll.scrollTop, pad = 26;
   const seen = b.x * z > x + pad && (b.x + b.w) * z < x + w - pad && b.y * z > y + pad && (b.y + b.h) * z < y + h - pad;
-  if (always || !seen) scroll.scrollTo({ left: b.cx * z - w / 2, top: b.cy * z - h / 2, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  if (always || !seen) scroll.scrollTo({ left: b.cx * z - w / 2, top: b.cy * z - h / 2, behavior: jump || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
   z = Math.min(1.6, Math.max(.2, z));
@@ -858,7 +911,7 @@ function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
 }
 function fit() {                                                                // everything lit, or the whole board
   if (cur < 0) { setZoom(Math.min(1, scroll.clientHeight / whole.h)); return; }
-  const b = (now?.shape ? [...now.shape.lit].filter(([, k]) => k === 'core').map(([n]) => n) : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
+  const b = (now?.shape ? [...now.shape.lit].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n) : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
   const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
   setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1)));
   scroll.scrollLeft = (x1 + x2) / 2 * zoom - scroll.clientWidth / 2; scroll.scrollTop = (y1 + y2) / 2 * zoom - scroll.clientHeight / 2;
@@ -926,6 +979,7 @@ function wireUp() {
     else if (d.card) show(views.id(d.card), { move: true });
     else if (d.slice) show(views.slice(g.slices[d.slice]), keep);
     else if (d.step) step(+d.step);
+    else if (d.pick) pick(d.pick);
     else if (d.do === 'next' || d.do === 'prev') step(now.i + (d.do === 'next' ? 1 : -1));
     else if (d.do === 'back') { const rest = past.slice(0, -1), prev = past.at(-1); show(prev); past = rest; panel.innerHTML = pages[now.page](); }
     else if (d.do === 'close') { if (now) show(null); else panel.innerHTML = ''; }
@@ -983,8 +1037,7 @@ async function read() {                                                         
 }
 async function start() {
   try {
-    regions = await read();
-    for (const r of regions) { try { r.m = parse(r.text); } catch (err) { throw new Error(`${r.file || 'the outline'}: ${err.message}`); } r.g = build(r.m); r.T = trail(r.m, r.g); r.e = ends(r.m); }
+    regions = assemble(await read());
     loose = looseEnds(regions.map(r => r.e));
     if (!regions.length) throw new Error('the overview in the page names no outline');
   } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
@@ -1000,5 +1053,5 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, inColumn, lay, widths, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, inColumn, lay, widths, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

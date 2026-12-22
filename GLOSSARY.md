@@ -116,6 +116,10 @@ _Avoid_: external system (when another domain is meant)
 All the events, or all the calls, that go from one box to another, with their count. An event goes from the domain that records it to the one that takes it in; a call from the one that makes it.
 _Avoid_: edge, link, relationship, dependency
 
+**Journey**:
+What led to a card and what follows from it, up to the screens where people see the outcome or decide. A page lights it when someone points at the card, and walks through it with `←` and `→`, on into every domain that an arrow of the Landscape leads to.
+_Avoid_: flow, path, trace
+
 **End without a match**:
 One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/CHECKLIST.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
 _Avoid_: broken link, mismatch, dangling reference

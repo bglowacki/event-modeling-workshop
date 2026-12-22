@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A made-up board of 15 boxes, for the tests and to try the page on: ten domains of a shop and five third parties. Between them they have everything the
-Landscape can show: arrows both ways and round both sides, built, planned and mixed, a third party that calls us, and ends without a match.
+Landscape can show: arrows both ways and round both sides, built, planned and mixed, a third party that calls us, and ends without a match. Returns calls
+Payments from two places, and Payments takes two commands from it: no outline says which leads to which, so there a walk asks.
 
     python3 tests/made_up_board.py DIR             the board as a page, as `model.py page` writes it
 """
@@ -77,6 +78,7 @@ SHOP = {
             hears("Record a failed payment", "done", "Card processor", "Card declined", "Record failure", "Payment failed"),
             hears("Look into a chargeback", "planned", "Card processor", "Chargeback opened", "Open chargeback", "Chargeback under review")],
         "Give money back": [
+            serves("Keep the money ready", "done", "Returns", "Set money aside", "Money set aside"),
             serves("Take a refund request", "planned", "Returns", "Request refund", "Refund requested"),
             asks("Pay the refund", "planned", "Refund requested", "Card processor")]}),
     "Reports": ("Manager", "Orders, Payments, Stock", {
@@ -89,6 +91,7 @@ SHOP = {
         "Send something back": [
             head("Know what can come back", "done") + "- event Order completed (Orders)\n- view Orders that can come back\n  - from Order completed\n  - screen Return (Customer): orders\n",
             does("Ask to return an item", "done", "Customer", "Return", "Ask for return", "Return requested"),
+            asks("Have the money kept ready", "done", "Return requested", "Payments"),
             does("Take the item back", "planned", "Clerk", "Returned items", "Take item back", "Item came back"),
             asks("Refund the customer", "planned", "Item came back", "Payments")]}),
     "Shipping": ("Packer", "Stock, Carrier", {

@@ -284,7 +284,7 @@ def parse(text):
                         moment["placeholder"] = True
                     declare(where, inner)
                 elif word == "event":
-                    moment = {**({"slice": sl["slice"]} if sl else {}), "events": [event(rest)]}
+                    moment = {**(sl or {}), "events": [event(rest)]}
                     where = moment["events"][0]["name"]
                 elif word in ("screen", "caller", "processor"):
                     actor = who(word, rest)

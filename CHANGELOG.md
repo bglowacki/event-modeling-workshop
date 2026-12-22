@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.38.0: the walk across domains
+
+A card's journey used to end at its domain's edge. Now it runs on into the next domain, and `←` and `→` bring up that domain's timeline by themselves. The outlines stay as they are.
+
+- **It crosses wherever the Landscape has an arrow:** an event into every domain that takes it in, a call to the command it leads to, and back the same way to what started it. It doesn't cross an end without a match (any red `!`, a single field's too), nor go to a view that another domain reads directly.
+- **One domain at a time.** The walk finishes what a domain does before it goes on, and follows each branch to its end before the next. It ends where it does inside a domain: on the screens where people see the outcome or decide. The panel says which domain a step is in, and *Details* lists the whole walk by domain.
+- **Where a call could lead to several commands,** no outline says which ⚙ sends which. So the walk offers each and goes on with the one picked; the pick can be changed. On the way back, it offers each ⚙ that could have called.
+- **A card says when its event or call has a red `!`** on the Landscape, and why, so nobody has to guess why a walk ends there.
+- **In the example,** the walk from `RestaurantOrderPreparedEvent` runs from Restaurant through Order into Courier, up to the screens where a manager assigns the shipment and the courier sees it. `tests/made_up_board.py` has a call that could lead to two commands: Returns calls Payments from two places.
+
+### Fixed
+
+- **A slice with only an outside event lost its status.** Its arrow was drawn as built, and `save` took the `[planned]` out of the file. The page and the script both gave such an event its slice's name, but not its status.
+- **A journey stopped short** at a command that has a rule about the very card it started from: from `OrderPlacedEvent`, it got no further than `AcceptOrderCommand`. Commands that only check the card are still lit with it, but they are no steps of the walk any more, because nothing goes that way.
+- **On a timeline, a ⚙ that calls another domain** had an arrow straight to that domain's next event, past everything that happens there in between. Only a third party's answer is drawn like that now, because of a third party we know no more.
+
+### On an existing board
+
+- **A page:** run `model.py page` with every domain's outline and publish what changed. The outlines don't.
+- **An outline saved before** may have lost the `[planned]` or `[in progress]` of a slice with only an outside event. In `model.py brief` such a slice stands with a `-`; write the word again.
+
+### Checked, and not
+
+Every walk of the example and of the made-up board in a browser, step by step to the end and back, at phone size and on a desktop. On 20 boards, the walk from each of 566 cards against an independent count, and every crossing against the script's arrows. The example's walk and the choice also in a copy of claude.ai's viewer. **Not checked:** a real phone, where its own Back button may leave the board; a new version arriving in the live viewer in the middle of a walk; and a board whose models a team drew apart.
+
 ## 0.37.0: the Landscape, drawn
 
 A board of several domains opens on a picture of how they talk to each other. It is worked out from the outlines, which stay as they are: nothing is placed by hand or stored. It is an extension of Event Modeling, and the page says so; the timelines stay the model.
