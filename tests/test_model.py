@@ -435,6 +435,10 @@ AGAIN = BUILT + "".join(f"\n### {name} [planned]\n- event Order paid (Payments)\
 READS = PAYMENTS + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n"
 ASKED = SHOP + ASK.replace("[planned]", "[done]")
 WAITS = SHOP.split("- view Paid orders")[0]                            # the event is there, and nothing reads it yet
+HANDS = BUILT + "\n### Hand it over [done]\n- command Hand over\n  - screen Counter (Clerk)\n  - event Order handed over\n"      # on the screen that shows it, the clerk decides what comes next
+TILL = PAYMENTS.replace("# Payments", "# Till").replace("- events: Payments", "- events: Till")
+BOTH = BUILT.replace("- outside: Payments", "- outside: Payments, Till") + "\n### See what the till took [done]\n- event Order paid (Till)\n- view Paid at the till\n  - from Order paid\n"      # one name for the events of two domains
+BANK = "\n### Hear about a chargeback [done]\n- command Open a chargeback\n  - caller Bank: POST /chargebacks\n  - event Chargeback opened\n"      # a third party calls too
 TWICE = ASKED + ASK + ASK.replace("Ask for the money", "Ask once more").replace("Charge the customer", "Remind the customer")      # two that call, one of them again later in the story
 
 
@@ -589,6 +593,15 @@ def test_a_board_in_one_file_gives_its_outlines_back():
     assert "holds several domains: Payments, Order" in cli("show", d / "two.html", "Order paid", ok=False)
 
 
+def several():
+    """Boards that between them have every kind of crossing and break every rule."""
+    fields = SHOP.replace("Order paid (Payments) {ref: o-1}", "Order paid (Payments) {ref: o-1, tip: 2}") + CLOSE
+    reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
+    return [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
+            [PAYMENTS, SHOP.replace("Payments", "payments")], [M.write(ODD), ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS],
+            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED]]
+
+
 def test_the_page_reads_an_outline_as_the_script_does():
     """page.js and model.py each have a reader: they must give the same model, the same sources of fields and the same complaints."""
     if not shutil.which("node"):
@@ -616,10 +629,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
     js = """require(process.argv[1]); const { parse, ends, looseEnds, arrows, says } = globalThis.eventModel, fs = require('fs'), at = places => places.map(p => [p.what, p.slice ?? null, p.wf, p.mark]);
     for (const texts of JSON.parse(process.argv[2])) { const board = texts.map(t => ends(parse(t)));
       console.log(JSON.stringify({ loose: looseEnds(board).map(says), arrows: arrows(board).map(a => ({ ...a, items: a.items.map(i => ({ ...i, from: at(i.from), to: at(i.to), off: i.off.map(says) })) })) })); }"""      # on several domains, the same ends without a match and the same arrows
-    fields = SHOP.replace("Order paid (Payments) {ref: o-1}", "Order paid (Payments) {ref: o-1, tip: 2}") + CLOSE
-    reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
-    boards = [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
-              [PAYMENTS, SHOP.replace("Payments", "payments")], [texts["odd"], ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS]]
+    boards = several()
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js"), json.dumps(boards)], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     rules, count = set(), 0
@@ -677,6 +687,108 @@ def test_the_landscape_is_the_same_every_time_and_fits_a_phone():
         rest = [n for n in row if n != x]
         assert all(long({n: i for i, n in enumerate(rest[:k] + [x] + rest[k:])}) >= long(row) for k in range(len(row))), x
     assert plans[2]["tracks"]["call"] and plans[2]["tracks"]["event"] and len(plans[2]["order"]) == 15 and len(plans[4]["order"]) == 28      # the made-up board has arrows round both sides
+
+
+def on_the_page(js, data):
+    """What this prints, a line of JSON each, with page.js loaded and `data` at hand."""
+    js = "require(process.argv[1]); const { assemble, journey } = globalThis.eventModel, data = JSON.parse(require('fs').readFileSync(0, 'utf8')), read = texts => assemble(texts.map(text => ({ text }))), say = x => console.log(JSON.stringify(x));\n" + js
+    out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps(data), capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return [json.loads(line) for line in out.stdout.splitlines()]
+
+
+def walks(texts, *asked):
+    """The walk on this board from each (domain, card, *what is picked on the way): its stretches [(domain, [names])], and what it offers {card: [names]}."""
+    got = on_the_page("""const [texts, asked] = data, regions = read(texts);
+    for (const [region, card, ...picks] of asked) { const { g } = regions.find(r => r.m.region === region), n = g.cards.find(n => n.name === card); let j = journey(g, n);
+      for (const p of picks) j = journey(g, n, new Map([...j.picks, [[...j.offers].find(([, o]) => o.names.includes(p))[0], p]]));
+      say([j.legs.map(l => [l.steps[0].region, l.steps.map(s => s.name)]), Object.fromEntries([...j.offers].map(([c, o]) => [c.name, o.names]))]); }""", [texts, asked])
+    return [([tuple(leg) for leg in legs], offers) for legs, offers in got]
+
+
+through = lambda legs: [region for region, _ in legs]
+
+
+def test_a_walk_runs_on_through_the_other_domains():
+    if not shutil.which("node"):
+        return print("     (no node here: the walk wasn't checked)")
+    demo = [f.read_text() for f in SAMPLE]
+    (there, asks), (copy, _), (placed, _), (seen, _), (listed, _) = walks(demo, ("Restaurant", "RestaurantOrderPreparedEvent"), ("Order", "RestaurantOrderPreparedEvent"), ("Order", "OrderPlacedEvent"), ("Order", "OrderCollectedEvent"), ("Restaurant", "RestaurantCreatedEvent"))
+    assert through(there) == ["Restaurant", "Order", "Courier"] == through(copy) and not asks
+    assert there[1][1] == ["RestaurantOrderPreparedEvent", "Orders the restaurant has prepared", "Mark the order as prepared", "MarkOrderAsPreparedCommand", "OrderPreparedEvent", "Prepared orders awaiting a shipment", "Create the shipment", "OrderModel", "Orders"]
+    assert there[2][1] == ["Order", "CreateShipmentCommand", "ShipmentCreatedEvent", "ShipmentModel", "Shipments", "ShipmentModel", "Courier shipments"]      # up to the screens: who gets the shipment is a person's decision
+    assert "ShipmentAssignedEvent" not in str(there + copy) and copy[1:] == there[1:] and copy[0][1] == ["Restaurant orders", "MarkRestaurantOrderAsPreparedCommand", "RestaurantOrderPreparedEvent"]
+    assert through(placed) == ["Order", "Restaurant", "Order"] and placed[0][1][-1] == "Place the restaurant order" and placed[2][1][-5:] == ["Accept the order", "AcceptOrderCommand", "OrderAcceptedEvent", "OrderModel", "Orders"]
+    assert "MarkOrderAsPreparedCommand" not in str(placed)             # a rule that checks the event is lit, but nothing goes that way
+    assert through(seen) == ["Courier", "Order"] and seen[0][1] == ["Shipments", "AssignShipmentCommand", "ShipmentAssignedEvent"]      # and back, to where a person started it
+    assert through(listed) == ["Restaurant"] and "Order" in listed[0][1]      # a view that Order reads directly is where it ends
+    (decides, _), (goes, _) = walks([PAYMENTS, HANDS], ("Payments", "Order paid"), ("Shop floor", "Hand over"))
+    assert decides[1][1] == ["Order paid", "Paid orders", "Counter"] and through(goes) == ["Shop floor"] and goes[0][1] == ["Counter", "Hand over", "Order handed over"]      # also when it's the same screen
+    (alone, _), (order, _) = walks([ORDER], ("Order", "RestaurantOrderPreparedEvent"), ("Order", "OrderPlacedEvent"))
+    assert through(alone) == ["Order"] and "ShipmentAssignedEvent" in alone[0][1]      # of a third party only its answer is known, so that comes next
+    assert order[0][1][-2:] == ["OrderModel", "Orders"] and "OrderAcceptedEvent" in order[0][1]
+    (unknown, _), = walks([TAKES, SHOP + ASK.replace("processor Charge", "processor ??? Somebody has to charge")], ("Payments", "Record payment"))
+    assert unknown[1] == ("Shop floor", ["Order paid", "Orders to charge", "Somebody has to charge the customer"])      # a ⚙ without a name is no person
+
+
+def test_a_walk_crosses_where_the_landscape_has_an_arrow_and_nowhere_else():
+    if not shutil.which("node"):
+        return print("     (no node here: the crossings weren't compared)")
+    got, senders, crossed = on_the_page("""for (const texts of data) { const cards = read(texts).flatMap(r => r.g.cards);
+      if (cards.some(n => n.over.out.some(x => !x.over.in.includes(n)) || n.over.in.some(x => !x.over.out.includes(n)))) throw new Error('one way only');
+      say(cards.flatMap(n => n.over.out.map(x => [n.kind, [n.calls ? 'call' : 'event', n.region, x.region, n.calls ? x.moment.command : x.name, n.slice, x.slice]]))); }""", several()), set(), 0
+    for texts, over in zip(several(), got):
+        models = [M.parse(t) for t in texts]
+        views, known, ways = {(m["region"], mo.get("view")) for m in models for w in m["workflows"] for mo in w["moments"]}, {m["region"] for m in models}, set()
+        for a in M.arrows([M.ends(m) for m in models]):
+            if {a["from"], a["to"]} <= known:                         # not a third party's, not without a match, and not a view read directly
+                ways |= {(a["kind"], a["from"], a["to"], M.plain(end[0]), start[1], end[1]) for i in a["items"] if not i["off"] for start in i["from"] for end in i["to"] if (a["to"], end[0]) not in views}
+        assert {tuple(x) for _, x in over} == ways, (over, ways)
+        senders, crossed = senders | {kind for kind, _ in over}, crossed + bool(over)
+    assert len(got) == len(several()) and senders == {"event", "command", "processor"} and crossed > 7      # an event that only a scenario tells is sent by its command
+
+
+def test_every_walk_takes_all_there_is_in_the_order_it_happens():
+    """From every card of every board: the steps are all that can be reached without passing a person or a rule, each stretch is in one domain, and each comes after what led to it."""
+    if not shutil.which("node"):
+        return print("     (no node here: the walks weren't checked)")
+    got = on_the_page("""const all = (start, dir) => { const seen = new Set([start]);
+      for (const n of seen) { if (n !== start && n.kind === 'screen' && !n.calls) continue; for (const e of n[dir]) if (!e.rule) seen.add(dir === 'in' ? e.a : e.b);
+        if (n.kind === 'event' || new Set(n.over[dir].map(x => x.moment.command || x.name)).size < 2) for (const x of n.over[dir]) seen.add(x); }
+      return seen; };
+    for (const texts of data) for (const { g } of read(texts)) for (const start of g.cards.filter(n => !n.about)) {
+      const j = journey(g, start), main = j.legs.findIndex(l => l.from[0] === start), want = new Set([...all(start, 'in'), ...all(start, 'out')]), at = i => j.legs.slice(0, i).flatMap(l => l.steps).length, no = why => { throw new Error(`${why}: ${start.region} ${start.id}`); };
+      if (new Set(j.steps).size !== want.size || j.steps.some(n => !want.has(n) || j.lit.get(n) !== 'core')) no('not the cards there are');
+      if (j.steps[j.enters.get(start)] !== start || at(main) + j.legs[main].steps.indexOf(start) !== j.enters.get(start)) no('where it starts');
+      j.legs.forEach((l, i) => { const rest = i < main ? j.steps.slice(at(i + 1)) : j.steps.slice(0, at(i));
+        if (l.steps.some(n => n.region !== l.steps[0].region) || new Set(l.steps).size < l.steps.length) no('a stretch of more than one domain');
+        if (i !== main && !l.from.every(x => x.over[i < main ? 'out' : 'in'].some(n => rest.includes(n)))) no('it comes from nowhere');
+        for (const n of l.steps) for (const e of n.in) if (!e.rule && l.steps.includes(e.a) && l.steps.indexOf(e.a) > l.steps.indexOf(n)) no('an effect before its cause'); });
+      say(j.legs.length); }""", several())
+    assert len(got) > 500 and max(got) > 9
+
+
+def test_where_a_call_could_lead_to_several_commands_the_walk_asks():
+    if not shutil.which("node"):
+        return print("     (no node here: the choice wasn't checked)")
+    shop, call, both = list(OUTLINES.values()), "Have the money kept ready", ["Set money aside", "Request refund"]
+    (stops, offers), aside, refund, (back, callers), (picked, _), (_, none) = walks(shop, ("Returns", "Return requested"), *(("Returns", "Return requested", name) for name in both), ("Payments", "Refund requested"), ("Payments", "Refund requested", "Refund the customer"), ("Orders", "Order placed"))
+    assert through(stops) == ["Returns"] and stops[0][1][-1] == call and offers == {call: both}      # it stops at the call, and offers each
+    for (legs, offers), name, last in zip((aside, refund), both, ("Money set aside", "Pay the refund")):      # and goes on with the one picked, which can still be changed
+        assert through(legs) == ["Returns", "Payments"] and legs[1][1][:2] == ["Returns", name] and legs[1][1][-1] == last and offers == {call: both}, name
+    assert through(back) == ["Payments"] and callers == {"Returns": [call, "Refund the customer"]}      # the same on the way back: each of these could have called
+    assert through(picked) == ["Returns", "Payments"] and picked[0][1][-1] == "Refund the customer" and none == {}
+    (there, asked), (back, offers) = walks([TAKES, TWICE], ("Shop floor", "Charge the customer"), ("Payments", "Record payment"))
+    assert there[1][1][-1] == "Charge the customer" and there[2] == ("Payments", ["Shop floor", "Record payment", "Order paid"]) == back[0]      # two that call one command: nothing to ask on the way there
+    assert asked == offers == {"Shop floor": ["Charge the customer", "Remind the customer"]}
+
+
+def test_a_walk_in_a_circle_ends():
+    if not shutil.which("node"):
+        return print("     (no node here: the circle wasn't checked)")
+    side = "# {0}\n- events: {0}\n- outside: {1}\n## Play\n### Return the ball\n- event Ball hit by {1} ({1})\n- view Balls coming\n  - from Ball hit by {1}\n- command Hit the ball\n  - processor Return the ball reads Balls coming\n  - event Ball hit by {0}\n"
+    (legs, _), = walks([side.format("Ann", "Bob"), side.format("Bob", "Ann")], ("Ann", "Hit the ball"))
+    assert through(legs) == ["Ann", "Bob", "Ann", "Bob", "Ann"] and all(len(steps) == 5 for _, steps in legs)      # there and back once, in either direction
 
 
 if __name__ == "__main__":
