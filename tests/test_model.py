@@ -434,6 +434,7 @@ BUILT = SHOP.replace("[planned]", "[done]")
 AGAIN = BUILT + "".join(f"\n### {name} [planned]\n- event Order paid (Payments)\n- view {view}\n  - from Order paid\n" for name, view in (("See them again", "Paid today"), ("See paid orders", "Paid orders")))      # one event taken in three times
 READS = PAYMENTS + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n"
 ASKED = SHOP + ASK.replace("[planned]", "[done]")
+WAITS = SHOP.split("- view Paid orders")[0]                            # the event is there, and nothing reads it yet
 TWICE = ASKED + ASK + ASK.replace("Ask for the money", "Ask once more").replace("Charge the customer", "Remind the customer")      # two that call, one of them again later in the story
 
 
@@ -455,6 +456,19 @@ def test_an_arrow_is_planned_until_both_ends_are_built():
     lost = built.replace("Order paid", "Order lost")
     assert drawn(PAYMENTS, lost)[paid] == (1, 0, 1) and drawn(PAYMENTS, lost.replace("[done]", "[planned]"))[paid] == (1, 1, 1)      # without a match, the end we know counts
     assert drawn(REFUSED.replace("[done]", "[planned]"), built.replace("Order paid", "Payment refused"))[paid] == (1, 1, 0)      # an outcome only a scenario tells is built with its slice
+
+
+def test_a_slice_with_only_an_outside_event_keeps_its_status():
+    """The event has a place in the story, and nothing reads it yet."""
+    for word, late in (("planned", 1), ("in progress", 1), ("done", 0)):
+        text = WAITS.replace("[planned]", f"[{word}]")
+        assert f"### See paid orders [{word}]\n- event Order paid (Payments) {{ref: o-1}}\n" in M.write(M.parse(text)), word
+        assert drawn(PAYMENTS, text)[("event", "Payments", "Shop floor")] == (1, late, 0) == drawn(text)[("event", "Payments", "Shop floor")]
+    d = folder()
+    for name, text in (("shop-floor", WAITS), ("was", WAITS.replace("Hand over an order", "Hand over"))):
+        (d / f"{name}.md").write_text(text)
+    cli("save", d / "shop-floor.md", "--was", d / "was.md")
+    assert "### See paid orders [planned]\n" in (d / "shop-floor.md").read_text() and "\u25cb See paid orders" in cli("brief", d / "shop-floor.md")
 
 
 def test_a_call_is_counted_at_the_end_that_names_more():
@@ -579,7 +593,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
     """page.js and model.py each have a reader: they must give the same model, the same sources of fields and the same complaints."""
     if not shutil.which("node"):
         return print("     (no node here: the page's reader wasn't compared)")
-    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
+    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
     for n, t in texts.items():
         (d / f"{n}.md").write_text(t)
     js = """require(process.argv[1]); const { parse, build, trail } = globalThis.eventModel, fs = require('fs');
@@ -605,7 +619,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
     fields = SHOP.replace("Order paid (Payments) {ref: o-1}", "Order paid (Payments) {ref: o-1, tip: 2}") + CLOSE
     reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
     boards = [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
-              [PAYMENTS, SHOP.replace("Payments", "payments")], [texts["odd"], ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED]]
+              [PAYMENTS, SHOP.replace("Payments", "payments")], [texts["odd"], ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS]]
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js"), json.dumps(boards)], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     rules, count = set(), 0

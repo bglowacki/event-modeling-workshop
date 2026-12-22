@@ -87,7 +87,7 @@ function parse(text) {
         if (word === 'command' || word === 'view') {
           let [head, inner] = braces(rest); if (head[0] === '"') head = JSON.parse(head);
           moment = { ...sl, [word]: where = declare(plain(head), inner), ...ghost(head) };
-        } else if (word === 'event') { const e = event(rest); moment = { ...(sl ? { slice: sl.slice } : {}), events: [e] }; where = e.name; }
+        } else if (word === 'event') { const e = event(rest); moment = { ...sl, events: [e] }; where = e.name; }
         else if (['screen', 'caller', 'processor'].includes(word)) { actor = who(word, rest); moment = { ...sl, reader: actor }; where = actor[word] || actor.placeholder; }
         else if (word === 'spec') { if (!sl) no('a spec stands in a slice (###)'); m.specs.push(piece = spec = { slice: sl.slice, home: wf.name, title: rest, given: [], when: [], then: [] }); source.set(spec, [n, n]); return; }
         else no(`'${word}' is not one of command, view, event, screen, caller, processor, spec, or a note`);
