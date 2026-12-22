@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.39.0: nothing gets lost on the way
+
+Moving an old Whiteboard onto a page, and sometimes just saving an outline, could drop things without a word. Now what is there comes along, and what can't is named.
+
+- **`model.py convert <a board's files> --out <folder>` writes an outline for every region.** From a file with several saved models it used to print the first and say nothing of the rest.
+- **A region without a saved model** (drawn before 0.32.0) **is read back from its elements** by the new `reference/read_back.py`, whichever version of the script drew it. Regions that an agent placed by hand before 0.27.0 are tried too, several on one board as well; compare those with the board.
+- **It says what the outlines lack:** what people changed on the board by hand since the last run, their texts, pictures and sticky notes, and cards that stand in no region.
+- **The layout script's report has `by_hand`:** people's changes to the model, in words. On a board that 0.32.0 drew, the old way to look for them listed nearly every card, because later versions only size and place it differently.
+- **Every outline is checked before it is written.** `save` and `rename` leave the file as it was if anything would be lost, and `convert` says what didn't fit.
+
+### Fixed
+
+- **A slice with only a heading was dropped by `save`,** with its notes and specs. Planned by name alone, it now stays in the file, and has a column on the page and on a Whiteboard.
+- **Fields of an event that only specs tell** (`Payment refused {reason: …}`) were dropped by `save` too.
+- **A lane with brackets in its name** was not understood after a screen or a processor: `processor Settle (Payments (system)) reads …` lost its to-do list.
+- **`save` said “Nothing changed.”** and logged nothing while a workflow had no slices yet.
+- **Two domains in one file** got complaints about every line but the one that matters. Now it says that a file holds one domain.
+- **On a Whiteboard,** a system that calls us and also sends us events was drawn among its events, and in blocks a line into a view could end short of it.
+
+### On an existing board
+
+- **A page:** run `model.py page` with every domain's outline and publish what changed. The outlines don't.
+- **What an earlier `save` dropped** doesn't come back by itself. Look for slices planned by name alone, and for outcomes that only specs tell, in an older copy of the outline.
+- **A Whiteboard:** the next run puts such a caller and such a line right, and gives a slice with only a heading its status. Everything else stays as it is.
+
+### Checked, and not
+
+Five models drawn by each of the 15 versions of the script, and 1,800 random ones by twelve of them, read back and compared: the same, but for the order of events that 0.27.0 stacked in one column. 19 kinds of edits on boards of four versions: each is reported. 313 boards that nobody edited, half of them with cards dragged a little: none is taken for edited. Boards with several regions, some placed by hand and some by the script, and boards with all sorts of odd things on them. The example's live Whiteboard, with and without its saved model. On 400 random outlines, the page reads the same as the script. **Not checked:** a board that a team has really worked on, and a real one from before 0.27.0. Those were only made up.
+
 ## 0.38.0: the walk across domains
 
 A card's journey used to end at its domain's edge. Now it runs on into the next domain, and `←` and `→` bring up that domain's timeline by themselves. The outlines stay as they are.

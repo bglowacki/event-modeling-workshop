@@ -6,12 +6,12 @@ A Whiteboard artifact holding every domain's **region**, drawn by [`layout.py`](
 
 Work in a fresh directory inside the working directory, one per run.
 
-1. **Read the live board into files:** the whole `elements` collection, `board/meta`, and the saved model `event-models/<group id>` (`layout.py --group "<region>"` prints the id). Have the tool save each read to a file (`as_file: true` on `db_list` and `db_get`; `out_dir` on Claude Code's own tool), so nothing passes through the conversation. A new board: skip this.
-2. **Get the outline:** `model.py convert <saved model file> > <domain>.md`, or write a new one. Only a region that has no saved model (drawn before 0.32.0) is rebuilt from its elements.
-3. **Check for hand edits:** run it unchanged first (step 5's command). Anything added, changed or removed is something a person did on the board: fold it into the outline.
+1. **Read the live board into files:** the whole `elements` collection, `board/meta`, and `event-models`, which holds a saved model for each region. Have the tool save each read to a file (`as_file: true` on `db_list` and `db_get`; `out_dir` on Claude Code's own tool), so nothing passes through the conversation. A new board: skip this.
+2. **Get the outlines:** `model.py convert <the files from step 1> --out <folder>` writes one for each region: from its saved model, or read back from its elements when it has none (drawn before 0.32.0). It ends with what the outlines lack: what people changed by hand on the board since the last run, their sticky notes, and whatever found no place. For a new region, write the outline.
+3. **Take in what people did:** put each change `convert` names into the outline, because the next write draws the outline and nothing else. *Done when* every line it printed is in an outline or settled with the user.
 4. **Change the outline** (`MODEL.md` → Changing it, steps 2 and 3).
 5. **Run** `python3 <reference>/layout.py <domain>.md --live <the files from step 1> --out ops`.
-6. **Read the report** it prints (also `ops/report.json`): fix every **warning** in the outline and run again; follow **budget** when it isn't `ok`.
+6. **Read the report** it prints (also `ops/report.json`): fix every **warning** in the outline and run again; follow **budget** when it isn't `ok`. `by_hand` names people's changes once more. `changed` also counts cards that this version of the script only places or sizes differently.
 7. **Write**, one call at a time, with a pause of two seconds after a large one:
    - with a tool that writes documents from files (`db_write_files`; `file_path` on Claude Code's own tool): each `ops/files-*.json` is one call's `files`, then each `ops/deletes-*.json` is one `db_write` call's `ops`;
    - otherwise each `ops/ops-*.json` is one `db_write` call's `ops`.
@@ -75,7 +75,7 @@ What the marks mean is in `BOARD.md` → Notation; the script draws them, and th
 
 ## Reading it cheaply
 
-Anything about the model's content or structure comes from the saved model: save `event-models/<group id>` to a file and ask `model.py` (`MODEL.md` → Reading it cheaply). The board itself is needed only for what a person added or moved by hand. Never put the `elements` into the conversation (a region holds several hundred): save them to a file, or ask for what you need with `db_query` on `elements`. Filters name the element's own fields (`color`, `type`, `text`, `y`, `groups`), with no `data.` prefix, and several filters in one query must all match:
+Anything about the model's content or structure comes from the saved model: save `event-models/<group id>` to a file (`layout.py --group "<region>"` prints the id) and ask `model.py` (`MODEL.md` → Reading it cheaply). The board itself is needed only for what a person added or moved by hand. Never put the `elements` into the conversation (a region holds several hundred): save them to a file, or ask for what you need with `db_query` on `elements`. Filters name the element's own fields (`color`, `type`, `text`, `y`, `groups`), with no `data.` prefix, and several filters in one query must all match:
 
 - **People's own sticky notes:** `where = [{"field":"type","op":"==","value":"note"}]`.
 - **Notes, those added by hand included:** `[{"field":"color","op":"in","value":["#F783AC","#FFE066"]}]` for problems and open questions; add the other fills of `BOARD.md` → Findings for the rest. `#DEE2E6` is also the status strip's: keep only texts starting `Accepted:`.
@@ -85,7 +85,7 @@ A filtered read is for answering and judging, never the basis for a write: `layo
 
 ## Hygiene
 
-- **The saved model.** Every `layout.py` run writes the region's model to the board's own database, at `event-models/<group id>`. The next run starts from it instead of rebuilding the model from the elements. Before changing it, run it unchanged against the live listing: a report with nothing added, changed or removed means the board is as the model left it; anything else is a hand edit to fold into the model first. A region with no saved model (drawn before 0.32.0) is rebuilt from the elements once, and saved from then on. If the board refuses the document, carry on and say so in the report.
+- **The saved model.** Every `layout.py` run writes the region's model to the board's own database, at `event-models/<group id>`, and the next run starts from it. If the board refuses the document, carry on and say so in the report: the region is then read back from its elements each time. An outline read back lacks what a Whiteboard never shows: `project:` and `language:`, fields that no spec uses, the fields of a screen that has a picture. A note about one card comes back on its slice.
 - **Merging regions.** Draw the merged model (`BOARD.md` → Hygiene) with `--retire "<old region name>"` for each region that went into it, which removes that region's drawing, and delete its saved model.
 - **Element budget:** a Whiteboard holds at most 3,000 elements, over all its pages. When a board passes 2,400, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line.
 - **Pages:** a big page is slow to move around long before the budget is reached. A region can move to a page of its own and stay on the one project board: make the page as the Whiteboard's instructions say, name it after the domain, and put its id in the outline's `page:`. A region a person moved to a page stays there. Splits and pages are made only with the user's agreement.

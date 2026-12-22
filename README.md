@@ -128,7 +128,7 @@ skills/event-model-review/SKILL.md
 skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
 agents/event-model-reviewer.md         the independent, read-only reviewer
-reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board)
+reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
 examples/       a complete model of a demo project and its board
 tests/          tests of the outline, the page's reader and the layout script
 scripts/        packages single skills for claude.ai

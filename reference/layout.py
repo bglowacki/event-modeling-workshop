@@ -19,6 +19,7 @@ MODEL         a region's outline, `<domain>.md` (MODEL.md), or the same model as
               versions a board asks for on each update and delete. With it, the script reuses the ids of
               matching elements and writes only what changed, and removes elements it drew before that the
               model no longer has. Elements it did not draw (no region group) are never touched.
+              With the saved model there too, `by_hand` in the report says what people changed on the board.
 --out DIR     write what the board needs there: files-001.json ... with docs/ (for a tool that writes documents
               from files) and deletes-001.json ..., or the same writes as ops-001.json ... (for one that takes
               them in the call), and report.json. Without it, print one JSON object to stdout.
@@ -347,13 +348,14 @@ class Region:
             y += 60 + (sum_h + 20 if sum_h else 0)
         slice_y = y
         for r in runs:                                               # another system's event is no work of ours: it has no state
-            if not (r.get("command") or r.get("view")) and all(e["lane"] in external for mo in r["moments"] for e in mo.get("events", [])):
+            told = [e["lane"] in external for mo in r["moments"] for e in mo.get("events", [])]
+            if told and all(told) and not (r.get("command") or r.get("view")):
                 r["status"] = None
         slice_text = lambda r: f"**{r['slice']}**" + (f"\n{STATUS[r['status']]} {r['status']}" if r["status"] in STATUS else "")
         named = [r for r in runs if r["slice"]]
         y += math.ceil(max([line_count(slice_text(r), r["n"] * COL - 40) for r in named] or [0]) * LINE) + 14
         bar_y = y - 8
-        lane_y = {}
+        lane_y, ev_y = {}, {}                                        # a system that calls us and sends us events has a lane of its name above and one below
         for l in top_lanes:
             y += LANE_GAP; lane_y[l] = y; y += role_h[l] + 2 * LANE_PAD
         y += 30; axis_y = y; y += 30
@@ -366,7 +368,7 @@ class Region:
         bus_y0 = y + 44
         y = bus_y0 + 12 * min(max(1, len(view_cols)), BUS_LEVELS) + 8
         for l in ev_lanes:
-            y += LANE_GAP; lane_y[l] = y; y += CARD_H + 2 * LANE_PAD
+            y += LANE_GAP; ev_y[l] = y; y += CARD_H + 2 * LANE_PAD
         lanes_bottom = y
         rows = lambda items, k: [items[i:i + k] for i in range(0, len(items), k)]
         spec_top = notes_top = None
@@ -384,7 +386,7 @@ class Region:
         for l in top_lanes:
             self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, role_h[l] + 2 * LANE_PAD, l)
         for l in ev_lanes:
-            self.band(K("lane", l), self.x0 + 12, lane_y[l], width - 24, CARD_H + 2 * LANE_PAD, l)
+            self.band(K("events", l), self.x0 + 12, ev_y[l], width - 24, CARD_H + 2 * LANE_PAD, l)
         if spec_top:
             self.band(K("specs"), self.x0 + 12, spec_top, width - 24, bottom - 24 - spec_top, "Specs")
         if notes_top:
@@ -415,7 +417,7 @@ class Region:
                     self.status_count[r["status"]] = self.status_count.get(r["status"], 0) + 1
             for mi, mo in enumerate(r["moments"]):
                 self.moment(mo, r, f"{ri}.{mi}", col, dict(
-                    K=K, name=name, step=steps.get(r["wf"], 7), x_of=x_of, lane_y=lane_y, lane_of=lane_of, trig_text=trig_text, trig_h=trig_h,
+                    K=K, name=name, step=steps.get(r["wf"], 7), x_of=x_of, lane_y=lane_y, ev_y=ev_y, lane_of=lane_of, trig_text=trig_text, trig_h=trig_h,
                     TRIG_W=TRIG_W, pic_h=pic_h, mid_y=mid_y, bus_y0=bus_y0, view_cols=view_cols, refs_of=refs_of, local=local,
                     external=external, last_event=last_event, last_view=last_view))
                 col += span(mo)
@@ -434,7 +436,7 @@ class Region:
 
     def moment(self, mo, r, tag, col, c):
         """One moment: a command with its trigger and events, a view with its reader, a screen not yet connected, or outside events."""
-        K, x_of, lane_y, mid_y, CARD_W, CARD_H = c["K"], c["x_of"], c["lane_y"], c["mid_y"], self.card_w, self.card_h
+        K, x_of, lane_y, ev_y, mid_y, CARD_W, CARD_H = c["K"], c["x_of"], c["lane_y"], c["ev_y"], c["mid_y"], self.card_w, self.card_h
         x, where = x_of(col), f"in slice '{r['slice']}'" if r["slice"] else f"in '{r['wf']}'"
         last_event, last_view, events = c["last_event"], c["last_view"], mo.get("events", [])
 
@@ -486,13 +488,13 @@ class Region:
             for i, ev in enumerate(refs):                             # facts recorded in another workflow
                 wf_from, lane = self.home[ev]
                 rk = self.add(K("ref", tag, ev), {"type": "shape", "kind": "rounded", "x": x_of(col + i),
-                                                   "y": lane_y[lane] + LANE_PAD, "w": CARD_W, "h": CARD_H,
+                                                   "y": ev_y[lane] + LANE_PAD, "w": CARD_W, "h": CARD_H,
                                                    "hollow": True, "stroke": COLORS["event"], "size": "small",
                                                    "text": f"{ev}\n*from {wf_from}*"})
                 if i == 0:
                     self.arrow(rk, view, "top", "bottom")
                 else:
-                    taps.append((K("ref", tag, ev), x_of(col + i) + CARD_W // 2, lane_y[lane] + LANE_PAD))
+                    taps.append((K("ref", tag, ev), x_of(col + i) + CARD_W // 2, ev_y[lane] + LANE_PAD))
                 fed += 1
             for ev in mo.get("fed_by", []):
                 if ev in refs:
@@ -510,7 +512,7 @@ class Region:
                 vx = x + CARD_W // 2
                 for k, tx, ty in taps:
                     self.line(K("feed", tag, k), tx, ty, tx, rail_y)
-                self.line(K("feed", tag, "rail"), min(t[1] for t in taps), rail_y, max(vx, max(t[1] for t in taps)), rail_y)
+                self.line(K("feed", tag, "rail"), min([vx] + [t[1] for t in taps]), rail_y, max([vx] + [t[1] for t in taps]), rail_y)
                 self.drop(K("feed", tag, "in"), vx, rail_y, view, "bottom")
             if not fed and prev < 0:
                 self.warnings.append(f"No source: view '{mo['view']}' {where} has no feeding event")
@@ -532,7 +534,7 @@ class Region:
 
         for i, e in enumerate(events):                                # each event at its own moment
             ph = e.get("placeholder")
-            key = self.shape(K("event", tag, e["name"]), x_of(col + i), lane_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
+            key = self.shape(K("event", tag, e["name"]), x_of(col + i), ev_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
                              ("??? " if ph else "") + e["name"], COLORS["placeholder" if ph else "event"])
             last_event[e["name"]] = (col + i, key)
             if mo.get("command"):
@@ -704,9 +706,10 @@ class Live:
     """What the board holds now: its elements, their versions, its order and the saved model."""
 
     def __init__(self, files, group):
+        from read_back import documents
         self.els, self.versions, self.order, self.meta_version, self.model, self.model_version = {}, {}, None, None, None, None
-        for f in map(pathlib.Path, files):
-            for row in self.rows(f):
+        for f in files:
+            for row in documents(f):
                 doc, data = row.get("id", ""), row.get("data") or {}
                 if "type" in data:
                     self.els[doc], self.versions[doc] = data, row.get("version")
@@ -715,18 +718,45 @@ class Live:
                 elif "model" in data and doc == group:
                     self.model, self.model_version = data["model"], row.get("version")
 
-    @staticmethod
-    def rows(path):
-        """The documents in a file (one a line, or a plain {id: element} map) or in a folder of files (one each)."""
-        if path.is_dir():
-            docs = [(f.stem, json.loads(f.read_text())) for f in sorted(path.rglob("*.json"))]
-            return [d if isinstance(d.get("data"), dict) else {"id": i, "data": d} for i, d in docs]
-        text = path.read_text()
-        try:
-            whole = json.loads(text)
-        except ValueError:                                            # one document a line
-            return [json.loads(l) for l in text.splitlines() if l.strip()]
-        return [whole] if isinstance(whole.get("data"), dict) else [{"id": i, "data": d} for i, d in whole.items()]
+
+def by_hand(elements, order, model):
+    """What people changed on the board since the script last drew this saved model, in words; None when its region isn't there. The board is read back, and so is the saved model as
+    this version draws it; then the two are compared. So what a newer version only places or sizes differently doesn't count, nor does a card moved a little."""
+    from model import changes, kinds_in, parse, write
+    from read_back import read_back, regions
+    mine = regions(elements)[0].get(group_id(model["region"]))
+    if not mine:
+        return None
+    model = json.loads(json.dumps(model))
+    if "timeline" not in model and len([e for e in mine.values() if e["type"] == "arrow" and e.get("label") == "time"]) > 1:
+        model["timeline"] = "blocks"
+    region = Region(model).build()
+    was, now = read_back(dict(region.els), [k for k, _ in region.els])[0], read_back(mine, order or [])[0]
+    moments = lambda m: [((wf["name"], mo.get("slice")), mo) for wf in m["workflows"] for mo in wf["moments"]]
+    if any(name for (_, name), _ in moments(now)) and not any(e["type"] == "stroke" and e.get("color") == COLORS["slice"] for e in mine.values()):
+        state = {at: mo["status"] for at, mo in reversed(moments(model)) if mo.get("status") in STATUS}
+        for at, mo in moments(was):                                   # drawn before 0.33.0: no bar over a slice, less of what stands in it, and a status for another system's event too
+            mo.update({"status": state[at]} if at in state else {})
+            for t in (mo.get("trigger") or {}, mo.get("reader") or {}):
+                t.pop("calls", None)
+                t.update({k: t[k][:4] for k in ("fields", "actions") if t.get(k)})
+        for sp in was["specs"]:
+            sp.pop("refused", None)
+    if "processors" not in was["lanes"] or "processors" not in now["lanes"]:      # before 0.33.0 a caller stood in the system's lane, so its name was there without a processor too
+        was["lanes"].pop("processors", None), now["lanes"].pop("processors", None)
+    shown = {at for at, mo in moments(now) if mo.get("status")}
+    for at, mo in moments(was):                                       # up to 0.38.0, a slice with nothing in it yet was drawn without its status
+        if at not in shown and not mo.keys() - {"slice", "status"}:
+            mo.pop("status", None)
+    before = {at: mo.get("status") for at, mo in reversed(moments(was))}
+    other = {at: mo.get("status") for at, mo in moments(now) if at in before and mo.get("status") != before[at]}      # changed at one of the places where the slice stands
+    for at, mo in moments(now):
+        mo.update({"status": other[at]} if other.get(at) else {})
+    was, now = parse(write(was)), parse(write(now))
+    said, before, after = changes(was, now), kinds_in(was), kinds_in(now)
+    names = [f"- {k} {n}" for n, k in before.items() if n not in after and f"renamed {n} \u2192 " not in "\n".join(said)]
+    names += [f"+ {k} {n}" for n, k in after.items() if n not in before and not any(s.startswith("renamed ") and s.endswith(f" \u2192 {n}") for s in said)]
+    return names + said
 
 
 STALE = ("size", "wrap", "textAlign", "bends", "fromSide", "toSide")    # fields an earlier layout may have set and this one doesn't
@@ -895,8 +925,12 @@ def main(argv):
         print(group_id(argv[2]))
         return
     if argv[1] == "--model":                                         # the model out of the saved document
-        rows = [json.loads(l) for l in pathlib.Path(argv[2]).read_text().splitlines() if l.strip()]
-        print(json.dumps((rows[0].get("data") or rows[0])["model"], indent=1, ensure_ascii=False))
+        from model import saved
+        from read_back import documents
+        found = saved(documents(argv[2]))
+        if len(found) != 1:
+            sys.exit(f"{argv[2]} holds {len(found) or 'no'} saved models" + (f": {', '.join(m['region'] for m in found)}. `model.py convert {argv[2]} --out DIR` writes an outline for each" if found else ""))
+        print(json.dumps(found[0], indent=1, ensure_ascii=False))
         return
     if argv[1] == "--merge":                                         # several regions' models into one
         name = (args_after(argv, "--region") or [None])[0]
@@ -935,6 +969,11 @@ def main(argv):
         ops.append({"op": "update", "path": "board/meta", "data": {"order": rest + order}, **pinned(live.meta_version)})
     if model != live.model:
         ops.append({"op": "set", "path": f"event-models/{region.group}", "data": {"region": model["region"], "model": model}, **pinned(live.model_version)})
+    if live.model and drawn:
+        try:
+            report["by_hand"] = by_hand(live.els, live.order, live.model)
+        except Exception as err:                                      # people can put anything on a board, and none of it may keep the region from being drawn
+            report["by_hand"] = [f"can't be told ({type(err).__name__}: {err}): look at the board before you write"]
     if live.els and not any(live.versions.values()):
         report["versions"] = "the live listing had none: a board that wants ifVersion on each write will refuse updates and deletes"
     result = {"report": report, "order_of_region": order, "ops": ops}

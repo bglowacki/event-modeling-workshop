@@ -48,6 +48,6 @@ When people want to move cards around together, use a Whiteboard ([`WHITEBOARD.m
 
 Only when the user agrees:
 
-1. Bring the Whiteboard's hand edits into its saved model, and what people's own notes ask or settle into its findings (`WHITEBOARD.md` → Drawing it, step 3).
-2. `model.py convert <saved model> > <domain>.md` for each domain, then `model.py check` each.
+1. Convert each of the project's Whiteboards into one folder of outlines (`WHITEBOARD.md` → Drawing it, steps 1 to 3). What people's sticky notes ask or settle goes into the findings.
+2. `model.py check` all the outlines together.
 3. Make the page, with `- replaces: <the Whiteboard's title>` at the top of each outline, and link it from the Whiteboard's header line. The Whiteboard stays until the user deletes it.

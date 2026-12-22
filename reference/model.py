@@ -11,12 +11,12 @@
     python3 model.py save FILE --was OLD [--by WHO]   check, tidy the file, add the change to its Log and to the overview in the page beside it
     python3 model.py save FILE [--by WHO]             the same for a new domain, which joins the overview in the page beside it
     python3 model.py rename FILE OLD NEW              a name, everywhere it is used
-    python3 model.py convert FILE                     print the outline of a model kept as JSON, or of a Whiteboard's saved model
+    python3 model.py convert FILE... [--out DIR]      the outline of a model kept as JSON, or of every region of a Whiteboard: from its saved model, or without one from its elements; printed, or a file each in DIR
     python3 model.py json FILE                        print the model as JSON, as layout.py takes it
     python3 model.py page DIR FILE...                 the board as a page, with each domain's outline beside it, ready to publish
     python3 model.py page FILE.html FILE...           the same as one file, to open in a browser
 
-FILE is a domain's outline (.md), a model as JSON, `event-models/<id>` as a Whiteboard's database gave it, or a board made as one .html file.
+FILE is a domain's outline (.md), a model as JSON, `event-models` as a Whiteboard's database gave it (a file, or a folder of them), or a board made as one .html file.
 `brief index.html` prints the overview a page carries for agents: every domain at once.
 With one file, `check` and `save` also compare it with the outlines beside it that the page's index.html names.
 """
@@ -29,6 +29,8 @@ from datetime import datetime
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from read_back import documents, is_json  # noqa: E402
+
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -174,12 +176,13 @@ def parse(text):
         return e
 
     def who(kind, body):
-        ends = [r": ", r" \[", r" \((?:%s)\)" % ("|".join(map(re.escape, lanes["roles"] + [lanes.get("processors", "")])) or ".^")]
+        known = "|".join(map(re.escape, lanes["roles"] + [lanes.get("processors", "")])) or ".^"
+        ends = [r": ", r" \[", rf" \((?:{known})\)"]
         if kind == "processor":
             ends += [r" reads ", r" calls "]
         name, rest, quoted = take_name(body, ends)
         t = {"placeholder" if name.startswith("??? ") else kind: plain(name)}
-        role = re.match(r"\(([^()]*)\)\s*", rest)
+        role = re.match(rf"\(({known}|[^()]*)\)\s*", rest)             # a lane can have brackets of its own: Ordering (system)
         if role:
             t["role"], rest = role.group(1), rest[role.end():]
         for word in ("reads", "calls"):
@@ -213,6 +216,8 @@ def parse(text):
         try:
             if line.startswith("# "):
                 in_log = line == "# Log" and bool(m["region"])
+                if not in_log and m["region"]:
+                    raise Bad("a file holds one domain, and here starts another")
                 if not in_log:
                     m["region"] = line[2:].strip()
                 continue
@@ -229,6 +234,8 @@ def parse(text):
                 if wf is None:
                     raise Bad("a slice (###) stands in a workflow (##)")
                 sl, moment, spec, where = None if got.group(1) == LOOSE else {"slice": got.group(1).strip(), **({"status": got.group(2)} if got.group(2) else {})}, None, None, None
+                if sl:
+                    wf["moments"].append(dict(sl))                    # planned by name alone: a moment with nothing in it, until something stands there
                 continue
             if line.startswith(">") and wf is not None:
                 wf["summary"] = (wf["summary"] + "\n" if wf.get("summary") else "") + line[1:].strip()
@@ -298,6 +305,8 @@ def parse(text):
                     continue
                 else:
                     raise Bad(f"'{word}' is not one of command, view, event, screen, caller, processor, spec, or a note")
+                if sl and wf["moments"][-1] == sl:
+                    wf["moments"].pop()
                 wf["moments"].append(moment)
                 continue
             if spec is not None:
@@ -406,18 +415,32 @@ def names_of(mo):
     return [n for n in out if n]
 
 
+def flat(x, key=None):
+    """A model with each text on one line and whole numbers, as an outline holds them; only a summary has lines. What was saved as JSON, or stands on a board, can have more."""
+    if isinstance(x, dict):
+        return {k: flat(v, k) for k, v in x.items() if k != "slice" or v}
+    if isinstance(x, list):
+        return [flat(v) for v in x]
+    if isinstance(x, str) and "\n" in x and key != "summary":
+        return " ".join(x.split())
+    return round(x) if isinstance(x, float) else x
+
+
+words_of = lambda note: re.sub(r"^(!|\?|Assumed:|Accepted:)\s*", "", note.strip())      # without the mark that says which kind it is
+
+
 class Writer:
     def __init__(self, m):
+        m = flat(m)
         self.m, self.fields, self.kinds = m, usual_fields(m), kinds_in(m)
         self.lanes = m["lanes"]
         self.told = set()                                             # elements whose fields are already written
-        self.notes = [dict(f) for f in m.get("findings", [])]
+        self.notes = [dict(f) for f in m.get("findings", []) if words_of(f["text"])]
         self.lost = []
 
     def note(self, f):
-        text = f["text"]
         head = next(p for p, k in NOTES.items() if k == f.get("kind", "problem"))
-        return text if text.startswith(head.strip()) else head + (" " if head.endswith(":") else "") + text
+        return head.strip() + " " + words_of(f["text"])
 
     def under(self, name, wf, pad):
         """The notes about an element, taken where it first stands."""
@@ -450,7 +473,7 @@ class Writer:
         out = kind + " " + (quote(label, ends) if known else json.dumps(label, ensure_ascii=False))
         out += f" ({t['role']})" if t.get("role") else ""
         for w in ("reads", "calls"):
-            out += f" {w} {quote(t[w], [r': ', ' calls '])}" if t.get(w) else ""
+            out += f" {w} " + quote(t[w], [r": ", r" \[", r" calls "]) if t.get(w) else ""
         out += ": " + join_list(t["fields"], '[]') if t.get("fields") else ""
         out += "".join(" [" + (json.dumps(a, ensure_ascii=False) if any(c in a for c in '[]"') else a) + "]" for a in t.get("actions", []))
         lines = [f"{pad}- {out}"]
@@ -485,7 +508,7 @@ class Writer:
         name, kind = x["name"], x.get("kind", "event")
         known = "placeholder" if name.startswith("??? ") else self.kinds.get(name, "event")
         text = f'{kind} {json.dumps(name, ensure_ascii=False)}' if kind != known and kind != "placeholder" else quote(name, [r" \{"])
-        base = self.fields.get(plain(name), [])
+        base = self.fields.get(plain(name), []) if plain(name) in self.kinds else []      # what only specs tell has no place on the timeline to write its fields once
         return text + (differ(base, x["fields"]) if x.get("fields") else "")
 
     def spec(self, s):
@@ -517,7 +540,7 @@ class Writer:
                     body += self.workflow(w)
                 body, last = body + self.workflow(wf), wf
             if name:
-                body += ["", f"### {name}" + (f" [{status}]" if status else "")]
+                body += ["", f"### {name}" + (f" [{status}]" if status else " []" if name.endswith("]") else "")]      # else its own brackets would be read as its status
                 mine = [f for f in self.notes if f.get("slice") == name and not f.get("on") and f.get("workflow", wf["name"]) == wf["name"]]
                 self.notes = [f for f in self.notes if f not in mine]
                 body += [f"- {self.note(f)}" for f in mine]
@@ -557,11 +580,22 @@ opened = lambda text: text.replace("<\\/", "</").replace("<\\!--", "<!--")
 held = lambda html, i: opened((HOLDS[i].search(html) or [""] * 3)[2]).strip()
 
 
+def saved(docs):
+    """The models among these documents: one as JSON, or the ones a Whiteboard keeps, a region each."""
+    found = [d.get("data") or d for d in docs]
+    return [m for m in (d.get("model", d) for d in found if isinstance(d, dict)) if isinstance(m, dict) and "workflows" in m]
+
+
 def load_all(path):
-    """The domains a file holds: one, or several in a board made as one .html file."""
+    """The domains a file holds: one, or several in a board made as one .html file, or in what a Whiteboard's database keeps."""
+    if is_json(path):
+        docs = documents(path)
+        if not saved(docs):
+            sys.exit(f"{path} holds no model" + (": these are a board's elements, and `convert` reads an outline back from them" if any("type" in (d.get("data") or {}) for d in docs) else ""))
+        return [parse(write(m)) for m in saved(docs)]
     text = pathlib.Path(path).read_text()
     if not str(path).endswith(".html"):
-        return [load(path)]
+        return [parse(text)]
     own = held(text, "model")
     if not own:
         sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named"))
@@ -577,22 +611,88 @@ def together(models):
 
 
 def load(path):
-    if str(path).endswith(".html"):
-        models = load_all(path)
-        if len(models) > 1:
-            sys.exit(f"{path} holds several domains: " + ", ".join(m["region"] for m in models) + ". `convert` prints their outlines; keep each in a file")
-        return models[0]
-    text = pathlib.Path(path).read_text()
-    start = text.lstrip()[:1]
-    if start == "{":
-        try:
-            m = json.loads(text)
-        except json.JSONDecodeError:                                  # one document a line, as a board's database saves them
-            m = next(d for d in map(json.loads, filter(str.strip, text.splitlines())) if "model" in (d.get("data") or d))
-        m = (m.get("data") or m)
-        m = m.get("model", m)
-        return parse(write(m))
-    return parse(text)
+    models = load_all(path)
+    if len(models) > 1:
+        sys.exit(f"{path} holds several domains: " + ", ".join(m["region"] for m in models) + ". `convert {path} --out DIR` keeps each in a file of its own".replace("{path}", str(path)))
+    return models[0]
+
+
+def facts(m):
+    """What a model says, fact by fact: to tell whether an outline holds all of it."""
+    m = flat(m)
+    out = {("workflow", w["name"], k, w[k]) for w in m["workflows"] for k in ("purpose", "status", "summary") if w.get(k)} | {(f.get("kind", "problem"), words_of(f["text"]) or f["text"]) for f in m.get("findings", [])}
+    for w in m["workflows"]:
+        for mo in w["moments"]:
+            el, at = mo.get("command") or mo.get("view"), mo.get("slice")
+            out |= {("in slice", n, at) for n in names_of(mo)} | {("stored by", plain(e["name"]), el, e.get("lane")) for e in mo.get("events", [])} | {("feeds", plain(e), el) for e in mo.get("fed_by", [])}
+            for t in filter(None, (mo.get("trigger"), mo.get("reader"))):
+                n = next((t[k] for k in ("screen", "caller", "processor", "placeholder") if t.get(k)), None)
+                out |= {(k, n, t[k]) for k in ("role", "reads", "calls") if t.get(k)} | {(k, n, x) for k in ("fields", "actions") for x in t.get(k, [])}
+    for s in m.get("specs", []):
+        out |= {("spec", s["slice"], s["title"], part, plain(x["name"]), l) for part in ("given", "when", "then") for x in s.get(part, []) for l in [None, *x.get("fields", [])]}
+        out |= {("spec", s["slice"], s["title"], "refused", s["refused"])} if s.get("refused") else set()
+    return out
+
+
+def written(m):
+    """The outline of a model, and in words what of it the outline doesn't hold."""
+    text = write(m)
+    lost = sorted(facts(m) - facts(parse(text)), key=str)
+    return text, "; ".join(" \u00b7 ".join(str(x) for x in f if x) for f in lost[:8]) + (f"; and {len(lost) - 8} more" if len(lost) > 8 else "")
+
+
+def put(path, m):
+    """The outline in its file. One that lost something isn't written."""
+    text, lost = written(m)
+    if lost:
+        sys.exit(f"{path} is as it was: writing it would lose {lost}. That is a mistake in model.py; change the file as text and report it")
+    pathlib.Path(path).write_text(text)
+
+
+def convert(paths):
+    """The outlines these files hold, as [(model, where it is from)], and what to know about them. A region of a Whiteboard comes from its saved model, and with the board's elements
+    given too, what people changed by hand since is told. Only without a saved model is it read back from the elements (read_back.py). Give the board's order, `board/meta`, with them."""
+    from layout import by_hand, group_id
+    from read_back import El, in_legend, read_back, regions
+    found, docs, notes = [], [], []
+
+    def outline(m):                                                   # what doesn't come through is said, never dropped in silence
+        text, lost = written(m)
+        notes.extend([f"{m['region']}: not carried over as it was: {lost}"] if lost else [])
+        return parse(text)
+    for p in paths:
+        if is_json(p):
+            docs += documents(p)
+        else:
+            found += [(m, "") for m in load_all(p)]
+    found += [(outline(m), "from its saved model") for m in saved(docs)]
+    known, data = {group_id(m["region"]) for m, _ in found}, [(d.get("id"), d.get("data") or {}) for d in docs]
+    elements, order = {i: e for i, e in data if i and "type" in e}, next((e["order"] for _, e in data if isinstance(e.get("order"), list)), None)
+    drawn, rest = regions(elements)
+    by_script = lambda g: any(g in (e.get("groups") or []) for e in drawn[g].values())
+    lacks = lambda m, left: [f"{m['region']}: on the board and not in the outline: {join_list(left)}"] if left else []
+    for m in saved(docs):
+        edits, own = by_hand(elements, order, m), drawn.get(group_id(m["region"]))
+        notes += [f"{m['region']}: changed by hand on the board since, and not in the outline:", *(f"  {e}" for e in edits)] if edits else []
+        notes += lacks(m, read_back(own, order)[1]) if own else []
+    for g, own in drawn.items():
+        if g in known:
+            continue
+        m, left, unsure = read_back(own, order)
+        if m["region"] in [o["region"] for o, _ in found]:
+            notes.append(f"{m['region']}: the board has two regions of this name; the second is here as {m['region']} (2)")
+            m["region"] += " (2)"
+        found.append((outline(m), "read back from its elements" + (f", because no saved model event-models/{g} was given" if by_script(g) else ", which an agent placed by hand: compare it with the board")))
+        notes += [f"{m['region']}: {x}" for x in unsure] + lacks(m, left)
+    words = lambda *kinds: list(dict.fromkeys(" ".join(e.text.split()) for e in (El(i, e, 0) for i, e in rest.items()) if e.text and (e.kind or e.type) in kinds))
+    people, known = words("note"), {n for m, _ in found for n in kinds_in(m)}
+    apart = [w for w in words("command", "event", "view", "placeholder", "problem", "question", "assumption", "accepted", "text", "shape") if plain(w) not in known and not in_legend(w)]
+    if elements and not drawn:
+        sys.exit("Nothing on this board was drawn by layout.py, nor placed in its notation: write its outline by hand (MODEL.md)")
+    if not found:
+        sys.exit("No model in " + ", ".join(map(str, paths)))
+    notes += [f"Elsewhere on the board, so in no outline: {join_list(apart)}"] if apart else []
+    return found, notes + ([f"Sticky notes people left on the board, not in any outline: {join_list(people)}"] if people else [])
 
 
 # ---- reading it ----------------------------------------------------------
@@ -823,7 +923,7 @@ def told(m):
         for wf, name, status, moments in runs_of({**m, "workflows": [w]}):
             again = name in seen
             tail = "" if again or not name or not specs.get(name) else f" · {count(specs[name], 'spec')}"
-            out.append(f"  {MARK.get(status, '-')} " + (f"{name}{' again' if again else ''}: " if name else "") + flow_of(moments, name) + tail)
+            out.append(f"  {MARK.get(status, '-')} " + ": ".join(filter(None, [name and name + (" again" if again else ""), flow_of(moments, name)])) + tail)
             seen.add(name)
     still = [f for f in m.get("findings", []) if f.get("kind") != "accepted"]
     return out + (["", "Open:"] + [f"  {f['text']}" + (f" ({f.get('on') or f.get('slice')})" if f.get("on") or f.get("slice") else "") for f in still] if still else [])
@@ -1145,11 +1245,14 @@ def changes(old, new):
     bare = lambda mo: {k: v for k, v in mo.items() if k not in ("status", "slice")}
     def body(m):
         return {name: (v["status"], [flow(mo) for r in v["runs"] for mo in r], [bare(mo) for r in v["runs"] for mo in r]) for (_, name), v in slices_of(m).items()}
+    def loose(m, other):                                              # the first steps have no slices yet
+        return {w["name"]: (None, [flow(mo) for mo in w["moments"] if not mo.get("slice")], [bare(mo) for mo in w["moments"] if not mo.get("slice")]) for w in m["workflows"] if w["name"] in [o["name"] for o in other["workflows"]]}
     def slices(a, b):
         said = [f"{a[0] or 'no status'} \u2192 {b[0] or 'no status'}"] if a[0] != b[0] else []
-        said += [f"now {'; '.join(l for l in b[1] if l not in a[1])}"] if set(b[1]) - set(a[1]) else ["lost a step"] if a[1] != b[1] else ["screen or lane"] if a[2] != b[2] else []
+        said += [f"now {'; '.join(l for l in b[1] if l not in a[1])}"] if set(b[1]) - set(a[1]) else ["order"] if a[1] != b[1] and sorted(a[1]) == sorted(b[1]) else ["lost a step"] if a[1] != b[1] else ["screen or lane"] if a[2] != b[2] else []
         return ", ".join(said)
     compare("slice", body(old), body(new), slices)
+    compare("steps not sliced yet in", loose(old, new), loose(new, old), slices)
     order = lambda m: [n for _, n, _, _ in runs_of(m) if n]
     both = lambda m, o: [n for n in uniq(order(m)) if n in order(o)]
     if both(old, new) != both(new, old):
@@ -1200,7 +1303,7 @@ def save(path, was=None, who=None):
     if said:
         short = "; ".join(said) if len("; ".join(said)) <= 240 else "; ".join(said[:3]) + f"; and {len(said) - 3} more"
         new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + [l for l in old.get("log", [])][:19]
-    path.write_text(write(new))
+    put(path, new)
     board, away = beside(path, new, seen)
     if seen is not None:
         html = path.parent / "index.html"
@@ -1389,7 +1492,7 @@ def main(argv):
             value = argv[i + 1]
             del argv[i:i + 2]
             return value
-    was, who, observe = flag("--was"), flag("--by"), "--observe" in argv
+    was, who, out, observe = flag("--was"), flag("--by"), flag("--out"), "--observe" in argv
     argv = [a for a in argv if a != "--observe"]
     if len(argv) < 3:
         sys.exit(__doc__)
@@ -1425,10 +1528,25 @@ def main(argv):
                   "\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind.")
     elif what == "rename" and len(rest) == 2:
         m, n = rename(load(path), *rest)
-        pathlib.Path(path).write_text(write(m))
+        put(path, m)
         print(f"{rest[0]} \u2192 {rest[1]}: {count(n, 'place')}")
     elif what == "convert":
-        print("\n".join(write(m) for m in load_all(path)), end="")
+        found, notes_ = convert(argv[2:])
+        together([m for m, _ in found])
+        if out:
+            files = [pathlib.Path(out) / f"{slug(m['region'])}.md" for m, _ in found]
+            there = [f.name for i, f in enumerate(files) if f.exists() or f in files[:i]]
+            if there:
+                sys.exit(f"{', '.join(there)}: already in {out}; give a fresh folder, so that no outline is overwritten")
+            pathlib.Path(out).mkdir(parents=True, exist_ok=True)
+            for f, (m, how) in zip(files, found):
+                f.write_text(write(m))
+                print(f"{f}: {m['region']}" + (f", {how}" if how else "") + f"; {summary(m)}")
+        else:
+            print("\n".join(write(m) for m, _ in found), end="")
+            notes_ = [f"{m['region']}: {how}" for m, how in found if how.startswith("read")] + notes_
+        if notes_:
+            print("\n".join(notes_), file=sys.stdout if out else sys.stderr)
     elif what == "json":
         print(json.dumps(load(path), indent=1, ensure_ascii=False))
     elif what == "page" and rest:
