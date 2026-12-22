@@ -92,6 +92,11 @@ def card_h(text, room, minimum=0):
     return max(minimum, math.ceil(line_count(text, room) * LINE / 0.88 / 4) * 4 + 12)
 
 
+def side_of(sp):
+    """Which side a spec is about, in the words the board uses (BOARD.md). A view's is `view` in an outline, and `query` in a model saved before there were outlines."""
+    return "command" if sp.get("side", "command") == "command" else "query"
+
+
 def step_of(wf):
     """The step a workflow has reached: the number its status starts with. It decides which checks apply yet."""
     m = re.match(r"\s*([0-7])\b", str(wf.get("status", "")))
@@ -542,7 +547,7 @@ class Region:
     @staticmethod
     def spec_parts(sp):
         """(label, items, the words that stand in for no items) for each part a spec has."""
-        nothing = f"refused: {sp['refused']}" if sp.get("refused") else "unchanged" if sp.get("side") == "query" else "no events"
+        nothing = f"refused: {sp['refused']}" if sp.get("refused") else "unchanged" if side_of(sp) == "query" else "no events"
         return [(p, sp.get(p, []), nothing if p == "then" else "no events") for p in ("given", "when", "then") if p != "when" or sp.get("when")]
 
     @staticmethod
@@ -551,7 +556,7 @@ class Region:
 
     @staticmethod
     def spec_head(sp):
-        return f"*{sp.get('side', 'command')} side*\n**{sp['title']}**"
+        return f"*{side_of(sp)} side*\n**{sp['title']}**"
 
     def spec_h(self, sp, w):
         h = line_count(self.spec_head(sp), w) * LINE + 14
@@ -633,7 +638,7 @@ class Region:
         specs = self.m.get("specs", [])
         plain = lambda n: n.replace("??? ", "")
         element = lambda mo: mo.get("command") or mo.get("view")
-        specs_of = lambda mo, wf: [sp for sp in specs if self.holds(sp, mo, wf["name"]) and sp.get("side", "command") == ("command" if mo.get("command") else "query")]
+        specs_of = lambda mo, wf: [sp for sp in specs if self.holds(sp, mo, wf["name"]) and side_of(sp) == ("command" if mo.get("command") else "query")]
         told = {element(mo) for wf in self.m["workflows"] for mo in wf["moments"] if element(mo) and specs_of(mo, wf)}
         for wf in self.m["workflows"]:
             bare = []

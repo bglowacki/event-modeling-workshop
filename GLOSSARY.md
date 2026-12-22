@@ -105,12 +105,16 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Landscape**:
-What crosses between domains and to third parties: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines and opens the page's overview; on a Whiteboard it is also a small region at the top.
+What crosses between domains and to third parties: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain and third party with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
 
 **Third party**:
 An outside system that is no domain on the board, nor a part of one: we know only what crosses to it and from it. Once a domain of that name joins the board, the name means that domain.
 _Avoid_: external system (when another domain is meant)
+
+**Arrow** (on the Landscape):
+All the events, or all the calls, that go from one box to another, with their count. An event goes from the domain that records it to the one that takes it in; a call from the one that makes it.
+_Avoid_: edge, link, relationship, dependency
 
 **End without a match**:
 One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/CHECKLIST.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
