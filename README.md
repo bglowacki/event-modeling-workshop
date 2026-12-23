@@ -16,7 +16,7 @@ They work together, step by step: extract a step (which reviews and fixes itself
 
 The skills follow Event Modeling as its author describes it, and say so rule by rule: [`reference/PATTERNS.md`](reference/PATTERNS.md) holds the method, each rule with its source ([*What is it?*](https://eventmodeling.org/posts/what-is-event-modeling/), [*Traditional Systems*](https://eventmodeling.org/posts/event-modeling-traditional-systems/), the [cheat sheet](https://eventmodeling.org/posts/event-modeling-cheatsheet/)). Whatever we add is in [`reference/CHECKLIST.md`](reference/CHECKLIST.md) → Extension, with the reason we keep it, and is drawn apart from the model:
 
-- **a region per domain** on one project board, with a **Landscape** that draws what crosses between them and a check that both ends agree;
+- **a region per domain** on one project board, with a **Landscape** that draws what crosses between them and who works in each, and a check that both ends agree;
 - **findings** (problems, open questions, assumptions) in a band of their own, and grey `???` **placeholders** for what is missing or has no name yet;
 - a **workflow index** with each step's state, and a **summary card** per workflow;
 - **slice status**, and the action **pills** on the wireframes;
@@ -101,7 +101,7 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 | An agent reads | Tokens, about |
 |---|---|
-| the board's link: the page carries an overview for agents, hidden from people, with every slice in a line, what is done or planned, what crosses to other domains, what is open and what changed last | 1,600 |
+| the board's link: the page carries an overview for agents, hidden from people, with every slice in a line, what is done or planned, who uses it, what crosses to other domains, what is open and what changed last | 1,600 |
 | one slice, with everything needed to build it | 500 |
 | every place a word stands: a field, a reason, a name | 50 to 500 |
 | the whole model | 3,000 |
@@ -110,7 +110,7 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 **Both ends of what crosses are checked.** One board can hold the models of many systems, from many repositories. Where one takes in another's event or calls it, two outlines have to agree, so `model.py check` with all of them names each event nobody sends, each field its sender doesn't have, each call nobody takes, and each view read directly from another system. On the example's three systems it finds two, and both are really in the code: Order waits for an event that Courier declares and never raises, and Order's page reads Restaurant's menus directly.
 
-**Zoomed out, a board of several systems shows how they talk to each other.** It opens on its Landscape: a box for each domain and each third party, orange arrows for events and blue ones for calls, dashed until both ends are built, with a red `!` where the two ends don't match. Tap a box to list what crosses and which slice stands at either end, then open its timeline. The picture is worked out from the outlines and fits a phone. A card's journey runs through all of them: in the example, from the kitchen that has prepared an order, through Order, to the screen where a manager gives the shipment to a courier.
+**Zoomed out, a board of several systems shows how they talk to each other.** It opens on its Landscape: a box for each domain and each third party, orange arrows for events and blue ones for calls, dashed until both ends are built, with a red `!` where the two ends don't match. Tap a box to list what crosses and which slice stands at either end, then open its timeline. Each box also names the people who have a screen there: tap one to see every system they work in, and what they do on which screen. The picture is worked out from the outlines and fits a phone. A card's journey runs through all of them: in the example, from the kitchen that has prepared an order, through Order, to the screen where a manager gives the shipment to a courier.
 
 The kind of board is picked when it is created:
 

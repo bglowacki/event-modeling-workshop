@@ -52,6 +52,7 @@ What crosses from one domain to another, or to a third party, modeled on practit
 On a page the script places everything, the same way every time:
 
 - **Boxes,** in one column: one per domain, and a dashed one per third party, which has nothing inside to open.
+- **People,** by name on the box of each domain they work in: whoever has a screen on its timeline, so a name that stands in `people:` alone doesn't show yet. A name is dashed until one of the slices they use there is done. The same name on two boxes is taken for the same person (`CHECKLIST.md` → Between domains). People get no boxes or arrows of their own: what crosses between the systems would be lost among them.
 - **Arrows:** orange for events, from the domain that records them to the one that takes them in; blue for calls, from the caller. One for each direction and kind, with a count. An event counts once, however many slices take it in; of calls, there are as many as the end that names more of them has. Neighbours are joined straight; other arrows go round the sides, calls on the left, events on the right.
 - **Built or planned:** an arrow is dashed until the slices at both ends are done. When only some of what it carries is planned, it is solid and says how many (`3 events, 1 planned`, or `3 (1 ○)`). Of a third party, only our end counts.
 - **What doesn't match** (`CHECKLIST.md` → Between domains) gets a red `!` on its arrow. What has no arrow is a label on the box: `! Gap` on a domain that reads another's view directly, `! Naming` on one system under two names.
@@ -145,7 +146,7 @@ Where a card sits is worked out from the model, on every kind of board; nobody p
 | Assumption | lavender note `Assumed: …` in the findings | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <name in business terms>` on the timeline, where it happens or belongs: something that happens in the code with no event class (`CHECKLIST.md` → As-is fact without a class), a fact a source asks for and the code lacks, a view the code keeps with no name of its own, or a trigger nobody is known to pull | such a fact needs its moment in the story to be discussed; it's never drawn like a method element |
 | Accepted smell | light-grey note `Accepted: <element> · <smell> · <reason>` in the findings (only when the project has no workshop log) | a smell the user called intentional must not be raised again on every run |
-| Landscape | boxes and arrows on a view of their own, never on a timeline (Landscape, above) | the method draws one system; with several on one board, a reader needs to see how they talk to each other |
+| Landscape | boxes with the names of their people, and arrows, on a view of their own, never on a timeline (Landscape, above) | the method draws one system; with several on one board, a reader needs to see how they talk to each other and who works where |
 | Part lane from code | event swimlane titled `<part> (from code)` | in an as-is model the code's module boundaries are evidence; showing them from step 1 makes ownership visible before Apply Conway's Law confirms it |
 
 The workflow's status and summary are extension too (What the board must answer), and so are reference copies, which only a Whiteboard drawn in blocks has.

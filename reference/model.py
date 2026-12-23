@@ -757,11 +757,12 @@ ARROW_RULES = {"event": ("Event nobody sends", "Field nobody sends"), "call": ("
 def ends(m):
     """What a domain shows at its edge. `names`: what others may call it, its own name first, then its parts'. `records`: the events it stores, those that only a
     scenario's outcome tells included, with the names of their fields; `stored`: where, as (slice, workflow, mark). `crosses`: (kind, the other's name, what, its fields'
-    names, slice, workflow, mark). The kinds: an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`."""
+    names, slice, workflow, mark). The kinds: an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`. `people`: who has
+    a screen here, with each place they use one, as (screen, slice, workflow, mark)."""
     beside, told, status = m.get("fields", {}), usual_fields({**m, "fields": {}}), {k: v["status"] for k, v in slices_of(m).items()}
     keys = lambda n: uniq(k for k in map(key_of, beside.get(n, []) + told.get(n, [])) if k)       # a field may stand in a scenario only
     names = uniq([m["region"]] + [re.sub(r" \(from code\)$", "", l) for l in m["lanes"].get("events", [])])
-    records, stored, crosses = {}, {}, []
+    records, stored, crosses, people = {}, {}, [], {p: [] for p in m["lanes"].get("roles", [])}
     place = lambda sl, wf: (sl, wf, AHEAD.get(status.get((wf, sl)), ""))
     for w, sl, _, moments in runs_of(m):
         at = place(sl, w["name"])
@@ -778,12 +779,14 @@ def ends(m):
                 if t.get("caller"):                                   # before there are commands, its route has to do
                     kind = "view" if mo.get("view") else "command"
                     crosses.append((kind, t["caller"], mo.get(kind) or (t.get("fields") or ["?"])[0], [], *at))
+                if t.get("role") not in (None, "", m["lanes"].get("processors")) and (t.get("screen") or t.get("placeholder")):
+                    people.setdefault(t["role"], []).append((t.get("screen") or "??? " + t["placeholder"], *at))
     for s in m.get("specs", []):
         for x in s["then"] if s["when"] else []:
             records.setdefault(plain(x["name"]), keys(plain(x["name"])))
             stored.setdefault(plain(x["name"]), []).append(place(s["slice"], s.get("workflow") or next((wf for wf, sl in status if sl == s["slice"]), None)))
     return {"region": m["region"], "names": names, "records": records, "stored": {n: uniq(at) for n, at in stored.items()}, "crosses": [x for x in crosses if x[1] not in names],
-            "commands": any(mo.get("command") for w in m["workflows"] for mo in w["moments"]), "model": m}
+            "people": {p: at for p, at in people.items() if at}, "commands": any(mo.get("command") for w in m["workflows"] for mo in w["moments"]), "model": m}
 
 
 def homes(board):
@@ -910,6 +913,11 @@ def crossings(e, known=None):
     return out
 
 
+def folk(e):
+    """The people of a domain, each marked until something they use there is built."""
+    return join_list([min((mark for *_, mark in at), key=len) + p for p, at in e["people"].items()])
+
+
 LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it."
 
 
@@ -931,8 +939,9 @@ def told(m):
 
 def brief(m):
     part = lambda title, lines: ["", title] + [f"  {l}" for l in lines] if lines else []
-    return "\n".join([f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else ""), LEGEND] + told(m) +
-                     part("Crosses the edge:", crossings(ends(m))) + part("Last changes:", m.get("log", [])[:5]))
+    e = ends(m)
+    return "\n".join([f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else "")] + ([f"People: {folk(e)}"] if e["people"] else []) + [LEGEND] + told(m) +
+                     part("Crosses the edge:", crossings(e)) + part("Last changes:", m.get("log", [])[:5]))
 
 
 def find(models, text, most=40):
@@ -1347,6 +1356,7 @@ def piece(m, file=None, known=()):
     for w in m["workflows"]:
         own = {name: v["status"] for (wf, name), v in slices_of(m).items() if wf == w["name"]}
         out += [f"- {w['name']}"] + (["  " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items())] if own else [])
+    out += [f"- people: {folk(e)}"] if e["people"] else []
     out += [f"- parts: {join_list(e['names'][1:])}"] if e["names"][1:] else []
     out += [f"- {c}" for c in crossings(e, known)] + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
     before = [f"  {l[:200]}" for l in m.get("log", [])[1:4]]

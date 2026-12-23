@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.40.0: people on the Landscape
+
+The Landscape showed how the systems of a board talk to each other, but not who works in them. Now each box names its people. The outlines stay as they are: the lane of each screen already says whose it is.
+
+- **Each box names the people who have a screen on that domain's timeline.** A name is dashed until one of the slices they use there is done. One that stands in `people:` alone doesn't show yet, just as a system named only in prose doesn't.
+- **Tapping a name** (or pointing at it) lights every domain that person works in, and lists their screens there by workflow, with the slices they use each for. A row leads to the screen on its timeline.
+- **The same name in two domains is the same person.** Names are taken as they are, and the list says so. The doubtful ones are for the reviewer: *One name, two people*, or *One person, two names* (`CHECKLIST.md` → Between domains). While a model is being built, the workshop and `inverse-event-modeling` keep the name a person already has in another domain.
+- **People get no boxes or arrows of their own:** what crosses between the systems would be lost among them.
+- **The overview names each domain's people,** with `○` or `◐` while nothing they use there is built, and so does `model.py brief`. 20 domains still stay under 4,000 tokens. What a person does, on the whole board: `model.py find <file>… "(Customer)"`.
+
+### Fixed
+
+- **Two people with a page of the same name** were taken for one on a timeline, when the second only acts on the page that was drawn for the first just before: the command had its arrow from the wrong person's page.
+
+### On an existing board
+
+- **A page:** run `model.py page` with every domain's outline and publish what changed. The outlines don't.
+- **A Whiteboard:** nothing changes. Its Landscape is drawn by hand, without people.
+
+### Checked, and not
+
+The page in a browser, at 320 and 390 px and on a desktop, light and dark, with its own fonts and without: the example, the made-up board, one with a domain that is still at its Story Board, and one of 15 domains with 67 names on them, long ones and ones with quotes and brackets too. Every name, row and box clicked through by script, with nothing overlapping, no sideways scrolling and no error. The script and the page against each other on 21 boards, and 50 timelines against 0.39.0: only the one with the mistake above is drawn differently. **Not checked:** a real phone, Safari, and a board whose models a team drew apart, where one person may well have two names.
+
 ## 0.39.0: nothing gets lost on the way
 
 Moving an old Whiteboard onto a page, and sometimes just saving an outline, could drop things without a word. Now what is there comes along, and what can't is named.

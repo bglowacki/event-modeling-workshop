@@ -105,7 +105,7 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Landscape**:
-What crosses between domains and to third parties: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain and third party with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
+What crosses between domains and to third parties: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain, with its people, and each third party, with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
 
 **Third party**:
@@ -115,6 +115,10 @@ _Avoid_: external system (when another domain is meant)
 **Arrow** (on the Landscape):
 All the events, or all the calls, that go from one box to another, with their count. An event goes from the domain that records it to the one that takes it in; a call from the one that makes it.
 _Avoid_: edge, link, relationship, dependency
+
+**Person** (on the Landscape):
+Whoever has a screen on a domain's timeline, by the name of their swimlane. The same name in several domains means the same person.
+_Avoid_: actor, persona, user
 
 **Journey**:
 What led to a card and what follows from it, up to the screens where people see the outcome or decide. A page lights it when someone points at the card, and walks through it with `←` and `→`, on into every domain that an arrow of the Landscape leads to.
