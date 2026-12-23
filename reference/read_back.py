@@ -29,7 +29,7 @@ def documents(path):
     path = pathlib.Path(path)
     if path.is_dir():
         return [{**d, "id": d.get("id") or f.stem} for f in sorted(path.rglob("*.json")) for d in documents(f)]
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     try:
         whole = json.loads(text)
     except ValueError:                                                # one document a line
@@ -44,7 +44,7 @@ def documents(path):
 
 def is_json(path):
     path = pathlib.Path(path)
-    return path.is_dir() or path.suffix not in (".md", ".html") and path.read_text().lstrip()[:1] in ("{", "[")
+    return path.is_dir() or path.suffix not in (".md", ".html") and path.read_text(encoding="utf-8").lstrip()[:1] in ("{", "[")
 
 
 class El:

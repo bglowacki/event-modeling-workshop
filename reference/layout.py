@@ -890,17 +890,17 @@ def write_out(out, ops, report):
     for o in ops:
         if o["op"] != "delete":
             f = out / "docs" / (o["path"].replace("/", "_") + ".json")
-            f.write_text(dump(o["data"]))
+            f.write_text(dump(o["data"]), encoding="utf-8")
             files.append({"op": o["op"], "path": o["path"], "file_path": str(f), **({"ifVersion": o["ifVersion"]} if "ifVersion" in o else {})})
     for name, items, size_of, limit in (("files", files, lambda o: pathlib.Path(o["file_path"]).stat().st_size, MAX_FILES_CALL),
                                         ("deletes", [o for o in ops if o["op"] == "delete"], lambda o: len(dump(o)), MAX_CALL),
                                         ("ops", ops, lambda o: len(dump(o).encode()), MAX_CALL)):
         for n, batch in enumerate(batches(items, size_of, limit), 1):
-            (out / f"{name}-{n:03d}.json").write_text(dump(batch))
+            (out / f"{name}-{n:03d}.json").write_text(dump(batch), encoding="utf-8")
     big = [o["path"] for o in ops if len(dump(o).encode()) > MAX_CALL]
     if big:
         report["only_from_files"] = big                              # too large to send in a call
-    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    (out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def read_model(path):
@@ -909,7 +909,7 @@ def read_model(path):
         from model import load, whole
         whole([path])
         return load(path)
-    return json.loads(pathlib.Path(path).read_text())
+    return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 
 
 def args_after(argv, flag):
@@ -989,4 +989,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     main(sys.argv)

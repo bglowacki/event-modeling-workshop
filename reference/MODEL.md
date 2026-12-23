@@ -110,6 +110,16 @@ What you didn't mean, put right: a name in every place that uses it (`rename`), 
 
 A flag is a statement that the change is meant, never a way past the gate. When you can't tell, ask the user; in a run without them, keep what was there, or leave the name open with a question, and say in the report what you removed and left open. When another domain takes in an event that is gone or renamed here, tell the user, and change that outline too once they agree. What was so before the change stops nobody, nor do the method's other rules, which a model in the making breaks on its way: they stay warnings.
 
+### At the publish
+
+In Claude Code and Cowork, which run a plugin's hooks, this plugin looks at every publish before it happens. It stops
+
+- an outline that no save has let through, or that goes up without the `index.html` of its save, and the other way round;
+- a publish after which a file is missing that the board needs;
+- an edit of an outline on the board itself.
+
+The answer says what is wrong and how to go on, most often: save, then publish the outline and `index.html` in one call. Do that; don't look for another way in. It goes by the files and their fingerprints and can't see the board, so start from the files as the board has them. Where no hooks run, as in chat, the board itself is all that tells, and only afterwards (below).
+
 ### A change past the gate
 
 Every save leaves a **fingerprint** of the outline in the page's overview, a short code worked out from its text. Whoever changes the outline on the board without a save leaves the old one there, and nothing has checked that change. From then on the page tells everybody who opens it, every command that reads the outline tells you, and `save` takes no copy of it as `--was`. See to that change before you make your own:

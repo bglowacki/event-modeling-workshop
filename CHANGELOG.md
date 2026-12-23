@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.49.0: what goes on a board comes from a save
+
+Since 0.47.0 a careless change doesn't get through `save`, and since 0.48.0 the board says when something went past it. That an agent saves before it publishes was still only written in the skills. Now the plugin looks before each publish.
+
+- **A hook, in Claude Code and Cowork,** stops a publish that would put an outline on a board that no save has let through, or an outline without the `index.html` of its save, or the other way round. The answer names what is wrong and gives the command that puts it right (`MODEL.md` → At the publish).
+- **It also keeps a board whole.** It stops a new artifact with half of a board's files (mostly a forgotten link), a publish that would drop the files it doesn't name, and one that takes a domain's file off while the overview still names it. And it stops an edit of an outline on the board itself, once the conversation has shown that the artifact is a board.
+- **Of everything else it says nothing:** other artifacts, other Markdown files, Whiteboards.
+- **The reviewer has no tool that reaches a board.** It was read-only by its instructions. In fact it could publish, and start other agents that can. Now it reads, runs the scripts, and works on a copy of the board's files that the review gives it.
+- **The review loop is measured as a whole.** It keeps the outline from before its first fix. Every fix goes through the gate, takes out only what the broken rule says is one too many, and leaves no name open. At the end the loop goes through the list of all that it changed, puts back what no violation explains, and gives the rest in its report.
+
+### Fixed
+
+- **A newer page could call an outline unchecked right away,** when `page` had written it in a tidier form and only the page was published. `page` says now which outlines go with it. It also says when nothing could tell whether somebody changed an outline without a save, because the `index.html` of the last save wasn't there.
+- **Names with accents:** where Python takes files for another encoding than UTF-8, as it does on Windows, the scripts stopped at them, or worked out another fingerprint than the page. They read and write UTF-8 everywhere now.
+- **`save` and `rename` on a board kept in one file** answered with a page of words. They say what to do instead.
+
+### On an existing board
+
+Nothing has to be done, and the page stays as it is. The hook comes with the plugin and needs `python3`, as the scripts do. Chat runs no hooks: there the board itself goes on telling. As after every release of this kind, an older copy of the plugin can't write to a board any more once this one has.
+
+### Checked, and not
+
+In Claude Code itself (2.1.357), with stand-ins for the model and the artifacts connector: an unsaved outline is stopped, the answer reaches the model, the command it gives works, and the publish after it goes through; an edit on the board is stopped, one on another artifact isn't; the reviewer gets *Read* and *Bash*. In tests: each of 2,249 careless edits past the save is stopped. 689 everyday changes on three boards, a copy of a real one among them, pass once they are saved and never before. Of 2,386 Markdown files that are no outline, none is taken for one. The scripts write the same files whatever encoding the computer has. **Not checked:** Cowork, Claude Code's own *Artifact* tool against claude.ai (only calls of the form that its description gives), and how an agent gets on with being stopped. **Not covered:** the hook sees the files and not the board. A new page made from outlines that lost their `index.html`, or a fingerprint written by hand, looks to it like a save.
+
 ## 0.48.0: the board says when nobody has checked a change
 
 Since 0.47.0 a careless change doesn't get through `save`. But an outline can still be changed on the board itself, as text, and claude.ai takes that. Such a board looked as whole as before, and its overview went on telling agents the old state. Now the board says it.
