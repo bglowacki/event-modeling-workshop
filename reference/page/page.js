@@ -1581,7 +1581,12 @@ async function start() {
   notice(whereTo(link, regions, missing)?.said);
   const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there. That is no new visit
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
-  const first = now, again = () => { measure(); reveal(now?.at || now?.sp, { link: linked && now === first }); };
+  let size = zoom;
+  const first = now, again = () => {
+    measure();
+    if (cur < 0 && zoom === size && !scroll.scrollLeft && !scroll.scrollTop) { fitLand(.6); scroll.scrollTo(0, 0); size = zoom; }      // the Landscape was fitted in another typeface, and is still as it opened
+    reveal(now?.at || now?.sp, { link: linked && now === first });
+  };
   document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
   if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(again));      // and until then, on a board of one domain, the browser goes to a linked card by itself
 }

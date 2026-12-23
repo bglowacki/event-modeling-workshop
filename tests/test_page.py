@@ -675,6 +675,22 @@ def test_the_board_moves_no_further_than_it_has_to():
     assert not bad, f"{len(bad)} of {steps}: " + "; ".join(bad[:4])
 
 
+def test_the_landscape_is_fitted_in_its_own_typeface():
+    """It is drawn before the typefaces are there, in one that the computer has, and that may be wider. Then its size mustn't stay the one for that: here it would be a hundredth smaller, and on GitHub it was."""
+    if not browser():
+        return
+    shutil.copytree(folder() / "shop", folder() / "wide")
+    css, narrow = (folder() / "wide" / "page.css").read_text(encoding="utf-8"), '--narrow:"Barlow Semi Condensed",'
+    assert css.count(narrow) == 1, "page.css has the names' typeface in another way now"
+    (folder() / "wide" / "page.css").write_text(css.replace(narrow, narrow + "monospace,"), encoding="utf-8")
+    for size in SIZES:
+        zooms = []
+        for board in ("shop", "wide"):
+            with page(board, size) as p:
+                zooms.append(p.evaluate("[zoom, Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h), scroll.scrollLeft, scroll.scrollTop]"))
+        assert zooms[0] == zooms[1] and zooms[0][0] == zooms[0][1] and zooms[0][2:] == [0, 0], (size, zooms)
+
+
 def test_a_zoom_set_by_hand_stays():
     """The other timelines open with it, and so does the next visit. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before."""
     if not browser():

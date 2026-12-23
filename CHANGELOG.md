@@ -25,6 +25,7 @@ The board drew a model well and answered badly. Its first screen said *2 open po
 
 - **A field had two origins,** at 5 of the example's 23 view fields: the event it is copied from, and *worked out* from events that don't have it. Now it has the one that is known.
 - **A domain that takes in two events of one name** from two systems said on each card that it comes from both.
+- **The Landscape could open smaller than it had to:** it was fitted to the window before its typefaces were there, in the computer's own, which may be wider. Now it is fitted again when they have come.
 - *1 open points* is *1 open point*.
 
 ### On an existing board
@@ -33,7 +34,7 @@ The board drew a model well and answered badly. Its first screen said *2 open po
 
 ### Checked, and not
 
-`tests/test_page.py` compares what the page says with `model.py show`, for 147 slices and 158 event cards on 21 boards. It asks the five questions of `PRODUCT.md` 178 times, of every domain, event and slice of the example and the shop: the answer is there after two clicks at most, and only for what crosses one has to scroll. `tests/panels.json` has the 7,002 texts of 362 panels in 0.52, and each is still there, or says the same in other words. A click on each of 616 things on the boards lights what it did before. Six more of the 30 numbers are at their goal, and none got worse. 61 faults put into the page on purpose were all noticed. **Not checked:** Safari, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
+`tests/test_page.py` compares what the page says with `model.py show`, for 147 slices and 158 event cards on 21 boards. It asks the five questions of `PRODUCT.md` 178 times, of every domain, event and slice of the example and the shop: the answer is there after two clicks at most, and only for what crosses one has to scroll. `tests/panels.json` has the 7,002 texts of 362 panels in 0.52, and each is still there, or says the same in other words. A click on each of 616 things on the boards lights what it did before. Six more of the 30 numbers are at their goal, and none got worse. 62 faults put into the page on purpose were all noticed. **Not checked:** Safari, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
 
 ## 0.52.0: names that stay in view
 
