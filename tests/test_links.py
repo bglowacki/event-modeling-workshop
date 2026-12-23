@@ -141,6 +141,23 @@ def test_an_address_from_before_050_leads_to_the_same_card():
     assert any(re.search(r"-\d$", r[0]) for r in follow((DEMO, DEMO, None, True))[0])
 
 
+def test_a_domain_has_an_address_of_its_own():
+    """The page gives it out while nothing is lit on a timeline. It leads there also when the domain is called like a card, got another name, or starts with a word that claude.ai keeps for itself."""
+    if not node():
+        return
+    outline = lambda name: f"# {name}\n- events: {name}\n\n## Keep\n\n- status: 2 The Plot\n\n- event Thing kept in {name}\n"
+    names = {"Event store": "event-store", "View models": "view-models", "Comment moderation": "the-comment-moderation", "Shop": "shop", "\u0417\u0430\u043a\u0430\u0437\u044b": M.in_address("\u0417\u0430\u043a\u0430\u0437\u044b")}
+    files = {f"{i}.md": outline(name) for i, name in enumerate(names)}
+    assert lead(files, *names.values()) == [[[i] + [None] * 5, "", False] for i in range(len(names))]
+    renamed = {**files, "3.md": outline("Front") + "\n# Log\n\n- formerly Shop \u2192 Front\n"}
+    assert [to[0] for to, *_ in lead(renamed, "shop", "front")] == [3, 3]
+    for name, link in [*names.items(), ("Front", "shop")]:            # and an agent that is given the link learns what it is
+        try:
+            raise AssertionError(M.match(M.parse(renamed["3.md"] if name == "Front" else outline(name)), "#" + link))
+        except SystemExit as err:
+            assert str(err) == f"'#{link}' is the whole domain, {name}. `brief` says what is in it.", err
+
+
 def test_part_of_an_address_is_enough():
     """A person or an agent who writes one by hand needn't know it all."""
     if not node():

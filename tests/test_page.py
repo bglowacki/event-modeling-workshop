@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of the page in a browser: nothing is cut off, every row of the Contents leads to its card, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
+"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
 They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table. They need Playwright, and its Chromium or another Chrome that CHROME names:
 
@@ -39,10 +39,11 @@ SIZES = ((1440, 900), (1920, 1080))
 # "none" and "at most" want a number down, "all" and "at least" want it up. Where it depends on the window, there is a limit for each.
 # The steps: 3 names that stay in view, 4 say to people what agents are told, 5 an overview of one timeline, 6 more room for the board, 7 contrast, marks and keyboard, 8 type and wording.
 LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, goal)
-    "Timelines that open on one picked card or spec, with the rest faded": (3, 13, 13, "none"),
-    "Timelines that open with no workflow or slice name in view": (3, 5, 3, "none"),
-    "Steps of OrderPreparedEvent's journey with no such name in view": (3, 12, 5, "none"),
-    "Timelines after whose Fit another opens smaller, at once or on the next visit": (3, 10, 9, "none"),
+    "Timelines that open on one picked card or spec, with the rest faded": (3, 0, 0, "none"),
+    "Timelines that open with no workflow or slice name in view": (3, 0, 0, "none"),
+    "Timelines with a scroll position where a name is missing": (3, 0, 0, "none"),
+    "Steps of OrderPreparedEvent's journey with no such name in view": (3, 0, 0, "none"),
+    "Timelines after whose Fit another opens smaller, at once or on the next visit": (3, 0, 0, "none"),
     "Open points that the example's Landscape counts": (4, 2, None, "all"),
     "Slices with something open whose panel says so": (4, 0, None, "all"),
     "Events whose panel says who stores and who reads them": (4, 0, None, "all"),
@@ -88,9 +89,67 @@ JS = r"""window.t = {
   names() {                                                                     // workflow and slice names in view
     const s = t.stage(); return [...document.querySelectorAll('.chapter button,.slice')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > s.left + 4 && r.left < s.right - 4 && r.bottom > s.top + 4 && r.top < s.bottom - 4; }).length;
   },
+  open(e) {                                                                     // whether all of it is in view, with nothing over it
+    const r = e.getBoundingClientRect(); return t.within(r, t.stage()) && [[r.left + 3, r.top + 3], [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.right - 3, r.bottom - 3]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)));
+  },
+  under: () => document.querySelector('#ruler').getBoundingClientRect().bottom,  // where the names end that stay at the top
+  nameless() {                                                                  // the names that are missing: some workflow's, and over every card, finding and spec in view that of its slice, from the first letter to the last
+    const { g } = t.state(), s = t.stage(), under = t.under(), says = new Map(), out = [...document.querySelectorAll('.chapter button')].some(t.open) ? [] : ['that of any workflow'];
+    for (const n of [...g.cards, ...g.specs]) {
+      const about = n.about || n, run = about.run || about.of || g.slices.find(x => x.cards.includes(about)), r = run && n.dom.getBoundingClientRect(); if (!run || r.left < s.left || r.right > s.right || r.bottom <= under || r.top >= s.bottom) continue;
+      if (!says.has(run)) says.set(run, t.open(document.querySelector(`.slice[data-slice="${g.slices.indexOf(run)}"]`).firstChild));
+      if (!says.get(run)) out.push(`“${run.name}” over “${n.name ?? n.title}”`);
+    }
+    return out;
+  },
+  scroll(x, y) { const s = document.querySelector('#scroll'); s.scrollTo(x, y); s.dispatchEvent(new Event('scroll')); },      // the browser tells the page only in the next frame
+  everywhere() {                                                                // the names that are missing, wherever one can scroll to: at every pixel sideways, at the top and at the bottom, and at every pixel down, at both ends
+    const s = document.querySelector('#scroll'), X = s.scrollWidth - s.clientWidth, Y = s.scrollHeight - s.clientHeight, out = [], at = (x, y) => { t.scroll(x, y); const [gone] = t.nameless(); if (gone) out.push(`${gone}, at ${x}, ${y}`); };
+    for (const y of new Set([0, Y])) for (let x = 0; x <= X; x++) at(x, y);
+    for (const x of new Set([0, X])) for (let y = 0; y <= Y; y++) at(x, y);
+    t.scroll(0, 0); return out;
+  },
+  start(region) {                                                               // what is wrong with a timeline that has just been opened
+    const s = document.querySelector('#scroll'), { m, now } = t.state(), wrong = [];
+    if (document.querySelector('.land') || m?.region !== region) return 'it isn’t what is shown';
+    if (s.scrollLeft || s.scrollTop) wrong.push(`it stands at ${s.scrollLeft}, ${s.scrollTop}`);
+    if (Math.abs(t.zoom() - .9) > .001) wrong.push(`its zoom is ${t.zoom()}`);
+    if (now || document.querySelector('.lit')) wrong.push('something is lit');
+    if (document.querySelector('#panel h2')?.innerText !== 'Open points') wrong.push('the panel shows something else than the open points');
+    if (location.hash !== `#${eventModel.area(region)}`) wrong.push(`its address is ${location.hash}`);
+    return wrong.join(', ');
+  },
+  round(card, more = 0) {                                                       // what belongs to a card one is at: its ring, the tag of a step over it, and the values that hang under it
+    const r = card.getBoundingClientRect(), k = t.zoom(); return { left: r.left - (7 + more) * k, top: r.top - (17 + more) * k, right: r.right + (7 + more) * k, bottom: Math.max(r.bottom, ...[...card.querySelectorAll(':scope > i')].map(i => i.getBoundingClientRect().bottom)) + (7 + more) * k };
+  },
+  spare(r) { const z = document.querySelector('.zoom').getBoundingClientRect(); return (r.right > z.left ? z.top : t.stage().bottom) - r.bottom; },      // px left under it, down to the window's edge, or to the zoom buttons where they lie over the board
+  free(card, more) { const r = t.round(card, more), s = t.stage(); return r.left >= s.left && r.right <= s.right && r.top >= t.under() && t.spare(r) >= 0; },      // whether all that is in view, and neither the names nor the zoom buttons lie over it
+  async walks(tab) {                                                            // every journey or every spec's story, there and back: [how many steps, what is wrong]
+    const s = document.querySelector('#scroll'), wrong = []; let steps = 0;
+    document.querySelector(`#list [data-tab=${tab}]`).click();
+    for (const at of [...document.querySelectorAll('#list [data-at]')].map(b => b.dataset.at).filter(at => tab !== 'specs' || at.includes('|spec|'))) {
+      t.row(at).click(); await t.still();
+      const last = t.state().now.shape.steps.length - 1;
+      for (const [key, by, end] of [['ArrowRight', 1, last], ['ArrowLeft', -1, 0]]) while (t.state().now.i !== end) {
+        const { now, m } = t.state(), next = now.shape.steps[now.i + by], was = next.region === m.region && t.free(next.dom, 2), [x, y] = [s.scrollLeft, s.scrollTop];
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); s.dispatchEvent(new Event('scroll')); steps++;
+        const why = t.nameless().slice(0, 1).map(n => `the name is missing: ${n}`);
+        if (document.querySelector('.card.cur') !== next.dom) why.push('another card is marked');
+        if (!t.free(next.dom)) why.push('it is out of view, or something lies over it');
+        if (was && (s.scrollLeft !== x || s.scrollTop !== y)) why.push(`the board moved by ${s.scrollLeft - x}, ${s.scrollTop - y}, though it was in view`);
+        if (s.scrollTop && s.scrollTop !== y && t.spare(t.round(next.dom)) > Math.min(12, s.scrollTop - 2)) why.push(`the board moved down to ${s.scrollTop}, further than it takes`);      // from its top edge
+        if (why.length) wrong.push(`step ${t.state().now.i + 1} of ${at}, “${next.name}”: ${why.join(', ')}`);
+      }
+    }
+    return [steps, wrong];
+  },
+  row(at) {                                                                     // a row of the Contents. A long list is folded
+    const b = document.querySelector(`#list [data-at="${at}"]`); for (let n = 2; !b.offsetHeight && n--;) b.closest('details').querySelector('summary').click();
+    return b;
+  },
   size: e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? parseFloat(getComputedStyle(e).fontSize) * t.zoom() : 99,      // of its text, as drawn
   title: () => Math.min(...[...document.querySelectorAll('.card:not(.question,.problem,.assumption,.accepted)')].map(t.size)),
-  small() { const w = document.createTreeWalker(document.querySelector('#board'), NodeFilter.SHOW_TEXT); let least = 99; while (w.nextNode()) if (w.currentNode.textContent.trim()) least = Math.min(least, t.size(w.currentNode.parentElement)); return least; },
+  small() { const w = document.createTreeWalker(document.querySelector('#size'), NodeFilter.SHOW_TEXT); let least = 99; while (w.nextNode()) if (w.currentNode.textContent.trim()) least = Math.min(least, t.size(w.currentNode.parentElement)); return least; },
   fits: () => [...document.querySelectorAll('.card,.spec,.slice,.chapter button')].every(e => t.within(e.getBoundingClientRect(), t.stage())),
   cut() {                                                                       // what nobody can get to: it sticks out of something that hides the rest and doesn't scroll
     const kinds = new Map(), kind = e => { if (!kinds.has(e)) { const o = getComputedStyle(e).overflow; kinds.set(e, /auto|scroll/.test(o) ? 'scrolls' : /hidden|clip/.test(o) ? 'hides' : ''); } return kinds.get(e); };
@@ -102,14 +161,13 @@ JS = r"""window.t = {
     return [...out].filter(e => !out.has(e.parentElement)).map(e => e.innerText.trim().replace(/\s+/g, ' ').slice(0, 40)).sort((a, b) => !a - !b).map(s => s ? `“${s}”` : 'something without a name');
   },
   async rows(tab) {                                                             // every row of a list, clicked as a reader does it: [how many, what is wrong]
-    const { regions } = t.state(), row = at => document.querySelector(`#list [data-at="${at}"]`), wrong = [];
+    const { regions } = t.state(), wrong = [];
     document.querySelector(`#list [data-tab=${tab}]`).click();
     const all = [...document.querySelectorAll('#list [data-at]')].map(b => b.dataset.at);
     for (const at of all) {
-      const [i, kind, k] = at.split('|'), { g, m } = regions[i], thing = kind === 'journey' ? eventModel.journeysOf(g)[k] : g[kind + 's'][k], name = thing.name ?? thing.title, b = row(at);
+      const [i, kind, k] = at.split('|'), { g, m } = regions[i], thing = kind === 'journey' ? eventModel.journeysOf(g)[k] : g[kind + 's'][k], name = thing.name ?? thing.title, b = t.row(at);
       const own = { journey: () => [thing.start], slice: () => thing.cards, chapter: () => g.cards.filter(n => n.chapter === name), spec: () => g.cards.filter(n => thing.names.has(n.name)) }[kind]();      // the cards it may lead to
       const why = [];
-      for (let n = 2; !b.offsetHeight && n--;) b.closest('details').querySelector('summary').click();      // a long list is folded
       b.scrollIntoView({ block: 'center' });
       const p = b.getBoundingClientRect();
       if (document.elementFromPoint(p.x + p.width / 2, p.y + p.height / 2)?.closest('[data-at]') !== b) why.push('nobody can click it');
@@ -118,8 +176,10 @@ JS = r"""window.t = {
         b.click(); await t.still();
         const cur = document.querySelector('.card.cur'), cut = t.cut();
         if (!own.some(n => n.dom === cur)) why.push(cur ? `leads to “${cur.innerText}”` : 'leads to no card');
-        else if (!t.within(cur.getBoundingClientRect(), t.stage())) why.push('its card is out of view');
-        if (!row(at).hasAttribute('aria-current')) why.push('the row isn’t marked');
+        else if (!t.free(cur)) why.push('its card is out of view, or something lies over it');
+        if (kind === 'slice' && Math.max(...own.map(n => n.col)) - Math.min(...own.map(n => n.col)) < 3 && own.some(n => { const r = n.dom.getBoundingClientRect(); return r.left < t.stage().left || r.right > t.stage().right; })) why.push('a part of the slice is out of view');      // up to three columns fit
+        t.nameless().slice(0, 1).forEach(n => why.push(`the name is missing: ${n}`));
+        if (!t.row(at).hasAttribute('aria-current')) why.push('the row isn’t marked');
         if (cut.length) why.push(`${cut.length} things are cut off, such as ${cut[0]}`);
       }
       if (why.length) wrong.push(`${m.region}, ${kind} “${name}”: ${why.join(', ')}`);
@@ -155,12 +215,13 @@ def chrome():
 
 @functools.lru_cache(maxsize=None)
 def folder():
-    """Both boards, drawn by the page as it is now: the example in one file, the shop with its outlines beside it."""
+    """The boards, drawn by the page as it is now: the example in one file, one of its domains alone, and the shop with its outlines beside it."""
     d = pathlib.Path(tempfile.mkdtemp())
     atexit.register(shutil.rmtree, d, True)
     run = lambda *args: subprocess.run([sys.executable, *map(str, args)], check=True, stdout=subprocess.DEVNULL)
-    (d / "example").mkdir()
-    run(ROOT / "reference" / "model.py", "page", d / "example" / "index.html", *(ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")))
+    for name, domains in (("example", ("order", "restaurant", "courier")), ("alone", ("order",))):
+        (d / name).mkdir()
+        run(ROOT / "reference" / "model.py", "page", d / name / "index.html", *(ROOT / "examples" / "order-demo" / f"{n}.md" for n in domains))
     run(ROOT / "tests" / "made_up_board.py", d / "shop")
     return d
 
@@ -193,9 +254,9 @@ def drawn(p):
 
 
 @contextlib.contextmanager
-def page(board, size=SIZES[0], link="", dark=False):
+def page(board, size=SIZES[0], link="", dark=False, **more):
     """A board in a window of its own, as on a first visit."""
-    window, errors = chrome().new_context(viewport={"width": size[0], "height": size[1]}, color_scheme="dark" if dark else "light", reduced_motion="reduce"), []
+    window, errors = chrome().new_context(viewport={"width": size[0], "height": size[1]}, color_scheme="dark" if dark else "light", reduced_motion="reduce", **more), []
     try:
         if FONTS:
             window.route(re.compile(r"^https://fonts\.googleapis\.com/"), typefaces)
@@ -232,7 +293,7 @@ def of(n, total, more=""):
 
 @functools.lru_cache(maxsize=None)
 def timelines(size):
-    """Every domain, opened from the Landscape on a first visit, then fitted; and how another opens after that, at once and on the next visit."""
+    """Every domain, opened from the Landscape on a first visit, and looked at wherever one can scroll to, then fitted; how another opens after that, at once and on the next visit; and this one by the other ways in."""
     seen = []
     for board in ("example", "shop"):
         with page(board, size) as p:
@@ -242,7 +303,7 @@ def timelines(size):
             with page(board, size) as p:
                 enter(p, domain)
                 x = p.evaluate("({ picked: !!t.state().now?.shape, blank: !t.names(), first: t.zoom() })")
-                x.update(domain=domain, cut={"as it opens from the Landscape": p.evaluate("t.cut()")})
+                x.update(domain=domain, cut={"as it opens from the Landscape": p.evaluate("t.cut()")}, start={"from its box": p.evaluate("d => t.start(d)", domain)}, missing=p.evaluate("t.everywhere()"))
                 p.keyboard.press("Escape")
                 p.click("#fit")
                 p.evaluate("t.still()")
@@ -252,6 +313,15 @@ def timelines(size):
                 x["cut"]["back on the Landscape"] = p.evaluate("t.cut()")
                 enter(p, other)
                 x["after"] = p.evaluate("t.zoom()")
+                p.evaluate("[...document.querySelectorAll('.card')].at(-1).click()")
+                p.click("#fit")
+                p.evaluate("t.scroll(1e5, 1e5)")                        # something lit, fitted, and as far from its start as one can get
+                p.select_option("#region", label=domain)
+                p.evaluate("t.still()")
+                x["start"]["by its name in the header"] = p.evaluate("d => t.start(d)", domain)
+                p.reload()
+                drawn(p)
+                x["start"]["after a reload"] = p.evaluate("d => t.start(d)", domain)
                 p.goto(f"{address()}/{board}/")
                 drawn(p)
                 enter(p, other)
@@ -268,6 +338,8 @@ def by_window(size):
     count = lambda fits, more="": of(sum(map(bool, map(fits, seen))), len(seen), more)
     n["Timelines that open on one picked card or spec, with the rest faded"] = count(lambda x: x["picked"])
     n["Timelines that open with no workflow or slice name in view"] = count(lambda x: x["blank"])
+    missing = [f"{x['domain']}: {x['missing'][0]}" for x in seen if x["missing"]]
+    n["Timelines with a scroll position where a name is missing"] = of(len(missing), len(seen), f", such as {missing[0]}" if missing else "")
     n["Timelines after whose Fit another opens smaller, at once or on the next visit"] = of(len(small), len(seen), f", down to {min(small):.0%}" if small else "")
     n["Timelines with card titles under 8 px after Fit"] = count(lambda x: x["title"] < 8)
     n["The smallest card title after Fit"] = px(min(x["title"] for x in seen))
@@ -407,6 +479,111 @@ def test_every_row_of_the_contents_leads_to_its_card():
                     tried, bad = tried + rows, bad + [f"{size[0]} × {size[1]}, {w}" for w in wrong]
     print(f"     ({tried} clicks on a row)")
     assert not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:4])
+
+
+def test_a_timeline_opens_at_its_start():
+    """From its box, by the domain's name in the header and after a reload: at the left and at the top, at a size one can read, with nothing lit, and the open points beside it."""
+    if not browser():
+        return
+    bad = [f"{x['domain']} at {w} × {h}, {how}: {wrong}" for w, h in SIZES for x in timelines((w, h)) for how, wrong in x["start"].items() if wrong]
+    assert not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
+
+
+def test_the_board_moves_no_further_than_it_has_to():
+    """Along every journey and every spec's story, there and back, the card one is at is in view, under the names. When it was already, the board stays where it is; and it moves down only for what doesn't fit from its top edge."""
+    if not browser():
+        return
+    steps, bad = 0, []
+    for size in (*SIZES, (1440, 700)):                                  # and in a low window, where more of a timeline hangs out below
+        for board, tab in (("example", "journeys"), ("example", "specs"), ("shop", "journeys")):
+            with page(board, size) as p:
+                walked, wrong = p.evaluate("tab => t.walks(tab)", tab)
+                assert walked, f"no {tab} on the {board}"
+                steps, bad = steps + walked, bad + [f"{size[0]} × {size[1]}, {w}" for w in wrong]
+    print(f"     ({steps} steps)")
+    assert not bad, f"{len(bad)} of {steps}: " + "; ".join(bad[:4])
+
+
+def test_a_zoom_set_by_hand_stays():
+    """The other timelines open with it, and so does the next visit. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before."""
+    if not browser():
+        return
+    with page("example") as p:
+        def zoom(*buttons, domain=None):
+            for b in buttons:
+                p.click(b)
+            if domain:
+                p.select_option("#region", label=domain)
+            return round(p.evaluate("t.zoom()"), 3)
+
+        enter(p, "Order")
+        assert (zoom("#in"), zoom(domain="Courier")) == (1.125, 1.125)
+        p.evaluate("t.scroll(300, 0)")
+        assert zoom("#in") > 1.4 and p.evaluate("document.querySelector('#scroll').scrollTop") == 0, "its first lane goes under the names"
+        assert zoom("#out") == 1.125 and zoom("#fit", "#in", "#in") < .9 and zoom(domain="Order") == 1.125
+        p.reload()
+        drawn(p)
+        assert zoom() == 1.125, "the next visit"
+        assert zoom("#fit", *["#in"] * 9) > 1.125 and zoom(domain="Courier") > 1.125, "as large as before, it counts again"
+
+
+def test_tab_leaves_no_card_under_the_names():
+    """The browser brings into view what gets the focus, but it doesn't know that the names lie over the board there. And for a name, which is always in view, the board needn't move down or up."""
+    if not browser():
+        return
+    with page("example", link="#order") as p:
+        tried, bad = p.evaluate("""() => { const s = document.querySelector('#scroll'), bad = []; let tried = 0;
+          for (const e of document.querySelectorAll('.card,.spec')) { document.activeElement.blur(); t.scroll(0, 0); const r = e.getBoundingClientRect(); t.scroll(r.left - 400, r.top - t.under() + 12); if (e.getBoundingClientRect().top >= t.under()) continue;
+            tried++; e.focus(); if (e.getBoundingClientRect().top < t.under()) bad.push(e.innerText.split('\\n')[0]); }
+          for (const e of document.querySelectorAll('.slice')) { document.activeElement.blur(); t.scroll(900, 300); e.focus(); if (s.scrollTop !== 300) bad.push(`${e.innerText.split('\\n')[0]} moved the board to ${s.scrollTop}`); }
+          return [tried, bad]; }""")
+    assert tried > 20 and not bad, f"{len(bad)} of {tried}, such as {bad[:3]}"
+
+
+def test_a_board_of_one_domain():
+    """It opens at its start too, and comes back to the card somebody was on. A card's address is its element's id there, so the browser itself scrolls to it, and further than it takes: the board still stands at its top edge."""
+    if not browser():
+        return
+    at = "[document.querySelector('.card.cur')?.innerText, document.querySelector('#scroll').scrollTop]"
+    with page("alone") as p:
+        assert p.evaluate("[!!t.state().now, document.querySelector('#scroll').scrollLeft, document.querySelector('#scroll').scrollTop]") == [False, 0, 0]
+        p.click(".card.command")
+        p.goto("about:blank")
+        p.goto(f"{address()}/alone/")
+        drawn(p)
+        assert p.evaluate(at) == ["PlaceOrderCommand", 0], p.evaluate(at)
+    with page("alone", link="#event-orderpreparedevent--mark-the-order-as-prepared") as p:
+        p.wait_for_function("document.readyState === 'complete'")
+        p.evaluate("t.still()")
+        assert p.evaluate(at) == ["OrderPreparedEvent", 0], p.evaluate(at)
+        p.evaluate("location.hash = '#event-ordercollectedevent--mark-the-order-as-collected'")
+        p.wait_for_function("document.querySelector('.card.cur')?.innerText === 'OrderCollectedEvent'")
+        p.evaluate("t.still()")
+        assert p.evaluate(at) == ["OrderCollectedEvent", 0], p.evaluate(at)
+
+
+def test_a_phone_still_works():
+    """Upright and on its side: a timeline, a card, a walk, the details. The card is in view each time, between the names and the panel; and where the names would leave the board no room, they scroll away with it."""
+    if not browser():
+        return
+    for size, stay in (((390, 844), True), ((780, 360), False)):
+        with page("example", size, is_mobile=True, has_touch=True, device_scale_factor=2) as p:
+            p.tap(".box > button")
+            p.tap("[data-do=open]")
+            p.evaluate("t.still()")
+            assert p.evaluate("[!!t.state().now, document.querySelector('#panel').offsetHeight, document.querySelector('#scroll').scrollTop]") == [False, 0, 0], size
+            p.tap(".card.command")
+            for button in ("next", "next", "prev", "next", "fold", "next"):
+                p.evaluate("t.still()")
+                assert p.evaluate("t.free(document.querySelector('.card.cur')) && !t.cut().length"), (size, button, p.evaluate("document.querySelector('.card.cur').innerText"))
+                p.tap(f"[data-do={button}]")
+            p.tap("[data-do=fold]")
+            p.evaluate("t.still()")
+            p.evaluate("t.scroll(0, 1e5)")
+            assert p.evaluate("t.under() > t.stage().top + 50") == stay, size
+            p.tap("[data-do=close]")
+            p.evaluate("t.still()")
+            assert p.evaluate("t.under() > t.stage().top + 50"), "without the panel there is room for them"
 
 
 def test_no_number_gets_worse():

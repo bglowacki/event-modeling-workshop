@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="event-modeling-workshop 0.51.1">
+<meta name="generator" content="event-modeling-workshop 0.52.0">
 <title>Event model: Food delivery</title>
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Several domains open on a landscape: a box each, with its people, and arrows for the events and calls between them. Hover or tap a box to list what crosses, a person to list their screens, a card to light its journey, a spec to walk its story, a field to follow it back to where it starts. Other names: event modeling board, systems landscape, data trail, storyboard viewer.">
 <!-- What the board holds, as text for agents. People don't see it: they see the board. -->
 <script type="text/markdown" id="overview">
 # Event model: Food delivery
-An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop 0.51.1.
+An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop 0.52.0.
 ● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
 
 ## Landscape
@@ -176,14 +176,19 @@ main{flex:1;min-height:0;display:flex}
 .zoom{position:absolute;right:12px;bottom:14px;display:flex;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px #0004;z-index:6}
 .zoom button{width:44px;height:44px;border:0;background:var(--ink);color:var(--ground);font-weight:600}
 
-#size{position:relative;overflow:hidden}
-#board{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;column-gap:36px;row-gap:6px;width:max-content;padding:0 60px 40px 24px;font-family:var(--narrow)}
+#size{position:relative;overflow:clip}
+#board,#ruler{transform-origin:0 0;display:grid;column-gap:36px;row-gap:6px;width:max-content;padding:0 60px 40px 24px;font-family:var(--narrow)}
+#board{position:absolute;left:0;top:0}
+/* The names of the workflows and slices. They stand over the board and not in it, because the browser can keep nothing in place inside of what is scaled. */
+#ruler{position:sticky;top:0;z-index:5;padding-bottom:6px;background:var(--ground)}
+#ruler.over{box-shadow:0 2px 10px #0004}
 .band{grid-column:1/-1;margin-inline:-24px -60px;background:var(--band)}
 .lane{grid-column:1/-1;align-self:start;justify-self:start;margin:1px 0 0 -16px;z-index:4;padding:3px 7px 0;background:var(--band);font:500 14px/1 var(--narrow);color:var(--soft)}
 .chapter{align-self:end;padding:14px 0 2px;z-index:1}
 .chapter button{border:0;background:none;padding:4px 0;font:700 22px/1.1 var(--narrow)}
-.edge{border-inline-start:1.5px solid var(--line);margin-inline-start:-19px;z-index:1;pointer-events:none}
+.edge{border-inline-start:1.5px solid var(--line);margin-inline-start:-19px;z-index:1;pointer-events:none}#ruler .edge{margin-bottom:-6px}
 .slice{border:0;background:none;padding:4px 0 5px;text-align:start;align-self:end;font:600 14px/1.2 var(--narrow);border-bottom:3px solid var(--line)}
+.slice span{display:block;width:fit-content;max-width:168px;overflow-wrap:anywhere}
 .slice small{display:block;font-weight:500;font-size:13px;color:var(--soft)}
 .cell{display:flex;flex-direction:column;gap:12px;padding:27px 0 16px;align-self:start;z-index:2}
 .cell.data{padding-top:52px}
@@ -199,7 +204,7 @@ path.miss{stroke-dasharray:5 5}
 #lines path.rule{stroke-dasharray:1 6;stroke-linecap:round}
 #lines path.far{stroke-width:1.4;opacity:.45}
 
-.card,.spec{position:relative;display:block;width:100%;border:0;border-radius:5px;text-align:start;overflow-wrap:anywhere;transition:opacity .14s,box-shadow .14s}
+.card,.spec{scroll-margin:calc(var(--cover) + 18px) 8px 8px;position:relative;display:block;width:100%;border:0;border-radius:5px;text-align:start;overflow-wrap:anywhere;transition:opacity .14s,box-shadow .14s}
 .card{padding:9px 11px 10px;color:var(--on);font:600 16px/1.14 var(--narrow);font-variant-ligatures:none}
 .event{background:var(--event)}.command{background:var(--command)}.view{background:var(--view)}
 .screen,.caller,.processor{background:var(--ui);box-shadow:inset 0 0 0 1.5px var(--on)}
@@ -229,7 +234,7 @@ path.miss{stroke-dasharray:5 5}
 .card>i.tag{top:-15px}.card>i.bad{background:#c2121a;color:#fff}
 
 /* The Landscape is ours, not the method's, so it looks like none of it: boxes in as many columns as fit a screen, and arrows in the colour of what they carry. */
-.land .find,.land #up{display:none}
+.land .find,.land #up,.land #ruler{display:none}
 .land #size{margin-inline:auto}
 .land #board{display:block;padding:14px 0 0}
 .key{margin:0 0 18px;padding-inline:14px;font-size:14px;line-height:1.5;color:var(--soft);text-align:center}
@@ -348,7 +353,7 @@ h3.way{background:none;display:flex;gap:9px;align-items:baseline;margin-bottom:0
 </header>
 <main>
   <section class="stage">
-    <div id="scroll" tabindex="0" aria-label="Event model timeline"><div id="size"><div id="board"></div></div></div>
+    <div id="scroll" tabindex="0" aria-label="Event model timeline"><div id="size"><div id="ruler"></div><div id="board"></div></div></div>
     <div class="zoom"><button id="out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button">Fit</button><button id="in" type="button" aria-label="Zoom in">+</button></div>
   </section>
   <aside id="panel"></aside>
@@ -1510,17 +1515,20 @@ function inTime(cards) {                                                        
 const inOrder = shape => ({ ...shape, steps: inTime([...shape.lit].filter(([, k]) => k === 'core').map(([n]) => n)) });
 
 /* ---------- 6. Drawing ---------- */
-const board = $('#board'), scroll = $('#scroll'), panel = $('#panel');
+const board = $('#board'), ruler = $('#ruler'), scroll = $('#scroll'), panel = $('#panel');      // ruler: the names of the workflows and slices, over the board
 let regions = [], missing = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];      // cur: the domain whose timeline is shown, or -1 for the Landscape. missing: the domains whose outline can't be had
 
 function draw() {
-  const row = i => 3 + i, cells = {}, away = (l, i) => g.outside.has(l) && !(i < g.top.length && m.lanes.roles.includes(l));      // a person can be called like an outside system, and is none
+  const row = i => 1 + i, cells = {}, columns = `repeat(${g.cols},168px)`, away = (l, i) => g.outside.has(l) && !(i < g.top.length && m.lanes.roles.includes(l));      // a person can be called like an outside system, and is none
+  const edges = last => g.chapters.slice(1).map(c => `<div class="edge" style="grid-area:1/${c.from + 1}/${last}"></div>`).join('');      // where the next workflow starts
   for (const n of g.cards) (cells[n.col + '|' + n.row] ??= []).push(n);
-  Object.assign(board.style, { width: '', height: '', gridTemplateColumns: `repeat(${g.cols},168px)` });
+  Object.assign(board.style, { width: '', height: '', gridTemplateColumns: columns });
+  ruler.style.gridTemplateColumns = columns;
+  ruler.innerHTML =
+    g.chapters.map((c, i) => `<div class="chapter" style="grid-area:1/${c.from + 1}/2/${c.to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>`).join('') + edges(3) +
+    g.slices.map((s, i) => `<button type="button" class="slice" data-slice="${i}" style="grid-area:2/${s.from + 1}/3/${s.to + 2}"><span>${name(s.name)}${s.status ? `<small>${{ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || ''}${esc(s.status)}</small>` : ''}</span></button>`).join('');
   board.innerHTML =
-    g.lanes.map((l, i) => `<div class="band" style="grid-row:${row(i)}"></div><div class="lane" style="grid-row:${row(i)}">${esc(l)}${away(l, i) ? ' (outside)' : ''}</div>`).join('') +
-    g.chapters.map((c, i) => `<div class="chapter" style="grid-area:1/${c.from + 1}/2/${c.to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>${i ? `<div class="edge" style="grid-area:1/${c.from + 1}/${row(g.lanes.length)}"></div>` : ''}`).join('') +
-    g.slices.map((s, i) => `<button type="button" class="slice" data-slice="${i}" style="grid-area:2/${s.from + 1}/3/${s.to + 2}">${esc(s.name)}${s.status ? `<small>${{ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || ''}${esc(s.status)}</small>` : ''}</button>`).join('') +
+    g.lanes.map((l, i) => `<div class="band" style="grid-row:${row(i)}"></div><div class="lane" style="grid-row:${row(i)}">${esc(l)}${away(l, i) ? ' (outside)' : ''}</div>`).join('') + edges(row(g.lanes.length)) +
     Object.values(cells).map(list => `<div class="cell${list[0].row < g.top.length ? ' top' : list[0].lane === NOTES ? '' : ' data'}" style="grid-area:${row(list[0].row)}/${list[0].col + 1}">${list.map(cardHtml).join('')}</div>`).join('') +
     uniq(g.specs.map(s => s.run).filter(Boolean)).map(s => `<div class="cell specs" style="grid-area:${row(g.lanes.lastIndexOf(SPECS))}/${s.from + 1}/auto/${s.to + 2};grid-template-columns:repeat(${s.to - s.from + 1},168px)">${g.specs.filter(x => x.run === s).map(specHtml).join('')}</div>`).join('') +
     '<svg id="base"></svg><svg id="lines"></svg>';
@@ -1539,12 +1547,12 @@ function specHtml(s) {                                                          
   return `<button type="button" class="spec" id="${s.id}">${esc(s.title)}${say('given', 'Given')}${say('when', 'When')}${say('then', 'Then') || `<span class="${s.refused ? 'no' : 'none'}"><i>Then</i> ${outcome(s)}</span>`}</button>`;
 }
 
-const boxOf = dom => { let x = 0, y = 0, el = dom; while (el && el !== board) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } const w = dom.offsetWidth, h = dom.offsetHeight; return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; };
+const boxOf = dom => { let x = 0, y = 0, el = dom; while (el && el !== board && el !== ruler) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } const w = dom.offsetWidth, h = dom.offsetHeight; return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; };
 function measure() {                                                            // the browser lays the cards out, so nothing in the model says where one sits
   if (cur < 0) return measureLand();
   for (const n of [...g.cards, ...g.specs]) if (n.dom) n.box = boxOf(n.dom);
-  whole = { w: board.offsetWidth, h: board.offsetHeight };
-  labels = [...board.querySelectorAll('.lane')].map(el => ({ el, from: 0, room: 1e9 })).concat([...board.querySelectorAll('.chapter button')].map(el => ({ el, from: el.parentNode.offsetLeft - 14, room: el.parentNode.offsetWidth - el.offsetWidth })));
+  whole = { w: Math.max(board.offsetWidth, ruler.offsetWidth), h: ruler.offsetHeight + board.offsetHeight, top: ruler.offsetHeight };      // a workflow that is still empty has a name right of all cards
+  labels = [...board.querySelectorAll('.lane')].map(el => ({ el, from: 0, room: 1e9 })).concat([...ruler.querySelectorAll('.chapter button,.slice span')].map(el => ({ el, from: el.parentNode.offsetLeft - 14, room: el.parentNode.offsetWidth - el.offsetWidth })));
   resize();
   const far = e => Math.abs(e.a.col - e.b.col) > 2, below = (n, o) => o.box.y >= n.box.y + n.box.h, real = g.arrows.filter(e => !e.rule);
   const stub = (n, x, under, inward, count) => { const y = under ? n.box.y + n.box.h : n.box.y, end = y + (under ? 21 : -21), near = y + (under ? 5 : -5); return `<path d="M${x},${inward ? end : y} V${inward ? near : end}" marker-end="url(#h)"/>${count > 1 ? `<text x="${x + 8}" y="${under ? end : end + 9}">${count}</text>` : ''}`; };
@@ -1583,20 +1591,28 @@ function bend(p) {                                                              
   return p.map((q, i) => { if (!i || i === n) return (i ? 'L' : 'M') + q; const s = cut(q, p[i - 1], 8), e = cut(q, p[i + 1], 8); return `L${s} Q${q} ${e}`; }).join(' ');
 }
 
+const RING = 8, TAG = 18;                                                       // px that stand out around a card one is at: its ring, and over it the tag of a spec's step
+let cover = 0;                                                                  // how much of the window the names of the workflows and slices take, at its top
 function resize() {
   Object.assign($('#size').style, { width: whole.w * zoom + 'px', height: whole.h * zoom + 'px' });
-  board.style.transform = `scale(${zoom})`;
-  stick();
+  board.style.transform = ruler.style.transform = `scale(${zoom})`; board.style.top = whole.top * zoom + 'px';
+  pin(); stick();
 }
-function stick() {                                                              // lane and workflow names stay in view while the board moves under them
+function pin() {                                                                // they stay there while the board scrolls down, but not in a window so low that they would leave it no room, such as a phone's on its side
+  cover = whole.top * zoom < scroll.clientHeight / 3 ? whole.top * zoom : 0;
+  ruler.style.position = cover ? '' : 'relative';
+  board.style.setProperty('--cover', cover + 'px');                              // for whoever goes from card to card with Tab: the browser leaves none under them
+}
+function stick() {                                                              // sideways, the names of the workflows and slices slide along until theirs ends, and those of the lanes all the way
   const x = scroll.scrollLeft / zoom;
   for (const l of labels) l.el.style.transform = `translateX(${Math.max(0, Math.min(x - l.from, l.room))}px)`;
+  ruler.classList.toggle('over', !!cover && scroll.scrollTop > 0);
 }
 
 function light(shape, run) {
-  board.classList.toggle('lit', !!shape);
+  $('#size').classList.toggle('lit', !!shape);
   if (cur < 0) return lightLand(shape);
-  board.classList.toggle('run', !!run);
+  $('#size').classList.toggle('run', !!run);
   board.querySelectorAll('.card>i').forEach(i => i.remove());
   const here = n => n.region === m.region, place = new Map((shape?.steps || []).filter(here).map((n, i) => [n, i]).reverse()), pinned = shape && shape === now?.shape;      // a walk can have steps in other domains
   for (const n of g.cards) {
@@ -1609,7 +1625,7 @@ function light(shape, run) {
     shape?.chips?.get(n)?.forEach((c, i) => n.dom.insertAdjacentHTML('beforeend', `<i${c.bad ? ' class="bad"' : ''} style="top:calc(100% + ${i * 20 - 7}px)">${esc(c.text)}</i>`));
   }
   for (const s of g.specs) s.dom?.classList.toggle('core', !!shape?.specs?.includes(s));
-  board.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
+  ruler.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
   $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.filter(e => here(e.a)).map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
 }
 
@@ -1667,7 +1683,7 @@ function measureLand() {                                                        
     return `<path class="${way.kind}${way.late === way.items.length ? ' late' : ''}" marker-end="url(#${way.kind}-tip)" d="${bend(line)}"/>`;
   }).join('') + tip('event-tip', 'var(--sent)') + tip('call-tip', 'var(--called)');
   land.ways.forEach((w, i) => { w.line = $('#ways').children[i]; });
-  whole = { w: board.offsetWidth, h: board.offsetHeight }; labels = [];
+  whole = { w: board.offsetWidth, h: board.offsetHeight, top: 0 }; labels = [];
   resize(); lightLand(now?.shape);
 }
 const fitLand = (least = 0) => { setZoom(Math.max(least, Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h))); };
@@ -1859,24 +1875,25 @@ function goTo(at) {
   const [i, kind, k] = at.split('|');
   if (!wide()) showList(false);
   if (+i !== cur) openRegion(+i);
-  show(kind === 'journey' ? views.journey(starts(cur)[k]) : views[kind](g[{ chapter: 'chapters', slice: 'slices', spec: 'specs' }[kind]][k]), { move: true, lead: true });
+  show(kind === 'journey' ? views.journey(starts(cur)[k]) : views[kind](g[{ chapter: 'chapters', slice: 'slices', spec: 'specs' }[kind]][k]), { lead: true });
 }
 
 /* ---------- 10. What people do ---------- */
 let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
 const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'points']() : '';      // while nothing is pointed at
-function show(next, { keep, move, lead } = {}) {                                 // next: one of the views below, or null
+function show(next, how = {}) {                                                 // next: one of the views below, or null. how: whether to keep the way back to what is shown now, and what reveal() asks
   settle(); seat = null; notice();
-  past = keep && now?.shape ? [...past, now] : [];
+  past = how.keep && now?.shape ? [...past, now] : [];
   now = next;
   panel.innerHTML = now ? pages[now.page]() : rest();
   panel.scrollTop = 0;
   light(now?.shape, true);
-  if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, move, false, lead));      // a spec of a slice that has no cards yet: to the spec itself
+  if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, how));      // a spec of a slice that has no cards yet: to the spec itself
   remember(); mark();
 }
 const close = () => { if (!now?.shape) shut = true; show(null); };                // closing a card goes back to the open points; closing those leaves the panel shut
 const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
+const heading = q => ({ box: { ...boxOf(ruler.querySelector(q)), y: 0, h: 0 } });      // where to go for a slice or a workflow without cards: to its name, at the board's top edge
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
   who: (who, b) => ({ page: 'who', who, at: b, shape: { ways: [], boxes: land.boxes.filter(o => o.people.some(p => p.who === who)), who, steps: [] } }),
@@ -1887,10 +1904,10 @@ const views = {                                                                 
   slice: s => {
     const shape = together(g.cards.filter(n => n.slice === s.name)), empty = !shape.steps.length;
     for (const n of g.cards) if (n.of === s) shape.lit.set(n, 'core');
-    return view('slice', shape, Math.max(0, shape.steps.findIndex(n => s.cards.includes(n))), { slice: s.name, status: s.status, run: s, id: s.id, ...(empty && { at: { box: boxOf(board.querySelector(`[data-slice="${g.slices.indexOf(s)}"]`)) } }) });      // without cards, its heading is what to go to
+    return view('slice', shape, Math.max(0, shape.steps.findIndex(n => s.cards.includes(n))), { slice: s.name, status: s.status, run: s, id: s.id, ...(empty && { at: heading(`[data-slice="${g.slices.indexOf(s)}"]`) }) });
   },
   journey: ({ start, first }) => { const shape = journey(g, first); return view('card', shape, shape.steps.indexOf(start)); },
-  chapter: c => { const shape = together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)); return view('chapter', shape, 0, { chapter: c, id: c.id, ...(!shape.steps.length && { at: { box: boxOf(board.querySelector(`[data-chapter="${g.chapters.indexOf(c)}"]`)) } }) }); },
+  chapter: c => { const shape = together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)); return view('chapter', shape, 0, { chapter: c, id: c.id, ...(!shape.steps.length && { at: heading(`[data-chapter="${g.chapters.indexOf(c)}"]`) }) }); },
   id: id => { const n = g.cards.find(n => n.id === id), s = g.specs.find(s => s.id === id); return n ? views.card(n) : s && views.spec(s); },
 };
 function step(i) {
@@ -1902,7 +1919,7 @@ function step(i) {
   const y = panel.scrollTop; panel.innerHTML = pages[now.page](); panel.scrollTop = y;
   const r = panel.querySelector('.now')?.getBoundingClientRect(), p = panel.getBoundingClientRect();
   if (r) panel.scrollTop += r.bottom > p.bottom ? Math.min(r.bottom - p.bottom + 14, r.top - p.top - 14) : r.top < p.top ? r.top - p.top - 14 : 0;
-  light(now.shape); reveal(now.at, true, away); remember(); mark();
+  light(now.shape); reveal(now.at, { jump: away }); remember(); mark();
 }
 function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
   const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
@@ -1923,33 +1940,52 @@ function peek(next, fill = true) {                                              
 }
 const settle = () => wait.forEach(clearTimeout);
 
-function reveal(n, always, jump, lead) {                                         // lead: what follows matters more than what came before, so it goes to the left, and under the names of the workflows where it fits
+const litHere = () => [...now?.shape?.lit || []].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n);
+/* Brings a card into view, and moves the board no more than that takes: down only for what doesn't fit from its top edge, sideways only for what isn't in view.
+   lead: all that is lit is to be in view, as for a slice, a workflow, and whatever was picked from the Contents. Where there is no room for that, it starts at the left: what follows matters more than what came before.
+   link: seen from the timeline's start, so that a link always shows the same. On a board of one domain the browser goes to a linked card by itself, and further than it takes. */
+function reveal(n, { lead = ['slice', 'chapter'].includes(now?.page), link, jump } = {}) {
   if (!n?.box) return;
-  const z = zoom, b = n.box, w = scroll.clientWidth, h = scroll.clientHeight, x = scroll.scrollLeft, y = scroll.scrollTop, pad = 26;
-  const seen = b.x * z > x + pad && (b.x + b.w) * z < x + w - pad && b.y * z > y + pad && (b.y + b.h) * z < y + h - pad;
-  if (always || !seen) scroll.scrollTo({ left: lead ? b.x * z - 2 * pad : b.cx * z - w / 2, top: lead && (b.y + b.h) * z < h - pad ? 0 : b.cy * z - h / 2, behavior: jump || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  pin();
+  const z = zoom, w = scroll.clientWidth / z, h = scroll.clientHeight / z, all = lead ? uniq([n, ...litHere()]) : [n], buttons = $('.zoom');
+  const right = o => o.box.x + o.box.w + RING, low = o => whole.top + o.box.y + o.box.h + 20 * (now?.shape?.chips?.get(o)?.length || 0) + RING;      // where a card ends, with its ring, and with the values that hang under it
+  const inside = o => o.box.x - RING >= x && right(o) <= x + w, room = o => right(o) > x + buttons.offsetLeft / z ? buttons.offsetTop / z : h;      // whether it is in view sideways; and how far down it can be seen, because the zoom buttons lie over a corner
+  const most = o => whole.top - cover / z + o.box.y - TAG;                       // how far down the board can go until the names cover it
+  const down = (list, end) => {                                                 // where the board has to stand for these: as it is, if they are in view. When there's no room for them all, the one card counts
+    const least = some => Math.max(0, ...some.map(o => low(o) - end(o))), to = least(list);
+    return list.every(o => y >= low(o) - end(o) && y <= most(o)) ? y : list.every(o => to <= most(o)) ? to : Math.max(0, Math.min(least([n]), most(n)));
+  };
+  const y = link ? 0 : scroll.scrollTop / z; let x = link ? 0 : scroll.scrollLeft / z, top = down(all, () => h);
+  if (!all.every(o => inside(o) && low(o) <= top + room(o))) {
+    x = Math.max(0, Math.min(lead ? n.box.x - 52 / z : n.box.x + n.box.w / 2 - w / 2, whole.w - w));
+    top = down(uniq([n, ...all.filter(inside)]), room);
+  }
+  scroll.scrollTo({ left: x * z, top: top * z, behavior: jump || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });      // also when it stays: that stops a move that has just begun
 }
-function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
+function setZoom(z, mx = scroll.clientWidth / 2, my = cur < 0 || scroll.scrollTop ? scroll.clientHeight / 2 : 0) {      // round that point of the window. A timeline at its top edge stays there: its first lane would go under the names
   z = Math.min(1.6, Math.max(.2, z));
   const x = (scroll.scrollLeft + mx) / zoom, y = (scroll.scrollTop + my) / zoom;
   zoom = z; resize();
   scroll.scrollLeft = x * z - mx; scroll.scrollTop = y * z - my;
 }
-function fit() {                                                                // everything lit, or the whole board
+let near, fitted;                                                               // the zoom that timelines open with: the last one set by hand. The Landscape always opens as large as fits the window
+function zoomTo(z, mx, my) {                                                    // by hand. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before
+  setZoom(z, mx, my);
+  if (cur >= 0 && (!fitted || zoom >= near)) { near = zoom; fitted = false; }
+}
+function fit() {                                                                // everything lit, or the whole board, under the names
   if (cur < 0) return fitLand();
-  const lit = [...now?.shape?.lit || []].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n), b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
+  const lit = litHere(), b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
   const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
-  setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1)));
-  scroll.scrollLeft = (x1 + x2) / 2 * zoom - scroll.clientWidth / 2; scroll.scrollTop = (y1 + y2) / 2 * zoom - scroll.clientHeight / 2;
-  remember();
+  setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1 + whole.top)));
+  scroll.scrollLeft = (x1 + x2) / 2 * zoom - scroll.clientWidth / 2; scroll.scrollTop = ((y1 + y2) / 2 + whole.top) * zoom - (scroll.clientHeight + cover) / 2;
+  fitted = true;
 }
 const KEY = 'event-model-view';
-let near;                                                                       // the zoom of the timelines; the Landscape always opens as large as fits the window
-const here = () => { const at = now?.id || now?.at?.id; return at ? land ? area(m.region) + '--' + at : at : ''; };      // the address of what is shown
+const here = () => { const at = now?.id || now?.at?.id; return land && cur >= 0 ? area(m.region) + (at ? '--' + at : '') : at || ''; };      // the address of what is shown: on a board of several domains, at least the timeline's
 function remember() {                                                           // a board of one domain also comes back to it on the next visit; one of several opens on its Landscape
   const link = here();
-  if (cur >= 0) near = zoom;
-  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link || undefined, zoom: near, list: wanted, tab })); if (link || land) history.replaceState(null, '', '#' + link); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link || undefined, near, list: wanted, tab })); if (link || land) history.replaceState(null, '', '#' + link); } catch {}
 }
 /* An address: "order--event-order-placed--place-an-order". The domain, on a board of several; what it is, with its name; the slice it stands in, or its workflow until there are slices; and
    "--2" when two alike stand there. It is made of names, so it stays when steps come, go or move around it. When a name changes, model.py keeps the old one in the outline's Log, and an
@@ -1988,6 +2024,7 @@ function whereTo(link, regions, missing = []) {                                 
       return { i: regions.indexOf(r), page: { spec: 'spec', slice: 'slice', workflow: 'chapter' }[to.kind] || 'card', thing,
         said: was ? `“${was}” is called “${now}” now.` : slug(now) === name ? '' : `The nearest name to “${name.replace(/-/g, ' ')}” is “${now}”.` };      // it may have been made for something else, of the same letters, that is gone
     }
+    if (parts.length === 1 && home.length) return { i: regions.indexOf(home[0]) };      // the domain itself, called "Event store", when there is no such event
     const left = leftOf(ways[0], regions, by); if (!left.gone || by === joined) return left;
   }
 }
@@ -2005,7 +2042,7 @@ function leftOf({ kind, what, at, own }, regions, by) {                         
 function openLink(link, quiet) {                                                // false when there is nothing to open
   const to = whereTo(link, regions, missing); if (!to || quiet && to.gone) return false;
   if (to.box && land) openLand(land.boxes.find(b => b.name === to.box));
-  else if (to.i >= 0) { if (to.i !== cur || !g) openRegion(to.i); show(to.thing ? views[to.page](to.thing) : null, { move: true }); }
+  else if (to.i >= 0) { if (to.i !== cur || !g || !to.thing) openRegion(to.i); show(to.thing ? views[to.page](to.thing) : null, { link: true }); }
   if (!quiet) notice(to.said);
   return to.i >= 0 || !!(to.box && land);
 }
@@ -2013,8 +2050,7 @@ function notice(text) {                                                         
   $('#notice').innerHTML = text ? `<p>${esc(text)}<button type="button" class="plain" aria-label="Close">×</button></p>` : '';
 }
 function level(i) {                                                             // the Landscape, or a domain's timeline
-  if (cur >= 0 && g) near = zoom;
-  cur = i; zoom = i < 0 ? 1 : near; now = null; past = [];
+  cur = i; zoom = i < 0 ? 1 : near; fitted = false; now = null; past = [];
   document.body.classList.toggle('land', i < 0);
   scroll.setAttribute('aria-label', i < 0 ? 'Landscape of the domains' : 'Event model timeline');
 }
@@ -2026,13 +2062,12 @@ function openLand(from) {                                                       
   panel.innerHTML ||= rest(); drawLand(); fitLand(.6);                                        // small enough to see it all, never too small to read
   scroll.scrollTo(0, 0); show(from ? views.box(from) : null);
 }
-function openRegion(i) {
+function openRegion(i) {                                                        // a timeline, at its start and with nothing lit
   level(i); ({ m, g, T } = regions[i]);
   $('#title').innerHTML = regions.length > 1 ? `<select id="region" aria-label="Domain">${regions.map((r, n) => `<option value="${n}"${n === i ? ' selected' : ''}>${esc(r.m.region)}</option>`).join('')}</select>` : esc(m.region);
   $('#points').innerHTML = `${!!regions[i].unsaved + T.gaps.length + g.broken.length + loose.filter(x => touches(x, m.region)).length + [...g.cards, ...g.wide].filter(n => ['question', 'problem'].includes(n.kind)).length} open<span> points</span>`;
-  draw();
+  scroll.scrollTo(0, 0); draw();
 }
-const firstView = () => { const s = g.specs.find(s => s.given.length > 1 && s.run) || g.specs.find(s => s.run), n = g.cards.find(n => n.kind === 'event') || g.cards[0]; return s ? views.spec(s) : n ? views.card(n) : null; };
 
 function wireUp() {
   const target = e => {
@@ -2042,23 +2077,23 @@ function wireUp() {
     return { el, next: () => n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
   };
   let over = null;                                                              // moves only: a board scrolling under a resting pointer lights nothing
-  board.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const t = target(e); if (t?.el === over) return; over = t?.el; peek(t?.next()); });
+  $('#size').addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const t = target(e); if (t?.el === over) return; over = t?.el; peek(t?.next()); });
   panel.addEventListener('pointermove', e => {
     const r = e.pointerType === 'mouse' ? e.target.closest('[data-spec],[data-field],[data-card]') : over; if (r === over) return; over = r;
     peek(r && (r.dataset.spec ? views.spec(g.specs[r.dataset.spec]) : r.dataset.field ? views.field(r.dataset.el, r.dataset.field) : views.id(r.dataset.card)), false);
   });
-  board.addEventListener('pointerleave', () => { over = null; peek(); });
+  $('#size').addEventListener('pointerleave', () => { over = null; peek(); });
   panel.addEventListener('pointerleave', () => { over = null; peek(null, false); });
   scroll.addEventListener('click', e => { const t = target(e); if (t) show(t.next()); else if (now) show(null); });
   panel.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     settle();
-    const d = b.dataset, keep = { keep: true, move: true }, copy = async (text, said) => { try { await navigator.clipboard.writeText(text); b.textContent = said; } catch { b.textContent = 'Copying was blocked here'; } };
-    if (d.go) { const [i, id] = d.go.split('|'); openRegion(+i); if (id) show(views.id(id), { move: true }); else $('#points').onclick(); }
-    else if (d.do === 'open') { openRegion(now.box.i); show(firstView(), { move: true }); }
+    const d = b.dataset, keep = { keep: true }, copy = async (text, said) => { try { await navigator.clipboard.writeText(text); b.textContent = said; } catch { b.textContent = 'Copying was blocked here'; } };
+    if (d.go) { const [i, id] = d.go.split('|'); openRegion(+i); if (id) show(views.id(id)); else $('#points').onclick(); }
+    else if (d.do === 'open') { openRegion(now.box.i); show(null); }
     else if (d.spec) show(views.spec(g.specs[d.spec]), keep);
     else if (d.field) show(views.field(d.el, d.field), keep);
-    else if (d.card) show(views.id(d.card), { move: true });
+    else if (d.card) show(views.id(d.card));
     else if (d.slice) show(views.slice(g.slices[d.slice]), keep);
     else if (d.step) step(+d.step);
     else if (d.pick) pick(d.pick);
@@ -2072,7 +2107,7 @@ function wireUp() {
       copy(`Event model “${m.region}”${regions[cur].file ? ` (${regions[cur].file})` : ''}${slice ? `, slice “${slice}”` : ''}:\n${regions[cur].text.split('\n').slice(a, b + 1).join('\n')}\n\nChange: `, 'Copied: paste it in a chat, add the change');
     }
   });
-  $('#points').onclick = () => { settle(); shut = false; if (cur >= 0) panel.classList.remove('peek'); past = []; now = { page: cur < 0 ? 'land' : 'points' }; panel.innerHTML = pages[now.page](); panel.scrollTop = 0; light(null); };
+  $('#points').onclick = () => { settle(); shut = false; if (cur >= 0) panel.classList.remove('peek'); past = []; now = { page: cur < 0 ? 'land' : 'points' }; panel.innerHTML = pages[now.page](); panel.scrollTop = 0; light(null); remember(); };
   if (land) {
     $('header').insertAdjacentHTML('afterbegin', '<button id="up" type="button" aria-label="Back to the Landscape">‹<span> Landscape</span></button>');
     $('#up').onclick = () => openLand(land.boxes.find(b => b.i === cur));
@@ -2090,13 +2125,14 @@ function wireUp() {
     else if (b.matches('summary')) unfold(b.parentNode, !b.parentNode.open);
     else setList(false);
   });
-  $('#in').onclick = () => { setZoom(zoom * 1.25); remember(); }; $('#out').onclick = () => { setZoom(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
+  $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
-  scroll.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = scroll.getBoundingClientRect(); setZoom(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  new ResizeObserver(() => { pin(); stick(); }).observe(scroll);                  // the window, a phone's panel, or a line over the board
+  scroll.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = scroll.getBoundingClientRect(); zoomTo(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   let pinch;                                                                    // two fingers zoom the board, not the page
   const two = e => { const [a, b] = e.touches, r = scroll.getBoundingClientRect(); return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top]; };
   scroll.addEventListener('touchstart', e => { pinch = e.touches.length === 2 ? { d: two(e)[0], z: zoom } : null; }, { passive: true });
-  scroll.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e); setZoom(pinch.z * d / pinch.d, x, y); }, { passive: false });
+  scroll.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e); zoomTo(pinch.z * d / pinch.d, x, y); }, { passive: false });
   scroll.addEventListener('touchend', () => { if (pinch) { pinch = null; remember(); } });
 
   const box = $('#find'), hits = $('#hits');
@@ -2107,7 +2143,7 @@ function wireUp() {
     hits.hidden = !q;
     return list;
   };
-  const go = id => { hits.hidden = true; box.value = ''; box.blur(); show(views.id(id), { move: true }); };
+  const go = id => { hits.hidden = true; box.value = ''; box.blur(); show(views.id(id)); };
   box.addEventListener('input', search);
   box.addEventListener('keydown', e => { if (e.key === 'Enter') { const [h] = search(); if (h) go(h.id); } });
   hits.addEventListener('click', e => { const id = e.target.closest('button')?.dataset.id; if (id) go(id); });
@@ -2121,7 +2157,7 @@ function wireUp() {
   });
   addEventListener('hashchange', () => { if (location.hash.slice(1) !== here()) openLink(location.hash.slice(1)); });
   $('#notice').onclick = e => { if (e.target.closest('button')) notice(); };
-  $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(firstView(), { move: true }); });
+  $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(null); });
   let was = wide();
   addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now) panel.innerHTML = rest(); if (cur < 0) drawLand(); });
 }
@@ -2155,18 +2191,20 @@ async function start() {
     if (alarm(found)) $('main').insertAdjacentHTML('beforebegin', `<p id="alarm" role="alert">${esc(alarm(found))}</p>`);
   } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-  zoom = near = old.zoom || (innerWidth > 820 ? .9 : .8);
+  zoom = near = old.near || (innerWidth > 820 ? .9 : .8);                       // up to 0.51 what Fit picked was kept as well, as `zoom`
   if (innerWidth <= 820) { panel.classList.add('peek'); $('#find').placeholder = 'Find'; }
   [tab, wanted] = [TABS[old.tab] ? old.tab : 'workflows', old.list ?? true];
   if (regions.length > 1) { land = landscape(); cur = -1; }
   wireUp(); drawList(); showList(wide() && wanted);
   const link = location.hash.slice(1), linked = openLink(link) || !land && openLink(old.link, true);      // only a link goes past the Landscape
   if (!linked && land) openLand();
-  else if (!linked) { openRegion(0); show(firstView(), { move: true }); }
+  else if (!linked) { openRegion(0); show(null); }
   notice(whereTo(link, regions, missing)?.said);
   const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there. That is no new visit
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
-  document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
+  const first = now, again = () => { measure(); reveal(now?.at || now?.sp, { link: linked && now === first }); };
+  document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
+  if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(again));      // and until then, on a board of one domain, the browser goes to a linked card by itself
 }
 globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();
