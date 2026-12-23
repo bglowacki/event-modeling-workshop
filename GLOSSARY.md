@@ -108,6 +108,10 @@ _Avoid_: checkpoint, approval
 What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts.
 _Avoid_: validation, lint, gate alone (the review gate is another one)
 
+**Fingerprint**:
+A short code worked out from an outline's text, which every save leaves in the page's overview. An outline with another one was changed without a save, so nothing has checked that change; the page calls it *unchecked* (`reference/MODEL.md` → A change past the gate). It says that something changed, not what or by whom.
+_Avoid_: checksum, hash, signature, version
+
 **Landscape**:
 What crosses between domains, and to and from systems without an outline on the board: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain, with its people, each system that is *not modeled here* and each third party, with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
@@ -153,7 +157,7 @@ What `model.py brief` says about a domain in about a page: each slice in a line 
 _Avoid_: summary (a workflow's three to five lines), report
 
 **Overview**:
-What a page tells agents, as text hidden from people at the top of its `index.html`: the Landscape, then every domain, each slice in a line with its status, what crosses its edge, what is open and what changed last. Made from the outlines at every save.
+What a page tells agents, as text hidden from people at the top of its `index.html`: the Landscape, then every domain, each slice in a line with its status, what crosses its edge, what is open and what changed last, and the fingerprint of its outline. Made from the outlines at every save.
 _Avoid_: index, board.md, README, metadata
 
 **Layout script**:

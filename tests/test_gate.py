@@ -5,6 +5,7 @@ import functools
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -438,6 +439,97 @@ def test_the_copy_from_before_is_a_copy():
     b, was = board(SHOP)
     assert "this is till.md itself" in cli("save", b / "till.md", "--was", b / "till.md", ok=False)
     assert "--remove needs a value after it" in cli("save", b / "till.md", "--was", was / "till.md", "--remove", ok=False)
+    f, late = b / "till.md", was / "late.md"
+    f.write_text(f.read_text().replace("### Take the money [done]", "### Take the money [planned]"))
+    late.write_text(f.read_text())                                    # made after the change: compared with that, nothing would ever be gone
+    told_ = "late.md isn't the outline from before this change"
+    assert told_ in cli("save", f, "--was", late, ok=False) and told_ in cli("check", f, "--was", late)
+    assert "done \u2192 planned" in cli("save", f, "--was", was / "till.md")
+    f.write_text(f.read_text().replace("### Hear from the bank [planned]", "### Hear from the bank [done]"))      # a warning is put right, and saved once more
+    out = cli("save", f, "--was", was / "till.md")
+    assert "Take the money: done \u2192 planned" in out and "Hear from the bank: planned \u2192 done" in out and f.read_text().split("# Log")[1].count("\n- ") == 1
+    older = was / "older.md"
+    older.write_text(f.read_text())
+    f.write_text(f.read_text().replace("### Take the money [planned]", "### Take the money [in progress]"))
+    cli("save", f, "--was", older)
+    f.write_text((was / "till.md").read_text().replace("### Take the money [done]", "### Take the money [planned]"))      # work on a copy from two saves ago would undo what came since
+    assert "isn't the outline from before this change" in cli("save", f, "--was", was / "till.md", ok=False)
+
+
+# ---- past the gate -------------------------------------------------------
+def test_every_change_past_the_gate_shows():
+    """Whatever slip gets onto the board without a save, the outline has another fingerprint then. Line ends and blank lines are no change."""
+    for text in (*SAMPLE.values(), *MADE_UP.values(), *SHOP.values()):
+        mine = M.fingerprint(text)
+        assert all(M.fingerprint(new) != mine for _, _, new in edits(text))
+        assert mine == M.fingerprint(text.replace("\n", "\r\n")) == M.fingerprint(text.replace("\n\n", "\n \n\n") + "\n\n") and re.fullmatch("[0-9a-f]{8}", mine)
+    b, was = board(SHOP)
+    assert M.unsaved(b / "till.md") == [] and "last save" not in cli("check", b / "till.md", b / "books.md") + cli("brief", b / "index.html") + cli("show", b / "till.md", "Money taken")
+    changed = (b / "till.md").read_text().replace("  - given Money taken {amount: 20}\n", "  - given Money taken {amount: 30}\n")
+    (b / "till.md").write_text(changed)                               # nothing is broken by it, and yet nobody has looked
+    line = "till.md isn't as its last save left it."
+    for args in (("check", b / "till.md", b / "books.md"), ("brief", b / "index.html"), ("brief", b / "till.md"), ("show", b / "till.md", "Money taken"), ("notes", b / "till.md"), ("find", b / "till.md", b / "books.md", "Money")):
+        assert cli(*args).count(line) == 1, args
+    assert line in cli("page", was / "fresh", b / "till.md", b / "books.md", ok=False) and not (was / "fresh").exists()      # a page made anew would hide it
+    shutil.copy(was / "till.md", b / "kept.md")
+    assert "kept.md isn't" not in cli("brief", b / "kept.md")         # a copy kept beside it is none of the board's
+    shutil.copy(b / "till.md", was / "copy.md")                       # an agent that doesn't know copies it as it stands, and makes a change of its own
+    (b / "till.md").write_text(changed.replace("### Take the money [done]", "### Take the money [planned]"))
+    assert "Or somebody changed till.md on the board without a save" in cli("save", b / "till.md", "--was", was / "copy.md", ok=False)
+    out = cli("save", b / "till.md", "--was", was / "till.md")         # whoever still has the outline from before gets everything told
+    assert "amount: 30" in out and "done \u2192 planned" in out and M.unsaved(b / "till.md") == []
+    one = was / "one.html"
+    cli("page", one, b / "till.md", b / "books.md")
+    assert M.unsaved(one) == []
+    one.write_text(one.read_text().replace("- spec One sale\n", "- spec Two sales\n"))
+    assert M.unsaved(one) == ["Till"] and "one.html (Till) isn't as its last save left it." in cli("check", one)
+
+
+def test_an_outline_that_nobody_has_as_it_was():
+    """Somebody changed it on the board, and no copy from before is to be had. The names are checked as in a new outline, and the overview still knows what there was."""
+    b, _ = board(SHOP)
+    f, t = b / "till.md", (b / "till.md").read_text()
+    assert "just as its last save left it" in cli("save", f, "--was", "unknown", ok=False)
+    bring, spec = t[t.index("### Bring"):t.index("### Hear")], t[t.index("- spec Nothing"):t.index("### See")]
+    f.write_text(t.replace(bring, "").replace(spec, "\n").replace("    - ? Does a tip count?\n", "").replace("  - then Sales of the day", "  - then Sales of a day"))
+    err = cli("save", f, "--was", "unknown", ok=False)
+    assert told(err) == ["Spec not tied to one element: 'One sale' in slice 'See the sales of a day' has no `when`, and 'Sales of a day' is no view of its slice",
+                         "slice 'Bring the money to the bank', with 3 steps", "note '? Does a tip count? (Money taken)'", "2 of 4 specs"] and "Nobody has this outline as it was" in err, err
+    assert "2 of 4 specs" in cli("check", f, "--was", "unknown")
+    f.write_text(f.read_text().replace("  - then Sales of a day", "  - then Sales of the day"))
+    out = cli("save", f, "--was", "unknown", "--remove", "Bring the money to the bank", "--remove", "a tip count", "--remove", "2 of 4 specs")
+    assert out.startswith("checked after a change that was made without a save\n- slice 'Bring the money to the bank', with 3 steps\n") and "Tell the user." in out
+    assert "checked after a change that was made without a save; - slice 'Bring" in f.read_text().split("# Log")[1] and M.unsaved(f) == []
+    story = "# Till\n- project: Shop\n- people: Clerk\n- events: Till\n\n## Sell something\n\n- status: 3 The Story Board\n\n- screen Counter (Clerk) [Paid]\n  - event Money taken\n- event Receipt printed\n- screen Counter (Clerk): the change\n"
+    cli("page", b / "early", (b / "early.md", (b / "early.md").write_text(story))[0])      # before there are slices, the steps are all there is
+    g = b / "early" / "early.md"
+    g.write_text(g.read_text().replace("- event Receipt printed\n", ""))
+    assert told(cli("save", g, "--was", "unknown", ok=False)) == ["step 'Receipt printed'"] and "- step 'Receipt printed'" in cli("save", g, "--was", "unknown", "--remove", "Receipt printed")
+    (b / "new.md").write_text(BOOKS.replace("Books", "Archive"))
+    assert "save a new one without `--was`" in cli("save", b / "new.md", "--was", "unknown", ok=False)
+
+
+def test_a_big_board_remembers_by_numbers():
+    """Its overview leaves out the longest domains' slices and notes. What it counted, it still counts."""
+    m = M.parse(SHOP["till.md"])
+    whole, short = M.piece(m, "till.md"), re.sub(r"\n  .*", "", M.piece(m, "till.md").split("\n\n")[0] + "\n\n")
+    assert M.gone_since(whole, m) == [] == M.gone_since(short, m)
+    t = SHOP["till.md"]
+    less = M.parse(t[:t.index("### See the sales")].replace("    - ? Does a tip count?\n", ""))
+    names = lambda p: [(kind, name) for kind, name, *_ in M.gone_since(p, less)]
+    assert names(whole) == [("slice", "See the sales of a day"), ("slice", "Bring the money to the bank"), ("slice", "Hear from the bank"), ("note", "? Does a tip count? (Money taken)"), ("count", "2 of 4 specs")]
+    assert names(short) == [("count", "2 of 4 specs"), ("count", "3 of 4 slices"), ("count", "1 of 1 questions")]
+    assert M.gone_since(whole, M.parse(t.replace("## Sell something\n", "## Sell\n")))[0][:2] == ["workflow", "Sell something"]
+
+
+def test_the_overview_says_what_does_not_add_up():
+    """Left open on purpose, it stays open for everyone who reads the board."""
+    b, was = board(SHOP)
+    f = b / "till.md"
+    f.write_text(f.read_text().replace("  - given Money taken\n  - when Bring", "  - given Money fetched\n  - when Bring"))
+    cli("save", f, "--was", was / "till.md", "--open", "Money fetched")
+    seen = M.overview_beside(f)
+    assert "\n- ! doesn't add up: Money fetched (Unknown name)\n" in seen and seen.count("doesn't add up") == 1 and seen.count("\n- fingerprint: ") == 2
 
 
 def test_nothing_is_made_from_a_file_with_lines_that_get_lost():

@@ -296,14 +296,16 @@ def opened(old, new, board, names):
 def called(t):
     """A thing that is gone, in words, with what went with it."""
     kind, name, where, inside = t
+    if kind == "count":
+        return name
     said = f"the {name}" if kind in ("purpose", "status", "summary") else f"{kind} '{name}'"
     said += f" on '{where}'" if where and kind == "note" else f" in '{where}'" if where and kind in ("slice", "spec", *ELEMENTS, *ACTORS) else ""
     return said + (", with " + ", ".join(count(n, k) for k, n in Counter(x[0] for x in inside).items()) if inside else "")
 
 
-def gate(new, slips, board, old=None, remove=(), leave=()):
+def gate(new, slips, board, old=None, remove=(), leave=(), missed=()):
     """What stands in the way of a save, in words; empty when nothing does. `old` is the model before the edit, none for a new domain. `remove` names what is meant to go, `leave`
-    what is to stay so for now."""
+    what is to stay so for now. `missed`: what is known to be gone though nobody has the model from before (model.gone_since)."""
     if [e["region"] for e in board].count(new["region"]) > 1:
         return f"The board has a domain '{new['region']}' already, in another file. Is this the outline that belongs here?"
     around = {n for e in board if e["model"] is not new for n in e["names"]}
@@ -313,7 +315,7 @@ def gate(new, slips, board, old=None, remove=(), leave=()):
         was = {**{a: b for a, b in now.items() if b not in Names(before).known}, **names}
         there, loose = Counter((rule, n) for rule, n, _ in adrift(before, around)), opened(old, new, board, {**now, **names})
     else:
-        lost, before, was, there, loose = [], None, {}, Counter(), []
+        lost, before, was, there, loose = list(missed), None, {}, Counter(), []
     for rule, n, said in adrift(new, around, before, was):
         if there[rule, n]:
             there[rule, n] -= 1
