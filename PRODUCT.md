@@ -33,7 +33,7 @@ Nobody draws the board. The page works the whole picture out from the outlines, 
 ## Operating Context
 
 - It is published as an artifact on claude.ai, where it runs in a frame, or opened as one local file. It is three files, `index.html`, `page.css` and `page.js`, without a build step or a library.
-- People look, point and comment. To change the model they tell Claude, or copy a card's lines into a chat.
+- People look, point and comment. To change the model or build from it they tell Claude, or copy a card or a slice into a chat.
 - A board of several domains opens on its Landscape, a board of one on its timeline.
 
 ## Capabilities and Constraints
@@ -51,7 +51,7 @@ Not decided yet, each to be settled on pictures of both versions: what a timelin
 ## Evidence on Hand
 
 - **Two boards to try things on:** `examples/order-demo/`, three real systems, and `tests/made_up_board.py`, a made-up shop of ten domains and 15 boxes. This repository is public, so tests and pictures use only these two, never somebody's real board.
-- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, or when the board moves further than it has to. Its table has what is to get better, with today's number as the limit and the goal.
+- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, or when the board moves further than it has to. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. `tests/panels.json` has every text that the panels showed in 0.52, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
 
 ## Product Principles
 

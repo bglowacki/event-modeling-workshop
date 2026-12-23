@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.53.0: people are told what agents are told
+
+The board drew a model well and answered badly. Its first screen said *2 open points* where the example has 28. A slice kept quiet about the question that somebody had put on it, an event didn't say who reads it, and the search said *Nothing has that name* of whatever stands in another domain. Agents were told all of it, by the page's overview and by `model.py`. Now the page tells people too, in the same words.
+
+- **The Landscape counts every open point,** each once, and lists how many each domain has. A box says how many of its slices aren't built yet.
+- **A domain says what it does,** on its box and beside its timeline: its workflows with their purpose, what isn't built yet, what is open, then what goes out and what comes in. Each slice there has its domain before it.
+- **A slice says what is open on it, what it needs from other slices and who uses it.** An event says who stores it and who reads it, or that nobody does. A command that only checks an event stands apart from its readers.
+- **The search covers all domains,** with their slices, workflows, specs, fields, people and notes, and stands on the Landscape too. It takes words in any order, says how many hits it doesn't list, and `↓` goes into them.
+- **The panel keeps its title and its buttons in view,** and `←` and `→` stay in one place along a walk. The answer comes first, the journey last.
+- **Open points lists only what is open,** each point with its slice. `‹` leads from a point back to the list as it was, so one can go through them all. What crosses, and values that start inside the system, stand with what the domain does.
+- **New on the board: `→ Order`** on an event that another domain takes in.
+- **New on a slice: *Copy for Claude*.** It copies what `model.py show` prints: the slice's part of the outline, what it needs, who uses it, and where it stands.
+
+### Along with it
+
+- In the panel, a row that leads somewhere ends in `›`. The others no longer turn the pointer into a hand.
+- Where a name stands more than once in a journey or a slice, each says which slice it is in, and an automation has a `⚙` in its square.
+- *Planned* no longer covers what is in progress: arrows and boxes say *not built yet*.
+- After copying, the button says *Copied* and stays where it is; what to do next stands beside it.
+- With Tab, no row ends up under the panel's title.
+
+### Fixed
+
+- **A field had two origins,** at 5 of the example's 23 view fields: the event it is copied from, and *worked out* from events that don't have it. Now it has the one that is known.
+- **A domain that takes in two events of one name** from two systems said on each card that it comes from both.
+- *1 open points* is *1 open point*.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+`tests/test_page.py` compares what the page says with `model.py show`, for 147 slices and 158 event cards on 21 boards. It asks the five questions of `PRODUCT.md` 178 times, of every domain, event and slice of the example and the shop: the answer is there after two clicks at most, and only for what crosses one has to scroll. `tests/panels.json` has the 7,002 texts of 362 panels in 0.52, and each is still there, or says the same in other words. A click on each of 616 things on the boards lights what it did before. Six more of the 30 numbers are at their goal, and none got worse. 61 faults put into the page on purpose were all noticed. **Not checked:** Safari, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
+
 ## 0.52.0: names that stay in view
 
 A timeline opened on one of its scenarios, with everything else faded, and each step of a walk put its card in the middle of the window. So the names of the workflows and slices were mostly out of view, and nobody could tell which slice a card belongs to. Now the names stay, and the board keeps still.

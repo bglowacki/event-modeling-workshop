@@ -842,7 +842,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "d9809fbc9dbd" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "ff51ee9574a6" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -1275,6 +1275,39 @@ def on_the_page(js, data):
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps(data), capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return [json.loads(line) for line in out.stdout.splitlines()]
+
+
+def test_the_page_copies_a_slice_as_agents_are_shown_it():
+    """"Copy for Claude" on a slice takes what `model.py show` prints: its part of the outline, what it needs from other slices, who uses what is in it, and where it stands."""
+    if not shutil.which("node"):
+        return print("     (no node here: what the page copies of a slice wasn't compared)")
+    boards, tried = [[M.write(M.parse(t)) for t in texts] for texts in several()], 0      # as every save writes them: the page copies an outline's own lines
+    for texts, got in zip(boards, on_the_page("""const { brief, slicesIn } = globalThis.eventModel;
+    for (const texts of data) { const all = read(texts), board = all.map(r => r.e); say(all.map(r => [...slicesIn(r).keys()].map(name => [name, brief(r, board, name)]))); }""", boards)):
+        ms = [M.parse(t) for t in texts]
+        for m, own in zip(ms, got):
+            assert [name for name, _ in own] == list(dict.fromkeys(name for _, name in M.slices_of(m))), m["region"]
+            for name, text in own:
+                assert text == M.shown(m, "slice", name, [M.ends(o) for o in ms]), f"{m['region']}, {name}:\n{text}"
+                tried += 1
+    assert tried > 150, tried
+
+
+def test_a_field_is_worked_out_only_where_nobody_knows_its_source():
+    """One scenario shows a value copied, and another can't show where it comes from. Then its path leads to what it is copied from, and doesn't call it worked out from every event of the other scenario as well."""
+    if not shutil.which("node"):
+        return print("     (no node here: a field's path wasn't checked)")
+    both = 0
+    for texts, got in zip(several(), on_the_page("""const { fieldPath } = globalThis.eventModel;
+    for (const texts of data) say(read(texts).map(({ g, T }) => Object.keys(T.F).filter(el => g.find(el)).flatMap(el => [...T.F[el].keys()].map(f => [el, f, fieldPath(g, T, el, f).back.filter(s => !s.depth).map(s => s.gap ? '? ' + s.gap : s.starts ? 'starts here' : s.worked ? 'worked out' : s.out || s.actor?.name || s.el + (s.field ? '.' + s.field : ''))]))));""", several())):
+        for text, fields in zip(texts, got):
+            of = M.Trail(M.parse(text)).source
+            for el, k, back in fields:
+                told = [x.removeprefix("part of ") for x in of.get((el, k), [])]
+                known = [x for x in told if not x.startswith("worked out from ")]
+                assert back == (known or ["worked out"] * len(told)) or not told, (el, k, back, told)
+                both += len(known) not in (0, len(told))
+    assert both >= 5, both                                                # five of the example's alone
 
 
 def test_a_persons_screens_lead_to_their_cards():
