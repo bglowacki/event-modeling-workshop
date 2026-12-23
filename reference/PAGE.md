@@ -63,7 +63,8 @@ What is open on the board stands in the page's URL: `#order--event-order-placed-
 - **It stays while the board changes:** when steps are added, moved or taken out around it, when a domain joins another or gets a new name, and when the thing itself or its slice does. The old name is kept in the outline's Log (`MODEL.md` → The outline), so the old address leads there, and a line over the board says what the thing is called now.
 - **It says so when the thing is gone,** in the same place, and opens the slice where it stood.
 - **Those from before 0.50 go on working.** They have no slice, and a number where there were several of a name: `#event-order-placed-2`.
-- **To link to something yourself,** put the address together from the names, in small letters and with hyphens; the domain, the kind and the name are enough. `model.py show <file> "<address>"` tells what a link leads to.
+- **To link to something yourself,** put the address together from the names, in small letters and with hyphens; the domain, the kind and the name are enough. A name in one word is one there too: `event-orderplaced` for `OrderPlaced`. `model.py show <file> "<address>"` tells what a link leads to.
+- **Where no name fits exactly, the letters decide:** `event-order-placed` opens `OrderPlaced`, and a line over the board says that this is the nearest name. The link may have been made for something else that is gone.
 
 What nobody wrote down can't be followed: a name that was changed on the board itself, without a save, or before 0.50. Add its line to the Log.
 

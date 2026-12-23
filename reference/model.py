@@ -35,7 +35,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.50.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.51.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -662,7 +662,7 @@ held = lambda html, i: opened((HOLDS[i].search(html) or [""] * 3)[2]).strip()
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 50)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 51)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -1151,16 +1151,16 @@ def find(models, text, most=40):
 
 
 def match(m, wanted):
-    """The one thing a name stands for: (kind, name). Exact first, then what went by that name before, then a part of the name. An address off the page does as a name too:
-    `order--event-order-placed--place-an-order` (page.js: whereTo)."""
+    """The one thing a name stands for: (kind, name). Exact first, then what went by that name before, then the same letters with the words split or joined, then a part of the name.
+    An address off the page does as a name too: `order--event-order-placed--place-an-order` (page.js: whereTo)."""
     kinds = kinds_in(m)
     actors = {t[k]: k for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t for k in ("screen", "caller", "processor") if t.get(k)}
     everything = [("slice", k[1]) for k in slices_of(m)] + [("workflow", w["name"]) for w in m["workflows"]] + [(k, n) for n, k in kinds.items()] + \
                  [(k, n) for n, k in actors.items()] + [("spec", s["title"]) for s in m.get("specs", [])]
-    low, everything, parts = plain(wanted).lower(), uniq(everything), {p for part in wanted.lower().lstrip("#").split("--") for p in (part, re.sub(r"-\d+$", "", part))}
+    low, everything = plain(wanted).lower(), uniq(everything)
     called = {e: [e[1], *(a for a, bs in m.get("formerly", {}).items() if e[1] in bs)] for e in everything}      # its name, then those it had
     found = next(filter(None, ([e for e in everything if e[1].lower() == low], [e for e in everything if low in map(str.lower, called[e])],
-                               [e for e in everything if parts & {f"{e[0]}-{in_address(n)}" for n in called[e]}], [e for e in everything if low in e[1].lower()])), None)
+                               *([e for e in everything if any(means(wanted, e[0], n, *way) for n in called[e])] for way in readings(wanted)), [e for e in everything if low in e[1].lower()])), None)
     if not found:
         sys.exit(f"Nothing on the board is called '{wanted}'. `brief` lists the names; `find` looks in fields, specs and notes too.")
     if len({n for _, n in found}) > 1:
@@ -1216,7 +1216,7 @@ def overview_beside(path):
 
 def show(m, wanted, board=()):
     kind, name = match(m, wanted)
-    return "\n\n".join(since_called(m, wanted, name) + [shown(m, kind, name, board)])
+    return "\n\n".join(since_called(m, wanted, kind, name) + [shown(m, kind, name, board)])
 
 
 def in_address(name):
@@ -1226,11 +1226,31 @@ def in_address(name):
     return "-".join(filter(None, [left, fingerprint(text)])) if any(c.isalnum() and not c.isascii() for c in text) else left
 
 
-def since_called(m, wanted, name):
+def readings(wanted):
+    """The ways to take a name, or an address off the page, the strictest first: [(its parts, whether they count as they are)]. Without the number that tells two alike apart, too; and by the
+    letters alone, because somebody who writes a name by hand may split `OrderPlaced`, or join what stands apart here (page.js: COMPARE)."""
+    parts = wanted.lower().lstrip("#").split("--")
+    bare = [re.sub(r"-\d+$", "", p) for p in parts]
+    return [(parts, True), (bare, True), (parts, False), (bare, False)]
+
+
+def means(wanted, kind, name, parts, exactly):
+    """Whether that name is meant, taken this way."""
+    own, low = in_address(name), plain(wanted).lower()
+    if exactly:
+        return name.lower() == low or bool(own) and f"{kind}-{own}" in parts
+    joined = lambda a: re.sub(r"(\d)-(?=\d)", r"\1.", a).replace("-", "")      # between two digits a hyphen counts: 1.2 isn't 12
+    return bool(own) and (joined(in_address(low)) == joined(own) or joined(f"{kind}-{own}") in map(joined, parts))
+
+
+def since_called(m, wanted, kind, name):
     """That something was asked for by a former name, in words."""
-    low, by = plain(wanted).lower(), lambda n: n.lower() in low or in_address(n) and f"-{in_address(n)}" in low
-    once = next((a for a, bs in m.get("formerly", {}).items() if name in bs and by(a)), None)
-    return [f"'{once}' is called '{name}' now."] if once and not by(name) else []
+    before = [a for a, bs in m.get("formerly", {}).items() if name in bs]
+    for way in readings(wanted):
+        once = next((a for a in before if means(wanted, kind, a, *way)), None)
+        if once or means(wanted, kind, name, *way):
+            return [f"'{once}' is called '{name}' now."] if once and not means(wanted, kind, name, *way) else []
+    return []
 
 
 def shown(m, kind, name, board):
@@ -1410,8 +1430,8 @@ def fields(m, wanted=None):
         hold = [(el, k) for el, by in t.usual.items() for k in by if low in (k.lower(), f"{el}.{k}".lower())]
         if hold and not any(n.lower() == low for n in kinds_in(m)):   # a field's name, or Element.field
             return "\n".join(row(el, k, f"{el}.{k}") for el, k in hold)
-        _, el = match(m, wanted)
-        return "\n".join(since_called(m, wanted, el) + [el] + ([row(el, k, k) for k in t.usual.get(el, {})] or ["no fields yet"]))
+        kind, el = match(m, wanted)
+        return "\n".join(since_called(m, wanted, kind, el) + [el] + ([row(el, k, k) for k in t.usual.get(el, {})] or ["no fields yet"]))
     every = [(el, k) for el, by in t.usual.items() for k in by]
     none = [f"- {el}.{k}: {t.of(el, k)[2:]}" for el, k in every if t.of(el, k).startswith("? ")]
     loose = [f"- {el}.{k}" for el, k in every if t.of(el, k) == "not traced"]
