@@ -582,6 +582,15 @@ function journey(g, start, picks = new Map()) {                                 
   return { start, picks, offers, enters, legs, steps, lit, lines: [...lines].map(([e, kind]) => ({ ...e, kind })), specs: isData(start) ? g.specs.filter(s => s.names.has(start.name)) : [] };
 }
 
+function journeysOf(g) {                                                        // every journey of a domain once, from where it starts: a person on a screen, each time they act on it; or what nothing on the board led to, such as an outside event
+  return g.cards.flatMap(n => {
+    const on = n.out.filter(e => !e.rule).map(e => e.b);
+    if (n.kind === 'screen' && !n.calls) return on.map(first => ({ who: n.lane, start: n, first, name: first.kind === 'command' && first.slice || first.name }));
+    const led = n.in.some(e => !e.rule) || n.over.in.length, goes = n.over.out.length || on.some(x => n.kind !== 'view' || x.kind === 'processor');      // a view that is only looked at starts nothing
+    return led || !goes ? [] : [{ who: n.lane, start: n, first: n, name: n.slice || n.name }];
+  });
+}
+
 const telling = (T, part, x) => (x.fields || []).map(l => T.parse(l) || { line: l })      // the values that make a spec differ from the others
   .filter(o => part === 'then' ? o.line || T.varies(x.name, o.name) || !T.F[x.name]?.has(o.name) : !o.line && o.value !== T.usual(x.name, o.name))
   .slice(0, 3).map(o => o.line || `${o.name}: ${o.value}`);
@@ -813,7 +822,7 @@ function measureLand() {                                                        
   whole = { w: board.offsetWidth, h: board.offsetHeight }; labels = [];
   resize(); lightLand(now?.shape);
 }
-const fitLand = () => { setZoom(Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h)); };
+const fitLand = (least = 0) => { setZoom(Math.max(least, Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h))); };
 function lightLand(shape) {
   for (const b of land.boxes) { b.dom.classList.toggle('on', !!shape?.boxes.includes(b)); b.dom.classList.toggle('cur', !!shape && shape === now?.shape && now.box === b); }
   for (const w of land.ways) for (const el of [w.sum, w.line]) el.classList.toggle('on', !!shape?.ways.includes(w));
@@ -914,7 +923,7 @@ const pages = {
   chapter() {
     const c = now.chapter, own = uniq(g.slices.filter(s => s.chapter === c.name).map(s => s.name));
     return head('', 'Workflow', c.name) + walk() + `<div class="more"><p>${esc(c.purpose)}</p>${(c.summary || '').split('\n').filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}<p>${esc(c.status)}</p>` +
-      block('Slices', own.map(s => `<li><button type="button" class="row" data-slice="${g.slices.findIndex(x => x.name === s)}">${esc(s)}<small>${esc(g.slices.find(x => x.name === s && x.status)?.status)}</small></button></li>`)) + '</div>';
+      block('Slices', own.map(s => `<li><button type="button" class="row" data-slice="${g.slices.findIndex(x => x.name === s && x.chapter === c.name)}">${esc(s)}<small>${esc(g.slices.find(x => x.name === s && x.status)?.status)}</small></button></li>`)) + '</div>';
   },
   points() {
     const bare = s => esc(s.replace(/^[?!] /, '')), notes = k => [...g.wide.filter(f => (f.kind || 'problem') === k).map(f => `<li class="row">${bare(f.text)}<small>The whole model</small></li>`),
@@ -938,18 +947,81 @@ const pages = {
   },
 };
 
-/* ---------- 9. What people do ---------- */
+/* ---------- 9. The Contents ----------
+   The board as a list, in a column beside it: the workflows with their slices, every journey by who starts it, the specs by slice. A row leads to its place, on whichever domain's timeline that is. */
+const TABS = { workflows: 'Workflows', journeys: 'Journeys', specs: 'Specs' }, MARK = { planned: '○', 'in progress': '◐', done: '●' };
+let list, tab, wanted, inPart = null;                                           // wanted: whether it stands beside the board on a wide window; on a narrow one it lies over the board, until something is picked
+const folds = new Map();                                                        // domain → whether its part is open, once that was said
+const wide = () => innerWidth >= 1280, starts = i => regions[i].starts ??= journeysOf(regions[i].g);
+const entry = (at, text, { status, small, refused, lead } = {}) => `<button type="button" class="row${lead ? ' lead' : ''}" data-at="${at}">${MARK[status] ? `<i title="${status}">${MARK[status]}</i>` : ''}<span>${name(text)}${small ? `<small>${esc(small)}</small>` : ''}${refused ? ' <em class="no">refused</em>' : ''}</span></button>`;
+const under = (lead, rows) => `<li>${lead}${rows.length ? `<ul>${rows.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}</li>`;
+function tale({ start, first }, g) {                                            // where a journey goes: the other domains it runs through, and the screens it ends on
+  const { legs, steps } = journey(g, first), others = uniq(legs.map(l => l.steps[0].region)).filter(r => r !== start.region), seen = uniq(steps.filter(n => n.kind === 'screen' && !n.calls && n !== start).map(n => n.name)), last = steps.at(-1);
+  const some = names => names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
+  return [others.length ? 'through ' + some(others) : '', seen.length ? 'ends on ' + some(seen) : last !== first ? 'ends with ' + last.name : ''].filter(Boolean).join('; ');
+}
+const parts = {                                                                 // what each list says of one domain
+  workflows: ({ g }, i) => g.chapters.map((c, k) => under(entry(`${i}|chapter|${k}`, c.name, { lead: true }), g.slices.flatMap((s, at) => s.chapter === c.name && g.slices.findIndex(o => o.name === s.name && o.chapter === c.name) === at ? [entry(`${i}|slice|${at}`, s.name, s)] : []))),
+  journeys: ({ g }, i) => uniq(starts(i).map(j => j.who)).map(who => under(`<p class="lead">${who === MID ? 'Nobody named yet' : esc(who)}${g.outside.has(who) ? ' (outside)' : ''}</p>`, starts(i).flatMap((j, k) => j.who === who ? [entry(`${i}|journey|${k}`, j.name, { small: tale(j, g) })] : []))),
+  specs: ({ g }, i) => g.slices.flatMap((run, k) => { const own = g.specs.filter(s => s.run === run); return own.length ? [under(entry(`${i}|slice|${k}`, run.name, { lead: true }), own.map(s => entry(`${i}|spec|${s.i}`, s.title, s)))] : []; }),
+};
+const NONE = { workflows: 'no workflows yet', journeys: 'no journey starts here', specs: 'no specs yet' };
+function drawList() {                                                           // a long list says only the workflows of each domain, and nothing of its journeys or specs, until that domain is entered or unfolded
+  const all = regions.map((r, i) => parts[tab](r, i).join('')), few = all.join('').split('data-at=').length <= 60;
+  list.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  list.lastChild.innerHTML = all.map((rows, i) => {
+    const full = folds.get(i) ?? (few || i === cur), title = name(regions[i].m.region);
+    if (!land) return rows ? `<ul>${rows}</ul>` : `<p>${capital(NONE[tab])}.</p>`;
+    return rows ? `<details data-part="${i}"${full || tab === 'workflows' && !folds.has(i) ? ' open' : ''}${full ? '' : ' class="brief"'}><summary>${title}</summary><ul>${rows}</ul></details>` : `<p class="empty" data-part="${i}"><b>${title}</b> ${NONE[tab]}</p>`;
+  }).join('');
+  mark(true);
+}
+function unfold(part, open) { folds.set(+part.dataset.part, open); part.classList.remove('brief'); }
+function rowsOf(v) {                                                            // the rows that stand for what is shown: its workflow, slice or spec; or every journey that runs through that card
+  if (cur < 0 || !v) return [];
+  if (tab === 'journeys') return v.page === 'card' ? regions.flatMap((_, i) => starts(i).flatMap((j, k) => v.shape.steps.includes(j.start) && v.shape.steps.includes(j.first) ? [`${i}|journey|${k}`] : [])) : [];
+  if (tab === 'specs' && v.sp) return [`${cur}|spec|${v.sp.i}`];
+  if (v.page === 'chapter') return [`${cur}|chapter|${g.chapters.indexOf(v.chapter)}`];
+  const run = v.page === 'slice' ? v.run : v.sp?.run || g.slices.find(s => s.cards.includes(v.at));
+  return [run ? `${cur}|slice|${g.slices.findIndex(s => s.name === run.name && s.chapter === run.chapter)}` : `${cur}|chapter|${g.chapters.findIndex(c => c.name === v.at?.chapter)}`];
+}
+function mark(fresh) {                                                          // the list follows the board. A domain's part unfolds when its timeline is entered, and is left alone after that
+  if (!list) return;
+  const i = cur < 0 ? now?.box?.i ?? -1 : cur, part = list.querySelector(`[data-part="${i}"]`), came = i !== inPart, on = rowsOf(now).map(at => list.querySelector(`[data-at="${at}"]`)).filter(Boolean);
+  list.querySelectorAll('[aria-current]').forEach(b => b.removeAttribute('aria-current'));
+  on.forEach(b => b.setAttribute('aria-current', 'true'));
+  inPart = i;
+  if (came && part && cur >= 0) { unfold(part, true); part.open = true; }
+  const to = on.find(b => b.offsetHeight && !b.closest('details:not([open])')) || (came || fresh) && part, box = list.lastChild; if (!to || list.hidden) return;
+  const r = to.getBoundingClientRect(), p = box.getBoundingClientRect();
+  if (to === part ? r.top > p.top + p.height / 2 || r.bottom < p.top : r.top < p.top + 40 || r.bottom > p.bottom) box.scrollTop += r.top - p.top - (to === part ? 0 : 60);
+}
+function showList(open) {                                                       // the board stays where it is while the column comes and goes
+  const from = scroll.getBoundingClientRect().left;
+  list.hidden = !open; $('#toc').setAttribute('aria-expanded', open);
+  const by = whole ? scroll.getBoundingClientRect().left - from : 0;
+  if (by && cur < 0) fitLand(.6); else scroll.scrollLeft += by;
+  if (open) mark(true);
+}
+function goTo(at) {
+  const [i, kind, k] = at.split('|');
+  if (!wide()) showList(false);
+  if (+i !== cur) openRegion(+i);
+  show(kind === 'journey' ? views.journey(starts(cur)[k]) : views[kind](g[{ chapter: 'chapters', slice: 'slices', spec: 'specs' }[kind]][k]), { move: true, lead: true });
+}
+
+/* ---------- 10. What people do ---------- */
 let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
 const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'points']() : '';      // while nothing is pointed at
-function show(next, { keep, move } = {}) {                                       // next: one of the views below, or null
+function show(next, { keep, move, lead } = {}) {                                 // next: one of the views below, or null
   settle(); seat = null;
   past = keep && now?.shape ? [...past, now] : [];
   now = next;
   panel.innerHTML = now ? pages[now.page]() : rest();
   panel.scrollTop = 0;
   light(now?.shape, true);
-  if (now?.at) requestAnimationFrame(() => reveal(now?.at, move));
-  remember();
+  if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, move, false, lead));      // a spec of a slice that has no cards yet: to the spec itself
+  remember(); mark();
 }
 const close = () => { if (!now?.shape) shut = true; show(null); };                // closing a card goes back to the open points; closing those leaves the panel shut
 const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
@@ -963,9 +1035,10 @@ const views = {                                                                 
   slice: s => {
     const shape = together(g.cards.filter(n => n.slice === s.name)), empty = !shape.steps.length;
     for (const n of g.cards) if (n.of === s) shape.lit.set(n, 'core');
-    return view('slice', shape, 0, { slice: s.name, status: s.status, ...(empty && { at: { box: boxOf(board.querySelector(`[data-slice="${g.slices.indexOf(s)}"]`)) } }) });      // without cards, its heading is what to go to
+    return view('slice', shape, Math.max(0, shape.steps.findIndex(n => s.cards.includes(n))), { slice: s.name, status: s.status, run: s, ...(empty && { at: { box: boxOf(board.querySelector(`[data-slice="${g.slices.indexOf(s)}"]`)) } }) });      // without cards, its heading is what to go to
   },
-  chapter: c => view('chapter', together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)), 0, { chapter: c }),
+  journey: ({ start, first }) => { const shape = journey(g, first); return view('card', shape, shape.steps.indexOf(start)); },
+  chapter: c => { const shape = together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)); return view('chapter', shape, 0, { chapter: c, ...(!shape.steps.length && { at: { box: boxOf(board.querySelector(`[data-chapter="${g.chapters.indexOf(c)}"]`)) } }) }); },
   id: id => { const n = g.cards.find(n => n.id === id), s = g.specs.find(s => s.id === id); return n ? views.card(n) : s && views.spec(s); },
 };
 function step(i) {
@@ -977,7 +1050,7 @@ function step(i) {
   const y = panel.scrollTop; panel.innerHTML = pages[now.page](); panel.scrollTop = y;
   const r = panel.querySelector('.now')?.getBoundingClientRect(), p = panel.getBoundingClientRect();
   if (r) panel.scrollTop += r.bottom > p.bottom ? Math.min(r.bottom - p.bottom + 14, r.top - p.top - 14) : r.top < p.top ? r.top - p.top - 14 : 0;
-  light(now.shape); reveal(now.at, true, away); remember();
+  light(now.shape); reveal(now.at, true, away); remember(); mark();
 }
 function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
   const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
@@ -998,11 +1071,11 @@ function peek(next, fill = true) {                                              
 }
 const settle = () => wait.forEach(clearTimeout);
 
-function reveal(n, always, jump) {
+function reveal(n, always, jump, lead) {                                         // lead: what follows matters more than what came before, so it goes to the left, and under the names of the workflows where it fits
   if (!n?.box) return;
   const z = zoom, b = n.box, w = scroll.clientWidth, h = scroll.clientHeight, x = scroll.scrollLeft, y = scroll.scrollTop, pad = 26;
   const seen = b.x * z > x + pad && (b.x + b.w) * z < x + w - pad && b.y * z > y + pad && (b.y + b.h) * z < y + h - pad;
-  if (always || !seen) scroll.scrollTo({ left: b.cx * z - w / 2, top: b.cy * z - h / 2, behavior: jump || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  if (always || !seen) scroll.scrollTo({ left: lead ? b.x * z - 2 * pad : b.cx * z - w / 2, top: lead && (b.y + b.h) * z < h - pad ? 0 : b.cy * z - h / 2, behavior: jump || matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
   z = Math.min(1.6, Math.max(.2, z));
@@ -1023,7 +1096,7 @@ let near;                                                                       
 function remember() {                                                           // the address of what is shown. A board of one domain also comes back to it on the next visit; one of several opens on its Landscape
   const at = now?.id || now?.at?.id, link = at && (land ? slug(m.region) + '--' + at : at);
   if (cur >= 0) near = zoom;
-  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link, zoom: near })); if (link || land) history.replaceState(null, '', '#' + (link || '')); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link, zoom: near, list: wanted, tab })); if (link || land) history.replaceState(null, '', '#' + (link || '')); } catch {}
 }
 function openLink(link) {                                                        // "event-order-placed", or "ordering--event-order-placed" when the board has several domains
   const [a, b] = String(link || '').split('--'), many = regions.length > 1, i = many ? regions.findIndex(r => slug(r.m.region) === a) : 0, id = many ? b : a, to = regions[i]?.g;
@@ -1042,7 +1115,7 @@ function openLand(from) {                                                       
   level(-1);
   $('#title').textContent = regions.map(r => r.m.project).find(Boolean) || 'Event model';
   $('#points').innerHTML = `${loose.length} open<span> point${loose.length === 1 ? '' : 's'}</span>`;
-  panel.innerHTML ||= rest(); drawLand(); fitLand(); if (zoom < .6) setZoom(.6);                                        // small enough to see it all, never too small to read
+  panel.innerHTML ||= rest(); drawLand(); fitLand(.6);                                        // small enough to see it all, never too small to read
   scroll.scrollTo(0, 0); show(from ? views.box(from) : null);
 }
 function openRegion(i) {
@@ -1096,6 +1169,18 @@ function wireUp() {
     $('header').insertAdjacentHTML('afterbegin', '<button id="up" type="button" aria-label="Back to the Landscape">‹<span> Landscape</span></button>');
     $('#up').onclick = () => openLand(land.boxes.find(b => b.i === cur));
   }
+  const setList = open => { if (wide()) wanted = open; showList(open); remember(); };
+  $('header').insertAdjacentHTML('afterbegin', '<button id="toc" type="button" aria-controls="list" aria-label="Contents">☰<span> Contents</span></button>');
+  $('main').insertAdjacentHTML('afterbegin', `<nav id="list" aria-label="Contents" hidden><div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}">${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div></nav>`);
+  list = $('#list');
+  $('#toc').onclick = () => setList(list.hidden);
+  list.addEventListener('click', e => {
+    const b = e.target.closest('button,summary'); if (!b) return;
+    if (b.dataset.at) goTo(b.dataset.at);
+    else if (b.dataset.tab) { tab = b.dataset.tab; drawList(); remember(); }
+    else if (b.matches('summary')) unfold(b.parentNode, !b.parentNode.open);
+    else setList(false);
+  });
   $('#in').onclick = () => { setZoom(zoom * 1.25); remember(); }; $('#out').onclick = () => { setZoom(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
   scroll.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = scroll.getBoundingClientRect(); setZoom(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
@@ -1117,8 +1202,9 @@ function wireUp() {
   box.addEventListener('input', search);
   box.addEventListener('keydown', e => { if (e.key === 'Enter') { const [h] = search(); if (h) go(h.id); } });
   hits.addEventListener('click', e => { const id = e.target.closest('button')?.dataset.id; if (id) go(id); });
-  addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; });
+  addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; if (!wide() && !e.target.closest('#list,#toc')) showList(false); });
   addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !wide() && !list.hidden) return showList(false);
     if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now) close(); }
     if (e.target.matches('input')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }
@@ -1126,7 +1212,8 @@ function wireUp() {
   });
   addEventListener('hashchange', () => { if (!location.hash.endsWith(now?.id || now?.at?.id)) openLink(location.hash.slice(1)); });
   $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(firstView(), { move: true }); });
-  addEventListener('resize', () => { if (!now) panel.innerHTML = rest(); if (cur < 0) drawLand(); });
+  let was = wide();
+  addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now) panel.innerHTML = rest(); if (cur < 0) drawLand(); });
 }
 
 const named = overview => [...overview.matchAll(/^## \[.*\]\(([^()]+\.md)\)/gm)].map(([, file]) => file);
@@ -1146,8 +1233,9 @@ async function start() {
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   zoom = near = old.zoom || (innerWidth > 820 ? .9 : .8);
   if (innerWidth <= 820) { panel.classList.add('peek'); $('#find').placeholder = 'Find'; }
-  if (regions.length > 1) land = landscape();
-  wireUp();
+  [tab, wanted] = [TABS[old.tab] ? old.tab : 'workflows', old.list ?? true];
+  if (regions.length > 1) { land = landscape(); cur = -1; }
+  wireUp(); drawList(); showList(wide() && wanted);
   const linked = openLink(location.hash.slice(1)) || !land && openLink(old.link);      // only a link to a card goes past the Landscape
   if (!linked && land) openLand();
   else if (!linked) { openRegion(0); show(firstView(), { move: true }); }
@@ -1155,5 +1243,5 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, screensOf, lay, place, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, screensOf, lay, place, says, named, journey, journeysOf, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

@@ -1136,6 +1136,30 @@ def test_where_a_call_could_lead_to_several_commands_the_walk_asks():
     assert asked == offers == {"Shop floor": ["Charge the customer", "Remind the customer"]}
 
 
+def test_the_contents_list_every_journey_once():
+    """Each from where it starts: a person on a screen, or what nothing on the board led to. Together they pass every card that anything leads to."""
+    if not shutil.which("node"):
+        return print("     (no node here: the list of journeys wasn't checked)")
+    one_page = "# Desk\n- people: Lead\n- events: Desk\n## Tend the tickets\n" + "".join(f"### {w} a ticket\n- command {w} ticket\n  - screen Inbox (Lead)\n  - event Ticket {w.lower()}ed\n" for w in ("Open", "Answer"))
+    got = on_the_page("""const { journeysOf } = globalThis.eventModel;
+    const walked = (g, n) => { const on = new Set(), go = picks => { const j = journey(g, n, picks); j.steps.forEach(c => on.add(c)); for (const [c, o] of j.offers) if (!picks.has(c)) for (const p of o.names) go(new Map([...picks, [c, p]])); }; go(new Map()); return on; };
+    const before = c => { const all = new Set([c]); for (const n of all) { for (const e of n.in) if (!e.rule) all.add(e.a); for (const x of n.over.in) all.add(x); } return [...all]; }, led = n => n.in.some(e => !e.rule) || n.over.in.length;
+    for (const texts of data) { const regions = read(texts), on = new Set();
+      const listed = regions.map(({ m, g }) => [m.region, journeysOf(g).map(j => { const own = walked(g, j.first); own.forEach(c => on.add(c)); if ([...own][0] !== j.start) throw new Error(`${j.name} doesn't begin where it starts`); return [j.who, j.name, j.start.id + ' ' + j.first.id]; })]);
+      const left = regions.flatMap(r => r.g.cards).filter(c => [...c.in, ...c.out].some(e => !e.rule) && !on.has(c) && before(c).some(n => !led(n) && n.kind !== 'view'));      // in a circle nothing starts, nor does a view that is only looked at
+      say([listed, left.map(c => `${c.region}: ${c.name}`)]); }""", [*several(), [SKETCH], [PLANS], [one_page]])
+    for listed, left in got:
+        assert left == [], left
+        assert all(len({at for *_, at in own}) == len(own) for _, own in listed), listed
+    demo, shop = dict(got[0][0]), dict(got[10][0])
+    assert [j[:2] for j in demo["Order"]] == [["Customer", "Place an order"], ["Customer", "Mark the order as paid"], ["Courier", "Mark the order as expired"]]      # the last one nobody sends: with a match it would start in Courier
+    assert [name for who, name, _ in demo["Courier"] if who == "Manager"] == ["Register a courier", "Assign the shipment", "Create a shipment", "Assign the shipment"]      # twice on the timeline, so twice here
+    assert [j[:2] for j in got[-1][0][0][1]] == [["Lead", "Open a ticket"], ["Lead", "Answer a ticket"]] and len({at.split()[0] for *_, at in got[-1][0][0][1]}) == 1      # two things to do on one drawn page
+    assert [j[:2] for j in dict(got[2][0])["Shop floor"]] == [["Payments", "See paid orders"], ["Commands and views", "Ask for the money"]]      # a ⚙ works through a view that nothing feeds yet
+    assert [j[:2] for j in dict(got[20][0])["Desk"]] == [["Lead (night)", "Close a ticket"], ["Desk (system)", "Clean up"]]      # but one that people only look at starts nothing
+    assert shop["Stock"] == [] and [j[:2] for j in shop["Payments"]] == [["Card processor", "Record a failed payment"], ["Card processor", "Look into a chargeback"]]
+
+
 def test_a_walk_in_a_circle_ends():
     if not shutil.which("node"):
         return print("     (no node here: the circle wasn't checked)")

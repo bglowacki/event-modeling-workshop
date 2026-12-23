@@ -121,8 +121,12 @@ Whoever has a screen on a domain's timeline, by the name of their swimlane. The 
 _Avoid_: actor, persona, user
 
 **Journey**:
-What led to a card and what follows from it, up to the screens where people see the outcome or decide. A page lights it when someone points at the card, and walks through it with `←` and `→`, on into every domain that an arrow of the Landscape leads to.
+What led to a card and what follows from it, up to the screens where people see the outcome or decide. A page lights it when someone points at the card, and walks through it with `←` and `→`, on into every domain that an arrow of the Landscape leads to. The Contents name each one once, after the slice it starts with: a person acting on a screen, or something that nothing on the board led to, such as an outside event.
 _Avoid_: flow, path, trace
+
+**Contents**:
+The list beside a page's board: its workflows with their slices, its journeys by who starts them, and its specs by slice, for every domain. A row leads to its place on the timeline.
+_Avoid_: index, outline, menu, navigation
 
 **End without a match**:
 One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/CHECKLIST.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
