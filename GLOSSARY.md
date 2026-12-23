@@ -145,8 +145,12 @@ _Avoid_: index, board.md, README, metadata
 _Avoid_: hand placement, re-fit
 
 **Saved model**:
-On a Whiteboard, the region's model as `layout.py` last drew it, kept in the board's own database at `event-models/<group id>`; `model.py` turns it into the outline. Never a file in the repository.
+On a Whiteboard, the region's model as `layout.py` last drew it, kept in the board's own database at `event-models/<group id>`; `model.py` turns it into the outline. Never a file in the repository. A region without one is **read back**: its model is worked out from what is drawn.
 _Avoid_: export, backup
+
+**Hand edit**:
+What a person changed on a Whiteboard since the script last drew it: a card renamed, added or gone, a line, a status. Moving a card a little is none. `model.py convert` and the layout script's report name them, so that they reach the outline.
+_Avoid_: drift (that is between code and model), manual change
 
 **Moment**:
 One step of the story, a line at the margin of the outline: a command with its trigger and events, a view with its reader, or an outside event arriving. An automation or a translation is one slice of two or three moments.

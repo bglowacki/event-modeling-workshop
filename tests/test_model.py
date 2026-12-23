@@ -593,6 +593,191 @@ def test_a_board_in_one_file_gives_its_outlines_back():
     assert "holds several domains: Payments, Order" in cli("show", d / "two.html", "Order paid", ok=False)
 
 
+# A slice planned by name alone, one with only a question, one with only a spec; an outcome that only specs tell; a lane with brackets of its own; and a slice whose name ends in some.
+PLANS = """# Payments
+- people: Clerk (day), Clerk (night)
+- system: Payments (system)
+- events: Payments
+- outside: Bank [eu]
+
+## Take a payment
+
+- status: 5 Identify Outputs
+
+### Record a payment [done]
+- command Record payment {ref: o-1}
+  - screen Desk (Clerk (day)) [Record]
+  - event Order paid {ref: o-1}
+- spec No such order
+  - when Record payment
+  - then Payment refused {ref: o-1, reason: unknown order}
+- spec Refused twice
+  - given Payment refused {ref: o-1, reason: unknown order}
+  - when Record payment
+  - then Payment refused {ref: o-1, reason: tried before}
+
+### Refund a payment [planned]
+
+### Close the month [planned]
+- ? Who closes it?
+
+### Print a receipt
+- spec A receipt for a paid order
+  - given Order paid
+  - then Receipt {ref: o-1}
+
+### Settle with the bank [eu] []
+- view Payments to settle
+  - from Order paid
+- command Settle
+  - processor Settle (Payments (system)) reads Payments to settle
+  - event Payment settled
+- view Payments settled
+  - from Payment settled
+  - processor Tell the bank (Payments (system)) calls "Bank [eu]"
+"""
+
+
+def test_a_slice_planned_by_name_alone_stays():
+    m = M.parse(PLANS)
+    assert M.write(m) == PLANS.replace("- people:", "\n- people:", 1)
+    assert [mo for mo in m["workflows"][0]["moments"] if len(mo) < 3][:3] == [{"slice": "Refund a payment", "status": "planned"}, {"slice": "Close the month", "status": "planned"}, {"slice": "Print a receipt"}]
+    lines = M.brief(m).splitlines()
+    assert "  \u25cb Refund a payment" in lines and "  \u25cb Close the month" in lines and "  - Print a receipt \u00b7 1 spec" in lines and "  ? Who closes it? (Close the month)" in lines
+    assert "\u25cb Refund a payment, \u25cb Close the month" in M.piece(m)
+    d = folder()
+    (d / "p.md").write_text(PLANS)
+    (d / "was.md").write_text(PLANS.replace("\n### Refund a payment [planned]\n", ""))
+    out = cli("save", d / "p.md", "--was", d / "was.md")
+    assert out.startswith("+ slice Refund a payment\n") and "left out" not in out and "### Refund a payment [planned]\n\n### Close the month [planned]\n- ? Who closes it?\n" in (d / "p.md").read_text()
+    assert "### Close the month [planned]\n- ? Who closes it?" in cli("show", d / "p.md", "Close the month")
+    filled = M.parse(PLANS.replace("### Refund a payment [planned]\n", "### Refund a payment [planned]\n- command Refund\n  - screen Desk (Clerk (day))\n  - event Payment refunded\n"))
+    assert [mo["slice"] for mo in filled["workflows"][0]["moments"]].count("Refund a payment") == 1 and "~ slice Refund a payment: now [Desk] Refund \u2192 Payment refunded" in M.changes(m, filled)
+
+
+def test_nothing_an_outline_says_is_lost_when_it_is_saved():
+    m = M.parse(PLANS)
+    trigger = next(mo["trigger"] for mo in m["workflows"][0]["moments"] if mo.get("command") == "Settle")
+    assert trigger == {"processor": "Settle", "role": "Payments (system)", "reads": "Payments to settle"}      # not a field called "(Payments (system)) reads \u2026"
+    assert m["specs"][0]["then"][0]["fields"] == ["ref: o-1", "reason: unknown order"] == M.parse(M.write(m))["specs"][1]["given"][0]["fields"]
+    for text in (PLANS, ORDER, *OUTLINES.values(), M.write(ODD)):
+        assert M.written(M.parse(text))[1] == ""
+    d, write = folder(), M.write
+    (d / "p.md").write_text(PLANS)
+    try:
+        M.write = lambda m: write(m).replace("Who closes it?", "Who?")      # a mistake in the script must not reach the file
+        M.save(d / "p.md", d / "p.md")
+        assert False, "saved"
+    except SystemExit as err:
+        assert "would lose question \u00b7 Who closes it?" in str(err) and (d / "p.md").read_text() == PLANS
+    finally:
+        M.write = write
+
+
+def test_a_text_with_line_breaks_fits_on_its_line():
+    """A model saved as JSON, or read back from a board, can have line breaks and fractions where an outline has one line and whole numbers."""
+    m = json.loads(json.dumps(M.parse(PAYMENTS)))
+    wf, first = m["workflows"][0], m["workflows"][0]["moments"][0]
+    wf.update(purpose="Money\ncomes in.", status="5 Identify Outputs\nreviewed", summary="Starts: a transfer.\nProduces: a payment.")
+    m.update(x=40.5, y=-3.25, findings=[{"kind": "question", "text": "?Who pays\nthe fee"}, {"kind": "problem", "text": "Gap: no date"}, {"kind": "question", "text": "?"}])
+    first["events"][0]["name"] = "Transfer\narrived today"
+    m["workflows"].append({"name": "Close\nthe books", "moments": [{"slice": "", "command": "Close", "trigger": {"screen": "Desk", "fields": ["month:\nMay"], "actions": ["Close\nit"], "image": {"src": "_blob/1", "w": 160.4, "h": 99.7}}, "events": [{"name": "Books closed", "lane": m["lanes"]["events"][0]}]}]})
+    text, lost = M.written(m)
+    assert lost == "question \u00b7 ?"                                 # a note without a word is the only thing that can't be kept, and it is told
+    for line in ("- place: 40 -3", "- ? Who pays the fee", "- ! Gap: no date", "Money comes in.", "- status: 5 Identify Outputs reviewed", "> Starts: a transfer.\n> Produces: a payment.", "## Close the books", "  - screen Desk: month: May [Close it]", "    - image _blob/1 160x100"):
+        assert f"\n{line}\n" in text, line
+    assert "Transfer arrived today" in text and M.written(M.parse(text)) == (text, "")
+
+
+def test_changes_are_told_before_there_are_slices():
+    storm = "# Shop\n- events: Shop\n\n## Buy\n\n- status: 1 Brainstorming\n\n- event Item added\n- event Order placed\n"
+    says = lambda a, b: M.changes(M.parse(a), M.parse(b))
+    more = storm + "- event Order paid\n"
+    assert says(storm, more) == ["~ steps not sliced yet in Buy: now Order paid"] and says(storm, storm) == [] and says(more, storm) == ["~ steps not sliced yet in Buy: lost a step"]
+    assert says(storm, storm.replace("- event Item added\n- event Order placed\n", "- event Order placed\n- event Item added\n")) == ["~ steps not sliced yet in Buy: order"]
+    d = folder()
+    (d / "was.md").write_text(storm)
+    (d / "shop.md").write_text(more)
+    cli("save", d / "shop.md", "--was", d / "was.md")
+    assert "steps not sliced yet in Buy: now Order paid" in (d / "shop.md").read_text().split("# Log")[1]
+
+
+def on_a_whiteboard(*texts, hand=None):
+    """The files a Whiteboard with these regions is read into: its elements, its order and its saved models, one document a line; `hand` changes the elements first."""
+    import layout
+    els, order, saved = {}, [], []
+    for n, text in enumerate(texts):
+        m = {**json.loads(json.dumps(M.parse(text))), "x": 0, "y": 6000 * n}
+        ops = layout.reconcile(layout.Region(m).build(), layout.Live([], ""))
+        new = {o["path"].split("/")[1]: f"e{len(els) + 1000 * n + i}" for i, o in enumerate(ops[0])}
+        els |= {new[o["path"].split("/")[1]]: {k: new.get(v, v) if k in ("from", "to") and isinstance(v, str) else v for k, v in o["data"].items()} for o in ops[0]}
+        order += [new[i] for i in ops[1]]
+        saved.append({"id": layout.group_id(m["region"]), "data": {"region": m["region"], "model": m}, "version": 1})
+    if hand:
+        hand(els)
+    d = folder()
+    for name, docs in (("elements", [{"notice": "data", "id": i, "data": e, "version": 1} for i, e in els.items()]), ("meta", [{"id": "meta", "data": {"v": 1, "title": "x", "order": order}, "version": 1}]), ("saved", saved)):
+        (d / f"{name}.txt").write_text("\n".join(json.dumps(x) for x in docs))
+    return d
+
+
+def test_convert_gives_every_model_a_whiteboard_keeps():
+    texts = [f.read_text() for f in SAMPLE]
+    d = on_a_whiteboard(*texts)
+    placed = [M.write({**M.parse(t), "x": 0, "y": 6000 * n}) for n, t in enumerate(texts)]
+    assert cli("convert", d / "saved.txt") == "\n".join(placed)        # one file, three models: each is there
+    out = cli("convert", d / "saved.txt", d / "elements.txt", d / "meta.txt", "--out", d / "outlines").splitlines()
+    assert [f.read_text() for f in (d / "outlines" / f"{n}.md" for n in ("order", "restaurant", "courier"))] == placed
+    assert len(out) == 3 and out[1].startswith(f"{d / 'outlines' / 'restaurant.md'}: Restaurant, from its saved model; 2 workflows, ")
+    assert "restaurant.md, courier.md: already in" in cli("convert", d / "saved.txt", "--out", d / "outlines", ok=False).replace("order.md, ", "")
+    assert "holds several domains: Order, Restaurant, Courier. `convert " in cli("show", d / "saved.txt", "Accept the order", ok=False)
+    assert cli("check", d / "saved.txt") == cli("check", *SAMPLE)       # what takes several takes them all
+    (d / "one by one").mkdir()                                          # as a tool with a folder saves them: a file for each, the document alone
+    for line in (d / "saved.txt").read_text().splitlines():
+        (d / "one by one" / f"{json.loads(line)['id']}.json").write_text(json.dumps(json.loads(line)["data"]))
+    cli("convert", d / "one by one", "--out", d / "again")
+    assert sorted(f.read_text() for f in (d / "again").iterdir()) == sorted(placed)
+
+
+def test_convert_reads_back_what_has_no_saved_model():
+    note = lambda els: els.update(e99999={"type": "note", "x": -900, "y": 0, "w": 9, "h": 9, "text": "Ask Anna\nabout the fee"})
+    d = on_a_whiteboard(ORDER, PAYMENTS, hand=note)
+    saved = (d / "saved.txt").read_text().splitlines()
+    (d / "saved.txt").write_text(saved[0])                             # only the first region was saved
+    out = cli("convert", d / "elements.txt", d / "meta.txt", d / "saved.txt", "--out", d / "o")
+    assert ": Payments, read back from its elements, because no saved model event-models/g" in out and ": Order, from its saved model;" in out and out.endswith("Sticky notes people left on the board, not in any outline: Ask Anna about the fee\n")
+    assert (d / "o" / "payments.md").read_text().split("## ")[1:] == PAYMENTS.replace(" {ref: o-1}", "").split("## ")[1:]      # a Whiteboard shows fields in specs only
+    assert "`convert` reads an outline back from them" in cli("brief", d / "elements.txt", ok=False)
+    (d / "free.txt").write_text(json.dumps({"id": "e1", "data": {"type": "shape", "color": "peach", "x": 0, "y": 0, "w": 9, "h": 9, "text": "Order placed"}}))
+    assert "write its outline by hand" in cli("convert", d / "free.txt", ok=False)
+
+
+def test_convert_tells_what_did_not_come_through():
+    def hand(els):
+        paid = next(e for e in els.values() if e.get("text") == "Order paid" and "size" not in e)
+        paid["text"] = "Bill paid"
+        beside = {"x": paid["x"], "y": paid["y"] - 90}
+        els.update(e99990={"type": "text", **beside, "text": "Ask the bank\nabout refunds"}, e99991={"type": "image", **beside, "w": 90, "h": 60, "src": "_blob/1", "alt": "Our till"}, e99992={"type": "table", **beside},
+                   e99993={"type": "arrow", "from": [0, 0], "to": [90, 90]}, e99994={"type": "shape", "x": -900, "y": 0, "w": 200, "h": 64, "color": "orange", "text": "Bank closed"},
+                   e99995={"type": "shape", "x": -900, "y": 90, "w": 200, "h": 64, "color": "#FFA94D", "text": "Event"}, e99996={"type": "text", "x": -900, "y": 300, "text": "Implementation language: Python"},
+                   e99997={"type": "text", **beside, "page": "p2", "text": "On another page"})
+    d = on_a_whiteboard(PAYMENTS, hand=hand)
+    out = cli("convert", *(d / f"{n}.txt" for n in ("saved", "elements", "meta")), "--out", d / "o")
+    assert "Payments: changed by hand on the board since, and not in the outline:\n  renamed Order paid \u2192 Bill paid\n" in out and "event Order paid {ref: o-1}" in (d / "o" / "payments.md").read_text()
+    assert out.endswith("Payments: on the board and not in the outline: Ask the bank, a picture: Our till, a table\nElsewhere on the board, so in no outline: Bank closed, Implementation language: Python, On another page\n")      # and the legend's own aren't told
+    m = M.parse(PAYMENTS)
+    m["lanes"]["external"] = ["Bank {eu}"]                              # the one thing an outline can't tell apart: a lane with braces, before an event's fields
+    m["workflows"][0]["moments"][0]["events"][0]["lane"] = "Bank {eu}"
+    (d / "odd.json").write_text(json.dumps(m))
+    assert "Payments: not carried over as it was: " in cli("convert", d / "odd.json", "--out", d / "odd") and "stored by \u00b7 Transfer arrived \u00b7 Bank {eu}" in cli("convert", d / "odd.json", "--out", d / "odd2")
+
+
+def test_a_file_holds_one_domain():
+    d = folder() / "both.md"
+    d.write_text(PAYMENTS + "\n" + SHOP)
+    assert "a file holds one domain, and here starts another: # Shop floor" in cli("check", d, ok=False)
+
+
 def several():
     """Boards that between them have every kind of crossing and break every rule."""
     fields = SHOP.replace("Order paid (Payments) {ref: o-1}", "Order paid (Payments) {ref: o-1, tip: 2}") + CLOSE
@@ -606,7 +791,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
     """page.js and model.py each have a reader: they must give the same model, the same sources of fields and the same complaints."""
     if not shutil.which("node"):
         return print("     (no node here: the page's reader wasn't compared)")
-    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
+    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "two in one": PAYMENTS + SHOP, "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
     for n, t in texts.items():
         (d / f"{n}.md").write_text(t)
     js = """require(process.argv[1]); const { parse, build, trail } = globalThis.eventModel, fs = require('fs');

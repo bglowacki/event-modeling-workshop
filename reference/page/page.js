@@ -34,7 +34,7 @@ function parse(text) {
   };
   const who = (kind, body) => {
     let [n, rest] = nameIn(body, [/: /, / \[/, RegExp(` \\((?:${any([...lanes.roles, lanes.processors])})\\)`), ...(kind === 'processor' ? [/ reads /, / calls /] : [])]), fields = [], actions = [], v, end;
-    const t = { [n.startsWith('??? ') ? 'placeholder' : kind]: plain(n) }, role = rest.match(/^\(([^()]*)\)\s*/);
+    const t = { [n.startsWith('??? ') ? 'placeholder' : kind]: plain(n) }, role = rest.match(RegExp(`^\\((${any([...lanes.roles, lanes.processors])}|[^()]*)\\)\\s*`));      // a lane can have brackets of its own: Ordering (system)
     if (role) { t.role = role[1]; rest = rest.slice(role[0].length); }
     for (const w of ['reads', 'calls']) if (rest.startsWith(w + ' ')) [t[w], rest] = nameIn(rest.slice(6), [/: /, / \[/, / calls /]);
     for (rest = rest.replace(/^[: ]+/, ''); rest; rest = rest.trim()) { if (rest[0] === '[') { [v, end, rest] = upTo(rest.slice(1), /\]/); actions.push(v); } else { [v, end, rest] = upTo(rest, /, | (?=\[)/); fields.push(v); } }
@@ -42,18 +42,20 @@ function parse(text) {
   };
   const item = body => { let [n, inner] = braces(body), kind = n.match(/^(event|command|view) (?=")/)?.[1]; if (kind) n = n.slice(kind.length + 1); return { name: n[0] === '"' ? JSON.parse(n) : n.trim(), kind, inner }; };
 
-  let wf, sl, moment, spec, actor, where, log = false, piece;
+  let wf, sl, blank, moment, spec, actor, where, log = false, piece;
   text.split('\n').forEach((raw, n) => {
     const line = raw.trim();
     if (!line || line.startsWith('<!--')) return;
     try {
-      if (line.startsWith('# ')) { log = line === '# Log' && !!m.region; if (!log) m.region = line.slice(2).trim(); return; }
+      if (line.startsWith('# ')) { log = line === '# Log' && !!m.region; if (!log && m.region) no('a file holds one domain, and here starts another'); if (!log) m.region = line.slice(2).trim(); return; }
       if (log) return m.log.push(line.replace(/^[- ]+/, ''));
       if (line.startsWith('## ')) { m.workflows.push(wf = { name: line.slice(3).trim(), moments: [] }); sl = moment = spec = where = undefined; return; }
       if (line.startsWith('### ')) {
         const [, title, status] = line.match(/^### (.*?)(?: \[([^[\]]*)\])?$/);
         if (!wf) no('a slice (###) stands in a workflow (##)');
-        sl = title === LOOSE ? undefined : { slice: title.trim(), ...(status ? { status } : {}) }; moment = spec = where = undefined; return;
+        sl = title === LOOSE ? undefined : { slice: title.trim(), ...(status ? { status } : {}) }; moment = spec = where = undefined;
+        if (sl) wf.moments.push(blank = { ...sl });                             // planned by name alone: a moment with nothing in it, until something stands there
+        return;
       }
       if (line.startsWith('>') && wf) { wf.summary = (wf.summary ? wf.summary + '\n' : '') + line.slice(1).trim(); return; }
       if (!line.startsWith('- ')) {
@@ -91,6 +93,7 @@ function parse(text) {
         else if (['screen', 'caller', 'processor'].includes(word)) { actor = who(word, rest); moment = { ...sl, reader: actor }; where = actor[word] || actor.placeholder; }
         else if (word === 'spec') { if (!sl) no('a spec stands in a slice (###)'); m.specs.push(piece = spec = { slice: sl.slice, home: wf.name, title: rest, given: [], when: [], then: [] }); source.set(spec, [n, n]); return; }
         else no(`'${word}' is not one of command, view, event, screen, caller, processor, spec, or a note`);
+        if (sl && wf.moments.at(-1) === blank) wf.moments.pop();
         wf.moments.push(piece = moment); source.set(moment, [n, n]); return;
       }
       if (spec) {
@@ -159,7 +162,7 @@ function build(m, home = new Map()) {
     chapter = wf.name; last = null;
     for (const mo of wf.moments) {
       here = [];
-      const t = mo.trigger, r = mo.reader, evs = mo.events || [];
+      const t = mo.trigger, r = mo.reader, evs = mo.events || [], first = col + 1;
       if (mo.view) {
         const v = add('view', mo.view, MID, ++col, { ghost: mo.placeholder });
         for (const e of mo.fed_by || []) { const n = latest(events, e, mo.view); if (n) link(n, v); }
@@ -190,9 +193,9 @@ function build(m, home = new Map()) {
         });
       }
       if (mo.slice) {
-        if (last?.name !== mo.slice) slices.push(last = { name: mo.slice, chapter, from: here[0].col, to: here[0].col, cards: [] });
-        last.status ||= mo.status;
-        last.cards.push(...here); last.from = Math.min(last.from, ...here.map(n => n.col)); last.to = Math.max(last.to, ...here.map(n => n.col));
+        if (last?.name !== mo.slice) slices.push(last = { name: mo.slice, chapter, from: first, cards: [] });      // one planned by name alone has a column and no cards
+        last.status ||= mo.status; last.to = col;
+        last.cards.push(...here);
       } else last = null;
       for (const n of here) { n.moment = mo; n.slice = mo.slice; }
     }
@@ -225,8 +228,9 @@ function build(m, home = new Map()) {
   const loose = uniq([...told]).filter(x => !find(x)).map(x => ({ name: x, specs: specs.filter(s => s.names.has(x)) }));
   const wide = [];
   for (const f of m.findings || []) {
-    const about = f.on ? cards.find(n => n.name === f.on && (!f.workflow || n.chapter === f.workflow)) : slices.find(s => s.name === f.slice)?.cards.at(-1);
+    const run = !f.on && slices.find(s => s.name === f.slice), about = f.on ? cards.find(n => n.name === f.on && (!f.workflow || n.chapter === f.workflow)) : run?.cards?.at(-1);
     if (about) add(f.kind || 'problem', f.text, NOTES, about.col, { about });
+    else if (run) add(f.kind || 'problem', f.text, NOTES, run.to, { of: run });   // its slice has no cards yet
     else if (f.on || f.slice) broken.push({ who: f.on || f.slice, text: 'has a note, but isn’t on the board' });
     else wide.push(f);
   }
@@ -816,7 +820,10 @@ const pages = {
     return head(shape.start.ghost ? 'ghost' : shape.start.kind, 'Field of ' + el, field) + `<div class="more"><p>Example: ${esc(T.usual(el, field))}</p><h3>Comes from</h3><ul>${shape.back.map(x => hop(x, '←')).join('') || '<li class="row">Not traced yet</li>'}</ul>` +
       `<h3>Goes to</h3><ul>${shape.on.map(x => hop(x, '→')).join('') || '<li class="row">Nothing in the specs uses it</li>'}</ul></div>`;
   },
-  slice() { return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice) + walk() + '<div class="more">' + g.specs.filter(s => s.slice === now.slice).map(s => `<button type="button" class="row spec-title" data-spec="${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') + steps('Cards') + '</div>'; },
+  slice() {
+    return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice) + walk() + '<div class="more">' + g.cards.filter(q => q.of?.name === now.slice).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('') +
+      g.specs.filter(s => s.slice === now.slice).map(s => `<button type="button" class="row spec-title" data-spec="${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') + (now.shape.steps.length ? steps('Cards') : '<p>No cards yet.</p>') + '</div>';
+  },
   chapter() {
     const c = now.chapter, own = uniq(g.slices.filter(s => s.chapter === c.name).map(s => s.name));
     return head('', 'Workflow', c.name) + walk() + `<div class="more"><p>${esc(c.purpose)}</p>${(c.summary || '').split('\n').filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('')}<p>${esc(c.status)}</p>` +
@@ -824,7 +831,7 @@ const pages = {
   },
   points() {
     const bare = s => esc(s.replace(/^[?!] /, '')), notes = k => [...g.wide.filter(f => (f.kind || 'problem') === k).map(f => `<li class="row">${bare(f.text)}<small>The whole model</small></li>`),
-      ...g.cards.filter(n => n.kind === k).map(q => `<li><button type="button" class="row" data-card="${q.about.id}">${bare(q.name)}<small>${esc(q.about.name)}</small></button></li>`)];
+      ...g.cards.filter(n => n.kind === k).map(q => `<li><button type="button" class="row" data-card="${(q.about || q).id}">${bare(q.name)}<small>${esc((q.about || q.of).name)}</small></button></li>`)];
     const fields = list => list.map(x => `<li><button type="button" class="row" data-el="${esc(x.el)}" data-field="${esc(x.field)}"><b>${esc(x.field)}</b> on ${name(x.el)}${x.why || x.by ? `<small>${esc(x.why || 'by ' + x.by)}</small>` : ''}</button></li>`);
     const orphans = g.cards.filter(n => n.kind === 'event' && !g.outside.has(n.lane) && !n.in.some(e => e.a.kind === 'command')).length;
     const to = (n, text) => `<li><button type="button" class="row" data-card="${n.id}">${name(text)}</button></li>`, own = regions[cur].e, others = regions.filter(r => r.m !== m);
@@ -860,10 +867,14 @@ const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ..
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
-  card: n => { const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.enters.get(c)); },
+  card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.enters.get(c)); },
   spec: s => view('spec', story(g, T, s), 0, { sp: s, id: s.id }),
   field: (el, field) => { const shape = fieldPath(g, T, el, field, now?.at); return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
-  slice: s => view('slice', together(g.cards.filter(n => n.slice === s.name)), 0, { slice: s.name, status: s.status }),
+  slice: s => {
+    const shape = together(g.cards.filter(n => n.slice === s.name)), empty = !shape.steps.length;
+    for (const n of g.cards) if (n.of === s) shape.lit.set(n, 'core');
+    return view('slice', shape, 0, { slice: s.name, status: s.status, ...(empty && { at: { box: boxOf(board.querySelector(`[data-slice="${g.slices.indexOf(s)}"]`)) } }) });      // without cards, its heading is what to go to
+  },
   chapter: c => view('chapter', together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)), 0, { chapter: c }),
   id: id => { const n = g.cards.find(n => n.id === id), s = g.specs.find(s => s.id === id); return n ? views.card(n) : s && views.spec(s); },
 };
@@ -911,7 +922,7 @@ function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
 }
 function fit() {                                                                // everything lit, or the whole board
   if (cur < 0) { setZoom(Math.min(1, scroll.clientHeight / whole.h)); return; }
-  const b = (now?.shape ? [...now.shape.lit].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n) : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
+  const lit = [...now?.shape?.lit || []].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n), b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
   const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
   setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1)));
   scroll.scrollLeft = (x1 + x2) / 2 * zoom - scroll.clientWidth / 2; scroll.scrollTop = (y1 + y2) / 2 * zoom - scroll.clientHeight / 2;

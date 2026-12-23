@@ -3,16 +3,23 @@
 import copy
 import json
 import pathlib
+import random
 import subprocess
 import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAYOUT = ROOT / "reference" / "layout.py"
-sys.path.insert(0, str(ROOT / "reference"))
-from model import load  # noqa: E402
+sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
+from made_up_board import OUTLINES  # noqa: E402
+from model import load, parse, write  # noqa: E402
+from read_back import read_back, regions  # noqa: E402
 
-EXAMPLE = load(ROOT / "examples" / "order-demo" / "order.md")
+SAMPLES = {n: load(ROOT / "examples" / "order-demo" / f"{n}.md") for n in ("order", "restaurant", "courier")}
+EXAMPLE = SAMPLES["order"]
+# One small region as the script of four older versions drew it, each in its own way: {version: {elements, order}}. ORDERING is what it says.
+OLD = json.loads((ROOT / "tests" / "old_boards.json").read_text())
+ORDERING = (ROOT / "tests" / "old_boards.md").read_text()
 
 
 class Board:
@@ -453,7 +460,6 @@ def test_a_refusal_says_why():
 
 
 def test_text_always_fits_its_card():
-    sys.path.insert(0, str(ROOT / "reference"))
     import layout
     m = copy.deepcopy(EXAMPLE)
     m["workflows"][0]["moments"][0]["command"] = "MarkEveryOutstandingOrderAsCollected"
@@ -521,6 +527,263 @@ def test_writes_come_as_files_the_board_takes():
         saved = pathlib.Path(board.save(d)[-1])
         out = subprocess.run([sys.executable, str(LAYOUT), "--model", str(saved)], capture_output=True, text=True, check=True).stdout
         assert json.loads(out) == m
+
+
+def test_two_lanes_of_one_name_are_two():
+    m = tiny()                                                         # the bank calls us, and sends us an event too
+    m["workflows"][0]["moments"] += [{"slice": "Take a payment", "command": "TakePayment", "trigger": {"caller": "Bank", "fields": ["POST /payments"]}, "events": [{"name": "PaymentTaken", "lane": "Shop"}]},
+                                     {"slice": "The bank refuses", "events": [{"name": "PaymentRefused", "lane": "Bank"}]}]
+    els = apply(run(m)["ops"])
+    at = lambda text: next(e["y"] for e in els.values() if e["type"] == "shape" and e["text"].startswith(text))
+    assert at("**Bank**") < at("TakePayment") < at("PaymentRefused")
+    assert len([e for e in els.values() if e["type"] == "container" and e["text"] == "Bank"]) == 2
+
+
+def test_a_line_from_a_reference_copy_reaches_its_view():
+    m = two_workflows()
+    m["timeline"] = "blocks"
+    m["workflows"][0]["moments"][0]["events"].append({"name": "CartOpened", "lane": "Shop"})
+    m["workflows"][1]["moments"].append({"slice": "See what sells", "view": "Bestsellers", "fed_by": ["ItemAdded", "CartOpened"], "reader": {"screen": "Report", "role": "Buyer"}})
+    els = apply(run(m)["ops"])
+    view = next(i for i, e in els.items() if e.get("text") == "Bestsellers")
+    x, y = next(e["from"] for e in els.values() if e["type"] == "arrow" and e["to"] == view and isinstance(e["from"], list))
+    rail = next(e for e in els.values() if e["type"] == "stroke" and e["y"] == y and e["points"][3] == 0)
+    copy_ = next(e for e in els.values() if e.get("text", "").startswith("CartOpened\n*from"))
+    assert rail["x"] <= x and rail["x"] + rail["points"][2] == copy_["x"] + copy_["w"] // 2
+
+
+def test_a_slice_with_nothing_in_it_yet_has_its_column():
+    m = tiny()
+    m["workflows"][0]["moments"].insert(1, {"slice": "Pay", "status": "planned"})
+    m["findings"] = [{"slice": "Pay", "kind": "question", "text": "? By card only?"}]
+    res = run(m)
+    els = apply(res["ops"])
+    at = lambda text: next(e["x"] for e in els.values() if e.get("text", "").startswith(text))
+    assert res["report"]["warnings"] == [] and res["report"]["slices"] == {"planned": 1}
+    assert at("AddItem") < at("**Pay**\n\u25cb planned") < at("CartItems") and abs(at("**Pay**") - at("? By card only?")) <= 20
+
+
+# ---- reading a drawing back ----------------------------------------------
+def said(m):
+    """What a model says, in an order of its own: a drawing doesn't hold which event of a view, or which finding, was written first."""
+    m = copy.deepcopy(m)
+    for k in ("project", "language", "log", "fields"):
+        m.pop(k, None)
+    m["findings"] = sorted(m.get("findings", []), key=lambda f: f["text"])
+    for w in m["workflows"]:
+        for mo in w["moments"]:
+            mo.update({"fed_by": sorted(mo["fed_by"])} if mo.get("fed_by") else {})
+    return write(parse(write(m)))
+
+
+def as_drawn(m):
+    """The model, less what a Whiteboard never shows: a lane with nothing in it, which card a finding is about, the events a view was fed by when it stood there before, a status for another system's event."""
+    m = parse(write(copy.deepcopy(m)))
+    moments = [(w["name"], mo) for w in m["workflows"] for mo in w["moments"]]
+    lanes, used = m["lanes"], {e["lane"] for _, mo in moments for e in mo.get("events", [])}
+    lanes.update({k: [l for l in lanes[k] if l in used] for k in ("events", "external")})
+    lanes["roles"] = [l for l in lanes["roles"] if any(t.get("role") == l for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t)]
+    home = {n: (w, mo["slice"]) for w, mo in reversed(moments) if mo.get("slice") for n in [mo.get("command"), mo.get("view"), *(e["name"] for e in mo.get("events", []))] + [t.get(k) for t in (mo.get("trigger"), mo.get("reader")) if t for k in ("screen", "caller", "processor")]}
+    for f in m.get("findings", []):
+        if f.get("on") and f["on"] in home:
+            f["workflow"], f["slice"] = home[f.pop("on")]
+    when, last, fed = {}, {}, {}
+    for n, (_, mo) in enumerate(moments):
+        when.update({e["name"]: n for e in mo.get("events", [])})
+        if mo.get("view"):
+            mo["fed_by"] = [e for e in mo.get("fed_by", []) if when.get(e, n) >= last.get(mo["view"], -1)] or fed.get(mo["view"], [])
+            fed[mo["view"]], last[mo["view"]] = list(dict.fromkeys(fed.get(mo["view"], []) + mo["fed_by"])), n
+        elif not mo.get("command") and mo.get("events") and all(e["lane"] in lanes["external"] for e in mo["events"]):
+            mo.pop("status", None)
+    m["lanes"].pop("processors", None) if not any("processor" in t for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t) else None
+    return m
+
+
+def drawing(model):
+    """What a first run puts on an empty board, and the order the board keeps."""
+    board = Board().write(run(model)["ops"])
+    return board.els, board.docs["board/meta"][0]["order"]
+
+
+# Two blocks that each show other lanes, slices with nothing in them yet, and more specs in a slice than stand side by side.
+DEPOT = """# Depot
+- people: Clerk
+- events: Yard, Store, Office
+- timeline: blocks
+
+## Take in
+
+### Announce a delivery [planned]
+
+### Take in a delivery
+- command Take in a delivery
+  - screen Gate (Clerk)
+  - event Delivery taken in (Yard)
+  - event Invoice filed (Office)
+""" + "".join(f"- spec Case {n}\n  - when Take in a delivery\n  - then Delivery taken in\n" for n in "abcde") + """
+### Send a delivery back [planned]
+- ? Who pays for it?
+
+### See what was taken in
+- view Deliveries
+  - from Delivery taken in
+  - screen Gate (Clerk)
+
+## Put away
+
+### Put a delivery away
+- command Put a delivery away
+  - screen Shelves (Clerk)
+  - event Delivery put away (Store)
+  - event Shelf list filed (Office)
+"""
+
+
+def test_every_sample_is_read_back_from_its_drawing():
+    for name, m in {**SAMPLES, **{n: parse(t) for n, t in {**OUTLINES, "depot": DEPOT}.items()}}.items():
+        els, order = drawing({"x": 0, "y": 0, **m})
+        (group, own), = regions(els)[0].items()
+        back, left, unsure = read_back(own, order)
+        assert said(back) == said({"x": 0, "y": 0, **as_drawn(m)}) and left == unsure == [], name
+        names = random.Random(name).sample(sorted(own), len(own))     # after many changes the numbers say nothing, and the board's order still does
+        new = dict(zip(sorted(own), names))
+        mixed = {new[i]: {k: new.get(v, v) if k in ("from", "to") and isinstance(v, str) else v for k, v in e.items()} for i, e in own.items()}
+        assert said(read_back(mixed, [new[i] for i in order if i in new])[0]) == said(back), name
+
+
+def test_a_picture_belongs_to_its_screen():
+    m = tiny()
+    m["workflows"][0]["moments"][0]["trigger"]["image"] = {"src": "_blob/abc", "w": 1440, "h": 900}
+    els, order = drawing(m)
+    back, left, _ = read_back(els, order)
+    first, second = back["workflows"][0]["moments"]
+    picture = first["trigger"]["image"]
+    assert picture["src"] == "_blob/abc" and round(picture["w"] / picture["h"], 1) == 1.6 and "image" not in second["reader"] and left == []
+
+
+def test_the_drawings_of_older_versions_are_read_back():
+    for version, board in OLD.items():
+        (group, own), = regions(board["elements"])[0].items()
+        back, left, unsure = read_back(own, board["order"])
+        want = ORDERING
+        if version in ("0.27.1", "0.29.0"):                            # a slice had no status yet
+            want = want.replace(" [done]", "").replace(" [planned]", "")
+        if version == "0.27.1":                                        # and the region's name stood above its place
+            back["y"] = 60
+        if version in ("0.29.0", "0.31.0"):
+            want = want.replace("- place: 40 60\n", "- place: 40 60\n- timeline: blocks\n")
+        assert write(parse(write(back))) == want and left == unsure == [], version
+
+
+def by_an_agent(name, y, first, size="title"):
+    """A region as an agent placed it by hand before 0.27.0, in the same notation: no group, and nothing quite in line. Its ids start at `first`."""
+    rnd, els = random.Random(first), OLD["0.27.1"]["elements"]
+    end = lambda v: f"e{int(v[1:]) + first}" if isinstance(v, str) else [v[0], v[1] + y]
+    out = {end(i): {k: end(v) if k in ("from", "to") else v + y if k == "y" else v for k, v in e.items() if k != "groups"} for i, e in els.items()}
+    for e in out.values():
+        if e["type"] == "shape":
+            e.update(x=e["x"] + rnd.randint(-8, 8), y=e["y"] + rnd.randint(-8, 8))
+        elif e["type"] == "text" and e["text"] in ("Ordering", "**Ordering**"):            # over the region, and over the findings about all of it
+            e.update(text=e["text"].replace("Ordering", name), **({"size": size} if e["size"] == "title" else {}))
+    return out
+
+
+def test_a_board_from_before_the_script_is_tried():
+    around = {"e900": {"type": "text", "x": 0, "y": -900, "text": "Event model: Shop", "size": "title"}, "e901": {"type": "shape", "kind": "rounded", "x": 0, "y": -700, "w": 140, "h": 50, "text": "Problem", "color": "#F783AC", "size": "small"},
+              "e902": {"type": "arrow", "from": [0, -600], "to": [90, -600]}, "e903": {"type": "note", "x": 60, "y": -600, "w": 200, "h": 200, "text": "Ask Anna"}}      # a title, a legend, a line between two points, a sticky note
+    one, two = by_an_agent("Ordering", 0, 1000), by_an_agent("Kitchen", 4000, 2000, "large")
+    drawn = {f"e{int(i[1:]) + 3000}": {k: f"e{int(v[1:]) + 3000}" if k in ("from", "to") and isinstance(v, str) else v for k, v in e.items()} for i, e in OLD["0.32.0"]["elements"].items()}
+    want = ORDERING.replace(" [done]", "").replace(" [planned]", "")
+    for board, names in (({**around, **one}, ["Ordering"]), ({**around, **one, **two}, ["Ordering", "Kitchen"]), ({**two, **drawn}, ["Kitchen", "Ordering"])):      # alone, with a second one below, and below one the script drew
+        found, rest = regions(copy.deepcopy(board))
+        assert [i for i in rest if i != "e902"] == ["e903"] * (board.keys() >= around.keys())
+        for name, own in zip(sorted(names), sorted(found.values(), key=lambda own: read_back(own)[0]["region"])):
+            back, left, _ = read_back(own)
+            assert back["region"] == name and left == ["Event model: Shop"] * ("e900" in own)
+            if not own.keys() & drawn.keys():
+                assert said({**back, "x": 40, "y": 60}) == said(parse(want.replace("# Ordering", f"# {name}", 1)))
+    assert regions({"e1": {"type": "shape", "color": "peach", "x": 0, "y": 0, "w": 9, "h": 9, "text": "Order placed"}})[0] == {}      # any other board is nobody's region
+    with tempfile.TemporaryDirectory() as d:                           # the script drew it again somewhere else, and the old one was left there
+        (pathlib.Path(d) / "els.json").write_text(json.dumps({**by_an_agent("Ordering", 4000, 1000), **drawn}))
+        out = subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), "convert", f"{d}/els.json", "--out", f"{d}/o"], capture_output=True, text=True, check=True).stdout
+        assert "the board has two regions of this name; the second is here as Ordering (2)\n" in out and "ordering-2.md: Ordering (2), read back from its elements, which an agent placed by hand: compare it with the board;" in out
+
+
+def test_lines_that_cross_without_the_boards_order_are_said():
+    far = tiny()
+    far["workflows"][0]["moments"] = [mo for i in range(9) for mo in (
+        {"slice": f"Do {i}", "command": f"Do{i}", "trigger": {"screen": "Page", "role": "Buyer"}, "events": [{"name": f"Done{i}", "lane": "Shop"}]},
+        {"slice": f"See {i}", "view": f"Seen{i}", "fed_by": [f"Done{j}" for j in range(i, -1, -2)], "reader": {"screen": "List", "role": "Buyer"}})]
+    els, order = drawing(far)
+    assert said(read_back(els, order)[0]) == said({"x": 0, "y": 0, **as_drawn(far)}) and read_back(els, order)[2] == []      # its rails share a level, and the order tells them apart
+    assert "give board/meta too" in read_back(els)[2][0]
+
+
+def edits(m, board, change):
+    """What the report says after `change` was made by hand on the elements."""
+    els = board.els
+    change(els)
+    for i, e in els.items():
+        board.docs[f"elements/{i}"] = (e, board.docs.get(f"elements/{i}", (0, 1))[1])
+    for p in [p for p in board.docs if p.startswith("elements/") and p.split("/")[1] not in els]:
+        del board.docs[p]
+    return run(m, board)["report"]["by_hand"]
+
+
+def test_the_report_says_what_people_changed_and_nothing_else():
+    old = lambda: Board({**{f"elements/{i}": copy.deepcopy(e) for i, e in OLD["0.32.0"]["elements"].items()}, "board/meta": {"v": 1, "title": "x", "order": OLD["0.32.0"]["order"]}, "event-models/" + next(iter(regions(OLD["0.32.0"]["elements"])[0])): {"region": "Ordering", "model": parse(ORDERING)}})
+    new = lambda: Board().write(run(parse(ORDERING))["ops"])
+    find = lambda els, text: next(i for i, e in els.items() if e.get("text", "").startswith(text) and e["type"] in ("shape", "text"))
+    def drag(els):
+        for i in ("Place order", "Order placed", "**Menu**", "? Who is told?", "My orders", "Ordering"):
+            els[find(els, i)].update(x=els[find(els, i)]["x"] + 17.25, y=els[find(els, i)]["y"] - 12.5)
+        els[find(els, "Order accepted")]["x"] -= 70                    # so far that its line to the view no longer touches it
+    for board in (old, new):
+        m = parse(ORDERING)
+        assert run(m, board())["report"]["by_hand"] == [] == edits(m, board(), drag)      # drawn by another version, or a card dragged a little
+        assert run(m, old())["report"]["changed"] > 40
+        assert edits(m, board(), lambda els: els[find(els, "Order taken")].update(text="Order accepted by the kitchen"))[0] == "renamed Order taken \u2192 Order accepted by the kitchen"
+        assert edits(m, board(), lambda els: els.pop(find(els, "Fee charged")))[0] == "- event Fee charged"
+        lane = lambda els: next(e for e in els.values() if e["type"] == "container" and e["text"] == "Billing")
+        put = lambda **e: lambda els: els.update(e999={"x": lane(els)["x"] + 700, "y": lane(els)["y"] + 20, **e})
+        for orange in ("#FFA94D", "orange"):                           # as the script writes it, and as a person picks it
+            assert "+ event Fee waived" in edits(m, board(), put(type="shape", kind="rounded", color=orange, w=200, h=64, text="Fee waived"))
+        assert edits(m, board(), put(type="text", text="Ask the bank")) == []      # no change of the model: it stays where it is, as a sticky note does
+        assert edits(m, board(), lambda els: els[find(els, "**Accept the order**")].update(text="**Accept the order**\n\u25cf done")) == ["~ slice Accept the order: planned \u2192 done"]
+        assert edits(m, board(), lambda els: els[find(els, "? Who is told?")].update(text="? Who is told, and how?")) == ["- note ? Who is told?", "+ note ? Who is told, and how?"]
+    assert "by_hand" not in run(tiny())["report"]                      # nothing was there before
+    odd = edits(parse(ORDERING), new(), lambda els: els.update(e999={"type": "shape", "x": 0, "y": 0, "w": 9, "h": 9, "color": ["red"]}))
+    assert odd[0].startswith("can't be told (")                        # what a board holds can stop this list, never the drawing
+
+
+def test_the_report_compares_like_with_like():
+    m = two_workflows()
+    blocks = Board().write(run({**m, "timeline": "blocks"})["ops"])     # 0.32.0 could draw blocks without the model saying so
+    for p, (d, v) in blocks.docs.items():
+        if p.startswith("event-models/"):
+            blocks.docs[p] = ({**d, "model": {k: x for k, x in d["model"].items() if k != "timeline"}}, v)
+    assert run(m, blocks)["report"]["by_hand"] == []
+    m = tiny()
+    m["workflows"][0]["moments"].append({"slice": "Pay", "status": "planned"})
+    no_status = lambda els: next(e for e in els.values() if e.get("text", "").startswith("**Pay**")).update(text="**Pay**")
+    assert edits(m, Board().write(run(m)["ops"]), no_status) == []       # up to 0.38.0, a slice with nothing in it yet was drawn like that
+    m = tiny()
+    m["workflows"][0]["moments"] = [{**mo, "status": "planned"} for mo in m["workflows"][0]["moments"]]
+    m["workflows"][0]["moments"].append({"slice": "Pay", "status": "planned", "command": "Pay", "trigger": {"screen": "Till", "role": "Buyer"}, "events": [{"name": "Paid", "lane": "Shop"}]})
+    m["workflows"][0]["moments"].append({**m["workflows"][0]["moments"][1], "fed_by": ["Paid"]})
+    def done(els):                                                     # a slice that comes back has its status over each place; someone changed the last one
+        titles = sorted((e for e in els.values() if e["type"] == "text" and e["text"].startswith(f"**{m['workflows'][0]['moments'][1]['slice']}**")), key=lambda e: e["x"])
+        assert len(titles) == 2
+        titles[1]["text"] = titles[1]["text"].replace("\u25cb planned", "\u25cf done")
+    assert edits(m, Board().write(run(m)["ops"]), done) == [f"~ slice {m['workflows'][0]['moments'][1]['slice']}: planned \u2192 done"]
+
+
+def test_one_saved_model_is_one():
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / "saved.txt"
+        f.write_text("\n".join(json.dumps({"id": r, "data": {"region": r, "model": tiny(region=r)}, "version": 1}) for r in ("Shop", "Till")))
+        out = subprocess.run([sys.executable, str(LAYOUT), "--model", str(f)], capture_output=True, text=True)
+        assert out.returncode and "holds 2 saved models: Shop, Till. `model.py convert" in out.stderr
 
 
 if __name__ == "__main__":
