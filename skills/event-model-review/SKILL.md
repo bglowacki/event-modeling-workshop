@@ -1,7 +1,7 @@
 ---
 name: "event-model-review"
-description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after inverse-event-modeling or a workshop step."
-argument-hint: "<domain> [report-only | migrate]"
+description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after inverse-event-modeling or a workshop step. Its migrate brings a board up to date: a newer page, a Whiteboard moved onto a page, domains merged or taken off."
+argument-hint: "<domain> [report-only | migrate], or migrate for the whole board"
 ---
 
 # Event model review
@@ -10,11 +10,17 @@ Review one domain's region on the project board against Event Modeling's rules, 
 
 ## Input
 
-`$ARGUMENTS` is `<domain> [report-only | migrate]`:
+`$ARGUMENTS` is `<domain> [report-only | migrate]`, or `migrate` alone for the whole board:
 
 - **domain**: the region to review.
 - **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
-- **migrate**: bring a region drawn under an older plugin version to the current notation, then review it. Send the user a copy of the board first (`BOARD.md` → Hygiene); then tell the user what the current notation changes for this region, check its outline, fix the warnings that only regroup or rename slices, put it on the board (`MODEL.md` → Changing it), and run the loop below. What the model says is not changed by a migration: only how it is grouped and drawn.
+- **migrate**: bring the board up to date. What its models say is not changed by that: only how they are grouped and drawn. Tell the user what will look different, send them a copy of the board as it is (`BOARD.md` → Hygiene), and start when they agree. Then do what applies:
+  - **a page made by an older version** of this plugin: give it the newer one (`PAGE.md` → A newer page). It takes every domain's outline and changes none;
+  - **a Whiteboard that is to become a page:** `PAGE.md` → From a Whiteboard;
+  - **domains to merge,** or one to take off the board: `BOARD.md` → Hygiene, `PAGE.md` → Taking a domain off;
+  - **a region in an older notation:** check its outline, fix the warnings that only regroup or rename slices, and put it on the board (`MODEL.md` → Changing it).
+
+  Then run the loop below for each region whose outline changed.
 
 ## The rules
 
@@ -26,7 +32,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
 **Live board only.** Every pass, the reviewer's and the fixes alike, reads the board live at the start of that pass. When a pass needs a local copy (an export, say), it goes in a fresh, empty directory made for that pass, and that directory is deleted when the pass ends. Never reuse a copy from an earlier pass or a shared scratch directory.
 
-1. **Locate.** Find the project board as `BOARD.md` describes and read the domain's brief (`MODEL.md` → Reading it cheaply); its workflows' status gives the steps in scope (every step *extracted* or *reviewed*).
+1. **Locate.** Find the project board as `BOARD.md` describes and read the domain's brief (`MODEL.md` → Reading it cheaply); its workflows' status gives the steps in scope: every step up to the one it names, be it *extracted*, *reviewed* or *agreed*.
    *Done when:* you know the board, the region and the steps in scope.
 2. **Review.** Dispatch a **fresh** `event-model-reviewer` agent (from this plugin; it may be listed as `event-modeling-workshop:event-model-reviewer`), giving it the board link, the region, the steps in scope and, when the model came from code, the repository root. On a board with other domains, it reads their outlines too, to check both ends of what crosses. Use a new reviewer on every pass, never one that has already seen this region: its independence is the point.
    - When that agent type isn't available, dispatch a general-purpose agent with the reviewer's instructions (`agents/event-model-reviewer.md`, in this plugin or in this skill's folder) as its brief, with `${CLAUDE_PLUGIN_ROOT}/reference/` pointing to the folder that holds `PATTERNS.md`.

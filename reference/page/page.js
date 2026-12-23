@@ -391,9 +391,9 @@ function join(regions) {                                                        
     else for (const { what, off } of items) if (!off.length) meet(sent(a, plain(what)), b.g.cards.filter(n => n.name === plain(what) && b.g.outside.has(n.lane) && whose(n.lane) === a));
   }
 }
-function assemble(regions) {                                                    // a board, from its outlines: each domain read and drawn up, then joined to the others
-  for (const r of regions) { try { r.m = parse(r.text); } catch (err) { throw new Error(`${r.file || 'the outline'}: ${err.message}`); } r.e = ends(r.m); }
-  const home = homes(regions.map(r => r.e));
+function assemble(all) {                                                        // a board, from its outlines: each domain read and drawn up, then joined to the others. One whose outline is missing or has a mistake is left out, and `lost` says why
+  for (const r of all) if (!r.lost) try { r.m = parse(r.text); r.e = ends(r.m); } catch (err) { r.lost = `${r.file || 'An outline'} has a mistake (${err.message.split('\n')[0]})`; }
+  const regions = all.filter(r => !r.lost), home = homes(regions.map(r => r.e));
   for (const r of regions) { r.g = build(r.m, home); r.T = trail(r.m, r.g); }
   join(regions);
   return regions;
@@ -1058,17 +1058,18 @@ function wireUp() {
 }
 
 const named = overview => [...overview.matchAll(/^## \[.*\]\(([^()]+\.md)\)/gm)].map(([, file]) => file);
-async function read() {                                                         // the regions' outlines: inside this file, or beside it as the overview names them
+async function read() {                                                         // the regions' outlines: inside this file, or beside it as the overview names them. `lost`: why one can't be had
   const held = id => $(id).textContent.replace(/<\\(?=\/|!--)/g, '<').trim(), own = held('#model');
   if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ text }));
-  const get = async file => { const r = await fetch(file, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${file} can’t be read (${r.status})`); return r.text(); };
-  return Promise.all(named(held('#overview')).map(async file => ({ file, text: await get(file) })));
+  return Promise.all(named(held('#overview')).map(async file => { try { const r = await fetch(file, { cache: 'no-cache' }); return r.ok ? { file, text: await r.text() } : { file, lost: `${file} can’t be read (${r.status})` }; } catch { return { file, lost: `${file} can’t be read` }; } }));
 }
 async function start() {
   try {
-    regions = assemble(await read());
+    const all = await read(), lost = () => all.filter(r => r.lost).map(r => r.lost);
+    regions = assemble(all);
     loose = looseEnds(regions.map(r => r.e));
-    if (!regions.length) throw new Error('the overview in the page names no outline');
+    if (!regions.length) throw new Error(lost().join('. ') || 'the overview in the page names no outline');
+    if (lost().length) $('main').insertAdjacentHTML('beforebegin', `<p id="lost" role="alert">${esc(lost().join('. '))}. The board is drawn without ${lost().length > 1 ? 'them' : 'it'}.</p>`);
   } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   zoom = near = old.zoom || (innerWidth > 820 ? .9 : .8);

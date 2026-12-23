@@ -81,6 +81,8 @@ Anything about the model's content or structure comes from the saved model: save
 - **Notes, those added by hand included:** `[{"field":"color","op":"in","value":["#F783AC","#FFE066"]}]` for problems and open questions; add the other fills of `BOARD.md` → Findings for the rest. `#DEE2E6` is also the status strip's: keep only texts starting `Accepted:`.
 - **One region:** every element the script drew carries its region's id in `groups`: add `{"field":"groups","op":"array-contains","value":"<id>"}`. A note with no group is a legend sample or was placed by hand; leave legend samples out.
 
+**A free-form board** has no saved model, and `model.py convert` refuses it: it was drawn by hand, in a way of its own. All it has is the texts of its cards, so ask for one kind at a time by colour, and read them in the order of `x`. Where a person picked the colour, an event is `orange` or `peach`, a command `blue`, a view `green`, and screens are often `white`; the titles of the `container`s are its lanes. Say that the answer was read off the drawing, and offer to move the board to a page (`PAGE.md` → From a Whiteboard).
+
 A filtered read is for answering and judging, never the basis for a write: `layout.py` needs every element, as a file.
 
 ## Hygiene

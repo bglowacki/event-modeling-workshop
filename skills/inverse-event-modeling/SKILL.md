@@ -48,7 +48,7 @@ Each step has its own file in [`stages/`](stages/). Read only the file of the st
 | 6 | Apply Conway's Law | `conway` | `stages/6-conway.md` |
 | 7 | Elaborate Scenarios | `scenarios` | `stages/7-scenarios.md` |
 
-A step builds on the ones before it, so it passes a **review gate** first: the step before it, in the same workflow, must be *reviewed* (in the region's status strip), meaning the user went through it in the matching `event-modeling-workshop` step. A step the region already holds from a workshop counts as reviewed.
+A step builds on the ones before it, so it passes a **review gate** first: the step before it, in the same workflow, must be *reviewed* or *agreed* (in the region's status strip), meaning the user went through it, or made it, in the matching `event-modeling-workshop` step.
 
 - When the previous step is only *extracted*, say so, and offer two ways on: review it in the workshop first, or skip the gate for this run. Run only once the user picks one.
 - `all` skips the gates by design: its steps end *extracted*, each waiting for review.
@@ -60,7 +60,7 @@ A step builds on the ones before it, so it passes a **review gate** first: the s
 
 1. **Baseline:** read the watermark of each extracted step of the workflow from the status strip. Without one, there is nothing to compare: run the extraction instead.
 2. **Changes:** list what changed between the oldest watermark and `HEAD` in the workflow's scope: `git log` and `git diff` over its code paths, specs and active OpenSpec changes. Uncommitted changes are left out and mentioned in the report.
-3. **Proposals:** map each change to the model, in business terms: an element to add, change or remove, a field gained or lost, a spec that no longer holds, a drift between spec and code. A change to a slice is a new version of it [WEM: Change Management]: name the slice, and what its *given*, its event or its view now holds. Where a step was *reviewed* in the workshop, the model is the agreed process: a change that departs from it is proposed both ways, *update the model* or *flag the code*, because the code may be the one that's wrong.
+3. **Proposals:** map each change to the model, in business terms: an element to add, change or remove, a field gained or lost, a spec that no longer holds, a drift between spec and code. A change to a slice is a new version of it [WEM: Change Management]: name the slice, and what its *given*, its event or its view now holds. Where a step was *reviewed* or *agreed* in the workshop, the model is the agreed process: a change that departs from it is proposed both ways, *update the model* or *flag the code*, because the code may be the one that's wrong.
 4. **Choose:** show the proposals as one numbered list, each one line, and let the user pick which to apply (AskUserQuestion with multiple choice when available, otherwise in plain text). Apply nothing unasked. In an unattended run, apply nothing: draw each proposal as a `! Drift:` note in the findings and list them in the report.
 5. **Apply** the picked ones in one batch, run the connectivity check, and move the watermark of every step touched to `HEAD`. Proposals not picked stay as drift notes.
 6. **Review:** run `event-model-review` for the domain, as after any extraction.

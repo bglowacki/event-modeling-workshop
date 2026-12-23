@@ -97,11 +97,11 @@ A grey `???` card at the moment in the story where something is missing, or happ
 _Avoid_: stub, ghost card
 
 **Status strip**:
-The workflow index: for each workflow its purpose and its `status`, the furthest step it reached, *extracted* or *reviewed*, with the date and the watermark (extension, for extraction's review gate). A line of the outline; a Whiteboard draws it above the region.
+The workflow index: for each workflow its purpose and its `status`, the furthest step it reached, *extracted*, *reviewed* or *agreed*, with the date and the watermark (extension, for extraction's review gate). A line of the outline; a Whiteboard draws it above the region.
 _Avoid_: progress bar, dashboard
 
 **Review gate**:
-The rule that extracting a step starts only after the step before it was reviewed in the workshop, unless the user skips it.
+The rule that extracting a step starts only after the step before it was reviewed, or made, in the workshop, unless the user skips it.
 _Avoid_: checkpoint, approval
 
 **Landscape**:

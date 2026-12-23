@@ -604,6 +604,82 @@ def test_an_agent_that_opens_the_page_learns_the_board():
     assert "order.md" in err and "Traceback" not in err                  # the page isn't an outline; the error names the ones it draws
 
 
+def stamped(folder, made=None, wrote=None):
+    """The board in this folder as another version of the plugin made its page, or wrote its overview last; "" as one before 0.41.0 did, which said nothing."""
+    html = folder / "index.html"
+    text = html.read_text()
+    for version, now, then in ((made, f'content="event-modeling-workshop {M.VERSION}"', 'content="event-modeling-workshop {}"'), (wrote, f" Last written by event-modeling-workshop {M.VERSION}.", " Last written by event-modeling-workshop {}.")):
+        if version is not None:
+            assert text.count(now) == 1, now
+            text = text.replace(now, then.format(version) if version else "")
+    html.write_text(text)
+
+
+def test_a_board_names_the_version_that_made_it():
+    assert M.VERSION == json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    cli("page", d / "one.html", *SAMPLE)
+    for html in (d / "b" / "index.html", d / "one.html", ROOT / "examples" / "order-demo" / "board.html"):      # the example is made again for every release
+        assert M.stamps(html.read_text()) == [M.OURS, M.OURS], html
+    stamped(d / "b", made="0.7.3", wrote="")
+    assert M.stamps((d / "b" / "index.html").read_text()) == [(0, 7), None]
+    f = d / "b" / "order.md"
+    shutil.copy(f, d / "was.md")
+    f.write_text(f.read_text().replace("an empty basket", "nothing in it"))
+    out = cli("save", f, "--was", d / "was.md")
+    assert M.stamps((d / "b" / "index.html").read_text()) == [(0, 7), M.OURS]      # a save writes the overview, and leaves the page as it was
+    assert f"The board's page is from 0.7, and this is {M.VERSION}. Offer the user the newer page" in out
+    cli("page", d / "c", *SAMPLE)
+    shutil.copy(d / "c" / "order.md", d / "was.md")
+    assert "The board's page is from" not in cli("save", d / "c" / "order.md", "--was", d / "was.md")
+    stamped(d / "c", made="")
+    assert "The board's page is from before 0.41" in cli("save", d / "c" / "order.md", "--was", d / "was.md")
+
+
+def test_an_older_version_leaves_a_newer_board_alone():
+    d, (major, minor) = folder(), M.OURS
+    newer = f"{major}.{minor + 1}.0"
+    for name, stamp in (("page", {"made": newer}), ("overview", {"wrote": newer}), ("major", {"wrote": f"{major + 1}.0.0"})):
+        cli("page", d / name, *SAMPLE)
+        stamped(d / name, **stamp)
+        f, before = d / name / "order.md", {p.name: p.read_text() for p in (d / name).iterdir()}
+        shutil.copy(f, d / "was.md")
+        tries = (["save", f, "--was", d / "was.md"], ["page", d / name, *SAMPLE], ["page", d / "fresh", f], ["page", d / "one.html", f])      # onto the board, or from its own files
+        for args in tries:
+            err = cli(*args, ok=False)
+            assert "Nothing was changed" in err and M.VERSION in err and "Traceback" not in err, (name, args[0], err)
+        assert {p.name: p.read_text() for p in (d / name).iterdir()} == before and not (d / "fresh").exists() and not (d / "one.html").exists()
+    cli("page", d / "patch", *SAMPLE)
+    stamped(d / "patch", made=f"{major}.{minor}.99", wrote=f"{major}.{minor}.99")      # a third number changes nothing on a board
+    shutil.copy(d / "patch" / "order.md", d / "was.md")
+    assert "The board's page is from" not in cli("save", d / "patch" / "order.md", "--was", d / "was.md")
+    cli("page", d / "patch", *SAMPLE)
+
+
+def test_a_name_that_others_still_use_is_told():
+    """A domain, or a part of it, goes by another name now. The others' outlines don't know."""
+    d = folder()
+    cli("page", d / "b", *SAMPLE)
+    f = d / "b" / "order.md"
+    shutil.copy(f, d / "was.md")
+    f.write_text(f.read_text().replace("# Order\n", "# Sales\n", 1).replace("- events: Order (from code)\n", "- events: Sales (from code)\n"))
+    told = "'Order' is no name here any more, but Restaurant, Courier still use it, so there it is a third party now."
+    (d / "part").mkdir()
+    for name in ("index.html", "order.md"):
+        shutil.copy(d / "b" / name, d / "part")
+    for here in (d / "b", d / "part"):                                 # from the outlines beside it, or from what the page tells
+        assert told in cli("save", here / "order.md", "--was", d / "was.md"), here
+    parts = PAYMENTS.replace("- events: Payments", "- events: Payments, Ledger")
+    (d / "payments.md").write_text(parts)
+    (d / "shop.md").write_text(SHOP.replace("Payments", "Ledger"))
+    cli("page", d / "p", d / "payments.md", d / "shop.md")
+    (d / "p" / "payments.md").write_text(parts.replace("Ledger", "Books"))
+    assert "'Ledger' is no name here any more, but Shop floor still uses it" in cli("save", d / "p" / "payments.md", "--was", d / "payments.md")
+    shutil.copy(d / "p" / "payments.md", d / "payments.md")
+    assert "no name here" not in cli("save", d / "p" / "payments.md", "--was", d / "payments.md")
+
+
 def test_a_big_board_stays_cheap_to_open():
     d, names = folder(), [f"Domain {i}" for i in range(20)]
     def built(n):
@@ -961,6 +1037,19 @@ def test_a_persons_screens_lead_to_their_cards():
     assert [row[1:3] for row in desk["Lead (night)"]] == [["Inbox", ["Close a ticket"]], ["??? Who looks at closed tickets?", ["Look into a ticket"]]]
     ((sent,),), = on_the_page("say(read(data).flatMap(r => r.g.cards.filter(n => n.name === 'Close ticket').map(n => n.in.map(e => [e.a.name, e.a.lane]))));", [DESK])
     assert sent == ["Inbox", "Lead (night)"]                           # not from the other one's page of the same name, though it was drawn just before
+
+
+def test_an_outline_that_is_lost_or_wrong_leaves_the_others_drawn():
+    if not shutil.which("node"):
+        return print("     (no node here: a board with a lost outline wasn't checked)")
+    demo = [f.read_text() for f in SAMPLE]
+    wrong = demo[1].replace("- command CreateRestaurantCommand", "- comand CreateRestaurantCommand", 1)
+    assert wrong != demo[1]
+    got, = on_the_page("""const { arrows } = globalThis.eventModel, all = [{ file: 'order.md', text: data[0] }, { file: 'restaurant.md', text: data[1] }, { file: 'courier.md', lost: 'courier.md can’t be read (404)' }], drawn = assemble(all);
+    say([drawn.map(r => r.m.region), all.map(r => r.lost ?? null), arrows(drawn.map(r => r.e)).map(a => [a.kind, a.from, a.to, a.items.length])]);""", [demo[0], wrong])
+    assert got[0] == ["Order"] and got[1][0] is None and got[1][2] == "courier.md can\u2019t be read (404)"
+    assert got[1][1].startswith("restaurant.md has a mistake (line ") and "'comand' is not one of" in got[1][1] and "\n" not in got[1][1]
+    assert ["event", "Courier", "Order", 3] in got[2] and ["call", "Order", "Restaurant", 1] in got[2]      # what the others say of them is still there
 
 
 def walks(texts, *asked):

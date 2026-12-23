@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.41.0: the skills know these boards
+
+An audit asked whether the five skills know how to work with a page that holds several domains. Each could read one, but each had a gap, and an old copy of the plugin could quietly damage one. The outlines stay as they are.
+
+- **A board names the version that made it,** in its page and in the overview for agents. When a newer version of the plugin has written a board, `save` and `page` stop before they change anything, because an older one would drop what is new there. This works from now on: versions before 0.41.0 don't look for the stamp.
+- **`save` says when a board's page is older than the plugin,** and `event-model-review migrate` brings it up to date. It takes every domain's outline and changes none (`PAGE.md` → A newer page). `migrate` now also covers moving a Whiteboard onto a page, merging domains and taking one off.
+- **Finding a board** starts with the notes a project keeps, those of a claude.ai Project too, and looks through titles and descriptions: a board can be titled after another of its domains. In a repository that is new to a board, the skills ask whether the domain joins it, instead of starting a second board.
+- **A step made in the workshop is *agreed*.** `BOARD.md` defines the three states, *extracted*, *reviewed* and *agreed*, and the workshop writes the right one. By its old rule, the review passed over every step the workshop had made itself.
+- **Smells between domains** are judged from both ends, with the other domains' outlines.
+- **An outline that is missing or has a mistake** no longer takes the whole board down: the others are drawn, and a line over the board says which one is missing and why. How to take a domain off a page is described (`PAGE.md`).
+- **When a domain or a part gets a new name,** `save` says which other outlines still use the old one.
+- **A Whiteboard without a saved model:** the query skill says how to ask it, a free-form one too.
+- **The workshop** starts with the ends without a match that touch its domain.
+
+### On an existing board
+
+- **A page:** nothing has to happen at once. The next `save` says that its page is older; `event-model-review migrate` gives it the newer one.
+- **A Whiteboard:** nothing changes.
+- **Uploaded copies of these skills** beside the plugin: remove them (`README.md` → Install). They aren't updated, and one from before 0.41.0 doesn't stop at a newer board. In a test, `save` of 0.35.0 dropped a domain's people and its incoming calls from the overview, and said "No warnings".
+
+### Checked, and not
+
+Nine deliberate breakages of the new code, each caught by a test. 21 boards drawn as by 0.40.0. The new steps followed on copies of a real board and of the example: a save that notices the old page, the newer page, a domain taken off, a board of a newer version. In a browser, boards with one outline missing, one with a mistake, and all missing. That the stamp comes back unchanged from a page on claude.ai. The way to ask a free-form Whiteboard, on a real one. **Not checked:** a whole run of each skill by an agent that has nothing but their texts.
+
 ## 0.40.0: people on the Landscape
 
 The Landscape showed how the systems of a board talk to each other, but not who works in them. Now each box names its people. The outlines stay as they are: the lane of each screen already says whose it is.

@@ -8,11 +8,12 @@ One artifact per project holds the event models of its domains. The board shows 
 
 Before creating anything, find the project board, in this order:
 
-1. **A link** the user gives.
-2. **Search:** have Artifact list artifacts matching `Event model` and the project or system name. One clear match: use it. Several, or an unclear one: ask the user which one.
-3. **Create:** only when the first two find nothing. Title it `Event model: <project>`. Then offer the user two things that let other agents find it: a line for the repository's `CLAUDE.md` or `AGENTS.md` (`Event model: <link>. Before changing something it models, ask it with event-model-board-query.`), and the names of its domains and workflows in the artifact's description (`change_details`, 280 characters): a search among artifacts looks through titles and descriptions, not into pages, so without it nobody finds the board by a word such as "refund".
+1. **A link** the user gives, or one the project keeps: in the repository's `CLAUDE.md` or `AGENTS.md`, or in the docs of a claude.ai Project (search them for `event model`). Where those notes say which of several boards counts, that one counts.
+2. **Search:** have Artifact list the artifacts whose title or description holds `event model`, and those that hold the name of the domain, the project or the system. One clear match: use it. Several, or an unclear one: ask the user which one.
+3. **Ask before creating:** when there are event model boards and none of them has this domain, ask whether it joins one. One board holds the models of many systems, from many repositories, so a repository that is new to it is no reason for a second board.
+4. **Create:** only when there is none, or the user wants a separate one. Title it `Event model: <project>`. Then offer the user two things that let other agents find it: a line for the repository's `CLAUDE.md` or `AGENTS.md`, or for a doc of the claude.ai Project (`Event model: <link>. Before changing something it models, ask it with event-model-board-query.`), and the names of its domains and workflows in the artifact's description (`change_details`, 280 characters): a search among artifacts looks through titles and descriptions, not into pages, so without it nobody finds the board by a word such as "refund". A domain that joins later gets its name there too.
 
-**One project, one board.** Update the one there is, shared with others or not; a second copy beside it splits the model.
+**One project, one board.** Update the one there is, shared with others or not; a second copy beside it splits the model. Where a page has taken over from a Whiteboard (`replaces:` in its outline), the page is the board.
 
 The board carries its own state: the implementation language (used by extraction for names), the title of any board it replaces, and each workflow's **status** (the *status strip*) with every extracted step's watermark. An older board made for one domain is offered for merging into the project's; a reused one is renamed to the project.
 
@@ -59,7 +60,7 @@ On a page the script places everything, the same way every time:
 
 ### Workflow index and summaries
 
-- **Workflow index:** for each workflow its name, one sentence on what it achieves and its owning parts, and its `status`: the furthest step reached, its state, date and watermark (`5 Identify Outputs · reviewed · 2026-12-07 · 41dfb47`). The step's number comes first: the checks read it to know which rules apply yet. When some steps differ from the furthest one, add them after it (`; 3 The Story Board · extracted`).
+- **Workflow index:** for each workflow its name, one sentence on what it achieves and its owning parts, and its `status`: the furthest step reached, its state, date and watermark (`5 Identify Outputs · reviewed · 2026-12-07 · 41dfb47`). The state is one of three: *extracted* (built from specs and code, and nobody has gone through it yet), *reviewed* (extracted, and the user went through it in the workshop) or *agreed* (made with the user in the workshop; it has a watermark only when code was read for it). The step's number comes first: the checks read it to know which rules apply yet. When some steps differ from the furthest one, add them after it (`; 3 The Story Board · extracted`).
 - **Summary** (the *summary card*): three to five lines: what starts the workflow, what it produces, which parts own its events, and which domains or outside systems it hands off to or hears from. Writing it is the check that the workflow was understood: a workflow whose summary can't be written in those lines isn't finished.
 
 ## The picture
@@ -176,6 +177,6 @@ A `???` placeholder (`#ADB5BD`) is a card in the blueprint, not a note; it is li
 - One batch of changes per step or run, inside one region.
 - The model is kept with the board (a page's files, a Whiteboard's own database). Nothing goes to the repository unless the user asks for a copy there.
 - A resolved note comes off the board once its decision is recorded, with any placeholder it alone needed.
-- **Merging domains:** `layout.py --merge a.md b.md [--region NAME]` prints one model of several (lanes are joined, workflows follow each other); `model.py convert` turns it into an outline.
+- **Merging domains:** `layout.py --merge a.md b.md [--region NAME]` prints one model of several (lanes are joined, workflows follow each other); `model.py convert` turns it into an outline. On a page, the merged domains then come off (`PAGE.md` → Taking a domain off).
 - A publicly shared, read-only board: say so, start a new working board seeded from it, and name the replaced board in the new one.
 - **Before a migration,** send the user a copy of the board as it was: the outlines, and on a Whiteboard its listing (`WHITEBOARD.md` → Hygiene).
