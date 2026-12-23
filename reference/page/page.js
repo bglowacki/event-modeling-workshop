@@ -664,7 +664,7 @@ let regions = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [],
 function draw() {
   const row = l => 3 + g.lanes.indexOf(l), cells = {};
   for (const n of g.cards) (cells[n.col + '|' + n.lane] ??= []).push(n);
-  Object.assign(board.style, { width: '', gridTemplateColumns: `repeat(${g.cols},168px)` });
+  Object.assign(board.style, { width: '', height: '', gridTemplateColumns: `repeat(${g.cols},168px)` });
   board.innerHTML =
     g.lanes.map(l => `<div class="band" style="grid-row:${row(l)}"></div><div class="lane" style="grid-row:${row(l)}">${esc(l)}${g.outside.has(l) ? ' (outside)' : ''}</div>`).join('') +
     g.chapters.map((c, i) => `<div class="chapter" style="grid-area:1/${c.from + 1}/2/${c.to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>${i ? `<div class="edge" style="grid-area:1/${c.from + 1}/${3 + g.lanes.length}"></div>` : ''}`).join('') +

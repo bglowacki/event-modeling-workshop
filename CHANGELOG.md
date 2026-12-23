@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.43.0: a timeline opened from the Landscape shows all its lanes
+
+In 0.42.0 a timeline opened from the Landscape kept the Landscape's height: the lanes below it were cut off, and nothing scrolled to them. The page now lets go of that height when it draws a timeline. A link straight to a card was never affected. The outlines stay as they are.
+
+### On an existing board
+
+A board whose page 0.42.0 made keeps the fault until it gets the newer page. The next `save` says that its page is older; `event-model-review migrate` replaces it.
+
+### Checked, and not
+
+In a browser at 1600x900, on the example: each of the three timelines opened from the Landscape scrolls to its last lane, and the Landscape comes back at its own size. **Not checked:** a real board.
+
 ## 0.42.0: the Landscape uses the whole screen
 
 All boxes stood in one column, so that the picture fitted a phone. On a computer most of the screen stayed empty, and the arrows ran in long loops down the sides. The outlines stay as they are.
