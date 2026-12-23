@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.51.1: the page is tested in a browser
+
+No test had ever opened the page. So 0.42.0 could cut off the lower lanes of a timeline and pass them all, and every session that changed the page wrote its own script to look at it. Now a browser opens it on every push. On a board nothing changes.
+
+- **`tests/test_page.py`** opens the example and the made-up shop at 1440 × 900 and 1920 × 1080, and walks through all of their 13 domains. It fails when something is cut off, or when a row of the Contents doesn't lead to its card.
+- **What is to get better is measured:** 29 numbers, such as the smallest text after *Fit*, the contrast of the arrows, or how often one has to press Tab to get to the first card. Today's numbers are limits: a change may make them better, never worse. The test prints them as a table with their goals, and on GitHub every run shows it on its own page.
+- **`PRODUCT.md` and `DESIGN.md`** say who reads a board and the five questions they come with, what a change of the page leaves alone, and its colours, type and spacing. They are for whoever changes the page, and for design tools that read files of these names.
+- **The example's board has to be the one that the page draws now.** Until now only its version was compared.
+
+### On an existing board
+
+Nothing has to be done. The page is the same, so `save` offers no newer one.
+
+### Checked, and not
+
+With the fault of 0.42.0 put back, the test fails; it also puts it back by itself in every run, to see that it would notice. The page was made worse on purpose: all 25 limits that can still be passed reported it, and the other four are at their worst already. A row that leads to another card, to one out of view, or that can't be clicked was caught each time. Four runs gave the same numbers, one of them on a busy computer. **Not checked:** Safari, Firefox, and claude.ai's own frame. **Not covered:** the numbers are those of the example and the shop, and longer timelines do worse.
+
 ## 0.51.0: a link written by hand finds its card
 
 In 0.50.0, a link that somebody put together from a name in one word, and split, as in `event-order-placed` for `OrderPlaced`, was told that the event *isn't on the timeline any more*, though it is. Tried on a copy of a real board, that was so for 25 of its 61 events, commands and views. Links copied from a board were never affected.

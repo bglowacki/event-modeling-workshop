@@ -1,0 +1,175 @@
+---
+name: Event model board
+description: "The workshop wall, tidied: notes in Event Modeling's colours on quiet lanes, and everything else steps back"
+colors:
+  event: "#ffa94d"
+  command: "#74c0fc"
+  view: "#8ce99a"
+  ui: "#fff"
+  ui-dark: "#e8e8e4"
+  action: "#99e9f2"
+  "on": "#15171a"
+  question: "#ffe066"
+  problem: "#f783ac"
+  assumption: "#d0bfff"
+  accepted: "#dee2e6"
+  ghost: "#adb5bd"
+  bad: "#c2121a"
+  bad-dark: "#ff7a7a"
+  sent: "#d97400"
+  sent-dark: "#ffa94d"
+  called: "#1f86dc"
+  called-dark: "#74c0fc"
+  ground: "#fff"
+  ground-dark: "#131417"
+  band: "#f2f2f0"
+  band-dark: "#1d1f23"
+  ink: "#15171a"
+  ink-dark: "#f6f5f1"
+  soft: "#5b5f66"
+  soft-dark: "#a6aab0"
+  line: "#a9adb2"
+  line-dark: "#5d626a"
+  rule: "#dcdcd9"
+  rule-dark: "#33363c"
+  header: "#15171a"
+  header-field: "#33363c"
+  focus: "#2f7de1"
+typography:
+  panel-title: { fontFamily: "Barlow Semi Condensed", fontSize: "24px", fontWeight: 700, lineHeight: 1.12 }
+  workflow: { fontFamily: "Barlow Semi Condensed", fontSize: "22px", fontWeight: 700, lineHeight: 1.1 }
+  box: { fontFamily: "Barlow Semi Condensed", fontSize: "19px", fontWeight: 700, lineHeight: 1.12 }
+  domain: { fontFamily: "Barlow Semi Condensed", fontSize: "18px", fontWeight: 700, lineHeight: 1.15 }
+  card: { fontFamily: "Barlow Semi Condensed", fontSize: "16px", fontWeight: 600, lineHeight: 1.14 }
+  slice: { fontFamily: "Barlow Semi Condensed", fontSize: "14px", fontWeight: 600, lineHeight: 1.2 }
+  small: { fontFamily: "Barlow Semi Condensed", fontSize: "13px", fontWeight: 500, lineHeight: 1.2 }
+  body: { fontFamily: "Barlow", fontSize: "16px", fontWeight: 400, lineHeight: 1.45 }
+  row: { fontFamily: "Barlow", fontSize: "15px", fontWeight: 400, lineHeight: 1.25 }
+rounded:
+  mark: "3px"
+  card: "5px"
+  control: "6px"
+  overlay: "8px"
+  box: "9px"
+  pill: "15px"
+spacing:
+  column: "168px"
+  column-gap: "36px"
+  lane-gap: "6px"
+  card-gap: "12px"
+  control: "44px"
+components:
+  card: { textColor: "{colors.on}", typography: "{typography.card}", rounded: "{rounded.card}", padding: "9px 11px 10px", width: "168px" }
+  box: { backgroundColor: "{colors.band}", textColor: "{colors.ink}", typography: "{typography.box}", rounded: "{rounded.box}" }
+  button-header: { backgroundColor: "{colors.header-field}", textColor: "#fff", rounded: "{rounded.control}", padding: "0 14px", height: "44px" }
+  button-panel: { textColor: "{colors.ink}", rounded: "{rounded.control}", padding: "0 14px", height: "44px" }
+  row-marked: { backgroundColor: "{colors.band}", textColor: "{colors.ink}", typography: "{typography.row}", rounded: "{rounded.card}", padding: "6px 8px" }
+---
+
+# Design System: Event model board
+
+The page as it is, with the values of `reference/page/page.css`. What a change leaves alone stands in `PRODUCT.md` → Capabilities and Constraints, and wins over the rules of any design tool.
+
+## Overview
+
+**Creative North Star: "The workshop wall, tidied"**
+
+Event Modeling is done with notes on a wall. This is that wall after the workshop, hung straight: notes in the method's colours on quiet lanes, time from left to right, and everything around them steps back. It is read up close at a desk, and from the other end of a meeting room.
+
+At rest the board is calm. When someone points at a note, its story lights up in ink and the rest fades. What the method doesn't know, above all the Landscape, is drawn differently, so that nobody takes it for a part of the notation.
+
+**Key Characteristics:**
+
+- The notes carry the colour; lanes, lists and panels are white, grey and ink.
+- Flat, with a shadow only under what lies over something else.
+- A narrow typeface for names, which are long and often come from code.
+- Dense but quiet: a lot on one screen, with few kinds of marks.
+
+## Colors
+
+Strong colour on the notes, and next to none elsewhere. The variables in `:root` have a light and a dark side; the notation's colours are the same in both, but for a screen's white.
+
+- **The notation:** event orange, command blue and view green, with dark text. Screens, automations and outside callers are white with a dark outline, and what a person does on a screen is a pill in `action`.
+- **What needs attention:** notes for a question, a problem, an assumption and an accepted smell, and a grey `ghost` for a `???` card. The lines over the board take the yellow to tell and the pink to warn. `bad` is for refused, no source and no match.
+- **The Landscape's arrows:** `sent` and `called` are the orange of events and the blue of commands, dark enough for a line on white.
+- **Everything else:** `ground` is the page, `band` the lanes, boxes and marked rows. Text is in `ink`, what is said second in `soft`, arrows and outlines at rest in `line`, the lines between rows in `rule`. The header is dark in both modes. The blue of `focus` is for the focus alone.
+
+**The Notation Rule.** A card's colour says what kind of thing it is, as Event Modeling has it, and nothing else: no state, no owner, no brand.
+
+**The Ink Rule.** On the board, a line or a ring in ink means lit, and at rest arrows are grey and no card has a ring.
+
+## Typography
+
+**Names and headings:** Barlow Semi Condensed. **Lists, panels and buttons:** Barlow. A name such as `MarkRestaurantOrderAsPreparedCommand` needs the narrow one, and breaks between its words.
+
+- **Headings:** the panel's title (24px), a workflow (22px), the board (21px), a box of the Landscape (19px), a domain in the lists (18px), all in 700.
+- **What one reads first:** a card's name and the text in a panel (16px), rows (15px), a slice's name (14px).
+- **What comes second:** a card's further lines, lanes and the lines in boxes (14px), a slice's status (13px).
+
+The board's zoom comes on top: a timeline opens at 90%, and goes from 20 to 160%.
+
+**The No-New-Size Rule.** No change adds a type size or a corner radius: there are 11 and 10, and 6 and 4 would do. It takes one that is there, or brings two together.
+
+## Layout
+
+A header 58 px high; under it the Contents (292 px), the board, and the panel (372 px). The board takes what is left and scrolls by itself. Under 1280 px the Contents lie over the board until something is picked, and up to 820 px, on a phone, the panel moves to the bottom.
+
+A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of lanes and workflows stay in view while the board moves sideways.
+
+The Landscape stands in columns, about as wide as a screen, and opens as large as fits the window, but not under 60%.
+
+Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for a finger.
+
+## Elevation & Depth
+
+Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`), the zoom buttons (`0 2px 10px #0004`), and the Contents on a narrow window (`0 0 30px #0005`).
+
+**The Ring Rule.** A ring is a state and not depth: 2.5 px of ink round what is lit; 3 px of ground, then 4 px of ink round the card one is at; 3 px of ink round the picked box.
+
+## Shapes
+
+Softly cornered: 5 px on cards, notes and rows, 6 px on buttons and fields, 8 px on what floats, 9 px on boxes, and pills for people, actions and counts.
+
+Dashed means *not there yet*: a `???` card, a planned arrow, a person for whom nothing is built. The one other use is the box of a third party.
+
+## Components
+
+### Cards
+
+A name on a coloured note. A screen adds its fields and actions, an automation what it calls. **Lit:** a ring. **Faded:** 13%, and 50% for the neighbours of what is lit. **Badge** at the corner: `?` for a question, `!` for a field without a source.
+
+### Specs
+
+A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strips in the notation's colours, with only the values that matter there.
+
+### Boxes, people and counts
+
+The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
+
+### Buttons and the search
+
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+
+### Rows
+
+In the Contents and the panel. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge.
+
+### Panel
+
+A small line with what it is and where it stands, the title, then the details. A walk adds the step, and `←` and `→`.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** take colours from the variables in `:root`, and give a new one a light and a dark side.
+- **Do** make what is ours look like none of the method, and say that it is an extension, as the Landscape does.
+- **Do** aim for 11 px or more for whatever is to be read, with the zoom counted in.
+- **Do** look at a change on the example and the made-up shop, at 1440 × 900 and 1920 × 1080, in light and dark, and run `tests/test_page.py`.
+
+### Don't:
+
+- **Don't** redesign: no other typefaces, palette or order of rows.
+- **Don't** place anything by hand, or write anything about one project into the page.
+- **Don't** design for a phone, and don't break it.
+- **Don't** repair what is settled, even where a design tool has a rule against it: the bar at the marked row, strong colours on cards that aren't lit, two typefaces, the room that the Contents take, the Landscape as everyone's first screen, and the small line over a panel's title.
