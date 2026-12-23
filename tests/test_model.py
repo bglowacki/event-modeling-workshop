@@ -152,8 +152,8 @@ def test_where_fields_come_from():
 
 def test_rename_reaches_every_place_and_no_other_name():
     m, n = M.rename(M.parse(ORDER), "OrderPreparedEvent", "Order prepared")
-    text = M.write(m)
-    assert n > 3 and "RestaurantOrderPreparedEvent" in text and "OrderPreparedEvent" not in text.replace("RestaurantOrderPreparedEvent", "")
+    text, log = M.write(m).split("\n# Log\n")
+    assert n > 3 and "RestaurantOrderPreparedEvent" in text and "OrderPreparedEvent" not in text.replace("RestaurantOrderPreparedEvent", "") and log == "- formerly OrderPreparedEvent \u2192 Order prepared\n"
     d = folder() / "o.md"
     d.write_text(ORDER)
     assert "already a name" in cli("rename", d, "OrderPreparedEvent", "OrderPlacedEvent", ok=False) and d.read_text() == ORDER
@@ -842,7 +842,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "c5f449b06a66" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "51532db806ec" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -1037,7 +1037,8 @@ def test_no_change_passes_without_a_word():
     says = lambda a, b: M.changes(M.parse(a), M.parse(b))
     twice = PAYMENTS + "- ? Who checks it?\n\n## Look back\n\n### Record a payment\n- view Transfers to record\n  - from Transfer arrived\n  - screen Desk\n"
     assert says(twice, twice) == []
-    assert says(twice, twice.replace("  - screen Desk\n", "  - screen Office\n")) == ["~ slice Record a payment (Look back): now Transfer arrived \u21d2 Transfers to record \u2192 [Office]"]
+    assert says(twice, twice.replace("  - screen Desk\n", "  - screen Office\n")) == ["renamed Desk \u2192 Office"]
+    assert says(twice, twice.replace("  - screen Desk\n", "  - caller Office\n")) == ["~ slice Record a payment (Look back): now Transfer arrived \u21d2 Transfers to record \u2192 [Office]"]      # a caller is no screen under another name
     moved = twice.replace("- ? Who checks it?\n", "").replace("  - event Order paid {ref: o-1}\n", "  - event Order paid {ref: o-1}\n    - ? Who checks it?\n")
     assert says(twice, moved) == ["~ note ? Who checks it?: now on Order paid"]
     assert says(twice, twice.replace("- project: Shop\n", "- project: Shop\n- language: Python\n")) == ["~ language: none \u2192 Python"]
@@ -1142,11 +1143,49 @@ def several():
             [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH], [STOCK, THEIRS, SHOP]]
 
 
+# What was called otherwise before: names with an arrow or quotes of their own, two things that had one name, and lines that say something else.
+ONCE = PAYMENTS + """
+# Log
+- 2026-12-23 09:00 ann: renamed Bill paid \u2192 Order paid
+- formerly Bill paid \u2192 Order paid
+- formerly "Paid \u2192 done" \u2192 "\\"Order\\" paid"
+- formerly Record it \u2192 Record payment
+- formerly Record it \u2192 Record a payment
+- formerly Record it \u2192 Record payment
+- formerly known as nothing
+- formerly "open \u2192 Order paid
+- formerly \u2192 Order paid
+"""
+
+
+def test_an_outline_keeps_what_its_things_went_by_before():
+    slips = []
+    m = M.parse(ONCE, slips)
+    assert m["formerly"] == {"Bill paid": ["Order paid"], "Paid \u2192 done": ['"Order" paid'], "Record it": ["Record payment", "Record a payment"]}
+    assert len(slips) == 3 and len(m["log"]) == 4                      # each of the other lines is named, and stays an entry of the Log
+    text = M.write({**m, "log": m["log"][:1]})
+    assert text.endswith(ONCE[ONCE.index("# Log"):].split("- formerly Record it \u2192 Record payment\n- formerly known")[0]) and M.parse(text)["formerly"] == m["formerly"] and M.written(m)[1] == ""
+
+
+def test_a_former_name_and_an_address_lead_to_the_thing():
+    d = folder()
+    (d / "p.md").write_text(M.write({k: v for k, v in M.parse(ONCE).items() if k != "log"}).replace('- formerly "Paid \u2192 done" \u2192 "\\"Order\\" paid"\n', ""))
+    show = lambda name: cli("show", d / "p.md", name)
+    paid = show("Order paid")
+    assert paid.startswith("event Order paid") and show("bill paid") == "'Bill paid' is called 'Order paid' now.\n\n" + paid
+    for address in ("payments--event-order-paid--record-a-payment", "#event-order-paid", "#payments--event-order-paid-2"):
+        assert show(address) == paid, address
+    assert show("#payments--event-bill-paid--record-a-payment") == show("bill paid")
+    assert "'Record it' could be: Record a payment (slice); Record payment (command)" in cli("show", d / "p.md", "Record it", ok=False)
+    assert "### Record a payment" in show("payments--slice-record-a-payment") and "\ncommand Record payment" in show("payments--command-record-it--record-a-payment")
+    assert cli("fields", d / "p.md", "Bill paid").startswith("'Bill paid' is called 'Order paid' now.\nOrder paid\n- ref: ")
+
+
 def test_the_page_reads_an_outline_as_the_script_does():
     """page.js and model.py each have a reader: they must give the same model, the same sources of fields and the same complaints."""
     if not shutil.which("node"):
         return print("     (no node here: the page's reader wasn't compared)")
-    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "stock": STOCK, "theirs": THEIRS, "both lines": THEIRS.replace("- third parties: Bank\n", "- third parties: Bank, Post, Bank\n- outside: Post, Till, Bank\n"), "two in one": PAYMENTS + SHOP,
+    d, texts = folder(), {"order": ORDER, "once": ONCE, "log first": PAYMENTS + "- formerly Bill \u2192 Order paid\n", "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "stock": STOCK, "theirs": THEIRS, "both lines": THEIRS.replace("- third parties: Bank\n", "- third parties: Bank, Post, Bank\n- outside: Post, Till, Bank\n"), "two in one": PAYMENTS + SHOP,
                          "nothing left": PAYMENTS + "- spec No ref\n  - when Record payment {-ref}\n  - then refused: no ref\n", "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
     for n, t in texts.items():
         (d / f"{n}.md").write_text(t)

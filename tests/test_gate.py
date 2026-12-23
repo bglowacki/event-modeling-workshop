@@ -272,6 +272,7 @@ def test_a_line_that_would_not_come_through_is_named():
             ("  - then refused: an amount is needed\n", "  - then refused\n", "refused, but not why"),
             ("  - then refused: an amount is needed\n", "", "the scenario 'Nothing was paid' has no `then`"),
             ("- spec One sale\n", "- spec One sale\n  - ? And two?\n", "a note stands under a slice or an element"),
+            ("  - screen Sales (Manager): bag, amount\n", "  - screen Sales (Manager): bag, amount\n\n# Log\n- formerly Cash taken\n", "a former name says what it is called now"),
             ("  - from Money counted\n", "  - from Money counted\n  - from Money counted\n", "'Money counted' feeds this view already"),
             ("{-amount}", "{-amuont}", "'Take money' has no field 'amuont' to leave out; did you mean 'amount'?")):
         said_ = till((a, b))
@@ -419,6 +420,156 @@ def test_a_flag_names_something_or_stops():
     two = {**SHOP, "till.md": SHOP["till.md"].replace(note, note + "    - ? Does a tip count as income?\n")}
     assert '--remove "a tip count": 2 things have that in them; name each' in till((note, ""), ("    - ? Does a tip count as income?\n", ""), files=two, remove=["a tip count"])
     assert till((note, ""), ("    - ? Does a tip count as income?\n", ""), files=two, remove=["? Does a tip count?", "count as income"]) == ""
+
+
+# ---- what only goes by another name --------------------------------------
+def logged(*swaps, files=SHOP, name="till.md", more="", **said):
+    """The former names in the outline after a save of this change, and the save's answer. `more`: lines the change adds to its end."""
+    b, was = board(files)
+    text = (b / name).read_text()
+    for x, y in swaps:
+        assert x in text, x
+        text = text.replace(x, y)
+    (b / name).write_text(text + more)
+    flags = [f for k, v in said.items() for x in v for f in ({"remove": "--remove", "leave": "--open"}[k], x)]
+    out = cli("save", b / name, "--was", was / name, *flags)
+    return M.parse((b / name).read_text()).get("formerly", {}), out, {**files, name: (b / name).read_text()}
+
+
+def test_a_former_name_is_written_down():
+    """So that an address with it still leads somewhere. Only of what has one, and only when it is the same thing by all signs."""
+    for swaps, names in (
+            ([("Money brought", "Cash carried")], {"Money brought": ["Cash carried"]}),
+            ([("Bring money", "Carry money"), ("Money brought", "Money carried")], {"Bring money": ["Carry money"], "Money brought": ["Money carried"]}),      # both in one moment
+            ([("screen Counter", "screen Desk")], {"Counter": ["Desk"]}),
+            ([("### Bring the money to the bank", "### Take the day's money away")], {"Bring the money to the bank": ["Take the day's money away"]}),
+            ([("## Sell something", "## Run the till")], {"Sell something": ["Run the till"]}),
+            ([("- spec A full bag", "- spec Off it goes")], {"A full bag": ["Off it goes"]}),
+            ([("bag: b-7", "sack: b-7"), ("bag, amount", "sack, amount")], {}),      # a field has no address
+            ([("? Does a tip count?", "? Does a tip count as income?")], {})):       # nor has a note
+        got, out, _ = logged(*swaps)
+        assert got == names, (swaps, got, out)
+        told = out.split("\n\n")[0].splitlines()
+        assert not names or len(told) == len(names) and all(any(re.fullmatch(rf"renamed (\w+ )?{re.escape(a)} \u2192 {re.escape(b[0])}", l) for l in told) for a, b in names.items()), out      # and of nothing else
+    alone = {"till.md": SHOP["till.md"]}
+    got, out, _ = logged(("# Till\n", "# Counter\n"), ("- events: Till\n", "- events: Counter\n"), files=alone)
+    assert got == {"Till": ["Counter"]} and "renamed domain Till \u2192 Counter" in out
+    shop = {"till.md": SHOP["till.md"].replace("screen Counter (Clerk)", "screen ??? Where do they pay? (Clerk)")}
+    assert logged(("??? Where do they pay?", "Cash desk"), files=shop)[0] == {"Where do they pay?": ["Cash desk"]}      # what had no name yet has got one
+
+
+def test_another_thing_in_its_place_is_no_new_name():
+    other = [("- command Bring money {amount: 12, bag: b-7}", "- command Lock the safe {code: 7}"), ("- event Money brought {amount: 12, bag: b-7}", "- event Safe locked {day: 3}"), ("  - when Bring money\n  - then Money brought", "  - when Lock the safe\n  - then Safe locked")]
+    fields = ["Bring money.amount", "Bring money.bag", "Money brought.amount", "Money brought.bag"]
+    got, out, _ = logged(*other, remove=fields)
+    assert got == {} and "save again:\n- formerly Bring money \u2192 Lock the safe\n- formerly Money brought \u2192 Safe locked\n" in out, out      # the script can't tell, so it asks
+    got, out, _ = logged(*other, remove=["Bring money", "Money brought"])      # whoever made the change says that they are gone
+    assert got == {} and "formerly" not in out and "- fields of Bring money" in out, out
+    got, out, _ = logged(("Money brought", "Money lost"), remove=["Money brought"])      # also where the two look alike
+    assert got == {} and "renamed" not in out, out
+    assert logged(("Money brought", "Money lost"))[0] == {"Money brought": ["Money lost"]}
+    got, out, _ = logged(("screen Sales (Manager): bag, amount", "screen Vault (Manager): bag, amount"))      # the old one is still used elsewhere
+    assert got == {} and "formerly" not in out and "renamed" not in out, out
+
+
+def test_a_former_name_stays_and_follows():
+    brought, _, files = logged(("Money brought", "Cash carried"))
+    assert brought == {"Money brought": ["Cash carried"]}
+    on, _, files = logged(("Cash carried", "Bag handed over"), files=files)      # the Log's own line too, as a replace over the whole file would
+    assert on == {"Cash carried": ["Bag handed over"], "Money brought": ["Bag handed over"]}
+    b, was = board(files)
+    (b / "till.md").write_text(files["till.md"].split("\n# Log")[0].replace("? Does a tip count?", "? Does a tip count as income?") + "\n")      # the Log is lost on the way
+    cli("save", b / "till.md", "--was", was / "till.md")
+    assert M.parse((b / "till.md").read_text())["formerly"] == on
+    back, _, _ = logged(("Bag handed over", "Money brought"), files=files)
+    assert back == {"Bag handed over": ["Money brought"], "Cash carried": ["Money brought"]}      # called as at first again
+    none, out, _ = logged(files=files, remove=["money BROUGHT"])
+    assert none == {"Cash carried": ["Bag handed over"]} and out.startswith("- formerly Money brought\n"), out
+    t = files["till.md"]
+    went, _, _ = logged((t[t.index("- spec A full bag"):t.index("### Hear")], "\n"), ("  - event Bag handed over {amount: 12, bag: b-7}\n", ""), files=files, remove=["Bag handed over", "A full bag"])
+    assert went == {}                                                  # what is gone has no former names either
+    assert "by the Log, 'Sums' is called 'Sales of the dya' now, and nothing here is; did you mean 'Sales of the day'?" in stops(files, "till.md", t + "- formerly Sums \u2192 Sales of the dya\n")
+    assert logged(files=files, more="- formerly Sums \u2192 Sales of the day\n")[0] == {"Sums": ["Sales of the day"], **on}      # one from before anybody wrote them down
+    many = M.former(M.parse(t), [(f"Name {i}", "Till") for i in range(300)])
+    assert len(many) == M.KEPT and "Name 0" in many and "Name 299" not in many
+
+
+def test_a_slice_and_its_processor_are_told_apart():
+    """They mostly have one name. When each gets another, what stood in the slice still stands in it, and an address with the old name leads to the one of its kind."""
+    post = {"post.md": M.write(M.parse("""# Shipping
+- people: Clerk
+- system: Shipping (system)
+- events: Shipping
+- outside: Post
+
+## Send a parcel
+
+- status: 6 Apply Conway's Law
+
+### Pack a parcel [done]
+- command Pack parcel {id: p-1}
+  - screen Bench (Clerk): id [Pack]
+  - event Parcel packed {id: p-1}
+
+### Book a pickup [done]
+- view Pickups to book {id: p-1}
+  - from Parcel packed
+  - processor Book a pickup calls Post
+- event Pickup confirmed (Post) {id: p-1}
+- view Confirmed pickups {id: p-1}
+  - from Pickup confirmed
+- command Note pickup {id: p-1}
+  - processor Note the pickup reads Confirmed pickups
+  - event Pickup booked {id: p-1}
+"""))}
+    all_at_once = [("### Book a pickup", "### Order a van"), ("processor Book a pickup", "processor Call the post"), ("Note pickup", "Write it down"), ("Pickup booked", "Van ordered")]
+    got, out, files = logged(*all_at_once, files=post, name="post.md")
+    assert got == {"Book a pickup": ["Order a van", "Call the post"], "Note pickup": ["Write it down"], "Pickup booked": ["Van ordered"]}, got
+    assert "gone" not in out and "renamed slice Book a pickup \u2192 Order a van" in out and "renamed Book a pickup \u2192 Call the post" in out, out
+    got, out, files = logged(all_at_once[0], files=post, name="post.md")      # the heading alone
+    assert got == {"Book a pickup": ["Order a van"]} and out.startswith("renamed slice Book a pickup \u2192 Order a van\n\n"), out
+    got, _, files = logged(("processor Book a pickup", "processor Call the post"), files=files, name="post.md")
+    assert got == {"Book a pickup": ["Call the post", "Order a van"]}
+    got, _, _ = logged(("Order a van", "Send for a van"), files=files, name="post.md")
+    assert got == {"Order a van": ["Send for a van"], "Book a pickup": ["Call the post", "Send for a van"]}
+    _, _, files = logged(("### Book a pickup", "### Order a van"), ("processor Book a pickup", "processor Order a van"), files=post, name="post.md")      # both alike, and then the heading alone
+    assert logged(("### Order a van", "### Send for a van"), files=files, name="post.md")[0] == {"Order a van": ["Send for a van"], "Book a pickup": ["Order a van", "Send for a van"]}
+
+
+def test_a_new_name_is_told_as_one_and_nothing_else():
+    """The Log is what people read: *renamed*, and not a list of all that went and came with it."""
+    t = SHOP["till.md"].replace("## Sell something\n", "## Sell something\nMoney brought is the end of the day.\n").replace("- outside: Bank\n", "- outside: Bank\n- ? Who signs for Money brought?\n")
+    files = {**SHOP, "till.md": M.write(M.parse(t))}
+    for how in ("event Money brought", "then Money brought"), ("Money brought",):      # the texts go on with the old name, or not
+        _, out, _ = logged(*((x, x.replace("Money brought", "Cash carried")) for x in how), files=files)
+        assert out.startswith("renamed Money brought \u2192 Cash carried\n\n"), out
+    bare = {**SHOP, "till.md": SHOP["till.md"] + "\n### Close the till [planned]\n- command Close the till\n  - screen Counter (Clerk)\n  - event Till closed\n"}
+    for a, b, said in (("command Close the till", "command Shut it", "renamed Close the till \u2192 Shut it"), ("### Close the till", "### Shut it", "renamed slice Close the till \u2192 Shut it"),
+                       ("Close the till", "Shut it", "renamed Close the till \u2192 Shut it")):      # a slice and its command by one name: the one, the other, or both
+        got, out, _ = logged((a, b), files=bare)
+        assert got == {"Close the till": ["Shut it"]} and out.startswith(said + "\n\n"), (a, got, out)
+    got, out, _ = logged(("command Close the till", "command Close a till"), ("event Till closed", "event A till closed"), files=bare)      # no field tells, but the names do
+    assert got == {"Close the till": ["Close a till"], "Till closed": ["A till closed"]} and out.startswith("renamed Close the till \u2192 Close a till\nrenamed Till closed \u2192 A till closed\n\n"), (got, out)
+    long = [("? Does a tip count?", "? " + "Does a tip count? " * 9), ("- spec One sale\n", "- spec One sale\n  - given Money taken {amount: 30, sale: s-2}\n"), ("  - then refused: an amount is needed", "  - then refused: " + "an amount is needed " * 8)]
+    _, _, after = logged(*long[1:])
+    assert " more" not in M.parse(after["till.md"])["log"][0], after["till.md"]
+
+
+def test_a_name_written_down_counts_as_changed():
+    """`rename` writes it, so the step may move in the same go; and nobody uses the old name for something else unseen."""
+    m = M.rename(M.parse(SHOP["till.md"]), "Money brought", "Cash carried")[0]
+    assert "\n# Log\n- formerly Money brought \u2192 Cash carried\n" in M.write(m)
+    t = SHOP["till.md"]
+    bring = t[t.index("### Bring"):t.index("### Hear")]
+    apart = t.replace(bring, "").rstrip("\n") + "\n\n## The way to the bank\n\n- status: 7 Elaborate Scenarios\n\n" + bring.rstrip("\n") + "\n"      # the slice moves, and everything in it gets another name
+    names = (("Bring the money to the bank", "Carry it"), ("Bring money", "Take it there"), ("Money brought", "Cash carried"))
+    for a, b in names:
+        apart = apart.replace(a, b)
+    assert "gone, and the edit doesn't say so" in stops(SHOP, "till.md", apart)
+    assert stops(SHOP, "till.md", apart + "\n# Log\n" + "".join(f"- formerly {a} \u2192 {b}\n" for a, b in names)) == ""
+    files = {**SHOP, "till.md": M.write(m)}
+    again = stops(files, "till.md", files["till.md"].replace("- spec A full bag\n", "- spec A thief\n  - when Bring money\n  - then Money brought\n- spec A full bag\n"))
+    assert "the spec 'A thief' ends with 'Money brought', which has no place on the timeline; it is 'Cash carried' now" in again, again
 
 
 # ---- as an agent meets it ------------------------------------------------
