@@ -8,8 +8,9 @@ Go down only as far as the question needs:
 
 | To know | Read | About |
 |---|---|---|
-| what is on the board and what is going on: every domain, each slice in a line with its status, what crosses between domains and where the two ends don't match, what is open, the last changes | the **overview** at the top of the page itself, or `model.py brief index.html`; for one domain, or on a Whiteboard, `model.py brief <file>` | 1,000 tokens a domain, 4,000 at most |
+| what is on the board and what is going on: every domain, each slice in a line with its status, who uses it, what crosses between domains and where the two ends don't match, what is open, the last changes | the **overview** at the top of the page itself, or `model.py brief index.html`; for one domain, or on a Whiteboard, `model.py brief <file>` | 1,000 tokens a domain, 4,000 at most |
 | where a word stands: a field, a reason, a name, a piece of a note | `model.py find <file>… "<text>"` | 50 to 500 |
+| what a person does, in one domain or in all of them | `model.py find <file>… "(<person>)"`, such as `"(Customer)"` | 50 to 500 |
 | one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores, and in another domain what takes its call or sends its command | `model.py show <file> "<slice>"` | 500 |
 | one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"` | 250 |
 | where domains don't fit together: an event nobody sends, a call nobody takes | `model.py check <every domain's file>` | 100 |
@@ -71,6 +72,7 @@ A customer orders from a restaurant and follows the order until it is accepted.
 - **A list line at the margin starts a moment** of the story: a `command`, a `view`, or an outside system's `event`. What belongs to it is indented under it: under a command, who sends it and the events it stores; under a view, `from` and each event that feeds it, and who reads it. An automation or a translation is one slice: the outside event, the to-do list, the command.
 - **Who sends or reads:** `screen <name> (<lane>): field, field [Action] [Action]`, `caller <name>: POST /orders`, `processor <name> reads <view>`. A processor that calls an outside system stands under its to-do list: `processor <name> calls <system>`; the answer comes back as an outside event. A screenshot goes under its screen: `- image _blob/<id> 1440x900`.
 - **Another domain, or a third party:** in `outside:`, after `calls` and as a `caller`, the name of a domain on the board, or of one of its parts, means that domain, so write it exactly as it is there. Any other name is a third party, until a domain of that name joins the board. A system named only in a summary shows up nowhere: give it the event, the call or the caller it stands for.
+- **People:** `people:` names whoever uses the screens, and each screen says whose it is. The same person has the same name in every domain, because the Landscape goes by the name.
 - **Lanes:** an event is in the first lane of `events:` unless it names another: `event Order paid (Payments)`. `system:` names the lane processors sit in.
 - **Fields are written once,** with example values, in braces where the element first stands. A spec says only what differs: `{address: none}`; `{-items}` leaves one out; `{only reason: late}` is nothing but these.
 - **Specs** stand under their slice: a line each for `given`, `when` and `then`. `then refused: <why>` when the command can't succeed, `then nothing` when nothing happens. A view's spec has no `when`.

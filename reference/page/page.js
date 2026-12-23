@@ -174,7 +174,7 @@ function build(m, home = new Map()) {
         const c = ++col;
         let from = null;
         if (t) {
-          const s = screens[t.screen], same = s && !t.fields && !t.actions && s.col >= c - 1;            // the screen just drawn is the one acted on
+          const s = screens[t.screen], same = s && (!t.role || t.role === s.lane) && !t.fields && !t.actions && s.col >= c - 1;      // the screen just drawn is the one acted on, unless it is someone else's of the same name
           from = same ? s : actor(t, c);
           if (t.reads) { const v = latest(views, t.reads, t.processor); if (v) link(v, from); }
           else if (t.processor) last?.cards.filter(n => last.name === mo.slice && outside.has(n.lane)).forEach(n => link(n, from));
@@ -313,11 +313,11 @@ function trail(m, g) {
    model.py works them out the same way and says them in the same words; tests/test_model.py compares the two. */
 const AHEAD = { planned: '○ ', 'in progress': '◐ ' };                           // before what crosses, until the slice it stands in is done
 const ARROW_RULES = { event: ['Event nobody sends', 'Field nobody sends'], call: ['Call nobody takes', 'Call nobody makes'] };      // the ends without a match that an arrow carries
-function ends(m) {                                                              // names: its own, then its parts'; records: its events, with their fields' names; stored: where; crosses: an event taken in, a ⚙ that calls, a caller of a command or of a view
+function ends(m) {                                                              // names: its own, then its parts'; records: its events, with their fields' names; stored: where; crosses: an event taken in, a ⚙ that calls, a caller of a command or of a view; people: who has a screen here, and every place they use one
   const key = l => l.match(/^([\w.\[\]-]+):/)?.[1], items = (m.specs || []).flatMap(s => [...s.given, ...s.when, ...s.then]);
   const rows = new Set(items.flatMap(x => x.fields || []).filter(key).map(l => l.slice(key(l).length + 1).trim()));         // "s-1: revoked" is a row of a list, not a field
   const keys = n => uniq([...(m.fields?.[n] || []), ...items.filter(x => plain(x.name) === n).flatMap(x => x.fields || []).filter(l => !rows.has(key(l)))].map(key).filter(Boolean));
-  const names = uniq([m.region, ...m.lanes.events.map(l => l.replace(/ \(from code\)$/, ''))]), records = new Map(), stored = new Map(), crosses = [], moments = m.workflows.flatMap(w => w.moments.map(mo => ({ ...mo, wf: w.name })));
+  const names = uniq([m.region, ...m.lanes.events.map(l => l.replace(/ \(from code\)$/, ''))]), records = new Map(), stored = new Map(), crosses = [], people = new Map(m.lanes.roles.map(p => [p, []])), moments = m.workflows.flatMap(w => w.moments.map(mo => ({ ...mo, wf: w.name })));
   const status = {}; for (const mo of moments) status[mo.wf + '\n' + mo.slice] ||= mo.status;
   const place = (slice, wf) => ({ slice, wf, mark: AHEAD[status[wf + '\n' + slice]] || '' }), store = (n, at) => stored.set(n, [...(stored.get(n) || []), at]);
   for (const mo of moments) {
@@ -326,13 +326,14 @@ function ends(m) {                                                              
     for (const t of [mo.trigger, mo.reader]) {
       if (t?.calls) cross('calls', t.calls, '⚙ ' + (t.processor || '?'));
       if (t?.caller) cross(mo.view ? 'view' : 'command', t.caller, mo.view || mo.command || t.fields?.[0] || '?');
+      if (t?.role && t.role !== m.lanes.processors && (t.screen || t.placeholder)) people.set(t.role, [...(people.get(t.role) || []), { what: t.screen || '??? ' + t.placeholder, ...at }]);
     }
   }
   for (const s of m.specs || []) if (s.when.length) for (const x of s.then) {
     const n = plain(x.name); if (!records.has(n)) records.set(n, keys(n));
     store(n, place(s.slice, s.workflow || moments.find(mo => mo.slice === s.slice)?.wf));
   }
-  return { region: m.region, names, records, stored, crosses, commands: moments.some(mo => mo.command) };
+  return { region: m.region, names, records, stored, crosses, people: new Map([...people].filter(([, at]) => at.length)), commands: moments.some(mo => mo.command) };
 }
 function homes(board) {                                                         // whose name each is: the domain that goes by it, its own name before another's part. Any other name is a third party's
   const home = new Map();
@@ -410,6 +411,15 @@ function says(x) {
 }
 const lacks = ({ rule, from: a, to: b, what, of }) => ({                          // the same in the list under an arrow, where the event or call is already named
   'Event nobody sends': `${a} doesn’t record it`, 'Field nobody sends': `${a} doesn’t send its field “${what.slice(plain(of).length + 1)}”`, 'Call nobody takes': `nothing in ${b} has ${a} as its caller`, 'Call nobody makes': `nothing in ${a} calls ${b}` })[rule];
+function screensOf({ e, g }, who) {                                             // a person's screens in one domain: each once in every workflow they use it in, with the places they do and the first card to go to
+  const rows = new Map();
+  for (const p of e.people.get(who) || []) {
+    const key = JSON.stringify([p.wf, p.what]), own = g.cards.filter(n => n.kind === 'screen' && n.lane === who && n.name === plain(p.what));
+    if (!rows.has(key)) rows.set(key, { wf: p.wf, what: p.what, at: [], card: own.find(n => n.chapter === p.wf) || own[0] });      // a screen acted on right where the story before left it has no second card
+    rows.get(key).at.push(p);
+  }
+  return [...rows.values()];
+}
 const touches = (x, region) => x.names ? Object.values(x.names).flat().includes(region) : x.from === region || x.to === region;
 
 function inColumn(names, ways) {                                                // the order of the boxes that makes the arrows shortest. Of equal ones the first by name, so it is the same every time, whatever order the files come in
@@ -681,12 +691,12 @@ function light(shape, run) {
 }
 
 /* ---------- 7. The Landscape ----------
-   What a board of several domains opens on: a box for each and for each third party, and arrows() between them. Ours, not Event Modeling's, and worked out from the outlines:
+   What a board of several domains opens on: a box for each, with the names of its people, one for each third party, and arrows() between them. Ours, not Event Modeling's, and worked out from the outlines:
    nothing is placed by hand. The timelines stay the model. */
 let land;                                                                       // { boxes, ways, tracks } on a board of several domains: ways are the arrows, each with its two boxes and what is drawn of it
 function landscape() {
   const names = regions.map(r => r.m.region), all = arrows(regions.map(r => r.e)), home = homes(regions.map(r => r.e)), { order, ways, places, tracks } = lay(uniq([...names, ...all.flatMap(w => [w.from, w.to])]), all);
-  const boxes = order.map((name, r) => { const i = names.indexOf(name), { m, g } = regions[i] || {}; return { name, i, places: places[r], notes: [], about: m ? `${count(m.workflows.length, 'workflow')}, ${count(uniq(g.slices.map(s => s.name)).length, 'slice')}` : 'third party' }; });
+  const boxes = order.map((name, r) => { const i = names.indexOf(name), { m, g, e } = regions[i] || {}; return { name, i, places: places[r], notes: [], people: [...e?.people || []].map(([who, at]) => ({ who, late: at.every(p => p.mark) })), about: m ? `${count(m.workflows.length, 'workflow')}, ${count(uniq(g.slices.map(s => s.name)).length, 'slice')}` : 'third party' }; });
   const note = (name, type, text, go) => boxes.find(b => b.name === (home.get(name)?.region || name)).notes.push({ type, text: `! ${type}: ${text}`, go });
   for (const x of loose) {                                                      // what doesn't fit and no arrow can carry is said on the box
     if (x.rule === 'Direct read') note(x.from, 'Gap', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
@@ -704,7 +714,8 @@ const amount = w => count(w.items.length, w.kind) + (w.late ? `, ${w.late < w.it
 
 function drawLand() {
   const wide = widths(land.tracks, scroll.clientWidth).box >= 200, crowded = land.ways.filter(w => w.among > 1).map(w => w.upper);
-  const boxHtml = (b, r) => `<button type="button" class="box${b.i < 0 ? ' third' : ''}" data-box="${r}" style="min-height:${Math.max(56, Math.max(b.places.call, b.places.event) * PLACE + 14)}px;margin-top:${!r ? 0 : land.ways.some(w => w.far === 1 && w.upper === r - 1) ? 76 : 20}px">${name(b.name)}<small>${esc(b.about)}</small>${uniq(b.notes.map(n => n.type)).map(type => `<em>! ${type}</em>`).join('')}</button>`;
+  const boxHtml = (b, r) => `<div class="box${b.i < 0 ? ' third' : ''}" data-box="${r}" style="min-height:${Math.max(56, Math.max(b.places.call, b.places.event) * PLACE + 14)}px;margin-top:${!r ? 0 : land.ways.some(w => w.far === 1 && w.upper === r - 1) ? 76 : 20}px"><button type="button">${name(b.name)}<small>${esc(b.about)}</small>${uniq(b.notes.map(n => n.type)).map(type => `<em>! ${type}</em>`).join('')}</button>` +
+    (b.people.length ? `<div class="folk" role="group" aria-label="People">${b.people.map(p => `<button type="button" class="who${p.late ? ' late' : ''}" data-who="${esc(p.who)}">${name(p.who)}</button>`).join('')}</div>` : '') + '</div>';
   const sumHtml = (w, i) => {                                                   // how many, on the arrow: in words where there is room for them
     const n = w.items.length, some = w.late && w.late < n, text = w.among && wide && !crowded.includes(w.upper) ? count(n, w.kind) + (w.late ? `<small>${some ? w.late + ' ' : ''}planned</small>` : '') : n + (some ? ` (${w.late} ○)` : '');
     return `<button type="button" class="sum ${w.kind}${w.late === n ? ' late' : ''}${w.off ? ' off' : ''}${w.among ? '' : w.kind === 'call' ? ' left' : ' right'}" data-way="${i}" aria-label="${esc(wayTitle(w))}: ${amount(w)}${w.off ? `, ${w.off} without a match` : ''}"><span>${text}</span>${w.off ? '<i>!</i>' : ''}</button>`;
@@ -736,6 +747,7 @@ function measureLand() {
 function lightLand(shape) {
   for (const b of land.boxes) { b.dom.classList.toggle('on', !!shape?.boxes.includes(b)); b.dom.classList.toggle('cur', !!shape && shape === now?.shape && now.box === b); }
   for (const w of land.ways) for (const el of [w.sum, w.line]) el.classList.toggle('on', !!shape?.ways.includes(w));
+  board.querySelectorAll('[data-who]').forEach(el => el.classList.toggle('on', el.dataset.who === shape?.who));
 }
 
 /* ---------- 8. The panel ---------- */
@@ -794,9 +806,14 @@ const pages = {
     return head('', b.i < 0 ? 'Third party' : 'Domain', b.name) + (b.i < 0 ? '' : `<div class="walk"><span>${esc(b.about)}</span><button type="button" data-do="open">Open timeline</button></div>`) +
       b.notes.map(n => n.go ? `<button type="button" class="note problem" data-go="${esc(n.go)}">${esc(n.text)}</button>` : `<div class="note problem">${esc(n.text)}</div>`).join('') + (mine.map(w => `<h3 class="way ${w.kind}">${esc(wayTitle(w))}<q>${amount(w)}</q></h3>` + crossing(w, b)).join('') || '<p>Nothing crosses its edge.</p>');
   },
+  who() {                                                                       // the same name in two domains is the same person: names are taken as they are
+    const row = (r, i) => { const at = r.at.filter(p => p.slice); return `<li><button type="button" class="row" data-go="${i}|${r.card.id}"><b>${name(r.what)}</b>${at.length ? `<small>${esc(slicesOf(at))}</small>` : ''}</button></li>`; };
+    const { boxes } = now.shape;
+    return head('', 'Person', now.who) + (boxes.length > 1 ? `<p>One name in ${boxes.length} domains, taken for the same person.</p>` : '') + boxes.map(({ name: domain, i }) => { const rows = screensOf(regions[i], now.who); return `<h3 class="in">${name(domain)}</h3>` + uniq(rows.map(r => r.wf)).map(wf => `<p class="flow">${esc(wf)}</p><ul>${rows.filter(r => r.wf === wf).map(r => row(r, i)).join('')}</ul>`).join(''); }).join('');
+  },
   way() { return head(now.way.kind === 'call' ? 'command' : 'event', amount(now.way), wayTitle(now.way)) + crossing(now.way); },
   land() {
-    return '<div class="top"><div><h2>Landscape</h2></div><button type="button" class="plain" data-do="close" aria-label="Close">×</button></div><p>How the domains of this board talk to each other and to third parties, worked out from their outlines. An extension of Event Modeling: the timelines are the model.</p>' +
+    return '<div class="top"><div><h2>Landscape</h2></div><button type="button" class="plain" data-do="close" aria-label="Close">×</button></div><p>How the domains of this board talk to each other and to third parties, and who works in each, worked out from their outlines. An extension of Event Modeling: the timelines are the model.</p>' +
       (block('Without a match in the other domain', loose.map(x => { const [rule, text] = says(x).split(/: (.*)/s), go = !x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to); return go ? `<li><button type="button" class="row" data-go="${esc(go)}"><b>${rule}</b> ${esc(text)}</button></li>` : `<li class="row"><b>${rule}</b> ${esc(text)}</li>`; })) || '<p>Every end matches.</p>');
   },
   card() {
@@ -866,6 +883,7 @@ function show(next, { keep, move } = {}) {                                      
 const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
+  who: (who, b) => ({ page: 'who', who, at: b, shape: { ways: [], boxes: land.boxes.filter(o => o.people.some(p => p.who === who)), who, steps: [] } }),
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
   card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.enters.get(c)); },
   spec: s => view('spec', story(g, T, s), 0, { sp: s, id: s.id }),
@@ -965,7 +983,7 @@ const firstView = () => { const s = g.specs.find(s => s.given.length > 1 && s.ru
 
 function wireUp() {
   const target = e => {
-    if (cur < 0) { const el = e.target.closest?.('.box,.sum'); return el && { el, next: () => el.dataset.box ? views.box(land.boxes[el.dataset.box]) : views.way(land.ways[el.dataset.way]) }; }
+    if (cur < 0) { const el = e.target.closest?.('[data-who],.box,.sum'), b = land.boxes[el?.closest('.box')?.dataset.box]; return el && { el, next: () => !b ? views.way(land.ways[el.dataset.way]) : el.dataset.who ? views.who(el.dataset.who, b) : views.box(b) }; }
     const el = e.target.closest?.('.card,.spec,[data-slice],[data-chapter]'); if (!el) return null;
     const n = g.cards.find(n => n.dom === el), s = !n && g.specs.find(s => s.dom === el), sl = g.slices[el.dataset.slice], ch = g.chapters[el.dataset.chapter];
     return { el, next: () => n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
@@ -1064,5 +1082,5 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, inColumn, lay, widths, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, screensOf, inColumn, lay, widths, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A made-up board of 15 boxes, for the tests and to try the page on: ten domains of a shop and five third parties. Between them they have everything the
-Landscape can show: arrows both ways and round both sides, built, planned and mixed, a third party that calls us, and ends without a match. Returns calls
+Landscape can show: arrows both ways and round both sides, built, planned and mixed, a third party that calls us, ends without a match, people in one
+domain or several, and one for whom nothing is built yet. Returns calls
 Payments from two places, and Payments takes two commands from it: no outline says which leads to which, so there a walk asks.
 
     python3 tests/made_up_board.py DIR             the board as a page, as `model.py page` writes it

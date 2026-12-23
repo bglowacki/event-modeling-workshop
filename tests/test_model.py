@@ -439,6 +439,38 @@ HANDS = BUILT + "\n### Hand it over [done]\n- command Hand over\n  - screen Coun
 TILL = PAYMENTS.replace("# Payments", "# Till").replace("- events: Payments", "- events: Till")
 BOTH = BUILT.replace("- outside: Payments", "- outside: Payments, Till") + "\n### See what the till took [done]\n- event Order paid (Till)\n- view Paid at the till\n  - from Order paid\n"      # one name for the events of two domains
 BANK = "\n### Hear about a chargeback [done]\n- command Open a chargeback\n  - caller Bank: POST /chargebacks\n  - event Chargeback opened\n"      # a third party calls too
+DESK = """# Desk
+- people: Agent, Lead (night), Auditor
+- system: Desk (system)
+- events: Desk
+## Close
+### See tickets [done]
+- view Tickets
+  - from Ticket closed
+  - screen Inbox (Agent): subject
+### Close a ticket [planned]
+- command Close ticket
+  - screen Inbox (Lead (night))
+  - event Ticket closed
+### Look into a ticket [in progress]
+- view Old tickets
+  - from Ticket closed
+  - screen ??? Who looks at closed tickets? (Lead (night))
+### Clean up [done]
+- command Clean up
+  - screen Console (Desk (system)) [Clean]
+  - event Tickets gone
+"""                                                                    # two people with a page of the same name, one without a screen, and a screen that is the system's own
+SKETCH = """# Sketch
+- people: Agent
+- events: Sketch
+## Begin
+- screen Start (Agent) [Go]
+  - event Begun
+- screen Start (Agent): begun
+## Go on
+- screen Start (Agent): going on
+"""                                                                    # at the Story Board: no slices yet
 TWICE = ASKED + ASK + ASK.replace("Ask for the money", "Ask once more").replace("Charge the customer", "Remind the customer")      # two that call, one of them again later in the story
 
 
@@ -495,11 +527,37 @@ def test_the_made_up_board_has_all_there_is_to_draw():
         states = {"built" if not late else "planned" if late == n else "mixed" for (k, *_), (n, late, _) in ways.items() if k == kind}
         assert states == {"built", "planned", "mixed"} and any(off for (k, *_), (_, _, off) in ways.items() if k == kind), kind
     assert ("call", "Price comparison", "Catalog") in ways             # a third party that calls us
+    assert {e["region"]: M.folk(e) for e in board if e["people"]} == {"Catalog": "Buyer", "Customers": "Customer", "Orders": "Customer", "Reports": "Manager", "Returns": "Customer, \u25cb Clerk", "Support": "Agent"}      # people in one domain and in several, and one with nothing built yet
     assert {x["rule"] for x in M.loose_ends(board)} == {"Event nobody sends", "Field nobody sends", "Call nobody takes", "Direct read"}
     d = folder()
     for name, text in OUTLINES.items():
         (d / f"{name}.md").write_text(text)
     assert cli("check", *(d / f"{name}.md" for name in OUTLINES)).count("no warnings") == 10
+
+
+def test_the_people_of_a_domain_are_those_with_a_screen_there():
+    order, restaurant, courier = (M.ends(M.parse(f.read_text())) for f in SAMPLE)
+    assert [M.folk(e) for e in (order, restaurant, courier)] == ["Customer, \u25d0 Manager", "Customer, Manager", "Courier, Manager"]
+    assert order["people"]["Manager"] == [("Orders (manager)", "See all orders", "Order a meal and have it delivered", "\u25d0 ")]
+    desk, sketch = M.ends(M.parse(DESK)), M.ends(M.parse(SKETCH))
+    assert desk["people"] == {"Agent": [("Inbox", "See tickets", "Close", "")], "Lead (night)": [("Inbox", "Close a ticket", "Close", "\u25cb "), ("??? Who looks at closed tickets?", "Look into a ticket", "Close", "\u25d0 ")]}      # named in `people:` alone, or the system's own: no
+    assert sketch["people"] == {"Agent": [("Start", None, "Begin", ""), ("Start", None, "Begin", ""), ("Start", None, "Go on", "")]}
+    d = folder()
+    (d / "desk.md").write_text(DESK)
+    cli("page", d / "b", *SAMPLE, d / "desk.md")
+    seen = M.overview_beside(d / "b" / "x")
+    assert "\n- people: Customer, \u25d0 Manager\n" in seen and "\n- people: Agent, \u25cb Lead (night)\n" in seen and "Auditor" not in seen
+    assert cli("brief", d / "desk.md").splitlines()[1] == "People: Agent, \u25cb Lead (night)" and "People:" not in cli("brief", d / "b" / "index.html")
+    for f in ("restaurant.md", "courier.md", "desk.md"):               # a save needs no other domain's outline to keep them
+        (d / "b" / f).unlink()
+    f = d / "b" / "order.md"
+    shutil.copy(f, d / "was.md")
+    cli("rename", f, "Manager", "Shop manager")
+    assert "- people: Customer, Shop manager\n" in f.read_text() and '"Orders (manager)" (Shop manager)' in f.read_text()
+    cli("save", f, "--was", d / "was.md")
+    assert [l for l in M.overview_beside(f).splitlines() if l.startswith("- people: ")] == ["- people: Customer, \u25d0 Shop manager", "- people: Customer, Manager", "- people: Courier, Manager", "- people: Agent, \u25cb Lead (night)"]
+    asked = cli("find", *SAMPLE, "(Manager)")                          # what a person does, on the whole board
+    assert "Courier \u203a Deliver a shipment \u203a Assign the shipment [done]\n  screen Shipments (Manager): courier [Assign]" in asked and "Order \u203a " in asked and "(Customer)" not in asked
 
 
 def test_a_kept_copy_is_no_domain_of_the_board():
@@ -784,7 +842,7 @@ def several():
     reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
     return [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
             [PAYMENTS, SHOP.replace("Payments", "payments")], [M.write(ODD), ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS],
-            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED]]
+            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH]]
 
 
 def test_the_page_reads_an_outline_as_the_script_does():
@@ -813,7 +871,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
         assert page["broken"] == [], page["broken"]
     js = """require(process.argv[1]); const { parse, ends, looseEnds, arrows, says } = globalThis.eventModel, fs = require('fs'), at = places => places.map(p => [p.what, p.slice ?? null, p.wf, p.mark]);
     for (const texts of JSON.parse(process.argv[2])) { const board = texts.map(t => ends(parse(t)));
-      console.log(JSON.stringify({ loose: looseEnds(board).map(says), arrows: arrows(board).map(a => ({ ...a, items: a.items.map(i => ({ ...i, from: at(i.from), to: at(i.to), off: i.off.map(says) })) })) })); }"""      # on several domains, the same ends without a match and the same arrows
+      console.log(JSON.stringify({ people: board.map(e => [...e.people].map(([who, places]) => [who, at(places)])), loose: looseEnds(board).map(says), arrows: arrows(board).map(a => ({ ...a, items: a.items.map(i => ({ ...i, from: at(i.from), to: at(i.to), off: i.off.map(says) })) })) })); }"""      # on several domains, the same people, the same ends without a match and the same arrows
     boards = several()
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js"), json.dumps(boards)], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -823,6 +881,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
         ours = [M.says(x) for x in M.loose_ends(board)]
         assert page["loose"] == ours, (page["loose"], ours)
         assert page["arrows"] == json.loads(json.dumps(M.arrows(board))), (page["arrows"], M.arrows(board))
+        assert page["people"] == json.loads(json.dumps([list(e["people"].items()) for e in board])), page["people"]
         rules, count = rules | {x.split(": ")[0] for x in ours}, count + 1
     assert count == len(boards)
     assert rules == {"Event nobody sends", "Field nobody sends", "Call nobody takes", "Call nobody makes", "Direct read", "One system, two names"}, rules
@@ -880,6 +939,28 @@ def on_the_page(js, data):
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps(data), capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return [json.loads(line) for line in out.stdout.splitlines()]
+
+
+def test_a_persons_screens_lead_to_their_cards():
+    if not shutil.which("node"):
+        return print("     (no node here: a person's list wasn't checked)")
+    got = on_the_page("""const { screensOf } = globalThis.eventModel;
+    for (const texts of data) say(read(texts).map(r => [r.m.region, [...r.e.people.keys()].map(who => [who, screensOf(r, who).map(({ wf, what, at, card }) => [wf, what, at.map(p => p.slice ?? null), card.kind, card.lane, (card.ghost ? '??? ' : '') + card.name, card.chapter])])]));""", several())
+    for texts, board in zip(several(), got):
+        for text, (region, people) in zip(texts, board):
+            ours = M.ends(M.parse(text))
+            assert ours["region"] == region and [who for who, _ in people] == list(ours["people"])
+            for who, rows in people:
+                want = {}
+                for what, sl, wf, _ in ours["people"][who]:
+                    want.setdefault((wf, what), []).append(sl)
+                assert [((wf, what), at) for wf, what, at, *_ in rows] == list(want.items()), (region, who, rows)      # each screen once in a workflow, with every place it is used
+                assert all((kind, lane, name, chapter) == ("screen", who, what, wf) for wf, what, _, kind, lane, name, chapter in rows), (region, who, rows)
+    demo, desk = dict(dict(got[0])["Order"]), dict(dict(got[-1])["Desk"])
+    assert [row[:3] for row in demo["Customer"]] == [["Order a meal and have it delivered", "Orders", ["Place an order", "See my orders", "See my orders"]], ["Order a meal and have it delivered", "??? Who records the payment?", ["Mark the order as paid"]]]
+    assert [row[1:3] for row in desk["Lead (night)"]] == [["Inbox", ["Close a ticket"]], ["??? Who looks at closed tickets?", ["Look into a ticket"]]]
+    ((sent,),), = on_the_page("say(read(data).flatMap(r => r.g.cards.filter(n => n.name === 'Close ticket').map(n => n.in.map(e => [e.a.name, e.a.lane]))));", [DESK])
+    assert sent == ["Inbox", "Lead (night)"]                           # not from the other one's page of the same name, though it was drawn just before
 
 
 def walks(texts, *asked):

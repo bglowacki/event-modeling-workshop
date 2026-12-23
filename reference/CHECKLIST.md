@@ -96,6 +96,7 @@ What crosses from one domain to another has two ends: an event taken in, and the
 - **Direct read:** a domain is the `caller` of another domain's view. By the book, the other's events feed a view of its own (`PATTERNS.md` → Translation). A third party that reads a view of ours through our API is an ordinary call.
 - **One system, two names:** names of outside systems that differ only in case, spaces or punctuation.
 - **Only in prose:** a workflow's *Talks to* line names a system that the outline never uses: no event in its lane, no `calls`, no `caller`. The Landscape can't show it. This one is for the reviewer; the script doesn't read prose.
+- **One name, two people,** or **One person, two names:** the Landscape takes names as they are, so *Manager* in two domains is one person, and *Client* and *Customer* are two. Compare their screens: do they show two jobs under one name (one runs a restaurant, the other gives out the shipments), or one job under two names? It is a *decision* to ask about, unless a source says who is who; then it is *fixable* with `model.py rename`. For the reviewer too; the script doesn't judge names.
 
 An outline that is wrong about its own system is *fixable*. Where the systems really don't fit, the model is right and the finding is *as-is*: note it at the end where it shows (`! Gap: …`); the check goes on naming it until the code changes.
 
