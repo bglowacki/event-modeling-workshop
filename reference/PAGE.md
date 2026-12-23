@@ -49,7 +49,7 @@ When a domain was merged into another, or moved to a board of its own, make the 
 - **Pointing at a spec** walks its story on the timeline: each *given*, the *when*, each *then*, with the values that make this spec differ.
 - **A field** in the side panel leads back to where its value starts.
 - **A slice's name** shows all its specs in full; a workflow's name its purpose, status and summary.
-- **Open points** lists what has no match in another domain, problems, questions, untraced fields, what crosses the domain's edge and the last changes.
+- **Open points** lists what has no match in another domain, problems, questions, untraced fields, what crosses the domain's edge and the last changes. Once closed, it stays closed until its button is pressed; pointing then only lights a journey, and a click still opens a card.
 - **An outline that is missing or has a mistake** doesn't stop the others: the board is drawn without it, and a line over it says which one and why.
 - **Every card and spec has its own address,** to use in a ticket or a chat.
 

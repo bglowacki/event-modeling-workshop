@@ -939,7 +939,8 @@ const pages = {
 };
 
 /* ---------- 9. What people do ---------- */
-const rest = () => innerWidth > 820 ? pages[cur < 0 ? 'land' : 'points']() : '';      // while nothing is pointed at
+let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
+const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'points']() : '';      // while nothing is pointed at
 function show(next, { keep, move } = {}) {                                       // next: one of the views below, or null
   settle(); seat = null;
   past = keep && now?.shape ? [...past, now] : [];
@@ -950,6 +951,7 @@ function show(next, { keep, move } = {}) {                                      
   if (now?.at) requestAnimationFrame(() => reveal(now?.at, move));
   remember();
 }
+const close = () => { if (!now?.shape) shut = true; show(null); };                // closing a card goes back to the open points; closing those leaves the panel shut
 const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
@@ -985,7 +987,7 @@ function pick(what) {                                                           
 let wait = [], seat = null;
 function peek(next, fill = true) {                                              // pointing at something lights it and, after a moment, describes it; pointing away brings back what is pinned
   settle();
-  wait = [setTimeout(() => light((next || now)?.shape), next ? 40 : 90), fill && setTimeout(() => {
+  wait = [setTimeout(() => light((next || now)?.shape), next ? 40 : 90), fill && (now || !shut) && setTimeout(() => {
     const kept = [now, past];
     if (next) { seat ??= panel.scrollTop; [now, past] = [next, []]; }
     panel.innerHTML = now ? pages[now.page]() : rest();
@@ -1081,7 +1083,7 @@ function wireUp() {
     else if (d.pick) pick(d.pick);
     else if (d.do === 'next' || d.do === 'prev') step(now.i + (d.do === 'next' ? 1 : -1));
     else if (d.do === 'back') { const rest = past.slice(0, -1), prev = past.at(-1); show(prev); past = rest; panel.innerHTML = pages[now.page](); }
-    else if (d.do === 'close') { if (now) show(null); else panel.innerHTML = ''; }
+    else if (d.do === 'close') close();
     else if (d.do === 'fold') { panel.classList.toggle('peek'); panel.innerHTML = pages[now.page](); requestAnimationFrame(() => reveal(now?.at)); }
     else if (d.do === 'model') copy(regions[cur].text, 'Copied');
     else if (d.do === 'copy') {
@@ -1089,7 +1091,7 @@ function wireUp() {
       copy(`Event model “${m.region}”${regions[cur].file ? ` (${regions[cur].file})` : ''}${slice ? `, slice “${slice}”` : ''}:\n${regions[cur].text.split('\n').slice(a, b + 1).join('\n')}\n\nChange: `, 'Copied: paste it in a chat, add the change');
     }
   });
-  $('#points').onclick = () => { settle(); if (cur >= 0) panel.classList.remove('peek'); past = []; now = { page: cur < 0 ? 'land' : 'points' }; panel.innerHTML = pages[now.page](); panel.scrollTop = 0; light(null); };
+  $('#points').onclick = () => { settle(); shut = false; if (cur >= 0) panel.classList.remove('peek'); past = []; now = { page: cur < 0 ? 'land' : 'points' }; panel.innerHTML = pages[now.page](); panel.scrollTop = 0; light(null); };
   if (land) {
     $('header').insertAdjacentHTML('afterbegin', '<button id="up" type="button" aria-label="Back to the Landscape">‹<span> Landscape</span></button>');
     $('#up').onclick = () => openLand(land.boxes.find(b => b.i === cur));
@@ -1117,7 +1119,7 @@ function wireUp() {
   hits.addEventListener('click', e => { const id = e.target.closest('button')?.dataset.id; if (id) go(id); });
   addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; });
   addEventListener('keydown', e => {
-    if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now) show(null); }
+    if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now) close(); }
     if (e.target.matches('input')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
