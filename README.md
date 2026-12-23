@@ -6,7 +6,7 @@ Five Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmod
 |---|---|
 | `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
 | `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
-| `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. `migrate` brings a region drawn by an older version to the current notation. |
+| `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. `migrate` brings a board up to date: the page of a newer version, a Whiteboard moved onto a page, domains merged or taken off. |
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
 | `event-model-board-query [domain] [slice \| element \| workflow] [question]` | Any agent asks the board without loading it: what is on it and what is going on, one slice with its specs and contracts (enough to build it), who stores or reads an event, where a field comes from, what is open, what changed. Read-only. |
 
@@ -77,7 +77,7 @@ To add single skills instead, build a package per skill (each bundles the shared
 scripts/build-claude-ai-zips.sh   # writes dist/<skill>.zip
 ```
 
-If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, and two skills of one name compete.
+If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, two skills of one name compete, and an old one can drop what a newer one has put on a board.
 
 ## Recommended companion plugin
 

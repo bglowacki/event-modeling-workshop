@@ -31,6 +31,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
+VERSION = "0.41.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -578,6 +579,24 @@ HOLDS = {i: re.compile(rf'(<script type="text/markdown" id="{i}">)(.*?)(</script
 shut = lambda text: text.replace("</", "<\\/").replace("<!--", "<\\!--")       # nothing in the text may end the element early
 opened = lambda text: text.replace("<\\/", "</").replace("<\\!--", "<!--")
 held = lambda html, i: opened((HOLDS[i].search(html) or [""] * 3)[2]).strip()
+
+
+OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
+
+
+def stamps(html):
+    """The versions of this plugin that a page names, as (0, 41): the one that made it, and the one that wrote its overview last. None where it says nothing: before 0.41.0."""
+    made = re.search(r'<meta name="generator" content="event-modeling-workshop (\d+)\.(\d+)', html)
+    wrote = re.search(r"Last written by event-modeling-workshop (\d+)\.(\d+)", held(html, "overview").split("\n## ")[0])
+    return [found and tuple(map(int, found.groups())) for found in (made, wrote)]
+
+
+def guard(*pages):
+    """An older version of this plugin would drop what a newer one has put on the board. So it stops, before anything is written."""
+    newest = max([v for html in map(pathlib.Path, pages) if html.is_file() for v in stamps(html.read_text()) if v], default=OURS)
+    if newest > OURS:
+        sys.exit(f"This board was written by event-modeling-workshop {newest[0]}.{newest[1]}, and this is {VERSION}, which would drop what is new there. Nothing was changed. "
+                 "Update the plugin, then do this again in a new session.")
 
 
 def saved(docs):
@@ -1302,8 +1321,9 @@ def shared(e, o):
 
 def save(path, was=None, who=None):
     """The outline checked, tidied and logged, and its own part of the page's overview brought up to date with the Landscape: no other domain's file is touched. Those beside it
-    are read, to check both ends of what crosses."""
+    are read, to check both ends of what crosses. Last in the answer: the names this domain or a part of it went by until now, each with the domains that still call it so."""
     path = pathlib.Path(path)
+    guard(path.parent / "index.html")
     new, seen = load(path), overview_beside(path)
     if not was and (seen is None or place(cut(seen)[2], new, path.name)[0] is not None):
         sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if seen else "; a new domain needs the board's index.html beside it"))
@@ -1317,7 +1337,9 @@ def save(path, was=None, who=None):
     if seen is not None:
         html = path.parent / "index.html"
         html.write_text(tell(html.read_text(), overview_with(seen, new, path.name, board, away, ends(old) if was else None)))
-    return said, new, board, away, seen is not None
+    names = [n for n in ends(old)["names"] if n not in ends(new)["names"]] if was else []
+    left = [(n, [e["region"] for e in board if e["region"] != new["region"] and n in {x[1] for x in e["crosses"]}]) for n in names]
+    return said, new, board, away, seen is not None, [(n, who) for n, who in left if who]
 
 
 def rename(m, old, new):
@@ -1401,7 +1423,7 @@ def head(project, files=True):
     where = "one Markdown file per domain, named below and stored beside this page" if files else "stored in this file, in the element `model`"
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
            "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts. " \
-           "What a big board leaves out here (slices, their steps, open points) is in the domain's file.\n" + LEGEND + \
+           f"What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
            " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
 
@@ -1464,6 +1486,7 @@ def tell(html, text):
 def page(target, paths):
     """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it."""
     target, found = pathlib.Path(target), [(p, m) for p in paths for m in load_all(p)]
+    guard(target if target.suffix == ".html" else target / "index.html", *(pathlib.Path(p).parent / "index.html" for p in paths))
     models = [m for _, m in found]
     names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in found]     # an outline keeps its file's name
     if len(set(names)) < len(names):
@@ -1472,6 +1495,7 @@ def page(target, paths):
     parts = {n: (HERE / "page" / n).read_text() for n in ("index.html", "page.css", "page.js")}
     alone = target.suffix == ".html"
     text = overview(models, None if alone else names)
+    parts["index.html"] = parts["index.html"].replace('content="event-modeling-workshop"', f'content="event-modeling-workshop {VERSION}"', 1)
     html = tell(parts["index.html"], text).replace("<title>Event model</title>", f"<title>{text.splitlines()[0][2:].replace('&', '&amp;').replace('<', '&lt;')}</title>", 1)
     if alone:
         html = html.replace('<link rel="stylesheet" href="page.css">', f"<style>\n{parts['page.css']}</style>")
@@ -1531,11 +1555,16 @@ def main(argv):
             print("\n".join(said + [one] + (["", "To look into, not errors:"] + [f"- {f}" for f in facts] + [""] * (m is not models[-1]) if observe and facts else [])))
         print(matched(board, away, models[0] if len(models) == 1 else None), end="")
     elif what == "save":
-        said, m, board, away, indexed = save(path, was, who)
+        said, m, board, away, indexed, left = save(path, was, who)
         print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(check(m, board)[0]) + "\n" + matched(board, away, m), end="")
         if not indexed:
             print("\nThe page beside it is from an older version and has no overview for agents: `page` makes a new one from every domain's outline." if (pathlib.Path(path).parent / "index.html").exists() else
                   "\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind.")
+        for name, others in left:
+            print(f"\n'{name}' is no name here any more, but {join_list(others)} still {'use' if len(others) > 1 else 'uses'} it, so there it is a third party now. Change it there too: `outside:`, `calls` and `caller`.")
+        made = stamps((pathlib.Path(path).parent / "index.html").read_text())[0] if indexed else OURS
+        if made != OURS:
+            print(f"\nThe board's page is from {f'{made[0]}.{made[1]}' if made else 'before 0.41'}, and this is {VERSION}. Offer the user the newer page; the outlines stay as they are (PAGE.md -> A newer page).")
     elif what == "rename" and len(rest) == 2:
         m, n = rename(load(path), *rest)
         put(path, m)

@@ -60,6 +60,8 @@ This is not the rulebook. [`CHECKLIST.md`](CHECKLIST.md) holds what the model it
 
 ## Between domains and parts
 
+Look at both ends: what crosses, and what the other side does with it. With the other domains on the same board, their outlines say.
+
 | Smell | Signal | Check before flagging | Legitimate when | Question | Provenance · target |
 |---|---|---|---|---|---|
 | **Translated in name only** | an event of ours that repeats an outside system's event: its name, its payload, its technical ids | What does the fact mean to us? Do our rules or screens depend on the other system's structure? | the outside word is the domain's own word too | "`PushRoutedToTenant` reaches us and we store it as it is. What would we call that fact ourselves?" | Canon [WEM: Translation, a form more familiar in our own system] · both |

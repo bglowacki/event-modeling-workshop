@@ -14,7 +14,7 @@ It stays under some 4,000 tokens, even with 20 domains. On a big board the longe
 
 ## Making it
 
-`python3 <reference>/model.py page board <outline.md> …` writes the folder. Publish its files as one artifact, `Event model: <project>`. A new domain on it needs no other's outline: save the new one beside the board's `index.html` (`MODEL.md` → Changing it) and publish those two files. With the outlines of the domains it talks to beside it, both ends of what crosses are checked as well. To give a board the page of a newer plugin, run the command again with every domain's outline and publish what changed to the same artifact.
+`python3 <reference>/model.py page board <outline.md> …` writes the folder. Publish its files as one artifact, `Event model: <project>`. A new domain on it needs no other's outline: save the new one beside the board's `index.html` (`MODEL.md` → Changing it) and publish those two files. With the outlines of the domains it talks to beside it, both ends of what crosses are checked as well.
 
 Where artifacts can't be published, `model.py page board.html <outline.md> …` writes the same board as one file to open in a browser; `model.py` reads that file as it reads an outline, and `convert` takes the outlines out of it again.
 
@@ -26,6 +26,20 @@ Where artifacts can't be published, `model.py page board.html <outline.md> …` 
 
 A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. Where a read can't write files (a board that someone else has edited too, for some tools), write the outline to disk from the answer; it is short.
 
+## A newer page
+
+A page names the version of this plugin that made it, in `generator` at the top of `index.html`, and `model.py save` says when that is older than the plugin at hand. Offer the user the newer page then, once: everyone who opens the board sees it drawn differently, and what its models say stays as it is.
+
+1. Save `index.html` and every domain's outline from the artifact to disk, side by side, and note the version they came with.
+2. `model.py page <a fresh folder> <every outline>`.
+3. Publish the folder's `index.html`, `page.css` and `page.js` to the same artifact, with that version as the base; an outline only when the script has tidied it.
+
+The other way round, the script stops: an older version of the plugin would drop what a newer one has put on the board, so there `save` and `page` change nothing and say so. Update the plugin; don't work around it.
+
+## Taking a domain off
+
+When a domain was merged into another, or moved to a board of its own, make the page again from the outlines that stay (A newer page, steps 1 and 2), then publish its `index.html` and remove the domain's file from the artifact in the same publish. What the other domains say about it stays, so from then on it is a third party on their Landscape. Never remove the file alone: the overview would go on naming it.
+
 ## What a reader gets
 
 - **A board of several domains opens on its Landscape** (`BOARD.md` → Landscape), also for someone who was on a card last time; only the address of a card or a spec goes past it. Pointing at a box lights its arrows and lists what crosses, by workflow, with the slice at both ends; pointing at an arrow's count lists that arrow alone, and a row leads to its card. Pointing at a person's name lights every domain they work in and lists their screens there, by workflow, with the slices they use each for; a row leads to the screen. **Open timeline** goes into the domain, the button at the top left goes back out. A board of one domain opens on its timeline and has no Landscape.
@@ -36,6 +50,7 @@ A session without Python can edit the outline in the artifact directly (a text e
 - **A field** in the side panel leads back to where its value starts.
 - **A slice's name** shows all its specs in full; a workflow's name its purpose, status and summary.
 - **Open points** lists what has no match in another domain, problems, questions, untraced fields, what crosses the domain's edge and the last changes.
+- **An outline that is missing or has a mistake** doesn't stop the others: the board is drawn without it, and a line over it says which one and why.
 - **Every card and spec has its own address,** to use in a ticket or a chat.
 
 ## What people do on it
@@ -48,6 +63,6 @@ When people want to move cards around together, use a Whiteboard ([`WHITEBOARD.m
 
 Only when the user agrees:
 
-1. Convert each of the project's Whiteboards into one folder of outlines (`WHITEBOARD.md` → Drawing it, steps 1 to 3). What people's sticky notes ask or settle goes into the findings.
+1. Convert each of the project's Whiteboards into one folder of outlines (`WHITEBOARD.md` → Drawing it, steps 1 to 3). A free-form board, which `convert` refuses, needs its outline written by hand from what is on it. What people's sticky notes ask or settle goes into the findings.
 2. `model.py check` all the outlines together.
 3. Make the page, with `- replaces: <the Whiteboard's title>` at the top of each outline, and link it from the Whiteboard's header line. The Whiteboard stays until the user deletes it.
