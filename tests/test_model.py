@@ -966,47 +966,45 @@ def test_the_page_reads_an_outline_as_the_script_does():
     assert json.loads(out.stdout) == M.PIECE.findall(seen) == ["order.md", "the desk.md"], out.stdout + out.stderr
 
 
-def test_the_landscape_is_the_same_every_time_and_fits_a_phone():
-    """Where the boxes stand and which way each arrow goes is worked out in page.js before anything is drawn."""
+def test_the_landscape_is_the_same_every_time_and_no_arrow_runs_across_a_box():
+    """Where the boxes stand and which way each arrow goes is worked out in page.js; only how tall a box is comes from the browser."""
     if not shutil.which("node"):
         return print("     (no node here: the Landscape's layout wasn't checked)")
-    js = """require(process.argv[1]); const { parse, ends, arrows, inColumn, lay, widths } = globalThis.eventModel, [boards, small] = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-    const long = (order, ways) => ways.reduce((sum, w) => sum + Math.abs(order.indexOf(w.from) - order.indexOf(w.to)), 0), all = a => a.length < 2 ? [a] : a.flatMap((x, i) => all([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
-    console.log(JSON.stringify({ plans: boards.map(texts => { const ways = arrows(texts.map(t => ends(parse(t)))), plan = lay([...new Set([...texts.map(t => parse(t).region), ...ways.flatMap(w => [w.from, w.to])])], ways);
-        return { ...plan, ways: plan.ways.map(({ items, ...w }) => w), at: [320, 390, 1280].map(room => widths(plan.tracks, room)) }; }),
-      shortest: small.map(([names, ways]) => { const w = ways.map(([from, to]) => ({ from, to })); return [long(inColumn(names, w), w), Math.min(...all(names).map(o => long(o, w)))]; }) }));"""
+    js = """require(process.argv[1]); const { parse, ends, arrows, lay, place } = globalThis.eventModel;
+    console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0, 'utf8')).map(texts => { const ways = arrows(texts.map(t => ends(parse(t)))), names = [...new Set([...texts.map(t => parse(t).region), ...ways.flatMap(w => [w.from, w.to])])];
+        const plan = lay(names, ways), { at, paths, w, h } = place(plan, (n, arrows) => Math.max(64 + n.length % 4 * 30, arrows * 25 + 14));
+        return { names, at: Object.fromEntries([...at].sort((a, b) => a[0] < b[0] ? -1 : 1)), apart: plan.apart, w, h, ways: ways.map((o, i) => ({ kind: o.kind, from: o.from, to: o.to, ...paths[i] })).sort((a, b) => JSON.stringify([a.kind, a.from, a.to]) < JSON.stringify([b.kind, b.from, b.to]) ? -1 : 1) }; })));"""
     demo, shop = [f.read_text() for f in SAMPLE], list(OUTLINES.values())
-    many = [ORDER.replace("# Order\n", f"# Domain {i}\n", 1).replace("Courier", f"Courier {i % 7}") for i in range(20)]      # 28 boxes: past the exact search
-    boards = [demo, demo[::-1], shop, shop[::-1], many, many[::-1]]
-    small = [["ABCDEFG", [["ABCDEFG"[a * k % 7], "ABCDEFG"[(b * k + a) % 7]] for a in range(1, 4) for b in range(1, 5) if a * k % 7 != (b * k + a) % 7]] for k in range(1, 7)]
-    out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps([boards, [[list(n), w] for n, w in small]]), capture_output=True, text=True)
+    many = [ORDER.replace("# Order\n", f"# Domain {i}\n", 1).replace("Courier", f"Courier {i % 7}") for i in range(20)]
+    alone = [OUTLINES["customers"].replace("# Customers", f"# Alone {i}", 1) for i in range(5)]      # nothing crosses between these
+    boards = [demo, demo[::-1], shop, shop[::-1], many, many[::-1], alone, alone[::-1], demo + alone, (demo + alone)[::-1]]
+    out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps(boards), capture_output=True, text=True, timeout=60)
     assert out.returncode == 0, out.stderr
-    got = json.loads(out.stdout)
-    assert len(got["shortest"]) == 6 and all(ours == least > 0 for ours, least in got["shortest"]), got["shortest"]
-    plans = got["plans"]
-    assert plans[0]["order"] == ["Courier", "Order", "Restaurant"] and all(w["among"] == 1 and "track" not in w for w in plans[0]["ways"])      # Order in the middle, every arrow straight
+    plans = json.loads(out.stdout)
     for plan, again in zip(plans[::2], plans[1::2]):
-        assert plan["order"] == again["order"] and plan["tracks"] == again["tracks"]      # whatever order the files come in
-        beside = {}
+        assert plan["at"] == again["at"] and plan["ways"] == again["ways"]      # whatever order the files come in
+        boxes = list(plan["at"].items())
+        assert {n for n, _ in boxes} == set(plan["names"])
+        for i, (n, a) in enumerate(boxes):
+            assert -1 <= a["x"] and a["x"] + a["w"] <= plan["w"] + 1 and -1 <= a["y"] and a["y"] + a["h"] <= plan["h"] + 1, n
+            for o, b in boxes[:i]:
+                assert a["x"] + a["w"] <= b["x"] or b["x"] + b["w"] <= a["x"] or a["y"] + a["h"] <= b["y"] or b["y"] + b["h"] <= a["y"], (n, o)
+        starts = []
         for w in plan["ways"]:
-            assert (w["far"] == 1) == ("among" in w) == ("track" not in w) and plan["order"][w["a"]] == w["from"] and plan["order"][w["b"]] == w["to"]
-            if "track" in w:
-                beside.setdefault((w["kind"], w["track"]), []).append(sorted([(w["a"], w["leaves"]), (w["b"], w["enters"])]))
-                for box, place in ((w["a"], w["leaves"]), (w["b"], w["enters"])):
-                    beside.setdefault((w["kind"], "box", box), []).append(place)
-        for (kind, *at), spans in beside.items():
-            if at[0] == "box":                                         # every arrow has a place of its own on the box's side
-                assert sorted(spans) == list(range(plan["places"][at[1]][kind])), (kind, at)
-            else:                                                      # and no two on one track ever meet
-                assert at[0] < plan["tracks"][kind] and all(a[1] < b[0] for a, b in zip(sorted(spans), sorted(spans)[1:])), (kind, at, spans)
-        for room, w in zip((320, 390, 1280), plan["at"]):
-            assert w["box"] >= 150 and w["box"] + 2 * w["side"] <= room, (room, w)
-    row = {n: i for i, n in enumerate(plans[4]["order"])}              # past the exact search, no box moved alone makes the arrows shorter
-    long = lambda at: sum(abs(at[w["from"]] - at[w["to"]]) for w in plans[4]["ways"])
-    for x in row:
-        rest = [n for n in row if n != x]
-        assert all(long({n: i for i, n in enumerate(rest[:k] + [x] + rest[k:])}) >= long(row) for k in range(len(row))), x
-    assert plans[2]["tracks"]["call"] and plans[2]["tracks"]["event"] and len(plans[2]["order"]) == 15 and len(plans[4]["order"]) == 28      # the made-up board has arrows round both sides
+            pts, a, b = w["pts"], plan["at"][w["from"]], plan["at"][w["to"]]
+            for (x, y), box in ((pts[0], a), (pts[-1], b)):               # from the side of one box to the side of the other
+                assert min(abs(x - box["x"]), abs(x - box["x"] - box["w"])) < 1 and box["y"] < y < box["y"] + box["h"], w
+            starts += [(round(x), round(y)) for x, y in (pts[0], pts[-1])]
+            assert pts[0][0] == a["x"] + (a["w"] if w["side"] == "right" else 0), w      # its count stands on that side
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                assert abs(x1 - x2) < .01 or abs(y1 - y2) < .6, w          # right-angled
+                for n, o in boxes:
+                    assert max(x1, x2) <= o["x"] + 1 or min(x1, x2) >= o["x"] + o["w"] - 1 or max(y1, y2) <= o["y"] or min(y1, y2) >= o["y"] + o["h"], (w, n)
+        assert len(starts) == len(set(starts))                             # every arrow has a place of its own on a box's side
+    columns = lambda plan: len({round(b["x"]) for n, b in plan["at"].items() if n not in plan["apart"]})
+    assert columns(plans[0]) == 2 and 3 <= columns(plans[2]) <= 5 and len(plans[2]["at"]) == 15 and len(plans[4]["at"]) == 27 + 1
+    assert 1 <= plans[2]["w"] / plans[2]["h"] <= 2.5                       # about as wide as a screen
+    assert len(plans[6]["apart"]) == 5 and plans[8]["at"]["Alone 0"]["y"] > max(plans[8]["at"][n]["y"] for n in ("Order", "Courier", "Restaurant"))
 
 
 def on_the_page(js, data):

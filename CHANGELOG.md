@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.42.0: the Landscape uses the whole screen
+
+All boxes stood in one column, so that the picture fitted a phone. On a computer most of the screen stayed empty, and the arrows ran in long loops down the sides. The outlines stay as they are.
+
+- **Boxes stand in several columns,** on a picture about as wide as a screen. Where it can be, whoever sends or calls stands to the left of who they reach. A box that nothing crosses to or from stands underneath.
+- **Arrows run between the boxes,** never across one, and the script looks for the order in which few of them cross. The count stands where the arrow starts, always as a number; pointing at it still says the rest.
+- **It opens as large as fits the window,** and *Fit* shows all of it.
+- **A phone is no longer what it is drawn for:** there a big Landscape has to be scrolled sideways.
+
+As before, nothing is placed by hand, and the same outlines always give the same picture.
+
+### On an existing board
+
+The next `save` says that its page is older; `event-model-review migrate` gives it the newer one.
+
+### Checked, and not
+
+In tests, on boards of 3, 5, 8, 15 and 28 boxes: no two boxes overlap, no arrow runs across a box, and the order of the files changes nothing. In a browser, the example, the made-up shop of 15 boxes and a made-up board with one busy domain, at 1600, 1280 and 390 px. **Not checked:** a real board.
+
 ## 0.41.0: the skills know these boards
 
 An audit asked whether the five skills know how to work with a page that holds several domains. Each could read one, but each had a gap, and an old copy of the plugin could quietly damage one. The outlines stay as they are.
