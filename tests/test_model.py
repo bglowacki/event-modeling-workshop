@@ -842,7 +842,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "7f137fe5abc5" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "c5f449b06a66" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -1289,6 +1289,33 @@ def test_an_outline_that_is_lost_or_wrong_leaves_the_others_drawn():
     assert got[0] == ["Order"] and got[1][0] is None and got[1][2] == "courier.md can\u2019t be read (404)"
     assert got[1][1].startswith("restaurant.md has a mistake (line ") and "'comand' is not one of" in got[1][1] and "\n" not in got[1][1]
     assert ["event", "Courier", "Order", 3] in got[2] and ["call", "Order", "Restaurant", 1] in got[2]      # what the others say of them is still there
+
+
+def test_the_page_knows_an_outline_that_no_save_has_seen():
+    """It works out the same fingerprint as the script, compares it with the one in its overview, and tells everybody."""
+    if not shutil.which("node"):
+        return print("     (no node here: changes past the gate weren't checked on the page)")
+    demo, odd = [f.read_text() for f in SAMPLE], ["", "# \u00c9t\u00e9 \u2615 \U0001f355\n\n- project: \u017b\u00f3\u0142\u0107 \t \r\n", M.write(ODD), PAYMENTS.replace("\n", "\r\n")]
+    js = "const { fingerprint, saved, alarm } = globalThis.eventModel;"
+    assert on_the_page(js + "say(data.map(fingerprint));", demo + odd)[0] == [M.fingerprint(t) for t in demo + odd]
+    models, files = [M.parse(t) for t in demo], [f.name for f in SAMPLE]
+    seen, alone = M.overview(models, files), M.overview(models)
+    beside, inside = on_the_page(js + "for (const o of data) say(saved(o));", [seen, alone])
+    assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
+    assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
+    broken = demo[0].replace("- given OrderPlacedEvent", "- given OrderPlacdEvent", 1)
+    assert broken != demo[0]
+    cases = [demo, [broken, *demo[1:]], [broken, demo[1].replace("[done]", "[planned]", 1), demo[2]], [broken, demo[1], None], [demo[0], demo[1], demo[2].replace("- command ", "- comand ", 1)], [t.replace("\n", "\r\n") for t in demo]]
+    got = on_the_page(js + """for (const texts of data.cases) { const all = saved(data.seen).map((r, i) => texts[i] === null ? { ...r, lost: r.file + ' can’t be read (404)' } : { ...r, text: texts[i] });
+      const drawn = assemble(all); say([drawn.map(r => [r.m.region, r.unsaved, r.g.broken.length]), alarm(all)]); }""", {"seen": seen, "cases": cases})
+    fine, one, two, lost, mistake, ends_ = got
+    assert fine == [[["Order", False, 0], ["Restaurant", False, 0], ["Courier", False, 0]], ""] == ends_
+    assert one[0][0] == ["Order", True, 1] and one[1].startswith("Order was changed without the save that checks it") and one[1].endswith("Ask Claude to check it.")
+    assert two[1].startswith("Order and Restaurant were changed") and two[1].endswith("check them.")
+    assert lost[1].startswith("courier.md can\u2019t be read (404). The board is drawn without it. Order was changed") and len(lost[0]) == 2
+    assert mistake[1].startswith("courier.md has a mistake (line ") and "without the save" not in mistake[1]      # that it can't be read says enough
+    older = "\n".join(l for l in seen.split("\n") if not l.startswith("- fingerprint: "))      # a board that no save of this version has touched yet: nothing is known, and nothing is said
+    assert on_the_page(js + "const all = saved(data[0]).map((r, i) => ({ ...r, text: data[1][i] })); assemble(all); say(alarm(all));", [older, cases[1]]) == [""]
 
 
 def walks(texts, *asked):

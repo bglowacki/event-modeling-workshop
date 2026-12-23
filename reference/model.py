@@ -11,6 +11,7 @@
     python3 model.py save FILE --was OLD [--by WHO]   let the change through, tidy the file, add the change to its Log and to the overview in the page beside it
                               [--remove NAME]...      what is meant to go: a thing that is gone and not named stops the save
                               [--open NAME]...        a name that has to lead nowhere for now: one that leads nowhere since the change stops the save
+    python3 model.py save FILE --was unknown          for an outline somebody changed without a save, when nobody has it as it was before that
     python3 model.py save FILE [--by WHO]             the same for a new domain, which joins the overview in the page beside it
     python3 model.py rename FILE OLD NEW              a name, everywhere it is used; or a field's: Element.field on that element, a field alone wherever it is
     python3 model.py convert FILE... [--out DIR]      the outline of a model kept as JSON, or of every region of a Whiteboard: from its saved model, or without one from its elements; printed, or a file each in DIR
@@ -27,13 +28,14 @@ import pathlib
 import re
 import sys
 import unicodedata
+import zlib
 from datetime import datetime
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.47.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.48.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -640,7 +642,7 @@ held = lambda html, i: opened((HOLDS[i].search(html) or [""] * 3)[2]).strip()
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 46)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 48)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -648,6 +650,13 @@ def stamps(html):
     made = re.search(r'<meta name="generator" content="event-modeling-workshop (\d+)\.(\d+)', html)
     wrote = re.search(r"Last written by event-modeling-workshop (\d+)\.(\d+)", held(html, "overview").split("\n## ")[0])
     return [found and tuple(map(int, found.groups())) for found in (made, wrote)]
+
+
+def fingerprint(text):
+    """A short code worked out from an outline's text, whatever its line ends and blank lines. Every save leaves it in the overview, and the page works it out in the same way: an
+    outline with another one was changed since, and no gate has seen the change."""
+    lines = [re.sub(r"[ \t]+$", "", l) for l in re.split(r"\r?\n", text)]
+    return f"{zlib.crc32(chr(10).join(filter(None, lines)).encode()):08x}"
 
 
 def guard(*pages):
@@ -664,6 +673,17 @@ def saved(docs):
     return [m for m in (d.get("model", d) for d in found if isinstance(d, dict)) if isinstance(m, dict) and "workflows" in m]
 
 
+def texts_in(path):
+    """The outlines a file holds, as text: one, or several in a board made as one .html file."""
+    text = pathlib.Path(path).read_text()
+    if not str(path).endswith(".html"):
+        return [text]
+    own = held(text, "model")
+    if not own:
+        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named"))
+    return [t for t in re.split(r"^(?=# (?!Log\s*$))", own, flags=re.M) if t.strip()]
+
+
 def load_all(path, slips=None):
     """The domains a file holds: one, or several in a board made as one .html file, or in what a Whiteboard's database keeps. `slips`: see parse."""
     if is_json(path):
@@ -671,13 +691,7 @@ def load_all(path, slips=None):
         if not saved(docs):
             sys.exit(f"{path} holds no model" + (": these are a board's elements, and `convert` reads an outline back from them" if any("type" in (d.get("data") or {}) for d in docs) else ""))
         return [parse(write(m)) for m in saved(docs)]
-    text = pathlib.Path(path).read_text()
-    if not str(path).endswith(".html"):
-        return [parse(text, slips)]
-    own = held(text, "model")
-    if not own:
-        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named"))
-    return [parse(t, slips) for t in re.split(r"^(?=# (?!Log\s*$))", own, flags=re.M) if t.strip()]
+    return [parse(t, slips) for t in texts_in(path)]
 
 
 def together(models):
@@ -1437,30 +1451,114 @@ def shared(e, o):
     return [x[:4] for x in e["crosses"] if x[1] in o["names"]], [(x[2], e["records"].get(plain(x[2]))) for x in o["crosses"] if x[1] in e["names"] and e["records"]]
 
 
+# ---- since the last save -------------------------------------------------
+UNKNOWN = "unknown"                                                   # what an outline was before a change that nobody kept it from
+
+
+def told_of(seen, region, file):
+    """A domain's part of an overview, as its last save wrote it. Empty where there is none."""
+    pieces = cut(seen)[2] if seen else []
+    at = place(pieces, {"region": region}, file)[0]
+    return "" if at is None else pieces[at]
+
+
+def unsaved(path):
+    """The domains in a file that aren't as their last save left them, by the fingerprints in the page beside it, or in the file itself when that is the whole board."""
+    path = pathlib.Path(path)
+    if is_json(path):
+        return []
+    seen, out = held(path.read_text(), "overview") if path.suffix == ".html" else overview_beside(path), []
+    for text in texts_in(path):
+        region = (re.search(r"^# (.+?)\s*$", text, re.M) or [""] * 2)[1]
+        p = told_of(seen, region, path.name)
+        file = (PIECE.match(p) or [None, path.name])[1]
+        if told_print(p) not in ("", fingerprint(text)) and (file == path.name or not (path.parent / file).exists()):      # a copy kept beside it is none of the board's
+            out.append(region)
+    return out
+
+
+def drawn_by(page):
+    """The files with the outlines that a page draws: those beside it, as far as they are here, or the page itself when it holds them."""
+    html = pathlib.Path(page).read_text()
+    return [page] if held(html, "model") else [f for f in (pathlib.Path(page).parent / n for n in PIECE.findall(held(html, "overview"))) if f.is_file()]
+
+
+def past_the_gate(paths):
+    """The same for several files, in words."""
+    return [f"{pathlib.Path(p).name}{f' ({r})' if str(p).endswith('.html') else ''} isn't as its last save left it. Unless that is your own change, somebody made it without a save, and nothing has "
+            "checked it (MODEL.md -> A change past the gate)." for p in paths for r in unsaved(p)]
+
+
+def steps_in(text):
+    """The names in every step that an overview tells of a domain, line by line. One that holds a separator comes in pieces, but so it does before a change and after it."""
+    lines = re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*)$", text.split("\nOpen:\n")[0], re.M)
+    return [[n.replace("??? ", "", 1) for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) | \u00b7 \d+ specs?$", l) if n] for l in lines]
+
+
+def gone_since(p, m):
+    """What a domain's part of an overview still tells and its outline no longer has, as gate.gone gives it: workflows, slices, steps and open notes by name, scenarios by their number,
+    and so whatever a big board leaves out of the overview. It is all there is to go by when an outline was changed without a save and nobody has it as it was."""
+    first, *index = p.split("\n\n")[0].splitlines()
+    named, steps, still = [l for l in index if l.startswith("  ")], steps_in("\n\n".join(p.split("\n\n")[1:])), (p.split("\nOpen:\n") + [""])[1].split("\n\n")[0].splitlines()
+    then = lambda what: int((re.search(rf"(\d+) {what}s?\b", first.split("): ", 1)[-1]) or [0, 0])[1])
+    flows, slices, notes, here = [w["name"] for w in m["workflows"]], uniq(k[1] for k in slices_of(m)), m.get("findings", []), {n for l in steps_in("\n".join(told(m))) for n in l}
+    out = [("workflow", l[2:]) for l in [l for l in index if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
+    out += [("slice", n) for l in named for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l)) if not any(n in o for o in slices)]
+    out = [[kind, name, "", []] for kind, name in uniq(out)]
+    for line in steps:                                                # a slice that is gone took its steps with it
+        host = next((t for t in out if t[:2] == ["slice", line[0]]), None)
+        lost = [["step", n, "", []] for n in uniq(line) if n not in here and not (host and n == line[0])]
+        (host[3] if host else out).extend(lost)
+    out += [["note", l.strip(), "", []] for l in still if not any(l.strip().startswith(f["text"]) for f in notes)]
+    now = {"spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}), **({} if still else {k: sum(f.get("kind", "problem") == k for f in notes) for k in ("problem", "question", "assumption")})}
+    once = [t for i, t in enumerate(out) if t[:2] not in [o[:2] for o in out[:i]]]
+    return once + [["count", f"{then(k) - n} of {then(k)} {k}s", "", []] for k, n in now.items() if then(k) > n]
+
+
+FROM_MEMORY = "Nobody has this outline as it was, so what is gone is told from the overview of its last save: workflows, slices, their steps, open notes, and how many scenarios. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing."
+
+
+def before(path, new, seen, was):
+    """The outline that a change was made on, with what of it only the overview still tells; and why `was` can't be that outline, in words, empty when it can."""
+    p = told_of(seen, new["region"], path.name)
+    left = told_print(p)
+    if was == UNKNOWN:
+        why = "" if p and left != fingerprint(path.read_text()) else f"{path.name} is just as its last save left it, so there is nothing to look into." if p else "The board has no such domain yet: save a new one without `--was`."
+        return None, [] if why else gone_since(p, new), why
+    old, text = load(was), pathlib.Path(was).read_text()
+    last = (re.search(r"^- last change: (.*)$", p, re.M) or [""] * 2)[1]
+    through = last and [l[:200] for l in new.get("log", [])[:1]] == [last] and new["log"][1:] == old.get("log", [])[:19]      # the file went through that save itself, and this is what it was before
+    if not left or through or left in (fingerprint(text), fingerprint(write(old))):
+        return old, [], ""
+    return old, [], f"{pathlib.Path(was).name} isn't the outline from before this change: by the fingerprint on the board, the last save left {path.name} otherwise.\n" \
+                    "- Either the copy was made after the change. Make it again from the board's own file.\n" \
+                    f"- Or somebody changed {path.name} on the board without a save. See to that first (MODEL.md -> A change past the gate)."
+
+
 def save(path, was=None, who=None, remove=(), leave=()):
     """The outline let through the gate, tidied and logged, and its own part of the page's overview brought up to date with the Landscape: no other domain's file is touched. Those
     beside it are read, to check both ends of what crosses. When something stands in the way, nothing is written. Last in the answer: the names this domain or a part of it went by
     until now, each with the domains that still call it so."""
-    from gate import gate, left_behind
+    from gate import called, gate, left_behind
     path, slips = pathlib.Path(path), []
     guard(path.parent / "index.html")
     if was and pathlib.Path(was).resolve() == path.resolve():
         sys.exit(f"--was is the outline as you got it, in a copy made before the change; this is {path.name} itself")
     new, seen = load(path, slips), overview_beside(path)
-    if not was and (seen is None or place(cut(seen)[2], new, path.name)[0] is not None):
+    if not was and (seen is None or told_of(seen, new["region"], path.name)):
         sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if seen else "; a new domain needs the board's index.html beside it"))
-    old, (board, away) = load(was) if was else None, beside(path, new, seen)
-    stop = gate(new, slips, board, old, remove, leave)
+    (old, missed, stop), (board, away) = before(path, new, seen, was) if was else (None, [], ""), beside(path, new, seen)
+    stop = stop or gate(new, slips, board, old, remove, leave, missed)
     if stop:
-        sys.exit(f"Nothing was saved: {path.name} and the board stay as they are.\n\n{stop}")
-    said = changes(old, new) if was else [f"+ domain {new['region']}"]
+        sys.exit(f"Nothing was saved: {path.name} and the board stay as they are.\n\n{stop}" + (f"\n\n{FROM_MEMORY}" if missed else ""))
+    said = changes(old, new) if old else ["checked after a change that was made without a save"] + [f"- {called(t)}" for t in missed] if was else [f"+ domain {new['region']}"]
     if said:
         short = "; ".join(said) if len("; ".join(said)) <= 240 else "; ".join(said[:3]) + f"; and {len(said) - 3} more"
-        new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + (old or {}).get("log", [])[:19]
+        new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + (old or (new if was else {})).get("log", [])[:19]
     put(path, new, None if is_json(path) else path.read_text())
     if seen is not None:
         html = path.parent / "index.html"
-        html.write_text(tell(html.read_text(), overview_with(seen, new, path.name, board, away, ends(old) if was else None)))
+        html.write_text(tell(html.read_text(), overview_with(seen, new, path.name, board, away, ends(old) if old else None)))
     return said, new, board, away, seen is not None, left_behind(old, new, board)
 
 
@@ -1526,9 +1624,11 @@ LIMIT = 13500                                                         # characte
 PIECE = re.compile(r"^## \[.*\]\(([^()]+\.md)\)", re.M)
 
 
-def piece(m, file=None, known=()):
-    """One domain in the overview: its index lines, then after an empty line every slice in a line and what is open. It rests on this domain's outline alone, and on which outside names are domains on the board."""
-    e = ends(m)
+def piece(m, file=None, known=(), left=None):
+    """One domain in the overview: its index lines, then after an empty line every slice in a line and what is open. It rests on this domain's outline alone, and on which outside names are domains on the board.
+    `left`: the fingerprint its last save left, when this isn't one."""
+    from gate import adrift
+    e, off = ends(m), uniq(f"{n} ({rule})" for rule, n, _ in adrift(m, known))
     out = [f"## [{m['region']}]({file}): {summary(m)}" if file else f"## {m['region']}: {summary(m)}"]
     for w in m["workflows"]:
         own = {name: v["status"] for (wf, name), v in slices_of(m).items() if wf == w["name"]}
@@ -1536,9 +1636,15 @@ def piece(m, file=None, known=()):
     out += [f"- people: {folk(e)}"] if e["people"] else []
     out += [f"- parts: {join_list(e['names'][1:])}"] if e["names"][1:] else []
     out += [f"- third parties: {join_list(e['third'])}"] if e["third"] else []
-    out += [f"- {c}" for c in crossings(e, known)] + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
+    out += [f"- {c}" for c in crossings(e, known)] + ([f"- ! doesn't add up: {join_list(off)}"] if off else []) + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
+    out += [f"- fingerprint: {c}" for c in [fingerprint(Writer(m).text()) if left is None else left] if c]
     before = [f"  {l[:200]}" for l in m.get("log", [])[1:4]]
     return "\n".join(out + told(m) + (["", "Before the last change:"] + before if before else [])) + "\n\n"
+
+
+def told_print(p):
+    """The fingerprint in a domain's part of an overview; none before 0.48."""
+    return (re.search(r"^- fingerprint: (\w+)$", p, re.M) or [""] * 2)[1]
 
 
 def told_ends(p):
@@ -1578,7 +1684,8 @@ def head(project, files=True):
     """What an overview says about itself. It says how things are and asks for nothing: a careful agent takes no orders from a page."""
     where = "one Markdown file per domain, named below and stored beside this page" if files else "stored in this file, in the element `model`"
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
-           "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts. " \
+           "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. " \
+           "A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. " \
            f"What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
            " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
@@ -1600,7 +1707,7 @@ def cut(seen):
 def place(pieces, m, file):
     """Which piece is this domain's, and its file: by the file's name, or by the domain's own when the copy was saved under another."""
     files = [(PIECE.match(p) or [None] * 2)[1] for p in pieces]
-    at = files.index(file) if file in files else next((i for i, p in enumerate(pieces) if p.startswith(f"## [{m['region']}](")), None)
+    at = files.index(file) if file in files else next((i for i, p in enumerate(pieces) if p.startswith((f"## [{m['region']}](", f"## {m['region']}: "))), None)
     return at, files[at] if at is not None else file
 
 
@@ -1620,7 +1727,7 @@ def overview_with(seen, m, file, board, away, old=None):
     for i, p in enumerate(pieces):                                    # a system that has joined the board: its events go by their names, wherever an outline is here to tell them
         told = told_ends(p) if PIECE.match(p) else {"region": None, "crosses": []}
         if by.get(told["region"], me)["model"] and any(kind == "counted" and other in known for kind, other, *_ in told["crosses"]):
-            pieces[i] = piece(by[told["region"]]["model"], PIECE.match(p)[1], known)
+            pieces[i] = piece(by[told["region"]]["model"], PIECE.match(p)[1], known, told_print(p))
     named = lambda e: {n for x in e["crosses"] for n in [plain(x[2])] + [f"{plain(x[2])}.{k}" for k in x[3]]}
     still = lambda e, what: e["region"] in away or plain(what) in named(e)     # a domain that no longer names it has settled it
     kept = [(rule, a, b, what) for rule, a, b, names in re.findall(r"^- ! (.+?) \((.+?) \u2192 (.+?)\): (.*)$", land, re.M) for what in split_list(names)
@@ -1641,7 +1748,9 @@ def tell(html, text):
 
 def page(target, paths):
     """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it."""
-    target, found = pathlib.Path(target), whole(paths)
+    target, found, past = pathlib.Path(target), whole(paths), past_the_gate(paths)
+    if past:
+        sys.exit("\n".join(["Nothing was written: a new page would hide that."] + past))
     guard(target if target.suffix == ".html" else target / "index.html", *(pathlib.Path(p).parent / "index.html" for p in paths))
     models = [m for _, m in found]
     names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in found]     # an outline keeps its file's name
@@ -1693,7 +1802,7 @@ def main(argv):
     what, path, rest = argv[1], argv[2], argv[3:]
     warned = lambda ws: "\n".join([f"{count(len(ws), 'warning')}:"] + [f"- {w}" for w in ws]) if ws else "No warnings."
     if what == "brief":
-        print("\n\n".join(seen for p in argv[2:] for seen in ([held(pathlib.Path(p).read_text(), "overview")] if p.endswith(".html") else [brief(load(p))])))
+        print("\n\n".join(held(pathlib.Path(p).read_text(), "overview") if p.endswith(".html") else brief(load(p)) for p in argv[2:]))
     elif what == "find" and rest:
         print(find([m for p in argv[2:-1] for m in load_all(p)], argv[-1]))
     elif what == "show" and rest:
@@ -1704,24 +1813,31 @@ def main(argv):
     elif what == "fields":
         print(fields(load(path), rest[0] if rest else None))
     elif what == "check":
+        from gate import gate
         slips = {p: [] for p in argv[2:]}
         models = together([m for p in argv[2:] for m in load_all(p, slips[p])])
         if was and len(models) > 1:
             sys.exit("--was goes with one domain")
-        board, away = ([ends(m) for m in models], {}) if len(models) > 1 else beside(path, models[0], overview_beside(path))
+        seen = overview_beside(path)
+        board, away = ([ends(m) for m in models], {}) if len(models) > 1 else beside(path, models[0], seen)
+        done = was != UNKNOWN and len(models) == 1 and told_print(told_of(seen, models[0]["region"], pathlib.Path(path).name)) == fingerprint(pathlib.Path(path).read_text())      # as its last save left it: then only what changed since that copy is asked
+        old, missed, stop = before(pathlib.Path(path), models[0], seen, was) if was and not done else (load(was) if was else None, [], "")
         for m in models:
             warnings, facts = check(m, board)
-            said = (changes(load(was), m) or ["Nothing changed."]) + [""] if was else []
+            said = (changes(old, m) or ["Nothing changed."]) + [""] if old else []
             one = warned(warnings) if len(models) == 1 else f"{m['region']}: {warned(warnings)[0].lower()}{warned(warnings)[1:]}"
             print("\n".join(said + [one] + (["", "To look into, not errors:"] + [f"- {f}" for f in facts] + [""] * (m is not models[-1]) if observe and facts else [])))
         print(matched(board, away, models[0] if len(models) == 1 else None), end="")
-        from gate import gate
-        stop = gate(models[0], slips[path], board, load(was), remove, leave) if was else "\n".join(f"- {x}" for p in slips for x in as_read(slips[p], f"{pathlib.Path(p).name}, " if len(slips) > 1 else ""))
+        stop = stop or (gate(models[0], slips[path], board, old, remove, leave, missed) if was and not done else "\n".join(f"- {x}" for p in slips for x in as_read(slips[p], f"{pathlib.Path(p).name}, " if len(slips) > 1 else "")))
         if stop:
             print("\nA save would stop here:\n" + stop)
+        if was == UNKNOWN:
+            print("\n" + FROM_MEMORY)
     elif what == "save":
         said, m, board, away, indexed, left = save(path, was, who, remove, leave)
         print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(check(m, board)[0]) + "\n" + matched(board, away, m), end="")
+        if was == UNKNOWN:
+            print(f"\n{FROM_MEMORY} Tell the user.")
         if not indexed:
             print("\nThe page beside it is from an older version and has no overview for agents: `page` makes a new one from every domain's outline." if (pathlib.Path(path).parent / "index.html").exists() else
                   "\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind.")
@@ -1770,6 +1886,9 @@ def main(argv):
                   "and a person who calls without a screen in `people:` (CHECKLIST.md -> Unexplained name).")
     else:
         sys.exit(__doc__)
+    read = {"brief": argv[2:], "find": argv[2:-1], "show": [path], "notes": [path], "fields": [path], "check": [] if was else argv[2:]}.get(what, [])
+    for line in past_the_gate([f for p in read for f in (drawn_by(p) if p.endswith(".html") else [p])]):      # whoever reads an outline that no save has checked should know that
+        print("\n" + line)
 
 
 if __name__ == "__main__":

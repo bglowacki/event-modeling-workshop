@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.48.0: the board says when nobody has checked a change
+
+Since 0.47.0 a careless change doesn't get through `save`. But an outline can still be changed on the board itself, as text, and claude.ai takes that. Such a board looked as whole as before, and its overview went on telling agents the old state. Now the board says it.
+
+- **Every save leaves a fingerprint** of the outline in the page's overview, a short code worked out from its text. When somebody changes the outline without a save, the two no longer go together.
+- **The page tells everybody:** a line over the board names the domain, its box on the Landscape says *Unchecked*, and its open points start with that.
+- **`model.py` tells agents** with every command that reads such an outline. `page` makes no new page from it, which would have hidden the change.
+- **There is a way back:** with the outline from before as `--was`, the gate says what the change broke or took out. When nobody has it, `save --was unknown` checks every name, and compares with what the overview still knows of the last save: the workflows, slices, steps and open notes, and how many scenarios there were (`MODEL.md` → A change past the gate).
+- **`--was` has to be the outline from before.** A copy made after the change is refused, because compared with that nothing is ever gone. So is one from before the last save, which would have undone what came since.
+- **What is wrong inside a domain shows on the Landscape,** as *Doesn't add up* on its box, and in the overview for agents. Until now one had to open its timeline.
+- **A board with a missing outline no longer says "Every end matches".** That domain keeps its box, which says that its outline can't be read.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it, with a fingerprint for every outline. Until then each outline gets its own with its next save, and only agents are told of a change, not people. The outlines stay as they are.
+
+### Checked, and not
+
+In tests: each of the 1,854 careless edits and 243 harmless ones from 0.47.0, made past the gate, changes the fingerprint; other line ends or blank lines don't. The page and the script work out the same one, also on text with accents and emoji. In Chrome, at 1500 and 390 px, in light and dark: boards with an outline changed, two changed, one missing, one that can't be read, a board of one domain, and one in a single file. Three sound boards are drawn as by 0.47.0. Of 1,661 losses made past the gate, `--was unknown` still notices 1,448 from the overview alone; most of the others are single fields. claude.ai stores an outline byte for byte as the script writes it, which the fingerprint depends on. **Not checked:** the new page on claude.ai itself. **Not covered:** a fingerprint says that something changed, not what, and it doesn't stop anybody who means to fake one.
+
 ## 0.47.0: a careless change doesn't get through
 
 One slip in an outline could break a board unnoticed. A scenario went on naming an event that had been renamed, a slice was gone because an agent had written the file anew, a line was dropped because the script couldn't read it: `save` wrote it all, with a warning at best. Now `save` has a gate. It follows every name in the outline to what it leads to, before the change and after it, and writes nothing when the change broke something.

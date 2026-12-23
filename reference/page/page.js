@@ -403,7 +403,8 @@ function join(regions) {                                                        
     else for (const { what, off } of items) if (!off.length) meet(sent(a, plain(what)), b.g.cards.filter(n => n.name === plain(what) && b.g.outside.has(n.lane) && whose(n.lane) === a));
   }
 }
-function assemble(all) {                                                        // a board, from its outlines: each domain read and drawn up, then joined to the others. One whose outline is missing or has a mistake is left out, and `lost` says why
+function assemble(all) {                                                        // a board, from its outlines: each domain read and drawn up, then joined to the others. One whose outline is missing or has a mistake is left out, and `lost` says why. `unsaved`: changed since its last save, by the fingerprint that left
+  for (const r of all) if (r.code && r.text) r.unsaved = fingerprint(r.text) !== r.code;
   for (const r of all) if (!r.lost) try { r.m = parse(r.text); r.e = ends(r.m); } catch (err) { r.lost = `${r.file || 'An outline'} has a mistake (${err.message.split('\n')[0]})`; }
   const regions = all.filter(r => !r.lost), home = homes(regions.map(r => r.e));
   for (const r of regions) { r.g = build(r.m, home); r.T = trail(r.m, r.g); }
@@ -680,7 +681,7 @@ const inOrder = shape => ({ ...shape, steps: inTime([...shape.lit].filter(([, k]
 
 /* ---------- 6. Drawing ---------- */
 const board = $('#board'), scroll = $('#scroll'), panel = $('#panel');
-let regions = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];      // cur: the domain whose timeline is shown, or -1 for the Landscape
+let regions = [], missing = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];      // cur: the domain whose timeline is shown, or -1 for the Landscape. missing: the domains whose outline can't be had
 
 function draw() {
   const row = i => 3 + i, cells = {}, away = (l, i) => g.outside.has(l) && !(i < g.top.length && m.lanes.roles.includes(l));      // a person can be called like an outside system, and is none
@@ -785,12 +786,17 @@ function light(shape, run) {
 /* ---------- 7. The Landscape ----------
    What a board of several domains opens on: a box for each, with the names of its people, one for each system without an outline here, and arrows() between them. Ours, not Event Modeling's, and worked
    out from the outlines: nothing is placed by hand. The timelines stay the model. */
+const UNREAD = 'outline can’t be read';
 let land;                                                                       // { boxes, ways, plan } on a board of several domains: ways are the arrows, each with its two boxes and what is drawn of it
 function landscape() {
-  const names = regions.map(r => r.m.region), [third] = strangers(regions.map(r => r.e)), all = arrows(regions.map(r => r.e)), home = homes(regions.map(r => r.e)), plan = lay(uniq([...names, ...all.flatMap(w => [w.from, w.to])]), all), order = [...plan.cols.flat().filter(x => x in plan.boxes).map(x => plan.boxes[x]), ...plan.apart];
-  const boxes = order.map(name => { const i = names.indexOf(name), { m, g, e } = regions[i] || {}; return { name, i, third: third.includes(name), notes: [], people: [...e?.people || []].map(([who, at]) => ({ who, late: at.every(p => p.mark) })), about: m ? `${count(m.workflows.length, 'workflow')}, ${count(uniq(g.slices.map(s => s.name)).length, 'slice')}` : third.includes(name) ? 'third party' : 'not modeled here' }; });      // a third party only when an outline says so: nothing is guessed
+  const names = regions.map(r => r.m.region), [third] = strangers(regions.map(r => r.e)), all = arrows(regions.map(r => r.e)), home = homes(regions.map(r => r.e)), plan = lay(uniq([...names, ...missing.flatMap(r => r.region || []), ...all.flatMap(w => [w.from, w.to])]), all), order = [...plan.cols.flat().filter(x => x in plan.boxes).map(x => plan.boxes[x]), ...plan.apart];
+  const boxes = order.map(name => { const i = names.indexOf(name), { m, g, e } = regions[i] || {}; return { name, i, third: third.includes(name), notes: [], people: [...e?.people || []].map(([who, at]) => ({ who, late: at.every(p => p.mark) })), about: m ? `${count(m.workflows.length, 'workflow')}, ${count(uniq(g.slices.map(s => s.name)).length, 'slice')}` : missing.some(r => r.region === name || r.parts?.includes(name)) ? UNREAD : third.includes(name) ? 'third party' : 'not modeled here' }; });      // a third party only when an outline says so: nothing is guessed
   const note = (name, type, text, go) => boxes.find(b => b.name === (home.get(name)?.region || name)).notes.push({ type, text: `! ${type}: ${text}`, go });
-  for (const x of loose) {                                                      // what doesn't fit and no arrow can carry is said on the box
+  for (const [i, r] of regions.entries()) {                                     // what is wrong inside a domain is said on its box, first of all: its own timeline is out of sight here
+    if (r.unsaved) note(r.m.region, 'Unchecked', 'changed without the save that checks it. Something may be missing or lead nowhere', `${i}|`);
+    if (r.g.broken.length) note(r.m.region, 'Doesn’t add up', `${count(r.g.broken.length, 'line')} of its outline ${r.g.broken.length === 1 ? 'names' : 'name'} what isn’t there`, `${i}|`);
+  }
+  for (const x of loose) {                                                      // and so is what doesn't fit and no arrow can carry
     if (x.rule === 'Direct read') note(x.from, 'Gap', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
     for (const n in x.names) note(n, 'Naming', says(x));
   }
@@ -894,7 +900,7 @@ function otherEnd(n) {                                                          
 const pages = {
   box() {
     const b = now.box, mine = land.ways.filter(w => w.from === b || w.to === b);
-    return head('', b.i < 0 ? capital(b.about) : 'Domain', b.name) + (b.third ? '' : b.i < 0 ? '<p>It has no outline on this board, so this is only what the others say about it.</p>' : `<div class="walk"><span>${esc(b.about)}</span><button type="button" data-do="open">Open timeline</button></div>`) +
+    return head('', b.i < 0 ? capital(b.about) : 'Domain', b.name) + (b.third ? '' : b.i < 0 ? `<p>${b.about === UNREAD ? 'Its outline can’t be read' : 'It has no outline on this board'}, so this is only what the others say about it.</p>` : `<div class="walk"><span>${esc(b.about)}</span><button type="button" data-do="open">Open timeline</button></div>`) +
       b.notes.map(n => n.go ? `<button type="button" class="note problem" data-go="${esc(n.go)}">${esc(n.text)}</button>` : `<div class="note problem">${esc(n.text)}</div>`).join('') + (mine.map(w => `<h3 class="way ${w.kind}">${esc(wayTitle(w))}<q>${amount(w)}</q></h3>` + crossing(w, b)).join('') || '<p>Nothing crosses its edge.</p>');
   },
   who() {                                                                       // the same name in two domains is the same person: names are taken as they are
@@ -904,8 +910,11 @@ const pages = {
   },
   way() { return head(now.way.kind === 'call' ? 'command' : 'event', amount(now.way), wayTitle(now.way)) + crossing(now.way); },
   land() {
+    const go = (i, text) => `<li><button type="button" class="row" data-go="${i}|"><b>${name(regions[i].m.region)}</b> ${esc(text)}</button></li>`;
     return '<div class="top"><div><h2>Landscape</h2></div><button type="button" class="plain" data-do="close" aria-label="Close">×</button></div><p>How the domains of this board talk to each other and to systems without an outline here, and who works in each, worked out from their outlines. An extension of Event Modeling: the timelines are the model.</p>' +
-      (block('Without a match in the other domain', loose.map(x => { const [rule, text] = says(x).split(/: (.*)/s), go = !x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to); return go ? `<li><button type="button" class="row" data-go="${esc(go)}"><b>${rule}</b> ${esc(text)}</button></li>` : `<li class="row"><b>${rule}</b> ${esc(text)}</li>`; })) || '<p>Every end matches.</p>');
+      block('Not checked', [...missing.map(r => `<li class="row"><b>${name(r.region || r.file)}</b> ${UNREAD}</li>`), ...regions.flatMap((r, i) => r.unsaved ? [go(i, 'changed without the save that checks it')] : [])]) +
+      block('Doesn’t add up', regions.flatMap((r, i) => r.g.broken.map(b => go(i, `${b.who} ${b.text}`)))) +
+      (block('Without a match in the other domain', loose.map(x => { const [rule, text] = says(x).split(/: (.*)/s), go = !x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to); return go ? `<li><button type="button" class="row" data-go="${esc(go)}"><b>${rule}</b> ${esc(text)}</button></li>` : `<li class="row"><b>${rule}</b> ${esc(text)}</li>`; })) || `<p>Every end ${missing.length ? 'that can be checked ' : ''}matches.</p>`);
   },
   card() {
     const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
@@ -950,6 +959,7 @@ const pages = {
       return n ? `<li><button type="button" class="row" data-card="${n.id}"><b>${rule}</b> ${esc(text)}</button></li>` : `<li class="row"><b>${rule}</b> ${esc(text)}</li>`;
     });
     return '<div class="top"><div><h2>Open points</h2></div><button type="button" class="plain" data-do="close" aria-label="Close">×</button></div>' +
+      (regions[cur].unsaved ? '<div class="note problem">! Unchecked: changed without the save that checks it. Something may be missing, or lead nowhere in ways this page can’t see.</div>' : '') +
       block('Doesn’t add up', g.broken.map(b => `<li class="row"><b>${esc(b.who)}</b> ${esc(b.text)}</li>`)) + block('Without a match in the other domain', off) +
       block('Only in specs, not on the timeline', g.loose.map(l => `<li><button type="button" class="row" data-spec="${l.specs[0].i}"><b>${name(l.name)}</b><small>${esc(l.specs.map(s => s.title).join(', '))}</small></button></li>`), '<p>Fine for an outcome that happens only sometimes. After a rename, it is the old name.</p>') + block('Fields with no source', fields(T.gaps)) + block('Problems', notes('problem')) + block('Questions', notes('question')) +
       block('Values that start inside the system', fields(T.born), '<p>No command and no earlier event in the specs carries these. Fine for an id or a time the system makes; otherwise something is missing.</p>') +
@@ -1126,14 +1136,15 @@ function level(i) {                                                             
 function openLand(from) {                                                       // coming out of a timeline, its box is lit
   level(-1);
   $('#title').textContent = regions.map(r => r.m.project).find(Boolean) || 'Event model';
-  $('#points').innerHTML = `${loose.length} open<span> point${loose.length === 1 ? '' : 's'}</span>`;
+  const n = missing.length + loose.length + regions.reduce((n, r) => n + !!r.unsaved + r.g.broken.length, 0);
+  $('#points').innerHTML = `${n} open<span> point${n === 1 ? '' : 's'}</span>`;
   panel.innerHTML ||= rest(); drawLand(); fitLand(.6);                                        // small enough to see it all, never too small to read
   scroll.scrollTo(0, 0); show(from ? views.box(from) : null);
 }
 function openRegion(i) {
   level(i); ({ m, g, T } = regions[i]);
   $('#title').innerHTML = regions.length > 1 ? `<select id="region" aria-label="Domain">${regions.map((r, n) => `<option value="${n}"${n === i ? ' selected' : ''}>${esc(r.m.region)}</option>`).join('')}</select>` : esc(m.region);
-  $('#points').innerHTML = `${T.gaps.length + g.broken.length + loose.filter(x => touches(x, m.region)).length + [...g.cards, ...g.wide].filter(n => ['question', 'problem'].includes(n.kind)).length} open<span> points</span>`;
+  $('#points').innerHTML = `${!!regions[i].unsaved + T.gaps.length + g.broken.length + loose.filter(x => touches(x, m.region)).length + [...g.cards, ...g.wide].filter(n => ['question', 'problem'].includes(n.kind)).length} open<span> points</span>`;
   draw();
 }
 const firstView = () => { const s = g.specs.find(s => s.given.length > 1 && s.run) || g.specs.find(s => s.run), n = g.cards.find(n => n.kind === 'event') || g.cards[0]; return s ? views.spec(s) : n ? views.card(n) : null; };
@@ -1158,7 +1169,7 @@ function wireUp() {
     const b = e.target.closest('button'); if (!b) return;
     settle();
     const d = b.dataset, keep = { keep: true, move: true }, copy = async (text, said) => { try { await navigator.clipboard.writeText(text); b.textContent = said; } catch { b.textContent = 'Copying was blocked here'; } };
-    if (d.go) { const [i, id] = d.go.split('|'); openRegion(+i); show(views.id(id), { move: true }); }
+    if (d.go) { const [i, id] = d.go.split('|'); openRegion(+i); if (id) show(views.id(id), { move: true }); else $('#points').onclick(); }
     else if (d.do === 'open') { openRegion(now.box.i); show(firstView(), { move: true }); }
     else if (d.spec) show(views.spec(g.specs[d.spec]), keep);
     else if (d.field) show(views.field(d.el, d.field), keep);
@@ -1228,19 +1239,33 @@ function wireUp() {
   addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now) panel.innerHTML = rest(); if (cur < 0) drawLand(); });
 }
 
-const named = overview => [...overview.matchAll(/^## \[.*\]\(([^()]+\.md)\)/gm)].map(([, file]) => file);
+const saved = overview => overview.split(/^(?=## )/m).flatMap(p => {             // what the overview tells of each domain since its last save: its file, none on a board made as one file, its name, its parts, and the fingerprint of its outline
+  const [, linked, file, alone] = p.match(/^## (?:\[(.*)\]\(([^()]+\.md)\)|(.+): \d+ workflow)/) || [], [, code] = p.match(/^- fingerprint: (\w+)$/m) || [], [, parts] = p.match(/^- parts: (.*)$/m) || [];
+  return linked || alone ? [{ ...(file ? { file } : {}), region: linked || alone, parts: parts ? parts.split(', ') : [], code }] : [];
+});
+const named = overview => saved(overview).flatMap(r => r.file || []);
+function fingerprint(text) {                                                    // a short code worked out from an outline's text, whatever its line ends and blank lines, as model.py does it: CRC-32
+  let c = -1;
+  for (const b of new TextEncoder().encode(text.split(/\r?\n/).map(l => l.replace(/[ \t]+$/, '')).filter(Boolean).join('\n'))) { c ^= b; for (let k = 8; k--;) c = c >>> 1 ^ (c & 1 && 0xEDB88320); }
+  return ((c ^ -1) >>> 0).toString(16).padStart(8, '0');
+}
 async function read() {                                                         // the regions' outlines: inside this file, or beside it as the overview names them. `lost`: why one can't be had
-  const held = id => $(id).textContent.replace(/<\\(?=\/|!--)/g, '<').trim(), own = held('#model');
-  if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ text }));
-  return Promise.all(named(held('#overview')).map(async file => { try { const r = await fetch(file, { cache: 'no-cache' }); return r.ok ? { file, text: await r.text() } : { file, lost: `${file} can’t be read (${r.status})` }; } catch { return { file, lost: `${file} can’t be read` }; } }));
+  const held = id => $(id).textContent.replace(/<\\(?=\/|!--)/g, '<').trim(), own = held('#model'), told = saved(held('#overview'));
+  if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ ...(told.find(r => text.startsWith(`# ${r.region}\n`)) || { code: told.some(r => r.code) && 'none' }), text }));
+  return Promise.all(told.filter(r => r.file).map(async r => { try { const got = await fetch(r.file, { cache: 'no-cache' }); return got.ok ? { ...r, text: await got.text() } : { ...r, lost: `${r.file} can’t be read (${got.status})` }; } catch { return { ...r, lost: `${r.file} can’t be read` }; } }));
+}
+function alarm(board) {                                                         // what everyone should know before they trust what they see
+  const lost = board.filter(r => r.lost), changed = board.filter(r => r.unsaved && !r.lost).map(r => r.m.region), one = changed.length === 1;
+  return [lost.length && `${lost.map(r => r.lost).join('. ')}. The board is drawn without ${lost.length > 1 ? 'them' : 'it'}.`,
+    changed.length && `${one ? changed[0] : `${changed.slice(0, -1).join(', ')} and ${changed.at(-1)}`} ${one ? 'was' : 'were'} changed without the save that checks it: something may be missing or lead nowhere. Ask Claude to check ${one ? 'it' : 'them'}.`].filter(Boolean).join(' ');
 }
 async function start() {
   try {
-    const all = await read(), lost = () => all.filter(r => r.lost).map(r => r.lost);
-    regions = assemble(all);
+    const found = await read();
+    regions = assemble(found); missing = found.filter(r => r.lost);
     loose = looseEnds(regions.map(r => r.e));
-    if (!regions.length) throw new Error(lost().join('. ') || 'the overview in the page names no outline');
-    if (lost().length) $('main').insertAdjacentHTML('beforebegin', `<p id="lost" role="alert">${esc(lost().join('. '))}. The board is drawn without ${lost().length > 1 ? 'them' : 'it'}.</p>`);
+    if (!regions.length) throw new Error(missing.map(r => r.lost).join('. ') || 'the overview in the page names no outline');
+    if (alarm(found)) $('main').insertAdjacentHTML('beforebegin', `<p id="alarm" role="alert">${esc(alarm(found))}</p>`);
   } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   zoom = near = old.zoom || (innerWidth > 820 ? .9 : .8);
@@ -1255,5 +1280,5 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, screensOf, lay, place, says, named, journey, journeysOf, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

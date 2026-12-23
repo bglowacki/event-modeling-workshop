@@ -4,7 +4,7 @@ One artifact: a page that draws the domains' outlines ([`MODEL.md`](MODEL.md)), 
 
 | File | What it is |
 |---|---|
-| `index.html` | the page. At its top, hidden from people, the **overview** for agents: first the **Landscape** (the domains, the third parties, what isn't modeled here, and every end of what crosses that has no match in the other domain), then every domain, each slice in a line with its status, its people, what crosses its edge, what is open and what changed last. So an agent that only opens the link already knows the board |
+| `index.html` | the page. At its top, hidden from people, the **overview** for agents: first the **Landscape** (the domains, the third parties, what isn't modeled here, and every end of what crosses that has no match in the other domain), then every domain, each slice in a line with its status, its people, what crosses its edge, what is open and what changed last, and the **fingerprint** of its outline as the last save left it. So an agent that only opens the link already knows the board |
 | `<domain>.md` | one domain's outline: the model itself. It keeps its file's name for good, whatever the domain is called later |
 | `page.css`, `page.js` | how the page draws; the same for every project, with nothing about the model in them |
 
@@ -24,7 +24,7 @@ Where artifacts can't be published, `model.py page board.html <outline.md> …` 
 2. Change the outline and save it (`MODEL.md` → Changing it).
 3. Publish only the outline and `index.html` to the same artifact, keeping its other files, with the version you read as the base: a refusal means someone changed the board since. Give the version a short label with the domain's name and what changed (`Ordering: + slice Accept the order`); a long one is cut. Open pages show the new version by themselves, and whoever is on a card stays on it.
 
-A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. Nothing checks such an edit: change one thing at a time, look for every other place that uses a name before you touch it, and tell the user that the board has a change no save has let through (`MODEL.md` → The save gate). Where a read can't write files (a board that someone else has edited too, for some tools), write the outline to disk from the answer; it is short.
+A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. Nothing checks such an edit, and from then on the board says so to everyone who opens it, until a save has looked at it (`MODEL.md` → A change past the gate). So do it only when it can't wait, change one thing at a time, look for every other place that uses a name before you touch it, and tell the user. Where a read can't write files (a board that someone else has edited too, for some tools), write the outline to disk from the answer; it is short.
 
 ## A newer page
 
@@ -52,7 +52,8 @@ When a domain was merged into another, or moved to a board of its own, make the 
 - **A field** in the side panel leads back to where its value starts.
 - **A slice's name** shows all its specs in full; a workflow's name its purpose, status and summary.
 - **Open points** lists what has no match in another domain, problems, questions, untraced fields, what crosses the domain's edge and the last changes. Once closed, it stays closed until its button is pressed; pointing then only lights a journey, and a click still opens a card.
-- **An outline that is missing or has a mistake** doesn't stop the others: the board is drawn without it, and a line over it says which one and why.
+- **An outline that is missing or has a mistake** doesn't stop the others: the board is drawn without it, a line over it says which one and why, and the Landscape no longer claims that every end matches.
+- **An outline that was changed without a save** is drawn as it is, with a line over the board that says so and *Unchecked* on its domain's box. *Doesn't add up* on a box means that something inside the domain names what isn't there; a tap leads to it.
 - **Every card and spec has its own address,** to use in a ticket or a chat.
 
 ## What people do on it

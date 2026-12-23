@@ -88,7 +88,7 @@ A customer orders from a restaurant and follows the order until it is accepted.
 
 ## Changing it
 
-1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview, and the outlines of the domains it talks to (the overview's lines under it name them). Those are only read, to check both ends of what crosses. Keep the outline as it was: `cp ordering.md was.md`.
+1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview, and the outlines of the domains it talks to (the overview's lines under it name them). Those are only read, to check both ends of what crosses. `model.py check` with all of them says when one was changed without a save: see to that first (A change past the gate). Keep the outline as it is now: `cp ordering.md was.md`.
 2. **Edit the outline as text,** only the lines that change. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place in this outline that uses it. A field too: `"Order placed.address"` for that element's, `"address"` for all that have one. A domain's own name, or a part's, stands in other outlines too: `save` says which of them still use the old one, and there it has to change as well.
 3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. The change has to get through the save gate first (below). Then `save` tidies the file, adds the change to the Log, and brings this domain's part of the page's overview and its Landscape up to date; it prints what changed, every warning, and every end without a match in another domain. Fix the warnings and save again. It also says which neighbours it couldn't check because their outlines aren't there. A new domain is saved without `--was`, beside the board's `index.html`. When there is a newer page than the board's, it says that too (`PAGE.md` → A newer page); when a newer version of the plugin has written the board, it stops and changes nothing.
 4. **Put it on the board:** on a page, publish the changed files (`PAGE.md` → Changing it); on a Whiteboard, run `layout.py` (`WHITEBOARD.md` → Drawing it).
@@ -109,6 +109,17 @@ What you didn't mean, put right: a name in every place that uses it (`rename`), 
 - `--open "<name>"`: this is to stay so for now, because its other end comes later or is the user's to decide. Put a question on it, so that somebody does.
 
 A flag is a statement that the change is meant, never a way past the gate. When you can't tell, ask the user; in a run without them, keep what was there, or leave the name open with a question, and say in the report what you removed and left open. When another domain takes in an event that is gone or renamed here, tell the user, and change that outline too once they agree. What was so before the change stops nobody, nor do the method's other rules, which a model in the making breaks on its way: they stay warnings.
+
+### A change past the gate
+
+Every save leaves a **fingerprint** of the outline in the page's overview, a short code worked out from its text. Whoever changes the outline on the board without a save leaves the old one there, and nothing has checked that change. From then on the page tells everybody who opens it, every command that reads the outline tells you, and `save` takes no copy of it as `--was`. See to that change before you make your own:
+
+1. **Tell the user,** and ask whether they know of it and can get the outline from before: in an earlier version of the artifact, *Open points* end with the button **Copy the whole model**.
+2. **With the outline from before:** `model.py save ordering.md --was <it>`. The gate names all that the change broke or took out.
+3. **Without it:** `model.py save ordering.md --was unknown`. Every name is checked as in a new outline, and what is gone is told from the overview, which still has the workflows, slices, steps, open notes and the number of scenarios of the last save. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing, and on a big board not even the steps it leaves out: say so to the user.
+4. **Settle each case** as at the gate, with `rename`, `--remove` and `--open`, and put the board right. Then make your own change, on a new copy.
+
+In a run without the user, do step 3. When that passes without a flag, go on, and report it. When something leads nowhere or is gone, leave this domain as it is and say so in the report: only the user knows what was meant. Don't write a fingerprint yourself, nor make the page anew to be rid of one: `page` stops at such an outline too.
 
 ## Checks
 

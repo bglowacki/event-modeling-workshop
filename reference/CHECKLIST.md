@@ -88,6 +88,7 @@ What a line names has to stand somewhere, and mean one thing. `model.py check` w
 ### The project board (all skills)
 
 - **Slice status:** every slice says whether it is planned, in progress or done. A slice marked *done* that the code doesn't have, or one the code has that is marked *planned*, is a drift. Changing a *done* slice makes it *planned* again: a changed step is a new version, so new work [WEM: Change Management].
+- **Unchecked change:** an outline on the board that isn't as its last save left it: `model.py check` says so, and so does the page. Nobody knows yet what it broke or lost, so it is *fixable* before anything else in that domain (`MODEL.md` → A change past the gate).
 - **Workflow index, summaries and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
 - **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
 - **Hand-drawn copy:** another workflow's event drawn as a full event card, or a reference copy drawn or edited by hand; reference copies come only from `layout.py`.
