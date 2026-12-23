@@ -54,7 +54,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
 
 ## Install (Claude Code)
 
@@ -135,9 +135,11 @@ agents/event-model-reviewer.md         the independent reviewer; none of its too
 hooks/          looks at a publish before it happens (Claude Code and Cowork)
 reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline) and gate.py (what stops a save), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
 examples/       a complete model of a demo project and its board
-tests/          tests of the outline, the save gate, the hook, the page's reader and the layout script
+tests/          tests of the outline, the save gate, the hook, the page's reader, the page in a browser and the layout script
 scripts/        packages single skills for claude.ai
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
+PRODUCT.md      the page that draws a board: who reads it, what they come to ask, and what a change leaves alone
+DESIGN.md       how that page looks: its colours, type and spacing
 ```
 
 ## License

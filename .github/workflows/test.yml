@@ -16,3 +16,17 @@ jobs:
       - run: python3 tests/test_gate.py
       - run: python3 tests/test_publish.py
       - run: python3 tests/test_links.py
+  page:                                                               # in a browser. The limits in test_page.py were measured with these versions; with others, some numbers differ a little
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.65.3
+      - run: playwright install --with-deps --no-shell chromium
+      - run: npm install --prefix "$RUNNER_TEMP/fonts" @fontsource/barlow@5.3.1 @fontsource/barlow-semi-condensed@5.3.1
+      - run: python3 tests/test_page.py
+        env:
+          FONTS: ${{ runner.temp }}/fonts/node_modules/@fontsource
