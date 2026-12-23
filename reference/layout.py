@@ -680,7 +680,7 @@ def merge(models, region=None):
     out = json.loads(json.dumps(models[0]))
     out["region"] = region or out["region"]
     for m in models[1:]:
-        for k in ("roles", "events", "external"):
+        for k in ("roles", "events", "external") + ("third",) * ("third" in m["lanes"]):
             out["lanes"][k] = out["lanes"].get(k, []) + [l for l in m["lanes"].get(k, []) if l not in out["lanes"].get(k, [])]
         if m["lanes"].get("processors", out["lanes"].get("processors")) != out["lanes"].get("processors"):
             sys.stderr.write(f"merge: processors lane '{m['lanes']['processors']}' differs from '{out['lanes'].get('processors')}'; "
@@ -697,7 +697,8 @@ def merge(models, region=None):
         if m.get("log"):
             out["log"] = sorted(out.get("log", []) + m["log"], reverse=True)[:20]
     ours = set(out["lanes"].get("events", []))                       # a lane that was outside one model can be inside the joined one
-    out["lanes"]["external"] = [l for l in out["lanes"].get("external", []) if l not in ours]
+    for k in ("external",) + ("third",) * ("third" in out["lanes"]):
+        out["lanes"][k] = [l for l in out["lanes"].get(k, []) if l not in ours]
     return out
 
 

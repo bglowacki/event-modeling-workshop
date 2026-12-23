@@ -93,8 +93,14 @@ What crosses from one domain to another has two ends: an event taken in, and the
 - **Event nobody sends:** a domain takes in an event that the domain it names doesn't record. When a name there is nearly the same, the check says so.
 - **Field nobody sends:** our copy of another domain's event has a field that the event doesn't have there. Knowing fewer fields is fine.
 - **Call nobody takes,** or **Call nobody makes:** a domain calls another in which nothing has it as `caller`, or the reverse: it stands as the `caller` in a domain that nothing of its own calls.
-- **Direct read:** a domain is the `caller` of another domain's view. By the book, the other's events feed a view of its own (`PATTERNS.md` → Translation). A third party that reads a view of ours through our API is an ordinary call.
+- **Direct read:** a domain is the `caller` of another domain's view. By the book, the other's events feed a view of its own (`PATTERNS.md` → Translation). A system without an outline here that reads a view of ours through our API makes an ordinary call.
 - **One system, two names:** names of outside systems that differ only in case, spaces or punctuation.
+- **Unexplained name:** a name that isn't a domain on the board is one of three things, and the outlines say which, so that the Landscape can. Go by what the code shows:
+  - **a part of our own system:** its code is in the project's repositories, or in another one of the same product. It stays in `outside:`, and is *not modeled here* until it has an outline;
+  - **a third party:** somebody else runs it, and we reach it through its public API, its SDK or its webhooks. It goes in `third parties:`;
+  - **a person:** someone who runs a script or calls the API by hand. They go in `people:`, under the name they have in the other domains.
+
+  A name that says nobody, such as *Outside caller* or *Client*, is a question: who calls? So is a name the code doesn't settle. For the reviewer; the script takes the outlines at their word, and `model.py page` lists what is *not modeled here*.
 - **Only in prose:** a workflow's *Talks to* line names a system that the outline never uses: no event in its lane, no `calls`, no `caller`. The Landscape can't show it. This one is for the reviewer; the script doesn't read prose.
 - **One name, two people,** or **One person, two names:** the Landscape takes names as they are, so *Manager* in two domains is one person, and *Client* and *Customer* are two. Compare their screens: do they show two jobs under one name (one runs a restaurant, the other gives out the shipments), or one job under two names? It is a *decision* to ask about, unless a source says who is who; then it is *fixable* with `model.py rename`. For the reviewer too; the script doesn't judge names.
 

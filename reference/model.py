@@ -31,7 +31,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.45.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.46.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -152,7 +152,7 @@ def parse(text):
     wf = sl = moment = spec = actor = None
     level_of, bad, where, in_log = [], [], None, False
     lanes = m["lanes"]
-    known = {"people": "roles", "events": "events", "outside": "external"}
+    known = {"people": "roles", "events": "events", "outside": "external", "third parties": "third"}
 
     def braces(s):
         quoted = re.match(r'(?:(?:event|command|view) )?"(?:[^"\\]|\\.)*"', s)
@@ -268,7 +268,9 @@ def parse(text):
             if wf is None:
                 k, _, v = body.partition(": ")
                 if k in known:
-                    lanes[known[k]] += split_list(v)
+                    lanes[known[k]] = uniq(lanes.get(known[k], []) + split_list(v))
+                    third = lanes.get("third", [])                    # each has a lane for its events, as every outside system has, under those of `outside:`
+                    lanes["external"] = uniq([l for l in lanes["external"] if l not in third] + third)
                 elif k == "system":
                     lanes["processors"] = v
                 elif k == "place":
@@ -276,7 +278,7 @@ def parse(text):
                 elif k in ONCE:
                     m[k] = v
                 else:
-                    raise Bad(f"'{k}' is not one of project, language, replaces, people, system, events, outside, place, page, timeline")
+                    raise Bad(f"'{k}' is not one of project, language, replaces, people, system, events, outside, third parties, place, page, timeline")
                 continue
             if body.startswith("status: ") and sl is None:
                 wf["status"] = body[8:]
@@ -522,8 +524,9 @@ class Writer:
 
     def text(self):
         m, lanes, out = self.m, self.lanes, [f"# {self.m['region']}", ""]
+        third = lanes.get("third", [])
         for key, value in (("project", m.get("project")), ("language", m.get("language")), ("replaces", m.get("replaces")), ("people", join_list(lanes.get("roles", []))), ("system", lanes.get("processors")),
-                           ("events", join_list(lanes.get("events", []))), ("outside", join_list(lanes.get("external", []))),
+                           ("events", join_list(lanes.get("events", []))), ("outside", join_list([l for l in lanes.get("external", []) if l not in third])), ("third parties", join_list(third)),
                            ("place", f"{m['x']} {m['y']}" if "x" in m and "y" in m else None), ("page", m.get("page")), ("timeline", m.get("timeline"))):
             out += [f"- {key}: {value}"] if value else []
         names = {w["name"]: {n for mo in w["moments"] for n in names_of(mo) + [mo.get("slice")]} for w in m["workflows"]}
@@ -767,7 +770,7 @@ def summary(m):
     return ", ".join(parts + [count(kinds.count(k), k) for k in ("problem", "question", "assumption") if k in kinds])
 
 
-# ---- both ends of what crosses, from one domain to another or to a third party: an outside name that is no domain on the board, nor a part of one
+# ---- both ends of what crosses, from one domain to another or to a system without an outline here: a third party when an outline says so, else no more than *not modeled here*
 bare = lambda name: re.sub(r"[\W_]+", "", name.lower())
 AHEAD = {"planned": "\u25cb ", "in progress": "\u25d0 "}               # before what crosses, until the slice it stands in is done
 ARROW_RULES = {"event": ("Event nobody sends", "Field nobody sends"), "call": ("Call nobody takes", "Call nobody makes")}      # the ends without a match that an arrow carries
@@ -776,8 +779,9 @@ ARROW_RULES = {"event": ("Event nobody sends", "Field nobody sends"), "call": ("
 def ends(m):
     """What a domain shows at its edge. `names`: what others may call it, its own name first, then its parts'. `records`: the events it stores, those that only a
     scenario's outcome tells included, with the names of their fields; `stored`: where, as (slice, workflow, mark). `crosses`: (kind, the other's name, what, its fields'
-    names, slice, workflow, mark). The kinds: an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`. `people`: who has
-    a screen here, with each place they use one, as (screen, slice, workflow, mark)."""
+    names, slice, workflow, mark). The kinds: an `event` taken in, a \u2699 that `calls`, an outside caller of a `command`, and one that reads a `view`. `people`: who works
+    here, with each place they do, as (screen, slice, workflow, mark); a caller who is one of `people:` has no screen, so there it is the command or the view. `third`: the
+    systems this outline says somebody else runs."""
     beside, told, status = m.get("fields", {}), usual_fields({**m, "fields": {}}), {k: v["status"] for k, v in slices_of(m).items()}
     keys = lambda n: uniq(k for k in map(key_of, beside.get(n, []) + told.get(n, [])) if k)       # a field may stand in a scenario only
     names = uniq([m["region"]] + [re.sub(r" \(from code\)$", "", l) for l in m["lanes"].get("events", [])])
@@ -796,8 +800,12 @@ def ends(m):
                 if t.get("calls"):
                     crosses.append(("calls", t["calls"], "\u2699 " + (t.get("processor") or "?"), [], *at))
                 if t.get("caller"):                                   # before there are commands, its route has to do
-                    kind = "view" if mo.get("view") else "command"
-                    crosses.append((kind, t["caller"], mo.get(kind) or (t.get("fields") or ["?"])[0], [], *at))
+                    kind, person = "view" if mo.get("view") else "command", next((n for n in (t.get("role"), t["caller"]) if n in m["lanes"].get("roles", [])), None)
+                    what = mo.get(kind) or (t.get("fields") or ["?"])[0]
+                    if person:                                        # who calls by hand is no system
+                        people[person].append((what, *at))
+                    else:
+                        crosses.append((kind, t["caller"], what, [], *at))
                 if t.get("role") not in (None, "", m["lanes"].get("processors")) and (t.get("screen") or t.get("placeholder")):
                     people.setdefault(t["role"], []).append((t.get("screen") or "??? " + t["placeholder"], *at))
     for s in m.get("specs", []):
@@ -805,16 +813,24 @@ def ends(m):
             records.setdefault(plain(x["name"]), keys(plain(x["name"])))
             stored.setdefault(plain(x["name"]), []).append(place(s["slice"], s.get("workflow") or next((wf for wf, sl in status if sl == s["slice"]), None)))
     return {"region": m["region"], "names": names, "records": records, "stored": {n: uniq(at) for n, at in stored.items()}, "crosses": [x for x in crosses if x[1] not in names],
-            "people": {p: at for p, at in people.items() if at}, "commands": any(mo.get("command") for w in m["workflows"] for mo in w["moments"]), "model": m}
+            "people": {p: at for p, at in people.items() if at}, "third": m["lanes"].get("third", []), "commands": any(mo.get("command") for w in m["workflows"] for mo in w["moments"]), "model": m}
 
 
 def homes(board):
-    """Whose name each is: the domain that goes by it, its own name before another's part. Any other name is a third party's."""
+    """Whose name each is: the domain that goes by it, its own name before another's part. Any other name is a system without an outline here."""
     home = {}
     for e in board:
         for n in e["names"][1:]:
             home.setdefault(n, e)
     return {**home, **{e["region"]: e for e in board}}
+
+
+def strangers(board):
+    """The systems without an outline on the board that something crosses to or from: the third parties, which an outline names as such, and the others. Of those nobody
+    has said what they are, so the board says no more than that they aren't modeled here."""
+    known, third = {n for e in board for n in e["names"]}, {n for e in board for n in e["third"]}
+    names = uniq(x[1] for e in board for x in e["crosses"] if x[1] not in known)
+    return [n for n in names if n in third], [n for n in names if n not in third]
 
 
 def loose_ends(board):
@@ -912,15 +928,15 @@ def nearest(x, board):
 
 
 def crossings(e, known=None):
-    """What crosses a domain's edge, a line for each neighbour and direction. The overview passes the names `known` on the board: of a third party it only counts the events,
-    workflow by workflow, and it leaves out another domain that reads a view of this one, because that is an end without a match."""
+    """What crosses a domain's edge, a line for each neighbour and direction. The overview passes the names `known` on the board: of a system without an outline it only counts
+    the events, workflow by workflow, and it leaves out another domain that reads a view of this one, because that is an end without a match."""
     lines = {}
     for kind, other, what, _, _, wf, mark in e["crosses"]:
-        third = known is not None and other not in known
-        if kind == "view" and known is not None and not third:
+        stranger = known is not None and other not in known
+        if kind == "view" and known is not None and not stranger:
             continue
         way = f"{other} \u2192 {e['region']}" if kind == "event" else f"{e['region']} calls {other}" if kind == "calls" else f"{other} calls {e['region']}"
-        seen = lines.setdefault(way, {}).setdefault(wf if kind == "event" and third else None, {})
+        seen = lines.setdefault(way, {}).setdefault(wf if kind == "event" and stranger else None, {})
         seen[what] = min(seen.get(what, mark), mark, key=len)          # built once is built
     out = []
     for way, flows in lines.items():
@@ -959,7 +975,8 @@ def told(m):
 def brief(m):
     part = lambda title, lines: ["", title] + [f"  {l}" for l in lines] if lines else []
     e = ends(m)
-    return "\n".join([f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else "")] + ([f"People: {folk(e)}"] if e["people"] else []) + [LEGEND] + told(m) +
+    return "\n".join([f"{m['region']}: {summary(m)}" + (f". Code: {m['language']}" if m.get("language") else "")] + ([f"People: {folk(e)}"] if e["people"] else []) +
+                     ([f"Third parties: {join_list(e['third'])}"] if e["third"] else []) + [LEGEND] + told(m) +
                      part("Crosses the edge:", crossings(e)) + part("Last changes:", m.get("log", [])[:5]))
 
 
@@ -1380,31 +1397,32 @@ def piece(m, file=None, known=()):
         out += [f"- {w['name']}"] + (["  " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items())] if own else [])
     out += [f"- people: {folk(e)}"] if e["people"] else []
     out += [f"- parts: {join_list(e['names'][1:])}"] if e["names"][1:] else []
+    out += [f"- third parties: {join_list(e['third'])}"] if e["third"] else []
     out += [f"- {c}" for c in crossings(e, known)] + [f"- last change: {l[:200]}" for l in m.get("log", [])[:1]]
     before = [f"  {l[:200]}" for l in m.get("log", [])[1:4]]
     return "\n".join(out + told(m) + (["", "Before the last change:"] + before if before else [])) + "\n\n"
 
 
 def told_ends(p):
-    """What a domain's part of an overview tells of its edge: its names and what crosses, a third party's events `counted` only. What it records, and with which fields, only its
-    outline says."""
+    """What a domain's part of an overview tells of its edge: its names, its third parties and what crosses, the events of a system without an outline `counted` only. What it
+    records, and with which fields, only its outline says."""
     region, index = re.match(r"## \[(.*)\]\(", p)[1], p.split("\n\n")[0]
-    r, parts, crosses = re.escape(region), re.search(r"^- parts: (.*)$", index, re.M), []
+    r, listed, crosses = re.escape(region), lambda what: split_list((re.search(rf"^- {what}: (.*)$", index, re.M) or ["", ""])[1]), []
     for kind, line in (("event", rf"^- (.+?) \u2192 {r}: (.*)$"), ("calls", rf"^- {r} (?:calls|\u2192) (.+?): (.*)$"), ("command", rf"^- (.+?) calls {r}: (.*)$")):
         crosses += [("counted" if re.match(r"\d+ in ", what) else kind, other, re.sub(r"^[\u25cb\u25d0] ", "", what), [], None, "", "") for other, names in re.findall(line, index, re.M) for what in split_list(names)]
-    return {"region": region, "names": [region] + split_list(parts[1] if parts else ""), "records": None, "stored": {}, "crosses": crosses, "commands": None, "model": None}
+    return {"region": region, "names": [region] + listed("parts"), "third": listed("third parties"), "records": None, "stored": {}, "crosses": crosses, "commands": None, "model": None}
 
 
 def landscape(board, kept=(), unsure=()):
-    """The top of the overview: the domains, the third parties, and every end without a match. From an earlier overview: `kept`, what this board can't tell for want of an
-    outline, and `unsure`, the pairs of domains that nobody could check."""
-    known, off = {n for e in board for n in e["names"]}, {}
-    third = uniq(x[1] for e in board for x in e["crosses"] if x[1] not in known)
+    """The top of the overview: the domains, the third parties, what isn't modeled here, and every end without a match. From an earlier overview: `kept`, what this board can't
+    tell for want of an outline, and `unsure`, the pairs of domains that nobody could check."""
+    (third, bare), off = strangers(board), {}
     for rule, a, b, what in [*kept, *((x["rule"], x["from"], x["to"], x["what"]) for x in loose_ends(board) if "from" in x)]:
         off.setdefault(f"{rule} ({a} \u2192 {b})", {})[what] = 1
     two = [says(x) for x in loose_ends(board) if "names" in x]
     n = sum(map(len, off.values())) + len(two)
-    out = ["## Landscape", f"{count(len(board), 'domain')}: {join_list([e['region'] for e in board])}. " + (f"{count(len(third), 'third party', 'third parties')}: {join_list(third)}." if third else "No third parties.")]
+    beyond = [f"{count(len(third), 'third party', 'third parties')}: {join_list(third)}."] * bool(third) + [f"{len(bare)} not modeled here: {join_list(bare)}."] * bool(bare)
+    out = ["## Landscape", " ".join([f"{count(len(board), 'domain')}: {join_list([e['region'] for e in board])}."] + (beyond or ["No third parties."]))]
     out += [f"{count(n, 'end')} without a match:"] + [f"- ! {where}: {join_list(list(what))}" for where, what in off.items()] + [f"- ! {x}" for x in two] if n else ["Every end matches."] if len(board) > 1 and not unsure else []
     return "\n".join(out + ([f"- Not checked: {join_list([f'{a} with {b}' for a, b in unsure])}"] if unsure else [])) + "\n\n"
 
@@ -1461,7 +1479,7 @@ def overview_with(seen, m, file, board, away, old=None):
         pieces.append(piece(m, file))
     known, by, me = {n for e in board for n in e["names"]}, {e["region"]: e for e in board}, ends(m)
     pieces[at] = piece(m, file, known)
-    for i, p in enumerate(pieces):                                    # a third party that has joined the board: its events go by their names, wherever an outline is here to tell them
+    for i, p in enumerate(pieces):                                    # a system that has joined the board: its events go by their names, wherever an outline is here to tell them
         told = told_ends(p) if PIECE.match(p) else {"region": None, "crosses": []}
         if by.get(told["region"], me)["model"] and any(kind == "counted" and other in known for kind, other, *_ in told["crosses"]):
             pieces[i] = piece(by[told["region"]]["model"], PIECE.match(p)[1], known)
@@ -1561,10 +1579,12 @@ def main(argv):
             print("\nThe page beside it is from an older version and has no overview for agents: `page` makes a new one from every domain's outline." if (pathlib.Path(path).parent / "index.html").exists() else
                   "\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind.")
         for name, others in left:
-            print(f"\n'{name}' is no name here any more, but {join_list(others)} still {'use' if len(others) > 1 else 'uses'} it, so there it is a third party now. Change it there too: `outside:`, `calls` and `caller`.")
+            print(f"\n'{name}' is no name here any more, but {join_list(others)} still {'use' if len(others) > 1 else 'uses'} it, so there it means no domain now. Change it there too: `outside:`, `calls` and `caller`.")
         made = stamps((pathlib.Path(path).parent / "index.html").read_text())[0] if indexed else OURS
         if made != OURS:
             print(f"\nThe board's page is from {f'{made[0]}.{made[1]}' if made else 'before 0.41'}, and this is {VERSION}. Offer the user the newer page; the outlines stay as they are (PAGE.md -> A newer page).")
+            if m["lanes"].get("third") and (made or (0, 0)) < (0, 46):
+                print("Don't publish this outline without the newer page: the one there can't read `third parties:`, and would leave the domain out.")
     elif what == "rename" and len(rest) == 2:
         m, n = rename(load(path), *rest)
         put(path, m)
@@ -1590,6 +1610,10 @@ def main(argv):
         print(json.dumps(load(path), indent=1, ensure_ascii=False))
     elif what == "page" and rest:
         print("\n".join(page(path, rest)))
+        bare = strangers([ends(m) for p in rest for m in load_all(p)])[1]
+        if bare:
+            print(f"\nNot modeled here: {join_list(bare)}. That is all the Landscape says of a name no outline explains: name the ones somebody else runs in `third parties:`, "
+                  "and a person who calls without a screen in `people:` (CHECKLIST.md -> Unexplained name).")
     else:
         sys.exit(__doc__)
 

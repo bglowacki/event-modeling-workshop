@@ -11,6 +11,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAYOUT = ROOT / "reference" / "layout.py"
 sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
+from layout import merge  # noqa: E402
 from made_up_board import OUTLINES  # noqa: E402
 from model import load, parse, write  # noqa: E402
 from read_back import read_back, regions  # noqa: E402
@@ -577,11 +578,12 @@ def said(m):
 
 
 def as_drawn(m):
-    """The model, less what a Whiteboard never shows: a lane with nothing in it, which card a finding is about, the events a view was fed by when it stood there before, a status for another system's event."""
+    """The model, less what a Whiteboard never shows: a lane with nothing in it, which card a finding is about, the events a view was fed by when it stood there before, a status for another system's event, who runs that system."""
     m = parse(write(copy.deepcopy(m)))
     moments = [(w["name"], mo) for w in m["workflows"] for mo in w["moments"]]
     lanes, used = m["lanes"], {e["lane"] for _, mo in moments for e in mo.get("events", [])}
     lanes.update({k: [l for l in lanes[k] if l in used] for k in ("events", "external")})
+    lanes.pop("third", None)
     lanes["roles"] = [l for l in lanes["roles"] if any(t.get("role") == l for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t)]
     home = {n: (w, mo["slice"]) for w, mo in reversed(moments) if mo.get("slice") for n in [mo.get("command"), mo.get("view"), *(e["name"] for e in mo.get("events", []))] + [t.get(k) for t in (mo.get("trigger"), mo.get("reader")) if t for k in ("screen", "caller", "processor")]}
     for f in m.get("findings", []):
@@ -649,6 +651,16 @@ def test_every_sample_is_read_back_from_its_drawing():
         new = dict(zip(sorted(own), names))
         mixed = {new[i]: {k: new.get(v, v) if k in ("from", "to") and isinstance(v, str) else v for k, v in e.items()} for i, e in own.items()}
         assert said(read_back(mixed, [new[i] for i in order if i in new])[0]) == said(back), name
+
+
+def test_joined_regions_keep_who_runs_what():
+    a, b, plain = tiny(), tiny(), tiny()
+    a["lanes"].update(external=["Ratings", "Bank"], third=["Bank"])
+    b["lanes"].update(events=["Ratings"], external=["Bank", "Post"], third=["Bank", "Post"])
+    b["workflows"] = plain["workflows"] = []
+    lanes = merge([a, b])["lanes"]
+    assert lanes["external"] == ["Bank", "Post"] == lanes["third"], lanes      # what was outside one of them is inside now
+    assert "third" not in merge([tiny(), plain])["lanes"]
 
 
 def test_a_picture_belongs_to_its_screen():
