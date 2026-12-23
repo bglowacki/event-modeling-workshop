@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.45.0: a list beside the board
+
+To get to a workflow or a spec, you had to find it on the board first. Now a list stands beside the board, and a click on a row moves the board there. The outlines stay as they are.
+
+- **The Contents are three lists:** the *Workflows* with their slices and status; the *Journeys*, each once, by who starts it, with the other domains it runs through and the screens it ends on; and the *Specs* by slice.
+- **They cover every domain of the board,** from the Landscape too: a row opens the timeline it stands on. What is picked starts at the left edge, so that what follows is in view.
+- **The list follows the board:** the row of what is shown is marked, also after a click on the board or a step with `←` and `→`.
+- **On a window of 1280 px or more** the list is open until you close it, and your browser remembers that. On a smaller one the button at the top left opens it over the board, and it goes away once something is picked.
+- **A long list** (more than 60 rows) names only the workflows of a domain until its timeline is opened or its part unfolded.
+- **On a phone** the search box is an icon until it is tapped, to make room for that button.
+
+### Fixed
+
+- **A slice that stands on the timeline more than once** opens where it was clicked, not at its first place.
+
+### On an existing board
+
+The next `save` says that its page is older; `event-model-review migrate` gives it the newer one.
+
+### Checked, and not
+
+In tests, on 24 boards: every journey is in the list once, and together they pass every card that something leads to; seven deliberate breakages, each caught. In a browser, on the example, the made-up shop, a real board of two domains and one of odd cases, at 1600, 1280, 1100 and 390 px: every row clicked by script opened the right thing, in sight and marked. The list stays closed once closed, keeps the cards where they are while it comes and goes, and is quick with 576 specs in six domains. 722 clicks on the board compared with 0.44.0: only the slices that come again differ. **Not checked:** a real phone, Safari, and a real board of many domains.
+
 ## 0.44.0: Open points stay closed once closed
 
 The page showed the open points whenever nothing was pointed at, so after closing them the next move of the mouse brought them back. Now they stay closed, and so does the Landscape's own panel, until the points button is pressed. Meanwhile pointing at a card still lights its journey, without opening the panel; a click opens the card, and closing it leaves the panel closed. Escape closes the open points too. The outlines stay as they are.

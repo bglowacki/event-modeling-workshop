@@ -114,7 +114,7 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 The kind of board is picked when it is created:
 
-- **A page** (the default, wherever Claude can publish artifacts): the outlines with a page that draws them. Point at a card and its journey lights up; point at a spec and its story is walked on the timeline; follow a field back to where its value starts. To change something, tell Claude, comment on a card, or copy a card's lines into a chat with *Copy for Claude*. Publishing any artifact from Claude Code needs a claude.ai login (`/login`); see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
+- **A page** (the default, wherever Claude can publish artifacts): the outlines with a page that draws them. Point at a card and its journey lights up; point at a spec and its story is walked on the timeline; follow a field back to where its value starts. Or pick a workflow, a journey or a spec from the list beside the board, and it moves there. To change something, tell Claude, comment on a card, or copy a card's lines into a chat with *Copy for Claude*. Publishing any artifact from Claude Code needs a claude.ai login (`/login`); see [the Claude Code artifacts docs](https://code.claude.com/docs/en/artifacts).
 - **A Whiteboard**, when you ask for one: a canvas you and others can edit directly, drawn by `reference/layout.py` from the same outline. What you change by hand is found on the next run and taken into the model; your sticky notes and comments are read and left alone.
 - **Without artifacts**, the same page as one local HTML file.
 
