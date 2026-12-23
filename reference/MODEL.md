@@ -12,7 +12,7 @@ Go down only as far as the question needs:
 | where a word stands: a field, a reason, a name, a piece of a note | `model.py find <file>… "<text>"` | 50 to 500 |
 | what a person does, in one domain or in all of them | `model.py find <file>… "(<person>)"`, such as `"(Customer)"`; without a screen, `"caller <person>"` | 50 to 500 |
 | one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores, and in another domain what takes its call or sends its command | `model.py show <file> "<slice>"` | 500 |
-| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"`; a name it had before does too, and so does what stands after the `#` in a link to the page | 250 |
+| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"`; a name it had before does too, one whose words are split or joined otherwise, and what stands after the `#` in a link to the page | 250 |
 | where domains don't fit together: an event nobody sends, a call nobody takes | `model.py check <every domain's file>` | 100 |
 | what is unsettled | `model.py notes <file> [problem \| question \| assumption \| placeholder \| accepted]` | 300 |
 | where a field comes from and goes, and which have no source | `model.py fields <file> ["<element>" or "<field>"]` | 200 |

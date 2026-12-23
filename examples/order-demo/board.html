@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="event-modeling-workshop 0.50.0">
+<meta name="generator" content="event-modeling-workshop 0.51.0">
 <title>Event model: Food delivery</title>
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Several domains open on a landscape: a box each, with its people, and arrows for the events and calls between them. Hover or tap a box to list what crosses, a person to list their screens, a card to light its journey, a spec to walk its story, a field to follow it back to where it starts. Other names: event modeling board, systems landscape, data trail, storyboard viewer.">
 <!-- What the board holds, as text for agents. People don't see it: they see the board. -->
 <script type="text/markdown" id="overview">
 # Event model: Food delivery
-An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop 0.50.0.
+An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop 0.51.0.
 ● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
 
 ## Landscape
@@ -1953,15 +1953,18 @@ function remember() {                                                           
 }
 /* An address: "order--event-order-placed--place-an-order". The domain, on a board of several; what it is, with its name; the slice it stands in, or its workflow until there are slices; and
    "--2" when two alike stand there. It is made of names, so it stays when steps come, go or move around it. When a name changes, model.py keeps the old one in the outline's Log, and an
-   address with that leads there too. One from before 0.50 doesn't say where it stands, and counted the cards of a name along the timeline: "event-order-placed-2". */
+   address with that leads there too. One from before 0.50 doesn't say where it stands, and counted the cards of a name along the timeline: "event-order-placed-2". And one that somebody wrote
+   by hand may split a name that is one word here, or join one that isn't: when no name fits as it is, the letters alone decide. */
 const KINDS = ['event', 'command', 'view', 'screen', 'caller', 'processor', 'spec', 'slice', 'workflow'], isElement = k => ['event', 'command', 'view'].includes(k);
 const area = region => slug(region).replace(/^(?=comment-)/, 'the-');            // claude.ai keeps #comment-… for its own use
 const formerly = (m, name) => Object.keys(m.formerly || {}).filter(a => m.formerly[a].includes(name));
-const goesBy = (m, name, s) => !name ? 99 : slug(name) === s ? 0 : formerly(m, name).some(a => slug(a) === s) ? 1 : 99;      // 0: that is its name, 1: that was its name
-function nearest(among, { kind, what, at, no }, most) {                         // the thing of that name that stands nearest to where the address says, if that is near enough
+const asItIs = s => s, joined = s => s.replace(/(\d)-(?=\d)/g, '$1.').replace(/-/g, ''), COMPARE = [asItIs, joined];      // the two ways to compare names. Between two digits a hyphen counts: 1.2 isn't 12
+const goesBy = (m, name, s, by) => !name ? 99 : by(slug(name)) === by(s) ? 0 : formerly(m, name).some(a => by(slug(a)) === by(s)) ? 1 : 99;      // 0: that is its name, 1: that was its name
+function nearest(among, { kind, what, at, no }, most, by) {                        // the thing of that name that stands nearest to where the address says, if that is near enough
   const list = g => ({ spec: g.specs, slice: g.slices, workflow: g.chapters })[kind] || g.cards.filter(n => KINDS.includes(n.kind));
-  const place = (m, n) => !at || goesBy(m, n.slice || n.chapter, at) < 2 ? 0 : goesBy(m, n.chapter, at) < 2 ? 2 : 8;      // in that slice; in that workflow, which has slices by now; elsewhere
-  const off = ({ m, g }, n, name) => goesBy(m, n.name ?? n.title, name) + place(m, n) + (g.outside.has(n.lane) ? 4 : 0) + (!n.kind || n.kind === kind ? 0 : isElement(n.kind) === isElement(kind) ? 16 : 99);
+  const there = (m, name, off) => COMPARE.map((like, k) => goesBy(m, name, at, like) < 2 ? off + k / 2 : 8);      // named exactly, or by the same letters
+  const place = (m, n) => at ? Math.min(...there(m, n.slice || n.chapter, 0), ...there(m, n.chapter, 2)) : 0;      // in that slice; in that workflow, which has slices by now; elsewhere
+  const off = ({ m, g }, n, name) => goesBy(m, n.name ?? n.title, name, by) + place(m, n) + (g.outside.has(n.lane) ? 4 : 0) + (!n.kind || n.kind === kind ? 0 : isElement(n.kind) === isElement(kind) ? 16 : 99);
   const [, bare, count] = !at && what.match(/^(.+)-(\d+)$/) || [];
   for (const [name, nth] of [[what, no], ...(bare ? [[bare, +count]] : [])]) {
     const found = among.map(r => { const all = list(r.g), far = all.map(n => off(r, n, name)), least = Math.min(...far), same = all.filter((_, k) => far[k] === least); return { r, least, thing: same[nth - 1] || same.at(-1), name }; }).filter(x => x.least <= most).sort((a, b) => a.least - b.least)[0];
@@ -1970,28 +1973,32 @@ function nearest(among, { kind, what, at, no }, most) {                         
 }
 function whereTo(link, regions, missing = []) {                                 // { i, page, thing }: which domain, and what of it to show. `said`: what whoever followed the link should know; `gone`: it leads to nothing any more. null when this is no address
   const parts = String(link || '').toLowerCase().split('--'), kindOf = p => KINDS.find(k => p === k || p?.startsWith(k + '-'));
-  const named = r => [r.region || '', ...(r.m ? [r.m.region, ...formerly(r.m, r.m.region)] : [])].some(n => n && area(n) === parts[0]) || r.file === parts[0] + '.md';
-  const home = regions.filter(named), lost = !home.length && missing.find(named), known = home.length || lost;
+  const named = by => r => [r.region || '', ...(r.m ? [r.m.region, ...formerly(r.m, r.m.region)] : [])].some(n => n && by(area(n)) === by(parts[0])) || by(r.file || '') === by(parts[0] + '.md');
+  const its = COMPARE.map(named).find(f => regions.some(f) || missing.some(f)) || (() => false), home = regions.filter(its), lost = !home.length && missing.find(its), known = home.length || lost;
   if (parts.length === 1 && home.length && !kindOf(parts[0])) return { i: regions.indexOf(home[0]) };
   const read = ([card, at, no], own, reach) => { const kind = kindOf(card); return { kind, what: card.slice(kind.length + 1), at: ['slice', 'workflow'].includes(kind) ? undefined : at, no: +no || 1, own, reach }; };
   const ways = [                                                                // to read it, the likeliest first. A domain can be called "Event store"; and one part more or less means that the board had one domain then and has several now, or the other way round
     known && kindOf(parts[1]) && read(parts.slice(1), home), kindOf(parts[0]) && read(parts, regions.length + missing.length === 1 ? regions : [], 9), !known && kindOf(parts[1]) && read(parts.slice(1), home)].filter(Boolean);
   if (!ways.length) return null;
   if (lost && ways[0].own === home) return { i: -1, box: lost.region, gone: true, said: `This link leads to ${lost.region}, and its outline can’t be read.` };
-  for (const way of ways) {
-    const found = nearest(way.own, way, 90) || nearest(regions.filter(r => !way.own.includes(r)), way, way.reach || (way.at ? 7 : 1)); if (!found) continue;      // in another domain than it names, only where the slice came along
-    const { r, thing, name } = found, now = thing.name ?? thing.title, was = slug(now) !== name && formerly(r.m, now).find(a => slug(a) === name);
-    return { i: regions.indexOf(r), page: { spec: 'spec', slice: 'slice', workflow: 'chapter' }[way.kind] || 'card', thing, said: was ? `“${was}” is called “${now}” now.` : '' };
+  for (const by of COMPARE) {
+    for (const to of ways) {
+      const found = nearest(to.own, to, 90, by) || nearest(regions.filter(r => !to.own.includes(r)), to, to.reach || (to.at ? 7.5 : 1), by); if (!found) continue;      // in another domain than it names, only where the slice came along
+      const { r, thing, name } = found, now = thing.name ?? thing.title, was = slug(now) !== name && formerly(r.m, now).find(a => by(slug(a)) === by(name));
+      return { i: regions.indexOf(r), page: { spec: 'spec', slice: 'slice', workflow: 'chapter' }[to.kind] || 'card', thing,
+        said: was ? `“${was}” is called “${now}” now.` : slug(now) === name ? '' : `The nearest name to “${name.replace(/-/g, ' ')}” is “${now}”.` };      // it may have been made for something else, of the same letters, that is gone
+    }
+    const left = leftOf(ways[0], regions, by); if (!left.gone || by === joined) return left;
   }
-  return leftOf(ways[0], regions);
 }
-function leftOf({ kind, what, at, own }, regions) {                             // what there still is of something that is gone: a spec that tells of the event, or the slice it stood in
+function leftOf({ kind, what, at, own }, regions, by) {                         // what there still is of something that is gone: a spec that tells of the event, or the slice it stood in
+  const there = (list, fits) => at && COMPARE.map(like => list.find(x => fits(x, like))).find(Boolean);      // the one named exactly, or else by the same letters
   const among = own.length ? own : regions, i = r => regions.indexOf(r), called = what.replace(/-?(?=\d*[a-f])[0-9a-f]{8}$/, '').replace(/-/g, ' ');
   for (const r of isElement(kind) ? among : []) {
-    const only = r.g.loose.find(x => slug(x.name) === what);
-    if (only) return { i: i(r), page: 'spec', thing: only.specs.find(s => slug(s.slice) === at) || only.specs[0], said: `“${only.name}” has no card on the timeline any more. This spec tells it.` };
+    const only = r.g.loose.find(x => by(slug(x.name)) === by(what));
+    if (only) return { i: i(r), page: 'spec', thing: there(only.specs, (s, like) => like(slug(s.slice)) === like(at)) || only.specs[0], said: `“${only.name}” has no card on the timeline any more. This spec tells it.` };
   }
-  const find = (page, list) => among.flatMap(r => r.g[list].filter(s => at && goesBy(r.m, s.name, at) < 2).map(thing => ({ i: i(r), page, thing })))[0], slice = find('slice', 'slices'), stood = slice || find('chapter', 'chapters');
+  const find = (page, list) => there(among.flatMap(r => r.g[list].map(thing => ({ i: i(r), page, thing }))), (x, like) => goesBy(regions[x.i].m, x.thing.name, at, like) < 2), slice = find('slice', 'slices'), stood = slice || find('chapter', 'chapters');
   return { i: own.length ? i(own[0]) : -1, ...stood, gone: true, said: `${called ? `The ${(LABEL[kind] || kind).toLowerCase()} “${called}”` : 'What this link leads to'} isn’t on ${own.length && regions.length > 1 ? `${own[0].m.region}’s timeline` : 'this board'} any more.${
     stood ? ` This is the ${slice ? 'slice' : 'workflow'} it stood in.` : ''}` };
 }

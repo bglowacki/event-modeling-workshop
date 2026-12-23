@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.51.0: a link written by hand finds its card
+
+In 0.50.0, a link that somebody put together from a name in one word, and split, as in `event-order-placed` for `OrderPlaced`, was told that the event *isn't on the timeline any more*, though it is. Tried on a copy of a real board, that was so for 25 of its 61 events, commands and views. Links copied from a board were never affected.
+
+- **Where no name fits exactly, the letters decide.** The card opens, and a line over the board says *The nearest name to "order placed" is "OrderPlaced"*: the link may also have been made for something else that is gone. It holds for every part of a link, the domain and the slice included, and the other way round, for `orderplaced` where the name is *Order placed*. Between two digits a hyphen still counts: 1.2 isn't 12.
+- **`model.py show` and `fields` do the same,** for a link as for the words of a name: `show order.md "order placed"`. When two names have the same letters, they are listed, and nothing is guessed.
+
+### Fixed
+
+- **`show` didn't say that something was renamed** when its old name holds the new one, as in *Order placed* → *Order*.
+- **`show` couldn't tell where a link to *Phase 2* leads** when there is a *Phase* as well. It takes the whole name first now, as the page does.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. A board that still has a page from before 0.50 gets both releases at once.
+
+### Checked
+
+Every link that a page has given out leads to the same place as in 0.50.0: 475,855 lookups, on 1,258 changed versions of four boards. The same links with every name split or joined by hand lead to their cards as well, or say that they are gone when they are.
+
 ## 0.50.0: a link to a card goes on working
 
 The last of the four steps that keep a board from breaking unnoticed. A card's address was made of its name and a number, so it opened the Landscape without a word once the card was renamed, and led to another card once one of the same name was added before it. Now it lasts.

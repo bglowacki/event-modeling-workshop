@@ -151,6 +151,83 @@ def test_part_of_an_address_is_enough():
     assert lead(DEMO, "", "hello", "comment-12", "order--hello", "settings", "%20", "constructor") == [None] * 7      # these are none, and nobody is told anything
 
 
+def test_a_link_written_by_hand_may_split_a_name_or_join_it():
+    """`OrderPlacedEvent` is one word in an address too. Whoever writes one splits it, or joins what the board writes apart. It isn't gone for that: the nearest name is shown, and said."""
+    if not node():
+        return
+    near = "The nearest name to \u201c{}\u201d is \u201c{}\u201d.".format
+    placed, slice_ = [0, "card", "event", "OrderPlacedEvent", 0, 0], [0, "slice", None, "Accept the order"]
+    for link, to, said in (
+            ("order--event-order-placed-event", placed, near("order placed event", "OrderPlacedEvent")),
+            ("order--event-order-placed-event--place-an-order", placed, near("order placed event", "OrderPlacedEvent")),
+            ("event-order-placed-event-1", placed, near("order placed event", "OrderPlacedEvent")),
+            ("or-der--event-orderplacedevent--placeanorder", placed, ""),      # the thing goes by its own name: nothing to say
+            ("order--slice-accepttheorder", slice_, near("accepttheorder", "Accept the order")),
+            ("order--spec-a-placedorder-is-accepted", [0, "spec", None, "A placed order is accepted"], near("a placedorder is accepted", "A placed order is accepted"))):
+        ((got, told, gone),) = lead(DEMO, link)
+        assert (got[:len(to)], told, gone) == (to, said, False), (link, got, told, gone)
+    rows = [r for r in follow((DEMO, DEMO))[0] if r[1][1] == "card"]    # the slice in it as well: that says which of several is meant
+    other = lambda name: name.replace("-", "") if "-" in name else name[:3] + "-" + name[3:]
+    for spelt in (lambda domain, card, at, *no: [domain, card, other(at), *no], lambda domain, card, at, *no: [other(domain), re.sub(r"(?<=-).+", lambda n: other(n[0]), card, count=1), other(at), *no]):
+        got = lead(DEMO, *("--".join(spelt(*r[0].split("--"))) for r in rows))
+        assert [(r[0], g) for r, g in zip(rows, got) if g[0] != r[1]] == []
+    assert len({tuple(r[1][:4]) for r in rows}) < len(rows) - 10
+    (to, said, gone), = lead(DEMO, "order--event-nothing-here--placeanorder")
+    assert gone and to[:4] == [0, "slice", None, "Place an order"] and said.endswith("This is the slice it stood in.")
+    shop = {f"{n.lower().replace(' ', '-')}.md": f"# {n}\n- events: {n}\n\n## Sell\n\n- status: 2 The Plot\n\n- event Card sold\n" for n in ("Gift cards", "LoyaltyCards")}
+    assert [(to[0], to[3], said) for to, said, _ in lead(shop, "giftcards", "loyalty-cards", "giftcards--event-card-sold", "loyalty-cards--event-cardsold--sell")] == [
+        (0, None, ""), (1, None, ""), (0, "Card sold", ""), (1, "Card sold", near("cardsold", "Card sold"))]      # a domain as well
+    bare = lambda n: re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-")
+    apart, close = lambda n: bare(re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", n)), lambda n: bare(n).replace("-", "")
+    for files in (DEMO, MADE_UP):
+        for at, m in enumerate(map(M.parse, files.values())):
+            names = [(kind, n) for n, kinds in names_in(m).items() for kind in kinds - {"placeholder"} if n != "???"]
+            links = [f"{bare(m['region'])}--{kind}-{as_(n)}" for kind, n in names for as_ in (apart, close)]
+            for link, (to, said, gone) in zip(links, lead(files, *links)):
+                kind, name = names[links.index(link) // 2]
+                assert not gone and to[0] == at and (to[3] == name or bare(to[3]) in link) and (said == "") == link.endswith("-" + bare(to[3])), (link, to, said)
+
+
+def test_the_name_itself_comes_before_one_with_the_same_letters():
+    if not node():
+        return
+    text = "# Shop\n- people: Clerk\n- events: Shop\n- third parties: Till\n\n## Buy\n\n- status: 2 The Plot\n\n- event OrderPlaced\n- event order.placed (Till)\n- event Version 12\n- event Version 1\n- event Version 1.2\n"
+    links = ["event-order-placed--buy", "event-order-placed", "event-orderplaced", "event-version-1-2--buy", "event-version-12", "event-version12"]
+    assert [(to[3], said) for to, said, _ in lead({"s.md": text}, *links)] == [("order.placed", ""), ("order.placed", ""), ("OrderPlaced", ""), ("Version 1.2", ""), ("Version 12", ""), ("Version 12", "The nearest name to \u201cversion12\u201d is \u201cVersion 12\u201d.")]
+    less = text.replace("- event order.placed (Till)\n", "").replace("- event Version 1.2\n", "")
+    (one, said, gone), (other, told, lost) = lead({"s.md": less}, "event-order-placed--buy", "event-version-1-2--buy")
+    assert one[3] == "OrderPlaced" and said == "The nearest name to \u201corder placed\u201d is \u201cOrderPlaced\u201d." and not gone      # the one it was made for is gone: that isn't passed over in silence
+    assert lost and told == "The event \u201cversion 1 2\u201d isn\u2019t on this board any more. This is the workflow it stood in." and other[1] == "chapter"      # 1.2 isn't 12
+    was = text + "\n# Log\n- formerly OrderTaken \u2192 OrderPlaced\n"
+    (to, said, gone), = lead({"s.md": was}, "event-order-taken")
+    assert to[3] == "OrderPlaced" and said == "\u201cOrderTaken\u201d is called \u201cOrderPlaced\u201d now." and not gone
+    told_in_a_spec = DEMO["order.md"].replace("  - event OrderRejectedEvent {orderId: o-17}\n", "")
+    (to, said, gone), = lead({"order.md": told_in_a_spec}, "event-order-rejected-event")
+    assert to[1] == "spec" and said == "\u201cOrderRejectedEvent\u201d has no card on the timeline any more. This spec tells it." and not gone
+    both = told_in_a_spec.replace("OrderPlacedEvent", "order rejected event")      # told in a spec alone under its own name, and another on the timeline with its letters
+    assert [(g[0][1], g[0][3]) for g in lead({"order.md": both}, "event-orderrejectedevent", "event-order-rejected-event")] == [(to[1], to[3]), ("card", "order rejected event")]
+    m, alone = M.parse(was), M.parse(less)                            # the script follows links the same way, and takes the words of a name as well
+    assert [M.match(m, x)[1] for x in ("event-order-placed", "OrderPlaced", "shop--event-orderplaced--buy", "event-order-taken", "version12", "event-version-1-2", "event-version-1-3", "event-version12-2")] == [
+        "order.placed", "OrderPlaced", "OrderPlaced", "OrderPlaced", "Version 12", "Version 1.2", "Version 1", "Version 12"]
+    assert M.show(m, "event-order-taken").startswith("'OrderTaken' is called 'OrderPlaced' now.") and M.show(alone, "order placed") == M.show(alone, "event-order-placed") == M.show(alone, "OrderPlaced")
+    try:
+        raise AssertionError(M.match(m, "order placed"))
+    except SystemExit as err:
+        assert str(err) == "'order placed' could be: OrderPlaced (event); order.placed (event)"
+    short = M.parse(less + "\n# Log\n- formerly OrderPlaced again \u2192 OrderPlaced\n- formerly Order placed \u2192 OrderPlaced\n")
+    for asked, told in (("OrderPlaced again", "'OrderPlaced again'"), ("order placed", "'Order placed'"), ("shop--event-order-placed--buy", "'Order placed'"), ("order pla-ced again", "'OrderPlaced again'")):
+        assert M.show(short, asked).startswith(told + " is called 'OrderPlaced' now."), asked      # though the old name holds the new one, or has its letters
+    assert M.show(short, "OrderPlaced") == M.show(short, "event-orderplaced") == M.show(short, "orderpla-ced") == M.show(alone, "OrderPlaced")
+    for link in ("shop--event-gone--buy", "event"):
+        try:
+            raise AssertionError(M.match(m, link))                    # the workflow it stood in isn't what the link was for
+        except SystemExit as err:
+            assert str(err).startswith(f"Nothing on the board is called '{link}'."), err
+    twins = {"s.md": "# Shop\n- events: Shop\n\n## Sell\n\n### Take order\n- event Order taken\n\n### TakeOrder\n- event Order taken\n"}
+    rows, = follow((twins, twins))
+    assert [r[0] for r in rows if r[1][1] == "card"] == ["event-order-taken--take-order", "event-order-taken--takeorder"] and [r for r in rows if r[1] != r[2] or r[3]] == []
+
+
 def test_the_nearest_of_that_name_is_meant():
     """One name can stand in several places, on a view and on a screen, and in the domain that records an event and those that take it in."""
     if not node():
@@ -189,6 +266,11 @@ def test_names_in_any_script_have_addresses_of_their_own():
     rows, = follow((files, more))
     assert [r for r in rows if r[1][3] not in ("???", "!!!") and r[1][:4] != r[2][:4]] == []      # one more before them changes nothing
     m = M.parse(text)
+    for link in ("event", "event-"):
+        try:
+            raise AssertionError(M.match(m, link))                    # what has no letters isn't meant by its kind alone
+        except SystemExit as err:
+            assert str(err).startswith(f"Nothing on the board is called '{link}'."), err
     assert M.match(m, next(x for x in links if x.endswith("--2") is False and "-5-" in x)) == ("event", "\u0417\u0430\u043a\u0430\u0437 5 \u0441\u043e\u0437\u0434\u0430\u043d")      # the script makes the same ones
 
 
