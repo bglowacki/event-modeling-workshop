@@ -105,7 +105,7 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Save gate**:
-What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts.
+What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts. In Claude Code and Cowork a hook asks before every publish whether an outline has been through it.
 _Avoid_: validation, lint, gate alone (the review gate is another one)
 
 **Fingerprint**:
@@ -257,7 +257,7 @@ Checking a region against Event Modeling's rules with an independent reviewer, t
 _Avoid_: audit, lint
 
 **Reviewer**:
-A fresh `event-model-reviewer` agent, read-only, that has not seen how the model was built; one per pass.
+A fresh `event-model-reviewer` agent that has not seen how the model was built; one per pass. It works on a copy of the board's files, and none of its tools reaches the board.
 _Avoid_: checker, critic
 
 **Violation**:

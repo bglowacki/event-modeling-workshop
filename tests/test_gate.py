@@ -3,6 +3,7 @@
 import collections
 import functools
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -544,6 +545,41 @@ def test_nothing_is_made_from_a_file_with_lines_that_get_lost():
     assert drawn.returncode and "till.md, line 8" in drawn.stderr
     cli("convert", d / "till.md", "--out", d / "c")
     assert "till.md, not carried over as it was: line 8: a comment" in cli("convert", d / "till.md", "--out", d / "e") and "A save would stop here:\n- line 8: a comment" in cli("check", d / "till.md")
+
+
+def test_a_newer_page_says_which_outlines_go_with_it():
+    """The new overview has the fingerprints of the outlines as `page` writes them. One that lies on the board in another form would be called unchecked there."""
+    b, was = board(SHOP)
+    assert "publish" not in cli("page", was / "same", b / "till.md", b / "books.md") and "Nothing could tell" not in cli("page", was / "new", was / "till.md", was / "books.md")      # written by hand, never saved
+    (b / "index.html").write_text(re.sub(r"^- fingerprint: .*\n", "", (b / "index.html").read_text(), flags=re.M))      # a board from before 0.48
+    (b / "till.md").write_text((b / "till.md").read_text().replace("- people: Clerk, Manager\n", "-  people: Clerk, Manager\n"))
+    assert "\nWritten in a tidier form, so publish it too, or the board will call it unchecked: till.md.\n" in cli("page", was / "newer", b / "till.md", b / "books.md")
+    alone = was / "alone"
+    alone.mkdir()
+    cli("save", b / "till.md", "--was", was / "till.md")
+    f = alone / "till.md"
+    f.write_text((b / "till.md").read_text().replace("### Take the money [done]", "### Take the money [planned]") + "\n# Log\n- 2026-12-22 17:40: + slice Take the money\n")
+    assert "\nNothing could tell whether somebody changed till.md without a save: the index.html of the last save isn't beside it." in cli("page", was / "x", f)
+    f.write_text(f.read_text().replace("- project: Shop\n", "- project: Shop\n- replaces: The old Whiteboard\n"))
+    assert "Nothing could tell" not in cli("page", was / "y", f)
+
+
+def test_an_outline_is_read_the_same_on_every_computer():
+    """On some, Python takes files for another encoding than UTF-8. Then a name with an accent would get another fingerprint than on the page, or stop the script."""
+    names = {n: t.replace("Money taken", "Pieni\u0105dze przyj\u0119te \u2192 kasa").replace("Clerk", "Zo\u00eb") for n, t in SHOP.items()}
+    b, was = board(names)
+    other = {**os.environ, "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0", "LC_ALL": "C"}
+    script = lambda *args, env=None: subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), *map(str, args)], capture_output=True, encoding="utf-8", env=env)
+    ran = script("page", was / "there", b / "till.md", b / "books.md", env=other)
+    assert ran.returncode == 0, ran.stderr
+    script("page", was / "here", b / "till.md", b / "books.md")
+    for name in ("index.html", "till.md", "books.md", "page.js"):
+        assert (was / "there" / name).read_bytes() == (was / "here" / name).read_bytes(), name
+    for args in (("brief", b / "index.html"), ("check", b / "till.md", b / "books.md"), ("show", b / "till.md", "Counter")):
+        assert script(*args, env=other).stdout == script(*args).stdout != "", args
+    (b / "till.md").write_text((b / "till.md").read_text().replace("### Take the money [done]", "### Take the money [planned]"))
+    ran = script("save", b / "till.md", "--was", was / "till.md", env=other)
+    assert ran.returncode == 0 and M.unsaved(b / "till.md") == [], ran.stderr
 
 
 def test_a_page_says_when_a_name_leads_nowhere():

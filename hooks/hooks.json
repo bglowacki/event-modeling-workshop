@@ -1,0 +1,17 @@
+{
+  "description": "Before an artifact is published: an event model board takes only what `model.py save` has let through",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Artifact|mcp__.+__(publish_files|publish_version|edit_version|copy_file))$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/before_publish.py\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -35,7 +35,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.48.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.49.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -648,8 +648,13 @@ PAGE = (0, 48)                                                        # the vers
 def stamps(html):
     """The versions of this plugin that a page names, as (0, 41): the one that made it, and the one that wrote its overview last. None where it says nothing: before 0.41.0."""
     made = re.search(r'<meta name="generator" content="event-modeling-workshop (\d+)\.(\d+)', html)
-    wrote = re.search(r"Last written by event-modeling-workshop (\d+)\.(\d+)", held(html, "overview").split("\n## ")[0])
-    return [found and tuple(map(int, found.groups())) for found in (made, wrote)]
+    return [made and tuple(map(int, made.groups())), wrote(held(html, "overview"))]
+
+
+def wrote(seen):
+    """The version that wrote an overview last."""
+    found = re.search(r"Last written by event-modeling-workshop (\d+)\.(\d+)", seen.split("\n## ")[0])
+    return found and tuple(map(int, found.groups()))
 
 
 def fingerprint(text):
@@ -661,7 +666,7 @@ def fingerprint(text):
 
 def guard(*pages):
     """An older version of this plugin would drop what a newer one has put on the board. So it stops, before anything is written."""
-    newest = max([v for html in map(pathlib.Path, pages) if html.is_file() for v in stamps(html.read_text()) if v], default=OURS)
+    newest = max([v for html in map(pathlib.Path, pages) if html.is_file() for v in stamps(html.read_text(encoding="utf-8")) if v], default=OURS)
     if newest > OURS:
         sys.exit(f"This board was written by event-modeling-workshop {newest[0]}.{newest[1]}, and this is {VERSION}, which would drop what is new there. Nothing was changed. "
                  "Update the plugin, then do this again in a new session.")
@@ -673,15 +678,18 @@ def saved(docs):
     return [m for m in (d.get("model", d) for d in found if isinstance(d, dict)) if isinstance(m, dict) and "workflows" in m]
 
 
+outlines_in = lambda own: [t for t in re.split(r"^(?=# (?!Log\s*$))", own, flags=re.M) if t.strip()]      # the outlines in a board made as one file, each as text
+
+
 def texts_in(path):
     """The outlines a file holds, as text: one, or several in a board made as one .html file."""
-    text = pathlib.Path(path).read_text()
+    text = pathlib.Path(path).read_text(encoding="utf-8")
     if not str(path).endswith(".html"):
         return [text]
     own = held(text, "model")
     if not own:
         sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named"))
-    return [t for t in re.split(r"^(?=# (?!Log\s*$))", own, flags=re.M) if t.strip()]
+    return outlines_in(own)
 
 
 def load_all(path, slips=None):
@@ -754,13 +762,20 @@ def whole(paths):
     return found
 
 
+def changeable(path):
+    """The file, when it is an outline of its own. A board in one file is made of outlines, and changed by changing them."""
+    if str(path).endswith(".html"):
+        sys.exit(f"{pathlib.Path(path).name} is a whole board in one file. Take its outlines out with `convert {path} --out DIR`, save there what you change, and make the board again with `page`")
+    return pathlib.Path(path)
+
+
 def put(path, m, text=None):
     """The outline in its file. One that lost something isn't written: a thing the model says or, with the `text` it was read from, a word of that."""
     new, lost = written(m)
     lost = lost or text and ", ".join(sorted(words(text) - words(new)))
     if lost:
         sys.exit(f"{path} is as it was: writing it would lose {lost}. That is a mistake in model.py; change the file as text and report it")
-    pathlib.Path(path).write_text(new)
+    pathlib.Path(path).write_text(new, encoding="utf-8")
 
 
 def convert(paths):
@@ -1173,7 +1188,7 @@ def other_end(m, names, board):
 def overview_beside(path):
     """What the page next to an outline tells agents, or None where there is no page."""
     html = pathlib.Path(path).parent / "index.html"
-    return held(html.read_text(), "overview") or None if html.exists() else None
+    return held(html.read_text(encoding="utf-8"), "overview") or None if html.exists() else None
 
 
 def show(m, wanted, board=()):
@@ -1462,24 +1477,31 @@ def told_of(seen, region, file):
     return "" if at is None else pieces[at]
 
 
+domain_of = lambda text: (re.search(r"^# (.+?)\s*$", text, re.M) or [""] * 2)[1]      # from the outline's text, which may be too damaged to parse
+
+
+def as_saved(seen, file, text):
+    """Whether an outline is as its last save left it, by the overview. None when that can't say: it doesn't have the domain, or is from before 0.48."""
+    left = told_print(told_of(seen, domain_of(text), file))
+    return left == fingerprint(text) if left else None
+
+
 def unsaved(path):
     """The domains in a file that aren't as their last save left them, by the fingerprints in the page beside it, or in the file itself when that is the whole board."""
     path = pathlib.Path(path)
     if is_json(path):
         return []
-    seen, out = held(path.read_text(), "overview") if path.suffix == ".html" else overview_beside(path), []
+    seen, out = held(path.read_text(encoding="utf-8"), "overview") if path.suffix == ".html" else overview_beside(path), []
     for text in texts_in(path):
-        region = (re.search(r"^# (.+?)\s*$", text, re.M) or [""] * 2)[1]
-        p = told_of(seen, region, path.name)
-        file = (PIECE.match(p) or [None, path.name])[1]
-        if told_print(p) not in ("", fingerprint(text)) and (file == path.name or not (path.parent / file).exists()):      # a copy kept beside it is none of the board's
-            out.append(region)
+        file = (PIECE.match(told_of(seen, domain_of(text), path.name)) or [None, path.name])[1]
+        if as_saved(seen, path.name, text) is False and (file == path.name or not (path.parent / file).exists()):      # a copy kept beside it is none of the board's
+            out.append(domain_of(text))
     return out
 
 
 def drawn_by(page):
     """The files with the outlines that a page draws: those beside it, as far as they are here, or the page itself when it holds them."""
-    html = pathlib.Path(page).read_text()
+    html = pathlib.Path(page).read_text(encoding="utf-8")
     return [page] if held(html, "model") else [f for f in (pathlib.Path(page).parent / n for n in PIECE.findall(held(html, "overview"))) if f.is_file()]
 
 
@@ -1523,9 +1545,9 @@ def before(path, new, seen, was):
     p = told_of(seen, new["region"], path.name)
     left = told_print(p)
     if was == UNKNOWN:
-        why = "" if p and left != fingerprint(path.read_text()) else f"{path.name} is just as its last save left it, so there is nothing to look into." if p else "The board has no such domain yet: save a new one without `--was`."
+        why = "" if p and left != fingerprint(path.read_text(encoding="utf-8")) else f"{path.name} is just as its last save left it, so there is nothing to look into." if p else "The board has no such domain yet: save a new one without `--was`."
         return None, [] if why else gone_since(p, new), why
-    old, text = load(was), pathlib.Path(was).read_text()
+    old, text = load(was), pathlib.Path(was).read_text(encoding="utf-8")
     last = (re.search(r"^- last change: (.*)$", p, re.M) or [""] * 2)[1]
     through = last and [l[:200] for l in new.get("log", [])[:1]] == [last] and new["log"][1:] == old.get("log", [])[:19]      # the file went through that save itself, and this is what it was before
     if not left or through or left in (fingerprint(text), fingerprint(write(old))):
@@ -1540,7 +1562,7 @@ def save(path, was=None, who=None, remove=(), leave=()):
     beside it are read, to check both ends of what crosses. When something stands in the way, nothing is written. Last in the answer: the names this domain or a part of it went by
     until now, each with the domains that still call it so."""
     from gate import called, gate, left_behind
-    path, slips = pathlib.Path(path), []
+    path, slips = changeable(path), []
     guard(path.parent / "index.html")
     if was and pathlib.Path(was).resolve() == path.resolve():
         sys.exit(f"--was is the outline as you got it, in a copy made before the change; this is {path.name} itself")
@@ -1555,10 +1577,10 @@ def save(path, was=None, who=None, remove=(), leave=()):
     if said:
         short = "; ".join(said) if len("; ".join(said)) <= 240 else "; ".join(said[:3]) + f"; and {len(said) - 3} more"
         new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + (old or (new if was else {})).get("log", [])[:19]
-    put(path, new, None if is_json(path) else path.read_text())
+    put(path, new, None if is_json(path) else path.read_text(encoding="utf-8"))
     if seen is not None:
         html = path.parent / "index.html"
-        html.write_text(tell(html.read_text(), overview_with(seen, new, path.name, board, away, ends(old) if old else None)))
+        html.write_text(tell(html.read_text(encoding="utf-8"), overview_with(seen, new, path.name, board, away, ends(old) if old else None)), encoding="utf-8")
     return said, new, board, away, seen is not None, left_behind(old, new, board)
 
 
@@ -1747,7 +1769,7 @@ def tell(html, text):
 
 
 def page(target, paths):
-    """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it."""
+    """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it. Its files, and what to know about the outlines they came from."""
     target, found, past = pathlib.Path(target), whole(paths), past_the_gate(paths)
     if past:
         sys.exit("\n".join(["Nothing was written: a new page would hide that."] + past))
@@ -1757,7 +1779,7 @@ def page(target, paths):
     if len(set(names)) < len(names):
         sys.exit("Every domain needs a file name of its own: " + ", ".join(names))
     together(models)
-    parts = {n: (HERE / "page" / n).read_text() for n in ("index.html", "page.css", "page.js")}
+    parts = {n: (HERE / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
     alone = target.suffix == ".html"
     text = overview(models, None if alone else names)
     parts["index.html"] = parts["index.html"].replace('content="event-modeling-workshop"', f'content="event-modeling-workshop {VERSION}"', 1)
@@ -1765,13 +1787,21 @@ def page(target, paths):
     if alone:
         html = html.replace('<link rel="stylesheet" href="page.css">', f"<style>\n{parts['page.css']}</style>")
         html = HOLDS["model"].sub(lambda g: g[1] + "\n" + shut("\n".join(write(m) for m in models)) + g[3], html, count=1)
-        target.write_text(html.replace('<script src="page.js"></script>', f"<script>\n{parts['page.js']}</script>"))
-        return [str(target)]
-    target.mkdir(parents=True, exist_ok=True)
+        target.write_text(html.replace('<script src="page.js"></script>', f"<script>\n{parts['page.js']}</script>"), encoding="utf-8")
+        return [str(target)], []
     files = {**parts, "index.html": html, **{n: write(m) for n, m in zip(names, models)}}
+    own, said, them = [(p, n, m) for (p, m), n in zip(found, names) if str(p).endswith(".md")], [], lambda ns: "it" if len(ns) == 1 else "them"
+    paged = {p for p, _, _ in own if overview_beside(p)}              # these come from a page, and its overview would have told of a change without a save
+    anew = [n for p, n, _ in own if p in paged and fingerprint(pathlib.Path(p).read_text(encoding="utf-8")) != fingerprint(files[n])]
+    blind = [n for p, n, m in own if p not in paged and m.get("log") and not m.get("replaces")]
+    if anew:
+        said.append(f"Written in a tidier form, so publish {them(anew)} too, or the board will call {them(anew)} unchecked: {', '.join(anew)}.")
+    if blind:
+        said.append(f"Nothing could tell whether somebody changed {join_list(blind)} without a save: the index.html of the last save isn't beside {them(blind)}. From a page, get that too and do this again.")
+    target.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
-        (target / name).write_text(text)
-    return [str(target / n) for n in files]
+        (target / name).write_text(text, encoding="utf-8")
+    return [str(target / n) for n in files], said
 
 
 def matched(board, away, m=None):
@@ -1802,7 +1832,7 @@ def main(argv):
     what, path, rest = argv[1], argv[2], argv[3:]
     warned = lambda ws: "\n".join([f"{count(len(ws), 'warning')}:"] + [f"- {w}" for w in ws]) if ws else "No warnings."
     if what == "brief":
-        print("\n\n".join(held(pathlib.Path(p).read_text(), "overview") if p.endswith(".html") else brief(load(p)) for p in argv[2:]))
+        print("\n\n".join(held(pathlib.Path(p).read_text(encoding="utf-8"), "overview") if p.endswith(".html") else brief(load(p)) for p in argv[2:]))
     elif what == "find" and rest:
         print(find([m for p in argv[2:-1] for m in load_all(p)], argv[-1]))
     elif what == "show" and rest:
@@ -1820,7 +1850,7 @@ def main(argv):
             sys.exit("--was goes with one domain")
         seen = overview_beside(path)
         board, away = ([ends(m) for m in models], {}) if len(models) > 1 else beside(path, models[0], seen)
-        done = was != UNKNOWN and len(models) == 1 and told_print(told_of(seen, models[0]["region"], pathlib.Path(path).name)) == fingerprint(pathlib.Path(path).read_text())      # as its last save left it: then only what changed since that copy is asked
+        done = was != UNKNOWN and len(models) == 1 and as_saved(seen, pathlib.Path(path).name, pathlib.Path(path).read_text(encoding="utf-8"))      # then only what changed since that copy is asked
         old, missed, stop = before(pathlib.Path(path), models[0], seen, was) if was and not done else (load(was) if was else None, [], "")
         for m in models:
             warnings, facts = check(m, board)
@@ -1843,13 +1873,13 @@ def main(argv):
                   "\nNo index.html beside it: on a page, get it too and save again, or the overview it carries for agents falls behind.")
         for name, others in left:
             print(f"\n'{name}' is no name here any more, but {join_list(others)} still {'use' if len(others) > 1 else 'uses'} it, so there it means no domain now. Change it there too: `outside:`, `calls` and `caller`.")
-        made = stamps((pathlib.Path(path).parent / "index.html").read_text())[0] if indexed else OURS
+        made = stamps((pathlib.Path(path).parent / "index.html").read_text(encoding="utf-8"))[0] if indexed else OURS
         if (made or (0, 0)) < PAGE:
             print(f"\nThe board's page is from {f'{made[0]}.{made[1]}' if made else 'before 0.41'}, and this is {VERSION}. Offer the user the newer page; the outlines stay as they are (PAGE.md -> A newer page).")
             if m["lanes"].get("third") and (made or (0, 0)) < (0, 46):
                 print("Don't publish this outline without the newer page: the one there can't read `third parties:`, and would leave the domain out.")
     elif what == "rename" and len(rest) == 2:
-        whole([path])
+        whole([changeable(path)])
         m, n = rename(load(path), *rest)
         put(path, m)
         print(f"{rest[0]} \u2192 {rest[1]}: {count(n, 'place')}")
@@ -1863,7 +1893,7 @@ def main(argv):
                 sys.exit(f"{', '.join(there)}: already in {out}; give a fresh folder, so that no outline is overwritten")
             pathlib.Path(out).mkdir(parents=True, exist_ok=True)
             for f, (m, how) in zip(files, found):
-                f.write_text(write(m))
+                f.write_text(write(m), encoding="utf-8")
                 print(f"{f}: {m['region']}" + (f", {how}" if how else "") + f"; {summary(m)}")
         else:
             print("\n".join(write(m) for m, _ in found), end="")
@@ -1873,7 +1903,8 @@ def main(argv):
     elif what == "json":
         print(json.dumps(load(path), indent=1, ensure_ascii=False))
     elif what == "page" and rest:
-        print("\n".join(page(path, rest)))
+        files, told_too = page(path, rest)
+        print("\n".join(files + [f"\n{x}" for x in told_too]))
         from gate import adrift
         board = [ends(m) for p in rest for m in load_all(p)]
         for e in board:
@@ -1892,6 +1923,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):                           # an outline is UTF-8, whatever this computer's own encoding is
+        stream.reconfigure(encoding="utf-8")
     try:
         main(sys.argv)
     except Bad as err:
