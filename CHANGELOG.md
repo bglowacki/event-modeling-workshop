@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.46.0: only a third party is called one
+
+The Landscape called every system without an outline a third party, also the parts of your own system that just aren't modeled yet. It couldn't know better: an outline could name another system, but not say who runs it. Now it can, and what no outline says is no longer guessed.
+
+- **`third parties:`, a new line at the top of an outline,** names the systems somebody else runs, such as GitHub or a mail provider. Only these are called *third party*. One outline that says it is enough for the whole board, and such a system needs no place in `outside:` too.
+- **Any other name without an outline is *not modeled here*:** an empty box with a solid border, and a list of its own in the overview for agents. As before, once a domain of that name joins the board, the name means that domain.
+- **Who calls without a screen is a person.** A `caller` who stands in `people:`, such as an operator with a script, is named on the domain's box with the other people. They no longer get a box and arrows of their own.
+- **The skills say what a name is** where they write it down: they go by the code, and ask when it doesn't tell (`CHECKLIST.md` → Unexplained name). The reviewer checks it, and `model.py page` lists what is *not modeled here*.
+
+### Fixed
+
+- **Events drawn among the callers.** When another domain or an outside system both calls us and sends us events, a page drew its events above, in the lane of its calls. The same happened to our own events when a person, or the `system:` lane, has the name of their lane. Such a name now has two lanes, one above and one below, as on a Whiteboard.
+
+### On an existing board
+
+`event-model-review migrate` brings the newer page and goes through the names with you. Until an outline says more, every system without one is *not modeled here*, real third parties too. In the outlines only `third parties:`, `outside:` and `people:` change. A page from before 0.46.0 can't read the new line and would leave that domain out, so `save` warns not to publish the one without the other.
+
+### Checked, and not
+
+In tests: the page and the script agree on who is who on every board, a save without the other outlines keeps what they say of a system, a person's list leads to their cards, and every card stands on the side of its own kind. 61 timelines drawn by 0.45.0 and by this version, from the same outlines: 54 are the same to the pixel, and the other seven each have a name with two lanes, a system that only calls, or a person who does. In a browser, in light and dark: the made-up shop, which now has a part that isn't modeled and a person who only calls, the example, and a stand-in for a real board of six domains, brought from 0.44.0 to 0.46.0 by the steps in `PAGE.md`. **Not checked:** a real board, a phone.
+
 ## 0.45.0: a list beside the board
 
 To get to a workflow or a spec, you had to find it on the board first. Now a list stands beside the board, and a click on a row moves the board there. The outlines stay as they are.

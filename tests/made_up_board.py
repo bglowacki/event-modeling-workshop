@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""A made-up board of 15 boxes, for the tests and to try the page on: ten domains of a shop and five third parties. Between them they have everything the
-Landscape can show: arrows both ways and round both sides, built, planned and mixed, a third party that calls us, ends without a match, people in one
-domain or several, and one for whom nothing is built yet. Returns calls
+"""A made-up board of 15 boxes, for the tests and to try the page on: ten domains of a shop, a part of the shop that isn't modeled here, and four third parties.
+Between them they have everything the Landscape can show: arrows both ways and round both sides, built, planned and mixed, a third party that calls us, ends without
+a match, people in one domain or several, one for whom nothing is built yet, and one who calls without a screen. Returns calls
 Payments from two places, and Payments takes two commands from it: no outline says which leads to which, so there a walk asks.
 
     python3 tests/made_up_board.py DIR             the board as a page, as `model.py page` writes it
@@ -72,11 +72,12 @@ SHOP = {
             hears("Mark the order as sent", "done", "Shipping", "Parcel sent", "Mark order as sent", "Order sent"),
             hears("Complete the order", "done", "Shipping", "Parcel delivered", "Complete order", "Order completed"),
             shows("Let Support see the orders", "done", "Orders of a customer", ["Order placed", "Order sent", "Order completed"], "caller Support: GET /orders")]}),
-    "Payments": ("Accountant", "Orders, Card processor", {
+    "Payments": ("Accountant, Operator", "Orders, Card processor", {
         "Take a payment": [
             asks("Charge the customer", "done", "Order placed", "Card processor", "Orders"),
             hears("Record the payment", "done", "Card processor", "Card charged", "Record payment", "Payment taken {order: o-1, amount: 120}"),
             hears("Record a failed payment", "done", "Card processor", "Card declined", "Record failure", "Payment failed"),
+            serves("Try a card again", "done", "Operator", "Repeat charge", "Charge repeated"),
             hears("Look into a chargeback", "planned", "Card processor", "Chargeback opened", "Open chargeback", "Chargeback under review")],
         "Give money back": [
             serves("Keep the money ready", "done", "Returns", "Set money aside", "Money set aside"),
@@ -88,7 +89,7 @@ SHOP = {
             head("See the cancelled orders", "planned") + "- event Order cancelled (Orders)\n- view Cancelled orders\n  - from Order cancelled\n  - screen Dashboard (Manager): orders\n",
             head("See the money of a day", "done") + "- event Payment taken (Payments) {order: o-1, amount: 120, fee: 2}\n- view Money of a day\n  - from Payment taken\n  - screen Dashboard (Manager): income, fees\n",
             head("See what is running out", "planned") + "- event Items reserved (Stock)\n- view Items running out\n  - from Items reserved\n  - screen Dashboard (Manager): items\n"]}),
-    "Returns": ("Customer", "Orders", {
+    "Returns": ("Customer, Clerk", "Orders", {
         "Send something back": [
             head("Know what can come back", "done") + "- event Order completed (Orders)\n- view Orders that can come back\n  - from Order completed\n  - screen Return (Customer): orders\n",
             does("Ask to return an item", "done", "Customer", "Return", "Ask for return", "Return requested"),
@@ -103,28 +104,30 @@ SHOP = {
         "Follow a parcel": [
             hears("Record the delivery", "done", "Carrier", "Parcel arrived", "Record delivery", "Parcel delivered"),
             hears("Search for a missing parcel", "in progress", "Carrier", "Parcel not found", "Search parcel", "Parcel went missing")]}),
-    "Stock": ("Storekeeper", "Catalog, Orders, Returns, Supplier", {
+    "Stock": ("Storekeeper", "Catalog, Orders, Returns, Purchasing", {
         "Reserve items": [
             hears("Make room for a product", "done", "Catalog", "Product listed", "Make room", "Shelf assigned"),
             serves("Reserve the items of an order", "done", "Orders", "Reserve items", "Items reserved\n  - event Items ran out"),
             hears("Release the items", "planned", "Orders", "Order cancelled", "Release items", "Items released"),
             hears("Put a returned item back", "planned", "Returns", "Item came back", "Put item back", "Item back on the shelf")],
         "Fill the shelves": [
-            asks("Order more", "planned", "Items ran out", "Supplier"),
-            hears("Expect a delivery", "planned", "Supplier", "Delivery announced", "Expect delivery", "Delivery expected")]}),
+            asks("Order more", "planned", "Items ran out", "Purchasing"),
+            hears("Expect a delivery", "planned", "Purchasing", "Delivery announced", "Expect delivery", "Delivery expected")]}),
     "Support": ("Agent", "Customers", {
         "Answer a customer": [
             head("Know who is asking", "done") + "- event Customer registered (Customers)\n- view Customers to help\n  - from Customer registered\n  - screen Tickets (Agent): customer\n",
             does("Open a ticket", "done", "Agent", "Tickets", "Open ticket", "Ticket opened"),
             asks("Start a return for a customer", "done", "Ticket opened", "Returns")]}),
 }
-THIRD_PARTIES = ("Price comparison", "Mail provider", "Card processor", "Carrier", "Supplier")
+THIRD_PARTIES = ("Price comparison", "Mail provider", "Card processor", "Carrier")
+NOT_MODELED = ("Purchasing",)                                          # a part of the shop without an outline
 
 
 def outline(name):
-    person, outside, workflows = SHOP[name]
-    people = dict.fromkeys([person, "Clerk"] if name == "Returns" else [person])
-    top = f"# {name}\n\n- project: Made-up shop\n- people: {', '.join(people)}\n- events: {name}\n" + (f"- outside: {outside}\n" if outside else "")
+    people, outside, workflows = SHOP[name]
+    outside = outside.split(", ") if outside else []
+    ours, theirs = (", ".join(n for n in outside if (n in THIRD_PARTIES) == third) for third in (False, True))
+    top = f"# {name}\n\n- project: Made-up shop\n- people: {people}\n- events: {name}\n" + (f"- outside: {ours}\n" if ours else "") + (f"- third parties: {theirs}\n" if theirs else "")
     return top + "".join(f"\n## {w}\nMade up, to try the board on.\n\n- status: 5 Identify Outputs · reviewed · 2026-12-22\n{''.join(slices)}" for w, slices in workflows.items())
 
 

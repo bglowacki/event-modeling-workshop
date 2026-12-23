@@ -15,7 +15,7 @@ Review one domain's region on the project board against Event Modeling's rules, 
 - **domain**: the region to review.
 - **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
 - **migrate**: bring the board up to date. What its models say is not changed by that: only how they are grouped and drawn. Tell the user what will look different, send them a copy of the board as it is (`BOARD.md` → Hygiene), and start when they agree. Then do what applies:
-  - **a page made by an older version** of this plugin: give it the newer one (`PAGE.md` → A newer page). It takes every domain's outline and changes none;
+  - **a page made by an older version** of this plugin: give it the newer one (`PAGE.md` → A newer page). It takes every domain's outline, and changes no more in them than which names are third parties and people;
   - **a Whiteboard that is to become a page:** `PAGE.md` → From a Whiteboard;
   - **domains to merge,** or one to take off the board: `BOARD.md` → Hygiene, `PAGE.md` → Taking a domain off;
   - **a region in an older notation:** check its outline, fix the warnings that only regroup or rename slices, and put it on the board (`MODEL.md` → Changing it).

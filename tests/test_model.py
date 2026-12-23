@@ -10,7 +10,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
 import model as M  # noqa: E402
-from made_up_board import OUTLINES, THIRD_PARTIES  # noqa: E402
+from made_up_board import NOT_MODELED, OUTLINES, THIRD_PARTIES  # noqa: E402
 
 ORDER = (ROOT / "examples" / "order-demo" / "order.md").read_text()
 SAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")]      # three systems that talk to each other
@@ -19,7 +19,7 @@ SAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "resta
 # another workflow, elements no slice holds yet, a screenshot, placeholders, sources written down.
 ODD = {
     "region": "Desk", "project": "Shop", "language": "Python", "x": 0, "y": 40,
-    "lanes": {"roles": ["Agent", "Lead, second line"], "processors": "Desk (system)", "events": ["Tickets", "Billing"], "external": ["Mail"]},
+    "lanes": {"roles": ["Agent", "Lead, second line"], "processors": "Desk (system)", "events": ["Tickets", "Billing"], "external": ["Mail"], "third": ["Mail"]},
     "workflows": [
         {"name": "Answer a customer", "purpose": "An agent answers.", "status": "5 Identify Outputs", "summary": "Starts: a mail.\nProduces: an answer.", "moments": [
             {"events": [{"name": "Mail arrived", "lane": "Mail"}], "slice": "Take a mail"},
@@ -279,7 +279,7 @@ def test_the_sample_has_two_ends_without_a_match_and_no_other():
 
 
 def test_an_event_must_be_one_the_other_domain_records():
-    assert loose(PAYMENTS, SHOP) == [] == loose(SHOP)                  # alone on a board, Payments is a third party
+    assert loose(PAYMENTS, SHOP) == [] == loose(SHOP)                  # alone on a board, Shop floor takes in events of a system nobody has modeled
     typo = SHOP.replace("Order paid", "Order payed")
     assert loose(PAYMENTS, typo) == [("Event nobody sends", "Payments", "Shop floor", "Order payed")]
     d = folder()
@@ -306,7 +306,7 @@ def test_a_call_has_both_ends():
     assert loose(TAKES, SHOP) == [] == loose(EMPTY, SHOP + ASK)         # a domain without commands yet isn't asked what it sends, or takes
 
 
-def test_a_domain_that_reads_anothers_view_is_no_crossing_but_a_third_party_is():
+def test_a_domain_that_reads_anothers_view_is_no_crossing_but_a_system_without_an_outline_is():
     reads = PAYMENTS + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n"
     assert loose(reads, SHOP) == [("Direct read", "Shop floor", "Payments", "Payments made")] and loose(reads, ORDER) == []
     a, b = (M.overview([M.parse(x) for x in y], ["a.md", "b.md"]) for y in ((reads, SHOP), (reads, ORDER)))
@@ -341,8 +341,8 @@ def test_an_overview_starts_with_the_landscape():
                    "- ! Direct read (Order \u2192 Restaurant): MenuModel\n\n" and len(pieces) == 3 and M.PIECE.findall(text) == ["order.md", "restaurant.md", "courier.md"]
     assert "- Order calls Courier: \u2699 Create the shipment\n" in pieces[0] and "- Order calls Courier: CreateShipmentCommand\n" in pieces[2]      # both ends of one call
     assert "- Courier \u2192 Order: ShipmentAssignedEvent, ShipmentDeliveredEvent, ShipmentExpiredEvent\n" in pieces[0]
-    alone = M.overview([order], ["order.md"])                          # until a domain of that name joins the board, it is a third party: its events are only counted
-    assert "\n1 domain: Order. 2 third parties: Restaurant, Courier.\n\n" in alone and "- Courier \u2192 Order: 3 in Order a meal and have it delivered\n" in alone
+    alone = M.overview([order], ["order.md"])                          # until a domain of that name joins the board, its events are only counted
+    assert "\n1 domain: Order. 2 not modeled here: Restaurant, Courier.\n\n" in alone and "- Courier \u2192 Order: 3 in Order a meal and have it delivered\n" in alone
     late = M.parse(ORDER.replace("### Mark the order as delivered [done]", "### Mark the order as delivered [planned]").replace("### Create the shipment [done]", "### Create the shipment [in progress]"))
     lines = M.overview([late, courier], ["order.md", "courier.md"]).splitlines()      # what isn't built yet is marked
     assert "- Courier \u2192 Order: ShipmentAssignedEvent, \u25cb ShipmentDeliveredEvent, ShipmentExpiredEvent" in lines and "- Order calls Courier: \u25d0 \u2699 Create the shipment" in lines
@@ -412,22 +412,150 @@ def test_a_slice_names_the_other_end_of_a_call():
     assert "another domain" not in cli("show", d / "b" / "restaurant.md", "MenuModel")      # read straight, not called
 
 
-def test_a_third_party_that_joins_the_board_becomes_a_domain():
+def test_a_system_that_joins_the_board_becomes_a_domain():
     d = folder()
     (d / "shop.md").write_text(SHOP)
     (d / "order.md").write_text(ORDER)
     for here in ("alone", "beside"):
         cli("page", d / here, d / "shop.md", d / "order.md")
-        assert "\n2 domains: Shop floor, Order. 3 third parties: Payments, Restaurant, Courier.\nEvery end matches.\n" in M.overview_beside(d / here / "x")
+        assert "\n2 domains: Shop floor, Order. 3 not modeled here: Payments, Restaurant, Courier.\nEvery end matches.\n" in M.overview_beside(d / here / "x")
         assert "- Payments \u2192 Shop floor: 1 in Hand over an order (1 \u25cb)\n" in M.overview_beside(d / here / "x")
         (d / here / "payments.md").write_text(PAYMENTS.replace("Order paid", "Bill paid"))
     (d / "alone" / "shop.md").unlink()
     out, seen = cli("save", d / "alone" / "payments.md"), M.overview_beside(d / "alone" / "x")
     assert "Not checked against Shop floor (shop.md isn't beside this file)." in out and "without a match" not in out      # a count names no event
-    assert "- Not checked: Shop floor with Payments\n" in seen and "\n3 domains: Shop floor, Order, Payments. 3 third parties: Restaurant, Courier, Bank.\n" in seen
+    assert "- Not checked: Shop floor with Payments\n" in seen and "\n3 domains: Shop floor, Order, Payments. 3 not modeled here: Restaurant, Courier, Bank.\n" in seen
     out, seen = cli("save", d / "beside" / "payments.md"), M.overview_beside(d / "beside" / "x")
     assert "- Event nobody sends: Shop floor takes in 'Order paid' in slice 'See paid orders', but Payments doesn't record it" in out
     assert "- Payments \u2192 Shop floor: \u25cb Order paid\n" in seen and "- ! Event nobody sends (Payments \u2192 Shop floor): Order paid\n" in seen and "- Courier \u2192 Order: 3 in " in seen
+
+
+def test_only_an_outline_makes_a_third_party():
+    """The board guesses nothing: a name that no outline explains is *not modeled here*, whoever runs the system."""
+    land = lambda *texts: M.cut(M.overview([M.parse(t) for t in texts], [f"{i}.md" for i in range(len(texts))]))[1].splitlines()[1]
+    also = SHOP.replace("- outside: Payments", "- outside: Payments, Bank, Mail room") + "\n### Hear from the bank\n- event Card blocked (Bank)\n\n### Get the post\n- event Post arrived (Mail room)\n"
+    assert land(PAYMENTS, SHOP) == "2 domains: Payments, Shop floor. 1 not modeled here: Bank."
+    assert land(THEIRS, SHOP) == "2 domains: Payments, Shop floor. 1 third party: Bank."
+    assert land(THEIRS, also) == "2 domains: Payments, Shop floor. 1 third party: Bank. 1 not modeled here: Mail room."      # one outline that says it is enough for the board
+    assert land(PAYMENTS, SHOP.replace("- outside:", "- third parties:")) == land(PAYMENTS, SHOP)      # what has an outline here is a domain, whatever another calls it
+    assert land(PAYMENTS.replace("- outside: Bank", "- third parties: Bank, Post office")) == "1 domain: Payments. 1 third party: Bank."      # nothing crosses to the other one
+
+
+def test_a_third_party_is_named_once_and_has_a_lane():
+    m = M.parse(THEIRS)
+    assert m["lanes"]["external"] == ["Bank"] == m["lanes"]["third"] and M.check(m)[0] == []
+    assert M.write(m) == M.write(M.parse(PAYMENTS)).replace("- outside: Bank\n", "- third parties: Bank\n")
+    twice = M.parse(THEIRS.replace("- third parties: Bank\n", "- third parties: Bank, Post, Bank\n- outside: Post, Till, Bank\n"))      # in both lines, and in any order
+    assert twice["lanes"]["external"] == ["Till", "Bank", "Post"] and "- outside: Till\n- third parties: Bank, Post\n" in M.write(twice) and M.parse(M.write(twice)) == twice
+    renamed = M.write(M.rename(m, "Bank", "Giro bank")[0])
+    assert "- third parties: Giro bank\n" in renamed and "- event Transfer arrived (Giro bank)" in renamed
+    assert M.changes(M.parse(PAYMENTS), m) == ["~ lanes"]
+    assert M.brief(m).splitlines()[1] == "Third parties: Bank" and "Third parties" not in M.brief(M.parse(PAYMENTS))
+
+
+def test_a_save_keeps_what_the_others_say_of_a_system():
+    d = folder()
+    (d / "payments.md").write_text(THEIRS)
+    (d / "shop.md").write_text(SHOP)
+    assert "Not modeled here" not in cli("page", d / "b", d / "payments.md", d / "shop.md")
+    land = lambda: M.cut(M.overview_beside(d / "b" / "x"))[1]
+    (d / "b" / "payments.md").unlink()                                 # what it says of the bank is in the overview
+    (d / "b" / "shop.md").write_text(SHOP.replace("[planned]", "[done]"))
+    cli("save", d / "b" / "shop.md", "--was", d / "shop.md")
+    assert "\n2 domains: Payments, Shop floor. 1 third party: Bank.\n" in land() and "\n- third parties: Bank\n" in M.overview_beside(d / "b" / "x")
+    (d / "b" / "payments.md").write_text(PAYMENTS)
+    cli("save", d / "b" / "payments.md", "--was", d / "payments.md")
+    assert "\n2 domains: Payments, Shop floor. 1 not modeled here: Bank.\n" in land() and "third part" not in M.overview_beside(d / "b" / "x")      # and goes when nobody says it any more
+
+
+def test_making_a_page_lists_what_nobody_has_explained():
+    d = folder()
+    for name, text in (("payments", PAYMENTS), ("theirs", THEIRS), ("stock", STOCK)):
+        (d / f"{name}.md").write_text(text)
+    assert "\nNot modeled here: Bank, Scanner. " in cli("page", d / "a", d / "payments.md", d / "stock.md")
+    assert "\nNot modeled here: Scanner. " in cli("page", d / "b", d / "theirs.md", d / "stock.md")
+    assert "Not modeled here" not in cli("page", d / "c", d / "theirs.md")
+
+
+def test_an_older_page_is_not_given_a_line_it_cannot_read():
+    d = folder()
+    for name, text in (("payments", PAYMENTS), ("shop", SHOP)):
+        (d / f"{name}.md").write_text(text)
+    cli("page", d / "b", d / "payments.md", d / "shop.md")
+    stamped(d / "b", made="0.45.0")                                    # the last one that can't
+    f, warning = d / "b" / "payments.md", "Don't publish this outline without the newer page"
+    f.write_text(f.read_text().replace("### Record a payment [done]", "### Record a payment [planned]"))
+    assert warning not in cli("save", f, "--was", d / "payments.md")      # nothing in it that the older page doesn't know
+    shutil.copy(f, d / "payments.md")
+    f.write_text(f.read_text().replace("- outside: Bank\n", "- third parties: Bank\n"))
+    assert warning in cli("save", f, "--was", d / "payments.md")
+    stamped(d / "b", wrote=None)
+    cli("page", d / "b", f, d / "shop.md")
+    shutil.copy(f, d / "payments.md")
+    f.write_text(f.read_text().replace("### Record a payment [planned]", "### Record a payment [done]"))
+    assert warning not in cli("save", f, "--was", d / "payments.md")
+
+
+def test_who_calls_without_a_screen_is_a_person_and_no_system():
+    e, flow = M.ends(M.parse(STOCK)), "Keep the shelves full"
+    assert e["people"] == {"Packer": [("Fill a shelf", "Fill a shelf", flow, "")],
+        "Operator": [("Count a shelf", "Count a shelf", flow, ""), ("Count a shelf", "Count it again", flow, "\u25cb "), ("Counts", "See the counts", flow, "\u25cb "), ("Empty a shelf", "Empty a shelf", flow, "")]}      # the Auditor does nothing here yet
+    assert drawn(STOCK) == {("call", "Scanner", "Stock"): (1, 0, 0)} and M.strangers([e]) == ([], ["Scanner"])
+    seen = M.overview([M.parse(STOCK), M.parse(PAYMENTS)], ["stock.md", "payments.md"])
+    assert "\n- people: Packer, Operator\n" in seen and "- Scanner calls Stock: Take a scan\n" in seen and "Operator calls" not in seen
+    system = STOCK.replace("- people: Packer, Operator, Auditor", "- people: Packer, Auditor")      # until the outline says that it is a person
+    assert drawn(system)[("call", "Operator", "Stock")] == (3, 1, 0) and M.strangers([M.ends(M.parse(system))]) == ([], ["Operator", "Scanner"])
+    d = folder() / "stock.md"
+    d.write_text(STOCK)
+    assert cli("find", d, "caller Operator").startswith("3 lines")
+    if not shutil.which("node"):
+        return print("     (no node here: the page's lanes weren't checked)")
+    (lanes,), = on_the_page("say(read(data).map(r => r.g.lanes));", [STOCK])
+    assert lanes == ["Night run", "Scanner", "Packer", "Operator", "Commands and views", "Stock"]      # with the people, in their order; and a system that only calls has one lane
+
+
+TWO_LANES = """# Provider
+- people: Courier, Admin
+- system: Provider
+- events: Provider, Courier
+- outside: GitHub, Admin
+
+## Follow a repository
+
+- status: 5 Identify Outputs
+
+### Take a push [done]
+- command Take a push
+  - caller GitHub: POST /webhooks
+  - event Push taken
+
+### Hear of a rename [done]
+- event Repository renamed (GitHub)
+- view Renames to take over
+  - from Repository renamed
+- command Rename repository
+  - processor Rename it reads Renames to take over
+  - event Name changed
+
+### Hand it over [done]
+- command Hand over
+  - screen Handover (Courier) [Hand over]
+  - event Handed over (Courier)
+
+### See the state [done]
+- view State
+  - from Push taken
+  - screen Repositories (Admin): state
+
+### Pass it on [done]
+- command Pass on
+  - caller GitHub: POST /pass
+  - event Passed on
+- event Pass seen (GitHub)
+- command Close
+  - processor Close it
+  - event Closed
+"""                                                                    # names that have a lane above and one below: a system that calls and sends events, a person called like a part of ours, and our own system
 
 
 BUILT = SHOP.replace("[planned]", "[done]")
@@ -438,7 +566,48 @@ WAITS = SHOP.split("- view Paid orders")[0]                            # the eve
 HANDS = BUILT + "\n### Hand it over [done]\n- command Hand over\n  - screen Counter (Clerk)\n  - event Order handed over\n"      # on the screen that shows it, the clerk decides what comes next
 TILL = PAYMENTS.replace("# Payments", "# Till").replace("- events: Payments", "- events: Till")
 BOTH = BUILT.replace("- outside: Payments", "- outside: Payments, Till") + "\n### See what the till took [done]\n- event Order paid (Till)\n- view Paid at the till\n  - from Order paid\n"      # one name for the events of two domains
-BANK = "\n### Hear about a chargeback [done]\n- command Open a chargeback\n  - caller Bank: POST /chargebacks\n  - event Chargeback opened\n"      # a third party calls too
+BANK = "\n### Hear about a chargeback [done]\n- command Open a chargeback\n  - caller Bank: POST /chargebacks\n  - event Chargeback opened\n"      # an outside system calls too
+THEIRS = PAYMENTS.replace("- outside: Bank\n", "- third parties: Bank\n")      # somebody else runs the bank
+STOCK = """# Stock
+- project: Shop
+- people: Packer, Operator, Auditor
+- events: Stock
+- outside: Scanner
+
+## Keep the shelves full
+
+- status: 5 Identify Outputs
+
+### Count a shelf [done]
+- command Count a shelf {shelf: s-1}
+  - caller Operator: POST /counts
+  - event Shelf counted {shelf: s-1}
+
+### Count it again [planned]
+- command Count a shelf
+  - caller Operator: POST /counts
+  - event Shelf counted
+
+### See the counts [planned]
+- view Counts {shelf: s-1}
+  - from Shelf counted
+  - caller Operator: GET /counts
+
+### Fill a shelf [done]
+- command Fill a shelf {shelf: s-1}
+  - caller Handheld (Packer): fill
+  - event Shelf filled {shelf: s-1}
+
+### Empty a shelf [done]
+- command Empty a shelf {shelf: s-1}
+  - caller "Operator" (Night run): script
+  - event Shelf emptied {shelf: s-1}
+
+### Take a scan [done]
+- command Take a scan {shelf: s-1}
+  - caller Scanner: POST /scans
+  - event Shelf scanned {shelf: s-1}
+"""                                                                    # two people who work without a screen, one by name, once from another lane, and one with a device in their own lane; and a system that calls
 DESK = """# Desk
 - people: Agent, Lead (night), Auditor
 - system: Desk (system)
@@ -486,7 +655,7 @@ def test_the_sample_is_four_arrows_around_order():
 def test_an_arrow_is_planned_until_both_ends_are_built():
     paid, built = ("event", "Payments", "Shop floor"), BUILT
     assert drawn(PAYMENTS, built)[paid] == (1, 0, 0) and drawn(PAYMENTS, SHOP)[paid] == (1, 1, 0) == drawn(PAYMENTS.replace("[done]", "[in progress]"), built)[paid]
-    assert drawn(built)[paid] == (1, 0, 0) and drawn(SHOP)[paid] == (1, 1, 0)      # a third party: only our end counts
+    assert drawn(built)[paid] == (1, 0, 0) and drawn(SHOP)[paid] == (1, 1, 0)      # of a system without an outline, only our end counts
     assert drawn(PAYMENTS, AGAIN)[paid] == (1, 0, 0)                   # one event, however often it is taken in; built once is built
     assert [p[1:] for p in M.arrows([M.ends(M.parse(x)) for x in (PAYMENTS, AGAIN)])[-1]["items"][0]["to"]] == [("See paid orders", "Hand over an order", ""), ("See them again", "Hand over an order", "\u25cb ")]
     lost = built.replace("Order paid", "Order lost")
@@ -514,20 +683,21 @@ def test_a_call_is_counted_at_the_end_that_names_more():
     assert slices(TAKES, TWICE) == [("\u2699 Charge the customer", ["Ask for the money"], ["Record a payment"]), ("\u2699 Remind the customer", ["Ask once more"], ["Record a payment"])]
     assert slices(two, ASKED) == [("Record payment", ["Ask for the money"], ["Record a payment"]), ("Refund", ["Ask for the money"], ["Give it back"])]
     assert drawn(PAYMENTS, ASKED)[call] == (1, 0, 1) == drawn(TAKES, SHOP + CLOSE)[call]      # nobody takes it, nobody makes it
-    assert drawn(ASKED)[call] == (1, 0, 0)                             # to a third party
-    assert call not in drawn(READS, SHOP) and drawn(READS)[call] == (1, 0, 0)      # another domain that reads a view is no arrow, a third party is
+    assert drawn(ASKED)[call] == (1, 0, 0)                             # to a system without an outline
+    assert call not in drawn(READS, SHOP) and drawn(READS)[call] == (1, 0, 0)      # another domain that reads a view is no arrow, a system without an outline is
     assert slices(READS, ASKED) == [("Payments made", ["Ask for the money"], ["See the payments"])]      # unless its outline says that it calls
     assert drawn(TAKES.replace("- events: Payments", "- events: Till"), ASKED.replace("calls Payments", "calls Till"))[call] == (1, 0, 0)      # a part's name means its domain
 
 
 def test_the_made_up_board_has_all_there_is_to_draw():
     ways, board = drawn(*OUTLINES.values()), [M.ends(M.parse(t)) for t in OUTLINES.values()]
-    assert len(board) == 10 and {n for _, a, b in ways for n in (a, b)} == {e["region"] for e in board} | set(THIRD_PARTIES) and len(THIRD_PARTIES) == 5
+    theirs, bare = M.strangers(board)
+    assert len(board) == 10 and {n for _, a, b in ways for n in (a, b)} == {e["region"] for e in board} | set(theirs) | set(bare) and (set(theirs), set(bare)) == (set(THIRD_PARTIES), set(NOT_MODELED)) and len(theirs + bare) == 5
     for kind in ("event", "call"):
         states = {"built" if not late else "planned" if late == n else "mixed" for (k, *_), (n, late, _) in ways.items() if k == kind}
         assert states == {"built", "planned", "mixed"} and any(off for (k, *_), (_, _, off) in ways.items() if k == kind), kind
     assert ("call", "Price comparison", "Catalog") in ways             # a third party that calls us
-    assert {e["region"]: M.folk(e) for e in board if e["people"]} == {"Catalog": "Buyer", "Customers": "Customer", "Orders": "Customer", "Reports": "Manager", "Returns": "Customer, \u25cb Clerk", "Support": "Agent"}      # people in one domain and in several, and one with nothing built yet
+    assert {e["region"]: M.folk(e) for e in board if e["people"]} == {"Catalog": "Buyer", "Customers": "Customer", "Orders": "Customer", "Payments": "Operator", "Reports": "Manager", "Returns": "Customer, \u25cb Clerk", "Support": "Agent"}      # people in one domain and in several, one with nothing built yet, and one who only calls
     assert {x["rule"] for x in M.loose_ends(board)} == {"Event nobody sends", "Field nobody sends", "Call nobody takes", "Direct read"}
     d = folder()
     for name, text in OUTLINES.items():
@@ -664,7 +834,7 @@ def test_a_name_that_others_still_use_is_told():
     f = d / "b" / "order.md"
     shutil.copy(f, d / "was.md")
     f.write_text(f.read_text().replace("# Order\n", "# Sales\n", 1).replace("- events: Order (from code)\n", "- events: Sales (from code)\n"))
-    told = "'Order' is no name here any more, but Restaurant, Courier still use it, so there it is a third party now."
+    told = "'Order' is no name here any more, but Restaurant, Courier still use it, so there it means no domain now."
     (d / "part").mkdir()
     for name in ("index.html", "order.md"):
         shutil.copy(d / "b" / name, d / "part")
@@ -918,14 +1088,14 @@ def several():
     reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
     return [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
             [PAYMENTS, SHOP.replace("Payments", "payments")], [M.write(ODD), ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS],
-            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH]]
+            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH], [STOCK, THEIRS, SHOP]]
 
 
 def test_the_page_reads_an_outline_as_the_script_does():
     """page.js and model.py each have a reader: they must give the same model, the same sources of fields and the same complaints."""
     if not shutil.which("node"):
         return print("     (no node here: the page's reader wasn't compared)")
-    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "two in one": PAYMENTS + SHOP, "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
+    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "stock": STOCK, "theirs": THEIRS, "both lines": THEIRS.replace("- third parties: Bank\n", "- third parties: Bank, Post, Bank\n- outside: Post, Till, Bank\n"), "two in one": PAYMENTS + SHOP, "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
     for n, t in texts.items():
         (d / f"{n}.md").write_text(t)
     js = """require(process.argv[1]); const { parse, build, trail } = globalThis.eventModel, fs = require('fs');
@@ -945,9 +1115,9 @@ def test_the_page_reads_an_outline_as_the_script_does():
         t = M.Trail(m)
         assert page["from"] == {f"{el}.{k}": t.of(el, k) for el, by in t.usual.items() for k in by}, n
         assert page["broken"] == [], page["broken"]
-    js = """require(process.argv[1]); const { parse, ends, looseEnds, arrows, says } = globalThis.eventModel, fs = require('fs'), at = places => places.map(p => [p.what, p.slice ?? null, p.wf, p.mark]);
+    js = """require(process.argv[1]); const { parse, ends, strangers, looseEnds, arrows, says } = globalThis.eventModel, fs = require('fs'), at = places => places.map(p => [p.what, p.slice ?? null, p.wf, p.mark]);
     for (const texts of JSON.parse(process.argv[2])) { const board = texts.map(t => ends(parse(t)));
-      console.log(JSON.stringify({ people: board.map(e => [...e.people].map(([who, places]) => [who, at(places)])), loose: looseEnds(board).map(says), arrows: arrows(board).map(a => ({ ...a, items: a.items.map(i => ({ ...i, from: at(i.from), to: at(i.to), off: i.off.map(says) })) })) })); }"""      # on several domains, the same people, the same ends without a match and the same arrows
+      console.log(JSON.stringify({ strangers: strangers(board), people: board.map(e => [...e.people].map(([who, places]) => [who, at(places)])), loose: looseEnds(board).map(says), arrows: arrows(board).map(a => ({ ...a, items: a.items.map(i => ({ ...i, from: at(i.from), to: at(i.to), off: i.off.map(says) })) })) })); }"""      # on several domains, the same people, the same third parties, the same ends without a match and the same arrows
     boards = several()
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js"), json.dumps(boards)], capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
@@ -957,6 +1127,7 @@ def test_the_page_reads_an_outline_as_the_script_does():
         ours = [M.says(x) for x in M.loose_ends(board)]
         assert page["loose"] == ours, (page["loose"], ours)
         assert page["arrows"] == json.loads(json.dumps(M.arrows(board))), (page["arrows"], M.arrows(board))
+        assert page["strangers"] == list(M.strangers(board)), page["strangers"]
         assert page["people"] == json.loads(json.dumps([list(e["people"].items()) for e in board])), page["people"]
         rules, count = rules | {x.split(": ")[0] for x in ours}, count + 1
     assert count == len(boards)
@@ -1029,12 +1200,30 @@ def test_a_persons_screens_lead_to_their_cards():
                 for what, sl, wf, _ in ours["people"][who]:
                     want.setdefault((wf, what), []).append(sl)
                 assert [((wf, what), at) for wf, what, at, *_ in rows] == list(want.items()), (region, who, rows)      # each screen once in a workflow, with every place it is used
-                assert all((kind, lane, name, chapter) == ("screen", who, what, wf) for wf, what, _, kind, lane, name, chapter in rows), (region, who, rows)
-    demo, desk = dict(dict(got[0])["Order"]), dict(dict(got[-1])["Desk"])
+                assert all((kind, lane, name, chapter) == ("screen", who, what, wf) or (kind, chapter) == ("caller", wf) and who in (lane, name) and region in ("Stock", "Payments") for wf, what, _, kind, lane, name, chapter in rows), (region, who, rows)
+    demo, desk, stock = dict(dict(got[0])["Order"]), dict(dict(got[-2])["Desk"]), dict(dict(got[-1])["Stock"])
     assert [row[:3] for row in demo["Customer"]] == [["Order a meal and have it delivered", "Orders", ["Place an order", "See my orders", "See my orders"]], ["Order a meal and have it delivered", "??? Who records the payment?", ["Mark the order as paid"]]]
     assert [row[1:3] for row in desk["Lead (night)"]] == [["Inbox", ["Close a ticket"]], ["??? Who looks at closed tickets?", ["Look into a ticket"]]]
+    assert [row[1:4] for row in stock["Operator"]] == [["Count a shelf", ["Count a shelf", "Count it again"], "caller"], ["Counts", ["See the counts"], "caller"], ["Empty a shelf", ["Empty a shelf"], "caller"]] and stock["Packer"][0][3:6] == ["caller", "Packer", "Handheld"]
     ((sent,),), = on_the_page("say(read(data).flatMap(r => r.g.cards.filter(n => n.name === 'Close ticket').map(n => n.in.map(e => [e.a.name, e.a.lane]))));", [DESK])
     assert sent == ["Inbox", "Lead (night)"]                           # not from the other one's page of the same name, though it was drawn just before
+
+
+def test_a_card_stands_in_the_lane_of_its_own_kind():
+    """Those who use the system above, commands and views between, events below. One name can have a lane above and one below; a lane with nothing in it isn't drawn."""
+    if not shutil.which("node"):
+        return print("     (no node here: the lanes weren't checked)")
+    *_, (two,) = got = on_the_page("""for (const texts of data) say(read(texts).map(({ g }) => ({ lanes: g.lanes, top: g.top.length, specs: g.specs.length > 0, cards: g.cards.map(n => [n.kind, n.lane, n.row, n.name, n.in.map(e => e.a.name)]) })));""", [*several(), [PLANS], [TWO_LANES]])
+    for board in got:
+        for g in board:
+            side = {"screen": range(g["top"]), "caller": range(g["top"]), "processor": range(g["top"]), "command": [g["top"]], "view": [g["top"]]}
+            for kind, lane, row, name, _ in g["cards"]:
+                assert g["lanes"][row] == lane and row in side.get(kind, range(g["top"] + 1, len(g["lanes"]))), (kind, lane, row, name, g["lanes"])
+            assert {row for _, _, row, *_ in g["cards"]} | {g["top"]} | ({len(g["lanes"]) - 1} if g["specs"] else set()) == set(range(len(g["lanes"]))), g["lanes"]      # the one between is always there
+    assert two["lanes"] == ["GitHub", "Provider", "Courier", "Admin", "Commands and views", "Provider", "Courier", "GitHub"]
+    where = {name: row for _, _, row, name, _ in two["cards"]}
+    assert [where[n] for n in ("GitHub", "Repository renamed", "Rename it", "Name changed", "Handover", "Handed over")] == [0, 7, 1, 5, 2, 6]
+    assert [led for *_, name, led in two["cards"] if name == "Close it"] == [["Pass seen"]]      # the event sets it off, not who called before
 
 
 def test_an_outline_that_is_lost_or_wrong_leaves_the_others_drawn():
@@ -1078,7 +1267,7 @@ def test_a_walk_runs_on_through_the_other_domains():
     (decides, _), (goes, _) = walks([PAYMENTS, HANDS], ("Payments", "Order paid"), ("Shop floor", "Hand over"))
     assert decides[1][1] == ["Order paid", "Paid orders", "Counter"] and through(goes) == ["Shop floor"] and goes[0][1] == ["Counter", "Hand over", "Order handed over"]      # also when it's the same screen
     (alone, _), (order, _) = walks([ORDER], ("Order", "RestaurantOrderPreparedEvent"), ("Order", "OrderPlacedEvent"))
-    assert through(alone) == ["Order"] and "ShipmentAssignedEvent" in alone[0][1]      # of a third party only its answer is known, so that comes next
+    assert through(alone) == ["Order"] and "ShipmentAssignedEvent" in alone[0][1]      # of a system without an outline only its answer is known, so that comes next
     assert order[0][1][-2:] == ["OrderModel", "Orders"] and "OrderAcceptedEvent" in order[0][1]
     (unknown, _), = walks([TAKES, SHOP + ASK.replace("processor Charge", "processor ??? Somebody has to charge")], ("Payments", "Record payment"))
     assert unknown[1] == ("Shop floor", ["Order paid", "Orders to charge", "Somebody has to charge the customer"])      # a ⚙ without a name is no person
@@ -1094,7 +1283,7 @@ def test_a_walk_crosses_where_the_landscape_has_an_arrow_and_nowhere_else():
         models = [M.parse(t) for t in texts]
         views, known, ways = {(m["region"], mo.get("view")) for m in models for w in m["workflows"] for mo in w["moments"]}, {m["region"] for m in models}, set()
         for a in M.arrows([M.ends(m) for m in models]):
-            if {a["from"], a["to"]} <= known:                         # not a third party's, not without a match, and not a view read directly
+            if {a["from"], a["to"]} <= known:                         # not of a system without an outline, not without a match, and not a view read directly
                 ways |= {(a["kind"], a["from"], a["to"], M.plain(end[0]), start[1], end[1]) for i in a["items"] if not i["off"] for start in i["from"] for end in i["to"] if (a["to"], end[0]) not in views}
         assert {tuple(x) for _, x in over} == ways, (over, ways)
         senders, crossed = senders | {kind for kind, _ in over}, crossed + bool(over)
@@ -1157,7 +1346,7 @@ def test_the_contents_list_every_journey_once():
     assert [j[:2] for j in got[-1][0][0][1]] == [["Lead", "Open a ticket"], ["Lead", "Answer a ticket"]] and len({at.split()[0] for *_, at in got[-1][0][0][1]}) == 1      # two things to do on one drawn page
     assert [j[:2] for j in dict(got[2][0])["Shop floor"]] == [["Payments", "See paid orders"], ["Commands and views", "Ask for the money"]]      # a ⚙ works through a view that nothing feeds yet
     assert [j[:2] for j in dict(got[20][0])["Desk"]] == [["Lead (night)", "Close a ticket"], ["Desk (system)", "Clean up"]]      # but one that people only look at starts nothing
-    assert shop["Stock"] == [] and [j[:2] for j in shop["Payments"]] == [["Card processor", "Record a failed payment"], ["Card processor", "Look into a chargeback"]]
+    assert shop["Stock"] == [] and [j[:2] for j in shop["Payments"]] == [["Card processor", "Record a failed payment"], ["Operator", "Try a card again"], ["Card processor", "Look into a chargeback"]]      # who calls by hand starts one too
 
 
 def test_a_walk_in_a_circle_ends():

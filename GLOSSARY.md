@@ -105,19 +105,23 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Landscape**:
-What crosses between domains and to third parties: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain, with its people, and each third party, with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
+What crosses between domains, and to and from systems without an outline on the board: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain, with its people, each system that is *not modeled here* and each third party, with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
 
 **Third party**:
-An outside system that is no domain on the board, nor a part of one: we know only what crosses to it and from it. Once a domain of that name joins the board, the name means that domain.
-_Avoid_: external system (when another domain is meant)
+A system somebody else runs (GitHub, a mail provider), named as such in an outline's `third parties:`. We know only what crosses to it and from it. A part of our own system is never one, modeled or not.
+_Avoid_: external system, outside system (that is any system but the domain in hand, our own ones too)
+
+**Not modeled here**:
+What the Landscape says of a name that is no domain on the board, no part of one and no third party: most often a part of our own system that has no outline yet. Once a domain of that name joins the board, the name means that domain.
+_Avoid_: unknown system, missing domain
 
 **Arrow** (on the Landscape):
 All the events, or all the calls, that go from one box to another, with their count. An event goes from the domain that records it to the one that takes it in; a call from the one that makes it.
 _Avoid_: edge, link, relationship, dependency
 
 **Person** (on the Landscape):
-Whoever has a screen on a domain's timeline, by the name of their swimlane. The same name in several domains means the same person.
+Whoever has a screen on a domain's timeline, by the name of their swimlane, or is a `caller` there and one of its `people:`, such as an operator with a script. The same name in several domains means the same person.
 _Avoid_: actor, persona, user
 
 **Journey**:

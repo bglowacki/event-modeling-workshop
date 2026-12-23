@@ -492,5 +492,5 @@ def read_back(elements, order=()):
     d = Drawing(elements, order)
     m = d.read()
     unsure = [f"lines cross on the way into {', '.join(dict.fromkeys(d.unsure))}; give board/meta too, whose order says which event feeds which view"] if d.unsure else []
-    unsure += ["until there are commands, the drawing doesn't say which lanes are other systems': move those to `outside:`"] if d.untold else []
+    unsure += ["until there are commands, the drawing doesn't say which lanes are other systems': move those to `outside:`, or to `third parties:` when somebody else runs one"] if d.untold else []
     return m, d.left(), unsure
