@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="event-modeling-workshop 0.41.0">
+<meta name="generator" content="event-modeling-workshop 0.42.0">
 <title>Event model: Food delivery</title>
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Several domains open on a landscape: a box each, with its people, and arrows for the events and calls between them. Hover or tap a box to list what crosses, a person to list their screens, a card to light its journey, a spec to walk its story, a field to follow it back to where it starts. Other names: event modeling board, systems landscape, data trail, storyboard viewer.">
 <!-- What the board holds, as text for agents. People don't see it: they see the board. -->
 <script type="text/markdown" id="overview">
 # Event model: Food delivery
-An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts. What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop 0.41.0.
+An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each change; where they differ, the outline counts. What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop 0.42.0.
 ● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
 
 ## Landscape
@@ -221,15 +221,15 @@ path.miss{stroke-dasharray:5 5}
 .card>i{position:absolute;z-index:3;left:7px;font:600 13px/1 var(--narrow);background:var(--ink);color:var(--ground);border-radius:4px;padding:4px 6px;white-space:nowrap}
 .card>i.tag{top:-15px}.card>i.bad{background:#c2121a;color:#fff}
 
-/* The Landscape is ours, not the method's, so it looks like none of it: boxes in one column, and arrows in the colour of what they carry. */
+/* The Landscape is ours, not the method's, so it looks like none of it: boxes in as many columns as fit a screen, and arrows in the colour of what they carry. */
 .land .find,.land #up{display:none}
-.land #scroll{overflow-y:scroll}.land #size{margin-inline:auto}
-.land #board{display:flex;flex-direction:column;align-items:center;padding:14px 0 76px}
+.land #size{margin-inline:auto}
+.land #board{display:block;padding:14px 0 0}
 .key{margin:0 0 18px;padding-inline:14px;font-size:14px;line-height:1.5;color:var(--soft);text-align:center}
 .key b{font-size:15px;color:var(--ink)}.key span{white-space:nowrap;margin-inline:5px}
 .key span::before{content:"";display:inline-block;width:20px;margin-inline-end:5px;vertical-align:4px;border-top:2.5px solid var(--sent)}.key .call::before{border-color:var(--called)}.key .late::before{border-top-style:dashed;border-color:var(--soft)}
 .key .off::before{display:none}
-.box{position:relative;z-index:2;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;border-radius:9px;background:var(--band);box-shadow:inset 0 0 0 1.5px var(--line);padding-block:11px 12px;text-align:center;overflow-wrap:anywhere;font:700 19px/1.12 var(--narrow);transition:opacity .14s;cursor:pointer}
+.box{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;border-radius:9px;background:var(--band);box-shadow:inset 0 0 0 1.5px var(--line);padding-block:11px 12px;text-align:center;overflow-wrap:anywhere;font:700 19px/1.12 var(--narrow);transition:opacity .14s;cursor:pointer}
 .box>button{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0}
 .box>button::after{content:"";position:absolute;inset:0;border-radius:9px}.box>button:focus-visible{outline:0}.box>button:focus-visible::after{outline:3px solid #2f7de1;outline-offset:2px}
 .box small{font:500 14px/1.2 var(--narrow);color:var(--soft)}
@@ -1195,48 +1195,119 @@ function screensOf({ e, g }, who) {                                             
 }
 const touches = (x, region) => x.names ? Object.values(x.names).flat().includes(region) : x.from === region || x.to === region;
 
-function inColumn(names, ways) {                                                // the order of the boxes that makes the arrows shortest. Of equal ones the first by name, so it is the same every time, whatever order the files come in
-  const all = [...names].sort((a, b) => a < b ? -1 : 1), n = all.length, at = new Map(all.map((x, i) => [x, i])), near = all.map(() => Array(n).fill(0));
-  for (const w of ways) { const a = at.get(w.from), b = at.get(w.to); near[a][b]++; near[b][a]++; }
-  if (n > 16) {                                                                 // too many to try every order: move one box at a time for as long as that helps
-    const long = o => { const row = new Map(o.map((x, i) => [x, i])); return ways.reduce((sum, w) => sum + Math.abs(row.get(w.from) - row.get(w.to)), 0); };
-    let best = all, least = long(all);
-    for (let again = true; again;) { again = false; for (const x of all) for (let i = 0; i < n; i++) { const rest = best.filter(y => y !== x), o = [...rest.slice(0, i), x, ...rest.slice(i)], sum = long(o); if (sum < least) [best, least, again] = [o, sum, true]; } }
-    return best;
-  }
-  const full = 2 ** n - 1, cut = new Int32Array(full + 1), below = new Int32Array(full + 1);      // for every set of boxes that could stand on top: how many arrows leave it, and how long all arrows are from there down
-  for (let s = 1; s <= full; s++) { const v = 31 - Math.clz32(s), t = s ^ 1 << v; cut[s] = cut[t]; for (let u = 0; u < n; u++) cut[s] += t >> u & 1 ? -near[v][u] : near[v][u]; }
-  const next = s => { let best, least = Infinity; for (let v = 0; v < n; v++) if (!(s >> v & 1)) { const t = s | 1 << v; if (cut[t] + below[t] < least) { least = cut[t] + below[t]; best = v; } } return [best, least]; };
-  for (let s = full - 1; s >= 0; s--) below[s] = next(s)[1];
-  const out = []; for (let s = 0; s < full; s |= 1 << at.get(out.at(-1))) out.push(all[next(s)[0]]);
-  return out;
+const PLACE = 25, SPLIT = 30, TRACK = 12, SIDE = 34, BOX = 220;                  // px between two arrows on a box's side, between two boxes, between two tracks, from a box to the first track beside it, and the width of a box
+function best(state, moves, cost) {                                             // one change at a time, the first that helps, until none does
+  let least = cost(state);
+  for (let again = true; again;) { again = false; for (const next of moves(state)) { const c = cost(next); if (c < least - 1e-9) { [state, least, again] = [next, c, true]; break; } } }
+  return [state, least];
 }
-function lay(names, ways) {                                                     // which way every arrow goes: neighbours are joined straight, side by side; the others go round the sides, calls left and events right, on tracks
-  const order = inColumn(names, ways), row = new Map(order.map((n, i) => [n, i])), places = order.map(() => ({})), tracks = {};
-  const all = ways.map((w, i) => { const a = row.get(w.from), b = row.get(w.to); return { ...w, i, a, b, upper: Math.min(a, b), far: Math.abs(a - b) }; });
-  for (const kind of ['call', 'event']) {
-    const mine = all.filter(w => w.kind === kind), round = mine.filter(w => w.far > 1), taken = [];
-    for (const w of mine) if (w.far === 1) { w.among = mine.filter(o => o.far === 1 && o.upper === w.upper).length; w.nth = w.among > 1 && w.a > w.b ? 1 : 0; }      // of two, one goes down and one goes up
-    places.forEach((box, r) => {                                                // from the top of a box's side: what goes up, the nearest first, then what goes down, the nearest last. So the arrows of one box don't cross
-      const down = round.filter(w => w.upper === r), up = round.filter(w => w.upper + w.far === r);
-      const side = [...up.sort((x, y) => x.far - y.far || x.i - y.i), ...down.sort((x, y) => y.far - x.far || y.i - x.i)];
-      side.forEach((w, k) => { w[w.a === r ? 'leaves' : 'enters'] = k; });
-      box[kind] = side.length;
+const moved = (list, i, k) => { const rest = list.filter((_, j) => j !== i); return [...rest.slice(0, k), list[i], ...rest.slice(k)]; };
+function lay(names, ways) {                                                     // which column every box stands in, and in what order: senders and callers to the left of who they reach, on a picture about as wide as a screen, with few arrows that cross
+  const met = new Set(ways.flatMap(w => [w.from, w.to])), all = [...names].sort((a, b) => a < b ? -1 : 1), boxes = all.filter(n => met.has(n)), n = boxes.length, at = new Map(boxes.map((x, i) => [x, i]));      // by name, so it is the same every time, whatever order the files come in
+  const key = w => JSON.stringify([w.from, w.to, w.kind]), links = ways.map((w, way) => ({ way, a: at.get(w.from), b: at.get(w.to), key: key(w) })).sort((x, y) => x.key < y.key ? -1 : 1);
+  const tall = boxes.map((_, i) => 78 + 12 * links.filter(l => l.a === i || l.b === i).length), found = new Map();
+  const size = (wide, high) => Math.max(wide / 1.5, high) / 60;
+  for (let k = 1; k <= Math.min(n, 6); k++) for (const skip of [0, 1, 2, 3]) {
+    const cost = col => {
+      const high = Array(k).fill(0); col.forEach((c, i) => { high[c] += tall[i] + SPLIT; });
+      let sum = 0;
+      for (const { a, b } of links) { const d = col[b] - col[a]; sum += !d ? 2.5 : d > 0 ? 2 * (d - 1) : .4 - 2 * (d + 1); for (let c = Math.min(col[a], col[b]) + 1; c < Math.max(col[a], col[b]); c++) high[c] += PLACE; }
+      return sum + size((Math.max(...col) - Math.min(...col) + 1) * (BOX + 100), Math.max(...high));
+    };
+    const moves = function* (col) {
+      for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) if (c !== col[i]) yield col.with(i, c);
+      for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (col[i] !== col[j]) yield col.with(i, col[j]).with(j, col[i]);
+    };
+    const [col, sum] = best(boxes.map((_, i) => skip ? (i * skip + (i / k | 0)) % k : k >> 1), moves, cost), used = [...new Set(col)].sort((x, y) => x - y), tight = col.map(c => used.indexOf(c));
+    found.set(tight.join(), [tight, sum]);
+  }
+  let plan = { cols: [], links: [] }, least = Infinity;
+  for (const [col, sum] of [...found.values()].sort((x, y) => x[1] - y[1]).slice(0, 5)) {
+    const start = Array.from({ length: Math.max(...col) + 1 }, () => []), hops = start.map(() => []);      // an arrow that passes a column has a place in it, like a box, so nothing ever runs across a box
+    boxes.forEach((_, i) => start[col[i]].push(i));
+    links.forEach((l, i) => {
+      const [p, q] = col[l.a] <= col[l.b] ? [l.a, l.b] : [l.b, l.a]; let last = p;
+      for (let c = col[p] + 1; c < col[q]; c++) { const id = `${i}/${c}`; start[c].push(id); hops[c - 1].push([last, id]); last = id; }
+      hops[Math.max(col[p], col[q] - 1)].push([last, q]);
     });
-    for (const w of round) w.span = [w.a * 1000 + w.leaves, w.b * 1000 + w.enters].sort((x, y) => x - y);
-    for (const w of round.sort((x, y) => x.span[1] - x.span[0] - (y.span[1] - y.span[0]) || x.i - y.i)) {      // the shortest first, on the nearest track that is free all along
-      w.track = taken.findIndex(track => track.every(o => o.span[1] < w.span[0] || w.span[1] < o.span[0]));
-      if (w.track < 0) w.track = taken.push([]) - 1;
-      taken[w.track].push(w);
-    }
-    tracks[kind] = taken.length;
+    const cost = cols => {
+      const y = new Map(), row = new Map(); let sum = 0;
+      for (const list of cols) { let top = 0; list.forEach((x, r) => { const h = tall[x] ?? 0; y.set(x, top + h / 2); row.set(x, r); top += h + SPLIT; }); for (const x of list) y.set(x, y.get(x) - top / 2); }
+      hops.forEach((list, c) => {
+        const same = list.filter(([p, q]) => col[p] === col[q] && p in tall && q in tall), on = list.filter(h => !same.includes(h));
+        for (const [p, q] of list) sum += Math.abs(y.get(p) - y.get(q)) / 150;
+        on.forEach(([p, q], i) => { for (let j = 0; j < i; j++) if ((row.get(p) - row.get(on[j][0])) * (row.get(q) - row.get(on[j][1])) < 0) sum += 1.5; });
+        for (const [p, q] of same) { const lo = Math.min(row.get(p), row.get(q)), hi = Math.max(row.get(p), row.get(q)); for (const [o] of on) if (row.get(o) > lo && row.get(o) < hi) sum += 1.5; }
+      });
+      return sum;
+    };
+    const moves = function* (cols) { for (let c = 0; c < cols.length; c++) for (let i = 0; i < cols[c].length; i++) for (let k = 0; k < cols[c].length; k++) if (k !== i) yield cols.with(c, moved(cols[c], i, k)); };
+    for (const from of [start, start.map(l => [...l].reverse())]) { const [cols, more] = best(from, moves, cost); if (sum + more < least) { least = sum + more; plan = { cols, links, hops, col }; } }
   }
-  return { order, ways: all, places, tracks };
+  return { ...plan, boxes, apart: all.filter(x => !met.has(x)) };
 }
-const NEAR = 24, PLACE = 25;                                                    // px from a box to the first track beside it, and between two arrows on its side
-function widths(tracks, room) {                                                 // never wider than the screen: many tracks move closer together before the boxes get too narrow to read
-  const n = Math.max(tracks.call, tracks.event), step = n && Math.min(10, ((room - 150) / 2 - NEAR - 6) / n), side = n ? NEAR + step * (n - 1) + 6 : 14;
-  return { side, step, box: Math.min(280, Math.floor(room - 2 * side)) };
+function levels(order) {                                                        // the rung of each arrow between two columns, seen from the left: side by side only where two would touch, and in the order that makes the fewest cross
+  const inside = (y, h) => y > Math.min(h.l, h.r) - 5 && y < Math.max(h.l, h.r) + 5, left = h => h.same ? [h.l, h.r] : [h.l], right = h => h.same ? [] : [h.r];
+  const pair = (p, q) => left(q).filter(y => inside(y, p)).length + right(p).filter(y => inside(y, q)).length + 20 * right(p).some(y => left(q).some(z => Math.abs(y - z) < 8));      // p left of q
+  const cost = list => list.reduce((sum, q, i) => { for (let j = 0; j < i; j++) sum += pair(list[j], q); return sum; }, 0);
+  [order] = best(order, function* (list) { for (let i = 0; i < list.length; i++) for (let k = 0; k < list.length; k++) if (k !== i) yield moved(list, i, k); }, cost);
+  order.forEach((q, i) => { q.track = Math.max(0, ...order.slice(0, i).filter(p => pair(p, q) || pair(q, p) || inside(p.l, q) || inside(p.r, q) || inside(q.l, p) || inside(q.r, p)).map(p => p.track + 1)); });
+  return Math.max(0, ...order.map(h => h.track + 1));
+}
+function place(plan, high, below = 0) {                                         // where exactly: high(name, arrows on its fuller side) is how tall a box is. Every box moves up or down to where its arrows run straightest, and each arrow gets its turns
+  const { cols, links = [], hops = [], col, boxes, apart } = plan, y = new Map(), h = new Map(), sides = new Map(), segs = hops.map((list, c) => list.map(([p, q]) => ({ p, q, c, same: typeof p === 'number' && typeof q === 'number' && col[p] === col[q] })));
+  const flat = segs.flat(), order = links.map(() => []);
+  { const n = segs.map(() => 0); links.forEach((l, i) => { const c1 = Math.min(col[l.a], col[l.b]), c2 = Math.max(col[l.a], col[l.b]); for (let c = c1; c < Math.max(c2, c1 + 1); c++) order[i].push(segs[c][n[c]++]); }); }
+  for (const x of cols.flat()) sides.set(x, [flat.filter(s => s.q === x && !s.same), flat.filter(s => s.p === x || s.same && s.q === x)]);
+  for (const list of cols) { let top = 0; for (const x of list) { h.set(x, x in boxes ? high(boxes[x], Math.max(...sides.get(x).map(s => s.length))) : 0); y.set(x, top + h.get(x) / 2); top += h.get(x) + SPLIT; } for (const x of list) y.set(x, y.get(x) - top / 2); }
+  const other = (s, x) => s.p === x ? s.q : s.p, port = (s, x) => s[x === s.p ? 'dp' : 'dq'];
+  const ports = () => { for (const [x, two] of sides) for (const side of two) {      // from the top of a box's side: the arrows by where they go, and those to a box in the same column outermost, so that the arrows of one box don't cross
+    const far = s => { const to = y.get(other(s, x)); return !s.same ? to : to < y.get(x) ? -1e6 - to : 1e6 - to; };
+    side.map((s, i) => [far(s), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, , s], k) => { s[x === s.p ? 'dp' : 'dq'] = (k - (side.length - 1) / 2) * PLACE; });
+  } };
+  for (let turn = 0; turn < 24; turn++) {
+    ports();
+    for (const list of turn % 2 ? cols.toReversed() : cols) {
+      const runs = []; let off = 0;                                             // boxes that would overlap move as one
+      list.forEach((x, r) => {
+        if (r) off += (h.get(list[r - 1]) + h.get(x)) / 2 + (x in boxes || list[r - 1] in boxes ? SPLIT : PLACE);
+        const pull = sides.get(x).flat().filter(s => !s.same), want = pull.length ? pull.reduce((sum, s) => sum + y.get(other(s, x)) + port(s, other(s, x)) - port(s, x), 0) / pull.length : y.get(x);
+        let run = { sum: (want - off) * (pull.length || .1), n: pull.length || .1, of: [[x, off]] };
+        while (runs.length && runs.at(-1).sum / runs.at(-1).n > run.sum / run.n) { const up = runs.pop(); run = { sum: up.sum + run.sum, n: up.n + run.n, of: [...up.of, ...run.of] }; }
+        runs.push(run);
+      });
+      for (const run of runs) for (const [x, d] of run.of) y.set(x, run.sum / run.n + d);
+    }
+  }
+  ports();
+  for (const s of flat) { s.l = y.get(s.p) + s.dp; s.r = y.get(s.q) + s.dq; }
+  for (const s of flat) if (!s.same && s.l !== s.r && Math.abs(s.l - s.r) < 13) {      // a small step is taken out where the box has room for it
+    const free = (x, side, end, to) => { const room = Math.max(0, h.get(x) / 2 - 12); return x in boxes && Math.abs(to - y.get(x)) <= room && sides.get(x)[side].every(o => o === s || Math.abs((o.p === x ? o.l : o.r) - to) >= 18); };
+    if (free(s.q, 0, 'r', s.l)) s.r = s.l; else if (free(s.p, 1, 'l', s.r)) s.l = s.r;
+  }
+  const top = Math.min(0, ...cols.flat().map(x => y.get(x) - h.get(x) / 2)), low = cols.length ? Math.min(...cols.flat().map(x => y.get(x) - h.get(x) / 2)) : top, x = [], at = new Map(); let right = 0;
+  segs.forEach((list, c) => {
+    const bent = list.filter(s => s.same || Math.abs(s.l - s.r) > .5), n = levels(bent), last = c === segs.length - 1;
+    x[c] = right; right += BOX + (last ? n && SIDE + TRACK * n : Math.max(80, 2 * SIDE + TRACK * (n - 1)));
+    const spare = last ? SIDE : (right - x[c] - BOX - TRACK * (n - 1)) / 2;
+    for (const s of bent) s.x = x[c] + BOX + spare + s.track * TRACK;
+  });
+  cols.forEach((list, c) => { for (const b of list) if (b in boxes) at.set(boxes[b], { x: x[c], y: y.get(b) - h.get(b) / 2 - low, w: BOX, h: h.get(b) }); });
+  const paths = [];
+  links.forEach((l, i) => {
+    const pts = []; order[i].forEach(s => { const from = x[s.c] + BOX, to = s.same ? from : x[s.c + 1]; pts.push([from, s.l - low], ...(s.x === undefined ? [] : [[s.x, s.l - low], [s.x, s.r - low]]), [to, s.r - low]); });
+    const turned = order[i][0].p !== l.a; if (turned) pts.reverse();
+    paths[l.way] = { pts: pts.filter((p, k) => !k || k === pts.length - 1 || !(p[1] === pts[k - 1][1] && p[1] === pts[k + 1][1])), side: turned && !order[i][0].same ? 'left' : 'right' };
+  });
+  let deep = Math.max(0, ...[...at.values()].map(b => b.y + b.h), ...paths.flatMap(p => p.pts.map(q => q[1])));
+  const per = Math.max(cols.length, Math.floor((right + 40) / (BOX + 40)), Math.min(4, Math.ceil(Math.sqrt(apart.length)))), wide = Math.max(right, Math.min(per, apart.length) * (BOX + 40) - 40);
+  for (let i = 0; i < apart.length; i += per) {                                 // what nothing crosses to or from stands in rows of its own underneath
+    const row = apart.slice(i, i + per), up = deep + (deep ? 44 : 0), from = (wide - row.length * (BOX + 40) + 40) / 2;
+    row.forEach((n, k) => { at.set(n, { x: from + k * (BOX + 40), y: up, w: BOX, h: high(n, 0) }); });
+    deep = up + Math.max(...row.map(n => at.get(n).h));
+  }
+  const shift = (wide - right) / 2; if (shift) { for (const b of boxes) at.get(b).x += shift; for (const p of paths) for (const q of p.pts) q[0] += shift; }
+  return { at, paths, w: wide, h: deep };
 }
 
 /* ---------- 5. What lights up ----------
@@ -1466,16 +1537,16 @@ function light(shape, run) {
 /* ---------- 7. The Landscape ----------
    What a board of several domains opens on: a box for each, with the names of its people, one for each third party, and arrows() between them. Ours, not Event Modeling's, and worked out from the outlines:
    nothing is placed by hand. The timelines stay the model. */
-let land;                                                                       // { boxes, ways, tracks } on a board of several domains: ways are the arrows, each with its two boxes and what is drawn of it
+let land;                                                                       // { boxes, ways, plan } on a board of several domains: ways are the arrows, each with its two boxes and what is drawn of it
 function landscape() {
-  const names = regions.map(r => r.m.region), all = arrows(regions.map(r => r.e)), home = homes(regions.map(r => r.e)), { order, ways, places, tracks } = lay(uniq([...names, ...all.flatMap(w => [w.from, w.to])]), all);
-  const boxes = order.map((name, r) => { const i = names.indexOf(name), { m, g, e } = regions[i] || {}; return { name, i, places: places[r], notes: [], people: [...e?.people || []].map(([who, at]) => ({ who, late: at.every(p => p.mark) })), about: m ? `${count(m.workflows.length, 'workflow')}, ${count(uniq(g.slices.map(s => s.name)).length, 'slice')}` : 'third party' }; });
+  const names = regions.map(r => r.m.region), all = arrows(regions.map(r => r.e)), home = homes(regions.map(r => r.e)), plan = lay(uniq([...names, ...all.flatMap(w => [w.from, w.to])]), all), order = [...plan.cols.flat().filter(x => x in plan.boxes).map(x => plan.boxes[x]), ...plan.apart];
+  const boxes = order.map(name => { const i = names.indexOf(name), { m, g, e } = regions[i] || {}; return { name, i, notes: [], people: [...e?.people || []].map(([who, at]) => ({ who, late: at.every(p => p.mark) })), about: m ? `${count(m.workflows.length, 'workflow')}, ${count(uniq(g.slices.map(s => s.name)).length, 'slice')}` : 'third party' }; });
   const note = (name, type, text, go) => boxes.find(b => b.name === (home.get(name)?.region || name)).notes.push({ type, text: `! ${type}: ${text}`, go });
   for (const x of loose) {                                                      // what doesn't fit and no arrow can carry is said on the box
     if (x.rule === 'Direct read') note(x.from, 'Gap', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
     for (const n in x.names) note(n, 'Naming', says(x));
   }
-  return { boxes, tracks, ways: ways.map(w => ({ ...w, from: boxes[w.a], to: boxes[w.b], late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })) };
+  return { boxes, plan, ways: all.map(w => ({ ...w, from: boxes.find(b => b.name === w.from), to: boxes.find(b => b.name === w.to), late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })) };
 }
 function cardAt({ what, slice }, region) {                                      // the card that stands for an event or a call on a domain's timeline, or, for what only a scenario tells, the first of its slice: "2|event-order-placed"
   const i = regions.findIndex(r => r.m.region === region), cards = regions[i]?.g.cards || [], named = cards.filter(n => n.name === plain(what.replace(/^⚙ /, '')) && isEdge(n));
@@ -1486,12 +1557,11 @@ const wayTitle = w => w.kind === 'event' ? `${w.from.name} → ${w.to.name}` : `
 const amount = w => count(w.items.length, w.kind) + (w.late ? `, ${w.late < w.items.length ? w.late + ' ' : ''}planned` : '');
 
 function drawLand() {
-  const wide = widths(land.tracks, scroll.clientWidth).box >= 200, crowded = land.ways.filter(w => w.among > 1).map(w => w.upper);
-  const boxHtml = (b, r) => `<div class="box${b.i < 0 ? ' third' : ''}" data-box="${r}" style="min-height:${Math.max(56, Math.max(b.places.call, b.places.event) * PLACE + 14)}px;margin-top:${!r ? 0 : land.ways.some(w => w.far === 1 && w.upper === r - 1) ? 76 : 20}px"><button type="button">${name(b.name)}<small>${esc(b.about)}</small>${uniq(b.notes.map(n => n.type)).map(type => `<em>! ${type}</em>`).join('')}</button>` +
+  const boxHtml = (b, r) => `<div class="box${b.i < 0 ? ' third' : ''}" data-box="${r}"><button type="button">${name(b.name)}<small>${esc(b.about)}</small>${uniq(b.notes.map(n => n.type)).map(type => `<em>! ${type}</em>`).join('')}</button>` +
     (b.people.length ? `<div class="folk" role="group" aria-label="People">${b.people.map(p => `<button type="button" class="who${p.late ? ' late' : ''}" data-who="${esc(p.who)}">${name(p.who)}</button>`).join('')}</div>` : '') + '</div>';
-  const sumHtml = (w, i) => {                                                   // how many, on the arrow: in words where there is room for them
-    const n = w.items.length, some = w.late && w.late < n, text = w.among && wide && !crowded.includes(w.upper) ? count(n, w.kind) + (w.late ? `<small>${some ? w.late + ' ' : ''}planned</small>` : '') : n + (some ? ` (${w.late} ○)` : '');
-    return `<button type="button" class="sum ${w.kind}${w.late === n ? ' late' : ''}${w.off ? ' off' : ''}${w.among ? '' : w.kind === 'call' ? ' left' : ' right'}" data-way="${i}" aria-label="${esc(wayTitle(w))}: ${amount(w)}${w.off ? `, ${w.off} without a match` : ''}"><span>${text}</span>${w.off ? '<i>!</i>' : ''}</button>`;
+  const sumHtml = (w, i) => {                                                   // how many, where the arrow starts
+    const n = w.items.length;
+    return `<button type="button" class="sum ${w.kind}${w.late === n ? ' late' : ''}${w.off ? ' off' : ''}" data-way="${i}" aria-label="${esc(wayTitle(w))}: ${amount(w)}${w.off ? `, ${w.off} without a match` : ''}"><span>${n}${w.late && w.late < n ? ` (${w.late} ○)` : ''}</span>${w.off ? '<i>!</i>' : ''}</button>`;
   };
   board.style.gridTemplateColumns = '';
   board.innerHTML = '<p class="key"><b>Landscape</b>, an extension of Event Modeling<br><span>events taken in</span><span class="call">calls</span><span class="late">○ planned</span><span class="off"><i>!</i> no match</span></p>' +
@@ -1500,23 +1570,23 @@ function drawLand() {
   board.querySelectorAll('.sum').forEach((el, i) => { land.ways[i].sum = el; });
   measure();
 }
-function measureLand() {
-  const { side, step, box } = widths(land.tracks, scroll.clientWidth), OUT = 13;                        // a count beside a box stands this far out of it, and a wide one grows into it
-  board.style.width = Math.max(box + 2 * side, Math.min(scroll.clientWidth, 440)) + 'px';
-  for (const b of land.boxes) Object.assign(b.dom.style, { width: box + 'px', paddingInline: Math.max(10, ...land.ways.filter(w => w.from === b && !w.among).map(w => w.sum.offsetWidth - OUT + 5)) + 'px' });
-  for (const b of land.boxes) b.box = boxOf(b.dom);
-  const lines = land.ways.map(w => {
-    const a = w.from.box, b = w.to.box, out = w.kind === 'call' ? -1 : 1, place = (end, k) => end.box.cy + (k - (end.places[w.kind] - 1) / 2) * PLACE;
-    const x = w.among ? a.x + a.w * ((out > 0 ? .5 : 0) + (w.nth + .5) / w.among / 2) : a.cx + out * a.w / 2, down = w.a < w.b;
-    const y = w.among ? [down ? a.y + a.h : a.y, down ? b.y : b.y + b.h] : [place(w.from, w.leaves), place(w.to, w.enters)], far = x + out * (NEAR + w.track * step);
-    Object.assign(w.sum.style, { left: (w.among ? x : x + out * OUT) + 'px', top: (w.among ? (y[0] + y[1]) / 2 + (w.among < 2 ? 0 : down ? -13 : 13) : y[0]) + 'px' });      // of two side by side, each nearer to where its arrow starts, so they never meet
-    return `<path class="${w.kind}${w.late === w.items.length ? ' late' : ''}" marker-end="url(#${w.kind}-tip)" d="${bend(w.among ? [[x, y[0]], [x, y[1]]] : [[x, y[0]], [far, y[0]], [far, y[1]], [x, y[1]]])}"/>`;
-  });
-  $('#ways').innerHTML = lines.join('') + tip('event-tip', 'var(--sent)') + tip('call-tip', 'var(--called)');
+function measureLand() {                                                        // the browser says how tall each box is, place() where it goes
+  const OUT = 13, EDGE = 28, key = board.querySelector('.key');                   // a count stands this far out of its box, and a wide one grows into it
+  for (const b of land.boxes) Object.assign(b.dom.style, { width: BOX + 'px', minHeight: '', paddingInline: Math.max(12, ...land.ways.filter(w => w.from === b).map(w => w.sum.offsetWidth - OUT + 5)) + 'px' });
+  const { at, paths, w, h } = place(land.plan, (n, arrows) => { const el = land.boxes.find(b => b.name === n).dom; el.style.minHeight = Math.max(64, arrows * PLACE + 14) + 'px'; return el.offsetHeight; });
+  const wide = Math.max(w + 2 * EDGE, 440), left = (wide - w) / 2; board.style.width = wide + 'px';
+  const top = key.offsetTop + key.offsetHeight + 24; board.style.height = top + h + 64 + 'px';
+  for (const b of land.boxes) { const o = at.get(b.name); Object.assign(b.dom.style, { left: left + o.x + 'px', top: top + o.y + 'px' }); b.box = boxOf(b.dom); }
+  $('#ways').innerHTML = land.ways.map((way, i) => {
+    const { pts, side } = paths[i], line = pts.map(([x, y]) => [x + left, y + top]), [x, y] = line[0];
+    way.sum.classList.add(side); Object.assign(way.sum.style, { left: x + (side === 'left' ? -OUT : OUT) + 'px', top: y + 'px' });
+    return `<path class="${way.kind}${way.late === way.items.length ? ' late' : ''}" marker-end="url(#${way.kind}-tip)" d="${bend(line)}"/>`;
+  }).join('') + tip('event-tip', 'var(--sent)') + tip('call-tip', 'var(--called)');
   land.ways.forEach((w, i) => { w.line = $('#ways').children[i]; });
   whole = { w: board.offsetWidth, h: board.offsetHeight }; labels = [];
   resize(); lightLand(now?.shape);
 }
+const fitLand = () => { setZoom(Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h)); };
 function lightLand(shape) {
   for (const b of land.boxes) { b.dom.classList.toggle('on', !!shape?.boxes.includes(b)); b.dom.classList.toggle('cur', !!shape && shape === now?.shape && now.box === b); }
   for (const w of land.ways) for (const el of [w.sum, w.line]) el.classList.toggle('on', !!shape?.ways.includes(w));
@@ -1712,7 +1782,7 @@ function setZoom(z, mx = scroll.clientWidth / 2, my = scroll.clientHeight / 2) {
   scroll.scrollLeft = x * z - mx; scroll.scrollTop = y * z - my;
 }
 function fit() {                                                                // everything lit, or the whole board
-  if (cur < 0) { setZoom(Math.min(1, scroll.clientHeight / whole.h)); return; }
+  if (cur < 0) return fitLand();
   const lit = [...now?.shape?.lit || []].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n), b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
   const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
   setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1)));
@@ -1720,7 +1790,7 @@ function fit() {                                                                
   remember();
 }
 const KEY = 'event-model-view';
-let near;                                                                       // the zoom of the timelines; the Landscape always opens as wide as the screen
+let near;                                                                       // the zoom of the timelines; the Landscape always opens as large as fits the window
 function remember() {                                                           // the address of what is shown. A board of one domain also comes back to it on the next visit; one of several opens on its Landscape
   const at = now?.id || now?.at?.id, link = at && (land ? slug(m.region) + '--' + at : at);
   if (cur >= 0) near = zoom;
@@ -1743,7 +1813,7 @@ function openLand(from) {                                                       
   level(-1);
   $('#title').textContent = regions.map(r => r.m.project).find(Boolean) || 'Event model';
   $('#points').innerHTML = `${loose.length} open<span> point${loose.length === 1 ? '' : 's'}</span>`;
-  drawLand();
+  panel.innerHTML ||= rest(); drawLand(); fitLand(); if (zoom < .6) setZoom(.6);                                        // small enough to see it all, never too small to read
   scroll.scrollTo(0, 0); show(from ? views.box(from) : null);
 }
 function openRegion(i) {
@@ -1856,7 +1926,7 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, screensOf, inColumn, lay, widths, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, looseEnds, arrows, assemble, screensOf, lay, place, says, named, journey, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();
 </script>
 </body>

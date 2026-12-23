@@ -52,10 +52,10 @@ What crosses from one domain to another, or to a third party, modeled on practit
 
 On a page the script places everything, the same way every time:
 
-- **Boxes,** in one column: one per domain, and a dashed one per third party, which has nothing inside to open.
+- **Boxes:** one per domain, and a dashed one per third party, which has nothing inside to open. They stand in columns, on a picture about as wide as a screen: where it can be, whoever sends or calls stands to the left of who they reach. A box that nothing crosses to or from stands underneath.
 - **People,** by name on the box of each domain they work in: whoever has a screen on its timeline, so a name that stands in `people:` alone doesn't show yet. A name is dashed until one of the slices they use there is done. The same name on two boxes is taken for the same person (`CHECKLIST.md` → Between domains). People get no boxes or arrows of their own: what crosses between the systems would be lost among them.
-- **Arrows:** orange for events, from the domain that records them to the one that takes them in; blue for calls, from the caller. One for each direction and kind, with a count. An event counts once, however many slices take it in; of calls, there are as many as the end that names more of them has. Neighbours are joined straight; other arrows go round the sides, calls on the left, events on the right.
-- **Built or planned:** an arrow is dashed until the slices at both ends are done. When only some of what it carries is planned, it is solid and says how many (`3 events, 1 planned`, or `3 (1 ○)`). Of a third party, only our end counts.
+- **Arrows:** orange for events, from the domain that records them to the one that takes them in; blue for calls, from the caller. One for each direction and kind, with a count. An event counts once, however many slices take it in; of calls, there are as many as the end that names more of them has. The count stands where the arrow starts. Arrows run between the boxes, never across one. Left and right say only who reaches whom, not when: time is on the timelines.
+- **Built or planned:** an arrow is dashed until the slices at both ends are done. When only some of what it carries is planned, it is solid and says how many (`3 (1 ○)`). Of a third party, only our end counts.
 - **What doesn't match** (`CHECKLIST.md` → Between domains) gets a red `!` on its arrow. What has no arrow is a label on the box: `! Gap` on a domain that reads another's view directly, `! Naming` on one system under two names.
 
 ### Workflow index and summaries
