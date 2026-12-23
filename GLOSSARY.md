@@ -104,6 +104,10 @@ _Avoid_: progress bar, dashboard
 The rule that extracting a step starts only after the step before it was reviewed, or made, in the workshop, unless the user skips it.
 _Avoid_: checkpoint, approval
 
+**Save gate**:
+What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts.
+_Avoid_: validation, lint, gate alone (the review gate is another one)
+
 **Landscape**:
 What crosses between domains, and to and from systems without an outline on the board: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain, with its people, each system that is *not modeled here* and each third party, with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram

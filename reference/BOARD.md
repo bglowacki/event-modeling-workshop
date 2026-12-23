@@ -176,7 +176,7 @@ A `???` placeholder (`#ADB5BD`) is a card in the blueprint, not a note; it is li
 - Read the live board before every edit, never a copy read earlier; add to it incrementally, and redraw only when the user asks. A write over something changed since is refused: read again, and make the change on that.
 - One batch of changes per step or run, inside one region.
 - The model is kept with the board (a page's files, a Whiteboard's own database). Nothing goes to the repository unless the user asks for a copy there.
-- A resolved note comes off the board once its decision is recorded, with any placeholder it alone needed.
+- A resolved note comes off the board once its decision is recorded, with any placeholder it alone needed: the save takes `--remove` for each (`MODEL.md` → The save gate).
 - **Merging domains:** `layout.py --merge a.md b.md [--region NAME]` prints one model of several (lanes are joined, workflows follow each other); `model.py convert` turns it into an outline. On a page, the merged domains then come off (`PAGE.md` → Taking a domain off).
 - A publicly shared, read-only board: say so, start a new working board seeded from it, and name the replaced board in the new one.
 - **Before a migration,** send the user a copy of the board as it was: the outlines, and on a Whiteboard its listing (`WHITEBOARD.md` → Hygiene).

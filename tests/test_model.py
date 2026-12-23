@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for reference/model.py and for the page that reads the same outlines. Run: python3 tests/test_model.py  (or pytest tests/)."""
+import hashlib
 import json
 import pathlib
 import shutil
@@ -111,6 +112,12 @@ def test_fields_are_written_once_and_specs_say_what_differs():
     assert "- when Pay {amount: 20, -by}" in text and "- then Paid {-amount}" in text      # whichever is shorter: what is left out, or the only ones there
     other["when"][0]["fields"] = ["by: cash"]
     assert "- when Pay {only by: cash}" in M.write(m)
+    for none, back in (("{only}", "{only}"), ("{-order, -amount, -by}", "{only}")):      # and nothing at all is not the same as the usual ones
+        bare = M.parse(text.replace("{amount: 20, -by}", none))
+        assert bare["specs"][1]["when"][0]["fields"] == [] and f"- when Pay {back}\n" in M.write(bare) and M.parse(M.write(bare)) == bare
+        assert M.changes(M.parse(text), bare) == ["~ spec S: Other: when Pay {only}"], M.changes(M.parse(text), bare)
+    text = "# R\n- events: E\n## W\n### S\n- command Pay {order: o-1}\n  - event Paid\n- spec No order\n  - when Pay {-order}\n  - then refused: which order?\n"
+    assert "- when Pay {-order}\n" in M.write(M.parse(text)) and M.changes(M.parse(text), M.parse(text.replace(" {-order}", ""))) != []
 
 
 def test_an_agent_reads_little():
@@ -150,6 +157,24 @@ def test_rename_reaches_every_place_and_no_other_name():
     d = folder() / "o.md"
     d.write_text(ORDER)
     assert "already a name" in cli("rename", d, "OrderPreparedEvent", "OrderPlacedEvent", ok=False) and d.read_text() == ORDER
+
+
+def test_rename_reaches_a_field_wherever_it_is_told():
+    """Beside its element, in the specs that say something else of it, and where another field was said to come from it."""
+    text = PAYMENTS + "- spec Another\n  - given Transfers to record {ref: o-2}\n  - when Record payment {-ref}\n  - then refused: no ref\n\n" \
+        "### Send a receipt [planned]\n- view Receipts to send {ref: o-1, number: 7 \u2190 Order paid.ref}\n  - from Order paid\n"
+    one, n = M.rename(M.parse(text), "Order paid.ref", "reference")
+    out = M.write(one)
+    assert n == 2 and "- event Order paid {reference: o-1}" in out and "number: 7 \u2190 Order paid.reference}" in out and "- command Record payment {ref: o-1}" in out, out
+    every, _ = M.rename(M.parse(text), "ref", "reference")
+    assert "ref: " not in M.write(every).replace("reference: ", "") and "{-reference}" in M.write(every) and "Order paid.reference" in M.write(every)
+    moved, _ = M.rename(M.parse(text), "Order paid", "Payment made")
+    assert "number: 7 \u2190 Payment made.ref}" in M.write(moved)
+    for old, new, why in (("Order paid.ref", "a ref", "can't be a field's name"), ("Receipts to send.ref", "number", "has a field 'number' already"), ("Order paid.date", "day", "Nothing is called")):
+        try:
+            assert not M.rename(M.parse(text), old, new), old
+        except SystemExit as err:
+            assert why in str(err), err
 
 
 def test_saving_says_what_changed_and_logs_it():
@@ -228,11 +253,12 @@ def test_changing_one_domain_needs_no_other_and_loses_none():
     assert piece(after, "Shop floor") == piece(before, "Shop floor") and piece(after, "Order") == piece(before, "Order")
     assert "\u25d0 Record a payment" in piece(after, "Payments") and "Bank \u2192 Payments: 1 in Take a payment (1 \u25d0)" in piece(after, "Payments")
     cli("rename", f, "Order paid", "Payment recorded")
-    out = cli("save", f, "--was", mine / "was.md")                    # what Shop floor takes in is known from the overview alone
+    assert "Shop floor takes in 'Order paid'" in cli("save", f, "--was", mine / "was.md", ok=False)      # what Shop floor takes in is known from the overview alone
+    out = cli("save", f, "--was", mine / "was.md", "--open", "Order paid")
     assert "- Event nobody sends: Shop floor takes in 'Order paid', but Payments doesn't record it\n" in out and "Not checked against Shop floor (shop-floor.md isn't beside this file)." in out
     # a copy saved under another name is still the same domain
     shutil.move(f, mine / "working.md")
-    cli("save", mine / "working.md", "--was", mine / "was.md")
+    cli("save", mine / "working.md", "--was", mine / "was.md", "--open", "Order paid")
     assert M.PIECE.findall(html.read_text()) == ["payments.md", "shop-floor.md", "order.md"]
 
 
@@ -807,6 +833,18 @@ def test_a_board_names_the_version_that_made_it():
     assert "The board's page is from before 0.41" in cli("save", d / "c" / "order.md", "--was", d / "was.md")
 
 
+def test_a_newer_page_is_offered_when_there_is_one():
+    """A release that shows nothing differently offers nobody a page. PAGE alone decides that, so it can't be left behind when the page's files change."""
+    d, (major, minor) = folder(), M.PAGE
+    for made, offered in ((f"{major}.{minor}.0", False), (f"{major}.{minor - 1}.0", True)):
+        cli("page", d / made, *SAMPLE)
+        stamped(d / made, made=made)
+        shutil.copy(d / made / "order.md", d / "was.md")
+        assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
+    files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
+    assert files == "7f137fe5abc5" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+
+
 def test_an_older_version_leaves_a_newer_board_alone():
     d, (major, minor) = folder(), M.OURS
     newer = f"{major}.{minor + 1}.0"
@@ -839,13 +877,13 @@ def test_a_name_that_others_still_use_is_told():
     for name in ("index.html", "order.md"):
         shutil.copy(d / "b" / name, d / "part")
     for here in (d / "b", d / "part"):                                 # from the outlines beside it, or from what the page tells
-        assert told in cli("save", here / "order.md", "--was", d / "was.md"), here
+        assert told in cli("save", here / "order.md", "--was", d / "was.md", "--open", "Order"), here
     parts = PAYMENTS.replace("- events: Payments", "- events: Payments, Ledger")
     (d / "payments.md").write_text(parts)
     (d / "shop.md").write_text(SHOP.replace("Payments", "Ledger"))
     cli("page", d / "p", d / "payments.md", d / "shop.md")
     (d / "p" / "payments.md").write_text(parts.replace("Ledger", "Books"))
-    assert "'Ledger' is no name here any more, but Shop floor still uses it" in cli("save", d / "p" / "payments.md", "--was", d / "payments.md")
+    assert "'Ledger' is no name here any more, but Shop floor still uses it" in cli("save", d / "p" / "payments.md", "--was", d / "payments.md", "--open", "Ledger")
     shutil.copy(d / "p" / "payments.md", d / "payments.md")
     assert "no name here" not in cli("save", d / "p" / "payments.md", "--was", d / "payments.md")
 
@@ -968,9 +1006,10 @@ def test_nothing_an_outline_says_is_lost_when_it_is_saved():
         assert M.written(M.parse(text))[1] == ""
     d, write = folder(), M.write
     (d / "p.md").write_text(PLANS)
+    (d / "was.md").write_text(PLANS)
     try:
         M.write = lambda m: write(m).replace("Who closes it?", "Who?")      # a mistake in the script must not reach the file
-        M.save(d / "p.md", d / "p.md")
+        M.save(d / "p.md", d / "was.md")
         assert False, "saved"
     except SystemExit as err:
         assert "would lose question \u00b7 Who closes it?" in str(err) and (d / "p.md").read_text() == PLANS
@@ -991,6 +1030,18 @@ def test_a_text_with_line_breaks_fits_on_its_line():
     for line in ("- place: 40 -3", "- ? Who pays the fee", "- ! Gap: no date", "Money comes in.", "- status: 5 Identify Outputs reviewed", "> Starts: a transfer.\n> Produces: a payment.", "## Close the books", "  - screen Desk: month: May [Close it]", "    - image _blob/1 160x100"):
         assert f"\n{line}\n" in text, line
     assert "Transfer arrived today" in text and M.written(M.parse(text)) == (text, "")
+
+
+def test_no_change_passes_without_a_word():
+    """What the log leaves out, nobody looks at. A slice can stand in two workflows, a note can move, and a line at the top can change too."""
+    says = lambda a, b: M.changes(M.parse(a), M.parse(b))
+    twice = PAYMENTS + "- ? Who checks it?\n\n## Look back\n\n### Record a payment\n- view Transfers to record\n  - from Transfer arrived\n  - screen Desk\n"
+    assert says(twice, twice) == []
+    assert says(twice, twice.replace("  - screen Desk\n", "  - screen Office\n")) == ["~ slice Record a payment (Look back): now Transfer arrived \u21d2 Transfers to record \u2192 [Office]"]
+    moved = twice.replace("- ? Who checks it?\n", "").replace("  - event Order paid {ref: o-1}\n", "  - event Order paid {ref: o-1}\n    - ? Who checks it?\n")
+    assert says(twice, moved) == ["~ note ? Who checks it?: now on Order paid"]
+    assert says(twice, twice.replace("- project: Shop\n", "- project: Shop\n- language: Python\n")) == ["~ language: none \u2192 Python"]
+    assert says(twice, twice.replace("### Record a payment [done]", "### Record a payment").replace("\n### Record a payment\n- view Transfers to record\n  - from Transfer arrived\n  - screen", "\n### Record a payment [done]\n- view Transfers to record\n  - from Transfer arrived\n  - screen")) != []
 
 
 def test_changes_are_told_before_there_are_slices():
@@ -1095,7 +1146,8 @@ def test_the_page_reads_an_outline_as_the_script_does():
     """page.js and model.py each have a reader: they must give the same model, the same sources of fields and the same complaints."""
     if not shutil.which("node"):
         return print("     (no node here: the page's reader wasn't compared)")
-    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "stock": STOCK, "theirs": THEIRS, "both lines": THEIRS.replace("- third parties: Bank\n", "- third parties: Bank, Post, Bank\n- outside: Post, Till, Bank\n"), "two in one": PAYMENTS + SHOP, "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
+    d, texts = folder(), {"order": ORDER, "odd": M.write(ODD), "waits": WAITS, "plans": PLANS, "stock": STOCK, "theirs": THEIRS, "both lines": THEIRS.replace("- third parties: Bank\n", "- third parties: Bank, Post, Bank\n- outside: Post, Till, Bank\n"), "two in one": PAYMENTS + SHOP,
+                         "nothing left": PAYMENTS + "- spec No ref\n  - when Record payment {-ref}\n  - then refused: no ref\n", "bad": "# R\n## W\n### S\n- comand Foo\n- view V\n  - event E\nloose\n- spec T\n  - wen Foo\n- ? \"open\n"}
     for n, t in texts.items():
         (d / f"{n}.md").write_text(t)
     js = """require(process.argv[1]); const { parse, build, trail } = globalThis.eventModel, fs = require('fs');

@@ -54,7 +54,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py`, `python3 tests/test_gate.py` and `python3 tests/test_layout.py` run the tests; the first compares the page's reader with the script's when Node is installed. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
 
 ## Install (Claude Code)
 
@@ -110,6 +110,8 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 **Both ends of what crosses are checked.** One board can hold the models of many systems, from many repositories. Where one takes in another's event or calls it, two outlines have to agree, so `model.py check` with all of them names each event nobody sends, each field its sender doesn't have, each call nobody takes, and each view read directly from another system. On the example's three systems it finds two, and both are really in the code: Order waits for an event that Courier declares and never raises, and Order's page reads Restaurant's menus directly.
 
+**A careless change doesn't get through a save.** A model is a web of names: a view's events, a scenario's command, the event another system takes in. `model.py save` compares that web before and after a change, and writes nothing when a name leads nowhere since, when a line would get lost, or when a slice, a scenario or a note is gone and the agent didn't say so. It names each case. What is meant has to be said: `--remove` for what goes, `--open` for a name that stays open for now. Only `save` has this gate: what someone puts on the board past it isn't checked.
+
 **Zoomed out, a board of several systems shows how they talk to each other.** It opens on its Landscape: a box for each domain, an empty one for each part of your system that isn't modeled here yet, a dashed one for each third party, orange arrows for events and blue ones for calls, dashed until both ends are built, with a red `!` where the two ends don't match. Tap a box to list what crosses and which slice stands at either end, then open its timeline. Each domain's box also names the people who work there: tap one to see every system they work in, and what they do on which screen. The picture is worked out from the outlines and laid out for a wide screen. A card's journey runs through all of them: in the example, from the kitchen that has prepared an order, through Order, to the screen where a manager gives the shipment to a courier.
 
 The kind of board is picked when it is created:
@@ -128,9 +130,9 @@ skills/event-model-review/SKILL.md
 skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
 agents/event-model-reviewer.md         the independent, read-only reviewer
-reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
+reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline) and gate.py (what stops a save), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
 examples/       a complete model of a demo project and its board
-tests/          tests of the outline, the page's reader and the layout script
+tests/          tests of the outline, the save gate, the page's reader and the layout script
 scripts/        packages single skills for claude.ai
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 ```

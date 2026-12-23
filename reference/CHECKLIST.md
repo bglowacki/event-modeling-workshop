@@ -60,6 +60,16 @@ Two parts, never mixed:
 
 Not Event Modeling. Used by the skills, kept outside the model.
 
+### The outline (all skills)
+
+What a line names has to stand somewhere, and mean one thing. `model.py check` warns of these, and a change that adds one doesn't get through the save gate (`MODEL.md`); nor does one that adds a **No source**, **No to-do list**, **Implausible order** or **Spec not tied to one element**, since there a name leads nowhere too.
+
+- **Unknown name:** a view's `from`, a scenario's *given* or *when*, or a written source names something the model doesn't have. Also a scenario's *then* and a system after `calls`, when the name is nearly that of something there: else it is an outcome that only its scenario tells, or a system nobody has named yet.
+- **Unknown field:** a scenario or a written source gives an element a field it doesn't have. A field that is nothing like the element's own ones is taken for one that this scenario alone tells.
+- **Unlisted lane,** or **Unknown status:** a person or a part that no line at the top lists; a status other than *planned*, *in progress* and *done*.
+- **Two under one name:** an event and a view called the same, two workflows, or two scenarios of one slice.
+- **One thing, two names:** a new command, view, event or slice whose name is almost one that stands there already. A step that comes again keeps its name. Only the save gate names it, because only a change shows which of the two is new; when they really are two things, say `--open`.
+
 ### Extraction (`inverse-event-modeling`)
 
 - **Drift:** an element in only one of spec and code, or in a pending change. It is filed as a drift note in the findings and in the report, never as a mark on the element.
