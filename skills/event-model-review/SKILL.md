@@ -65,6 +65,6 @@ End with, in this order:
 
 1. the link to the project board;
 2. the passes run, and the verdict of the last one; when the cap was reached, the result of the closing structural check;
-3. the fixes applied, counted per rule;
+3. the fixes applied, counted per rule, and by name whatever they took out or left open (`MODEL.md` → The save gate);
 4. the notes added: questions for the user, and as-is design problems, each as its one line from the board;
 5. anything **stuck**, with the rule, where, and why it didn't hold.

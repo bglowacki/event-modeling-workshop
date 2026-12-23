@@ -1,0 +1,474 @@
+#!/usr/bin/env python3
+"""Tests for reference/gate.py: what stops a save, and what has to get through. Run: python3 tests/test_gate.py  (or pytest tests/)."""
+import collections
+import functools
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
+import gate as G  # noqa: E402
+import model as M  # noqa: E402
+from careless_edits import edits, harmful  # noqa: E402
+from made_up_board import OUTLINES  # noqa: E402
+
+SAMPLE = {f"{n}.md": (ROOT / "examples" / "order-demo" / f"{n}.md").read_text() for n in ("order", "restaurant", "courier")}
+MADE_UP = {f"{n}.md": M.write(M.parse(t)) for n, t in OUTLINES.items()}
+TILL = """# Till
+
+- project: Shop
+- people: Clerk, Manager
+- system: Shop (system)
+- events: Till
+- outside: Bank
+
+## Sell something
+
+- status: 7 Elaborate Scenarios
+
+### Take the money [done]
+- command Take money {sale: s-1, amount: 12}
+  - screen Counter (Clerk): amount [Paid]
+  - event Money taken {sale: s-1, amount: 12}
+    - ? Does a tip count?
+- spec The clerk takes the money
+  - when Take money
+  - then Money taken
+- spec Nothing was paid
+  - when Take money {-amount}
+  - then refused: an amount is needed
+
+### See the sales of a day [done]
+- view Sales of the day {sale: s-1, amount: 12}
+  - from Money taken
+  - screen Sales (Manager): sale, amount
+- spec One sale
+  - given Money taken {amount: 20}
+  - then Sales of the day {amount: 20}
+
+### Bring the money to the bank [planned]
+- view Money to bring
+  - from Money taken
+- command Bring money {amount: 12, bag: b-7}
+  - processor Bring the money reads Money to bring
+  - event Money brought {amount: 12, bag: b-7}
+- spec A full bag
+  - given Money taken
+  - when Bring money
+  - then Money brought
+
+### Hear from the bank [planned]
+- event Money counted (Bank) {bag: b-7, amount: 12}
+- view Counted money {bag: b-7, amount: 12}
+  - from Money counted
+  - screen Sales (Manager): bag, amount
+"""
+BOOKS = """# Books
+
+- project: Shop
+- people: Accountant
+- events: Books
+- outside: Till
+
+## Keep the books
+
+- status: 5 Identify Outputs
+
+### See what was sold [done]
+- event Money taken (Till) {sale: s-1, amount: 12}
+- view Income {sale: s-1, amount: 12}
+  - from Money taken
+  - screen Ledger (Accountant): sale, amount
+"""
+SHOP = {"till.md": M.write(M.parse(TILL)), "books.md": M.write(M.parse(BOOKS))}
+
+
+@functools.lru_cache(maxsize=None)
+def ends_of(text):
+    return M.ends(M.parse(text))
+
+
+def stops(files, name, text, remove=(), leave=()):
+    """What stands in the way when a board's file gets this text. Empty when nothing does."""
+    slips = []
+    try:
+        new = M.parse(text, slips)
+    except M.Bad as err:
+        return str(err)
+    old = ends_of(files[name])["model"] if name in files else None
+    return G.gate(new, slips, [M.ends(new) if n == name else ends_of(t) for n, t in {**files, name: text}.items()], old, remove, leave)
+
+
+def till(*swaps, files=SHOP, **named):
+    """The same for the till, after these texts were swapped for others."""
+    text = files["till.md"]
+    for a, b in swaps:
+        assert text.count(a) >= 1, a
+        text = text.replace(a, b, 1)
+    return stops(files, "till.md", text, **named)
+
+
+def told(stop):
+    """The lines of an answer that name something."""
+    return [l[2:] for l in stop.splitlines() if l.startswith("- ")]
+
+
+def cli(*args, ok=True):
+    out = subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), *map(str, args)], capture_output=True, text=True)
+    assert (out.returncode == 0) == ok, out.stderr or out.stdout
+    return out.stdout if ok else out.stderr
+
+
+def board(files):
+    """A board in a folder, and a copy of each outline as it was."""
+    d = pathlib.Path(tempfile.mkdtemp())
+    for n, t in files.items():
+        (d / n).write_text(t)
+    cli("page", d / "b", *(d / n for n in files))
+    return d / "b", d
+
+
+# ---- what has to stop, and what has to pass ------------------------------
+def test_no_careless_edit_gets_past():
+    """One slip at a time, at every place of 13 outlines. What does harm by the look of the text alone is stopped, and nothing else is."""
+    wrong, seen = [], collections.Counter()
+    for files in (SAMPLE, MADE_UP):
+        for name, text in files.items():
+            for what, to, new in edits(text):
+                harm, stop = harmful(files, name, what, to, new), stops(files, name, new)
+                seen[what, harm] += 1
+                if harm != bool(stop):
+                    wrong.append(f"{name}, {what}: {to}. " + ("Nothing stops it" if harm else f"Stopped for nothing: {stop}"))
+                assert stop or M.changes(ends_of(text)["model"], M.parse(new)), f"{name}, {what}: {to}. It passes without a word"
+    assert not wrong, f"{len(wrong)} of {sum(seen.values())} judged wrong, such as\n" + "\n".join(wrong[:5])
+    assert len({what for what, harm in seen if harm}) == 26 and sum(n for (_, harm), n in seen.items() if harm) > 1700 and sum(n for (_, harm), n in seen.items() if not harm) > 200, seen
+
+
+EVERYDAY = {                                                          # what a session changes all day: where it stands in the text, and what comes there
+    "a status": (r" \[(done|planned|in progress)\]$", lambda g: " [planned]" if g[1] == "done" else " [done]"),
+    "a question": (r"^- (command|view) .*$", lambda g: g[0] + "\n  - ? Is this still so?"),
+    "a note in other words": (r"^\s*- [!?] .*$", lambda g: g[0] + " Since when?"),
+    "a scenario's title": (r"^- spec .*$", lambda g: g[0] + ", again"),
+    "a scenario more": (r"^- spec (.*)\n((?:  - .*\n)+)", lambda g: f"{g[0]}- spec {g[1]}, the next day\n{g[2]}"),
+    "a field more": (r"^(- command .*\{.*)\}$", lambda g: g[1] + ", note: ring twice}"),
+    "a value of its own in a scenario": (r"^  - (given|when) (?!nothing|no events).*[^}]$", lambda g: g[0] + " {remark: by phone}"),
+    "what a screen shows": (r"^  - screen ([^:\[\n]*)(: [^\[\n]*?)?( \[.*)?$", lambda g: f"  - screen {g[1].rstrip()}{g[2] or ': one'}, last change [Reload]"),
+    "a purpose": (r"^(## .*\n[^\n-].*)$", lambda g: g[1] + " Told anew."),
+}
+RATED = """
+
+### Rate it [planned]
+- command Rate it {score: 5}
+  - screen Rating (%s): score [Send]
+  - event Rating given {score: 5}
+- spec A good score
+  - when Rate it
+  - then Rating given
+- spec No score
+  - when Rate it {-score}
+  - then refused: no score
+- spec Too late
+  - when Rate it
+  - then Rating closed already {reason: a week has passed}
+"""
+
+
+def test_everyday_edits_pass():
+    """At every place where one can be made. None needs a flag."""
+    kept, tried = [], collections.Counter()
+    for files in (SAMPLE, MADE_UP, SHOP):
+        for name, text in files.items():
+            m, others = M.parse(text), [t for n, t in files.items() if n != name]
+            todo = [(what, text[:g.start()] + new(g) + text[g.end():]) for what, (where, new) in EVERYDAY.items() for g in re.finditer(where, text, re.M)]
+            for w in m["workflows"]:
+                here = text.index(f"## {w['name']}\n") + 3
+                at = min([i for i in (text.find("\n## ", here), text.find("\n# Log", here)) if i > 0] or [len(text)])
+                todo.append(("a slice more", text[:at].rstrip("\n") + RATED % (m["lanes"]["roles"] or ["Customer"])[0] + text[at:]))
+            known = {x for t in (text, *others) for c in ends_of(t)["crosses"] for x in (c[1], M.plain(c[2]))}      # what another domain knows by its name has to change there too
+            todo += [("a name, with `rename`", M.write(M.rename(M.parse(text), n, n + " anew")[0])) for n in M.all_names(m) - known]
+            fields = {k for lines in m.get("fields", {}).values() for k in map(M.key_of, lines) if k and not any(f"{k}: " in t for t in others)}
+            todo += [("a field, with `rename`", M.write(M.rename(M.parse(text), k, k + "_new")[0])) for k in fields]
+            for what, new in todo:
+                stop = stops(files, name, new)
+                tried[what] += 1
+                kept += [f"{name}, {what}: {stop}"] if stop else []
+                assert stop or M.changes(m, M.parse(new)), f"{name}, {what}: it passes without a word"
+    assert not kept, f"{len(kept)} of {sum(tried.values())} stopped, such as\n" + "\n".join(kept[:4])
+    assert len(tried) == len(EVERYDAY) + 3 and min(tried.values()) > 5, tried
+
+
+STEPS = ("Brainstorming", "The Plot", "The Story Board", "Identify Inputs", "Identify Outputs", "Apply Conway's Law", "Elaborate Scenarios")
+
+
+def at_step(text, n):
+    """An outline as it stood when the workshop had done this step and no other: first events alone, then screens, commands, views, and scenarios last."""
+    m = json.loads(json.dumps(M.parse(text)))
+    for w in m["workflows"]:
+        w["status"], out, seen = f"{n} {STEPS[n - 1]}", [], set()
+        for mo in w["moments"]:
+            events = [e for e in mo.get("events", []) if n > 2 or e["name"] not in seen]
+            seen |= {e["name"] for e in events}
+            t, view = mo.get("trigger") or mo.get("reader") or {}, mo.get("view")
+            if n > 4:
+                out.append(mo)
+            elif n == 4 and not view:
+                out.append({**mo, **({"trigger": {k: v for k, v in t.items() if k != "reads"}} if t else {})})
+            elif n > 2 and t.get("screen"):
+                out.append({**({"trigger": t, "events": events} if events else {"reader": t}), **({k: mo[k] for k in ("slice", "status") if k in mo} if n == 4 else {})})
+            elif not (n == 4 and view):
+                out += [{"events": [e]} for e in events]
+        w["moments"] = out[::-1] if n == 1 else out
+    return M.write({**m, "findings": [], "log": [], "specs": m.get("specs", []) if n == 7 else [], "fields": {e: l for e, l in m.get("fields", {}).items() if e in M.kinds_in(m)} if n > 3 else {}})
+
+
+def test_a_model_grows_step_by_step():
+    """Each step of the workshop puts something in the place of what stood there: a screen above its events, a command between them. That is no loss."""
+    for name, text in {**SAMPLE, **MADE_UP, **SHOP}.items():
+        steps = [at_step(text, n) for n in range(1, 8)]
+        for n, (before, after) in enumerate(zip(steps, steps[1:]), 1):
+            stop = stops({name: before}, name, after)
+            assert before != after and not stop, f"{name}, from step {n} to {n + 1}: {stop}"
+
+
+def test_what_was_so_before_stops_nobody():
+    """An outline that came with a mistake can still be worked on. Only what an edit adds counts."""
+    broken = SHOP["till.md"].replace("  - from Money taken\n  - screen Sales", "  - from Money takn\n  - screen Sales").replace("- spec One sale", "- spec One sale\n  - given Money forgotten").replace("### Hear from the bank [planned]", "### Hear from the bank [someday]")
+    files = {**SHOP, "till.md": broken}
+    assert broken != SHOP["till.md"] and len(G.adrift(M.parse(broken))) == 3
+    assert till(("### Take the money [done]", "### Take the money [planned]"), files=files) == ""
+    assert told(till(("  - given Money taken\n  - when Bring", "  - given Money taekn\n  - when Bring"), files=files)) == ["Unknown name: the spec 'A full bag' uses 'Money taekn', which nothing records; did you mean 'Money taken'?"]
+
+
+def test_a_sound_outline_has_no_name_that_leads_nowhere():
+    for files in (SAMPLE, MADE_UP, SHOP):
+        for name, text in files.items():
+            around = {n for f, t in files.items() if f != name for n in ends_of(t)["names"]}
+            assert G.adrift(M.parse(text), around) == [], name
+
+
+# ---- one kind of stop after the other ------------------------------------
+def test_a_line_that_would_not_come_through_is_named():
+    """What the outline says and the model can't hold used to vanish with the save."""
+    take = "- command Take money {sale: s-1, amount: 12}\n"
+    for a, b, said in (
+            ("- outside: Bank\n", "- outside: Bank\n<!-- ask them -->\n", "line 8: a comment doesn't stay in the file"),
+            ("- project: Shop\n", "- project: Shop\n- project: Till\n", "line 4: a second `project:`"),
+            ("- status: 7 Elaborate Scenarios\n", "- status: 7 Elaborate Scenarios\n- status: reviewed\n", "a second status of this workflow"),
+            ("- event Money counted (Bank)", "- event Money counted (Bnak)", "(Bnak) is none of `events:`, `outside:` and `third parties:`"),
+            ("screen Sales (Manager)", "screen Sales (Boss)", "(Boss) is none of `people:`"),
+            ("  - from Money taken\n", "  - from\n", "`from` names nothing"),
+            (take, take.replace("}", ", sale: s-2}"), "'Take money' has the field 'sale' twice"),
+            ("  - from Money counted\n", "  - from Money counted\n- event Money taken {sale: s-1}\n", "the fields of 'Money taken' stand at an earlier place already"),
+            ("  - screen Counter (Clerk): amount [Paid]\n", "  - screen Counter (Clerk): amount [Paid]\n  - screen Phone (Clerk)\n", "this is sent by someone already"),
+            ("  - screen Sales (Manager): sale, amount\n", "  - screen Sales (Manager): sale, amount\n  - screen Phone (Clerk)\n", "this view is read by someone already"),
+            ("  - screen Counter (Clerk): amount [Paid]\n", "  - screen Counter (Clerk): amount [Paid]\n    - image _blob/1 4x3\n    - image _blob/2 4x3\n", "a second image of this screen"),
+            ("  - then refused: an amount is needed\n", "  - then refused: an amount is needed\n  - then Money taken\n", "a scenario ends one way"),
+            ("  - then refused: an amount is needed\n", "  - then refused\n", "refused, but not why"),
+            ("  - then refused: an amount is needed\n", "", "the scenario 'Nothing was paid' has no `then`"),
+            ("- spec One sale\n", "- spec One sale\n  - ? And two?\n", "a note stands under a slice or an element"),
+            ("  - from Money counted\n", "  - from Money counted\n  - from Money counted\n", "'Money counted' feeds this view already"),
+            ("{-amount}", "{-amuont}", "'Take money' has no field 'amuont' to leave out; did you mean 'amount'?")):
+        said_ = till((a, b))
+        assert "wouldn't come through:" in said_ and any(said in l for l in told(said_)), f"{b!r}: {said_}"
+    m = M.parse(TILL)
+    assert M.parse(M.write(m)) == m and "comment" not in M.write(M.parse(TILL + "<!-- a comment -->\n"))      # without the gate, this is how a line got lost
+
+
+def test_a_name_that_leads_nowhere_is_named():
+    brought = "event Money brought {amount: 12, bag: b-7"
+    for a, b, said in (
+            ("  - from Money counted\n", "  - from Money conted\n", "Unknown name: the view 'Counted money' is fed by 'Money conted', which nothing records; did you mean 'Money counted'?"),
+            ("reads Money to bring", "reads Money to carry", "No to-do list: 'Bring the money' in slice 'Bring the money to the bank' reads 'Money to carry', which is no view here"),
+            ("  - given Money taken\n  - when Bring", "  - given Cash taken\n  - when Bring", "Unknown name: the spec 'A full bag' uses 'Cash taken', which nothing records"),
+            ("  - then Money brought\n", "  - then Money broght\n", "Unknown name: the spec 'A full bag' ends with 'Money broght', which has no place on the timeline; did you mean 'Money brought'?"),
+            ("  - when Take money\n", "", "Spec not tied to one element: 'The clerk takes the money' in slice 'Take the money' has no `when`, and 'Money taken' is no view of its slice"),
+            ("  - when Bring money\n", "  - when Take money\n", "Spec not tied to one element: 'A full bag' in slice 'Bring the money to the bank' is about 'Take money', which is no command of its slice"),
+            ("### Take the money [done]", "### Take the money [dne]", "Unknown status: 'dne' in slice 'Take the money' is none of planned, in progress and done"),
+            ("given Money taken {amount: 20}", "given Money taken {amonut: 20}", "Unknown field: the spec 'One sale' gives 'Money taken' a field 'amonut', which it doesn't have; did you mean 'amount'?"),
+            (brought, brought + " \u2190 Bring money.bagg", "Unknown field: 'Money brought.bag' comes from 'Bring money.bagg', a field that 'Bring money' doesn't have; did you mean 'bag'?"),
+            (brought, brought + " \u2190 Bring mony.bag", "Unknown name: 'Money brought.bag' comes from 'Bring mony.bag', which the model doesn't have; did you mean 'Bring money'?"),
+            ("\n### Bring the money", "\n### Order a pickup [planned]\n- view Pickups to order\n  - from Money taken\n  - processor Order a pickup calls Bnak\n\n### Bring the money",
+             "Unknown name: 'Order a pickup' in slice 'Order a pickup' calls 'Bnak'; did you mean 'Bank'?")):
+        stop = till((a, b))
+        assert "leading nowhere:" in stop and said in told(stop), f"{b!r}: {stop}"
+    assert till(("  - then Money brought\n", "  - then Bag was stolen {bag: b-7}\n")) == ""      # an outcome that only its scenario tells
+    assert till((brought, brought + " \u2190 the label on the bag")) == ""      # a source outside the model
+
+
+def test_a_name_means_one_thing():
+    """Nothing is missing here, and yet the next one who reads the outline takes one thing for another."""
+    again = "\n### Tell the clerk [planned]\n- view %s\n  - from Money brought\n  - screen Counter (Clerk)\n"
+    for a, b, said in (
+            ("\n### Hear from", again % "Money brought" + "\n### Hear from", "Two under one name: 'Money brought' is an event and a view"),
+            ("- spec Nothing was paid", "- spec The clerk takes the money", "Two under one name: two specs of slice 'Take the money' are called 'The clerk takes the money'"),
+            ("\n### Bring the money", "\n## Sell something\n\n### Bring the money", "Two under one name: two workflows are called 'Sell something'"),
+            ("\n### Hear from", again % "Money to Bring" + "\n### Hear from", "One thing, two names: the view 'Money to Bring' in slice 'Tell the clerk' is new; did you mean 'Money to bring'?"),
+            ("\n### Hear from", "\n### See the sale of a day [done]\n- view Sales of the day\n  - from Money brought\n\n### Hear from", "One thing, two names: the slice 'See the sale of a day' is new; did you mean 'See the sales of a day'?")):
+        stop = till((a, b))
+        assert "1 name not clear:" in stop and told(stop)[0] == said, f"{b!r}: {stop}"
+    assert till(("\n### Hear from", again % "Money to bring" + "\n### Hear from")) == ""      # the same view again
+    assert till(("\n### Hear from", again % "Money to brings" + "\n### Hear from"), leave=["Money to brings"]) == ""      # and one that is really another
+    assert till(("### See the sales of a day", "### See the sale of a day")) == ""      # nor is a name put right a second one
+    ours = "- command Count money\n  - processor Hear from the bank reads Counted money\n  - event Money Counted\n"      # what we make of another system's event may well sound like it
+    assert till(("  - screen Sales (Manager): bag, amount\n", ours)) == ""
+
+
+def test_a_name_changed_in_one_place_is_missed_in_the_others():
+    """The old name is no typo of the new one, so only what stood there before gives it away."""
+    stop = till(("  - event Money taken {", "  - event Cash received {"))
+    for said in ("No source: the view 'Sales of the day' in slice 'See the sales of a day' is fed by 'Money taken', which has no place on the timeline; it is 'Cash received' now",
+                 "Unknown name: the spec 'The clerk takes the money' ends with 'Money taken', which has no place on the timeline; it is 'Cash received' now"):
+        assert said in told(stop), stop
+    assert "gone" not in stop
+    bag = {**SHOP, "till.md": SHOP["till.md"].replace("  - then Money brought\n", "  - then Money brought {bag: b-9}\n")}
+    assert told(till(("event Money brought {amount: 12, bag: b-7}", "event Money brought {amount: 12, sack: b-7}"), files=bag)) == ["Unknown field: the spec 'A full bag' gives 'Money brought' a field 'bag', which it doesn't have"]
+
+
+def test_what_is_gone_has_to_be_named():
+    t = SHOP["till.md"]
+    piece = lambda a, z: t[t.index(a):t.index(z)]
+    bring, spec, note = piece("### Bring", "### Hear"), piece("- spec Nothing", "### See"), "    - ? Does a tip count?\n"
+    for cut, said, name in ((bring, "slice 'Bring the money to the bank' in 'Sell something', with 1 command, 2 views", None),
+                            (spec, "spec 'Nothing was paid' in 'Take the money'", "nothing was paid"),
+                            (note, "note '? Does a tip count?' on 'Money taken'", "a tip count"),
+                            ("  - screen Counter (Clerk): amount [Paid]\n", "screen 'Counter' in 'Take the money'", "Counter"),
+                            ("- status: 7 Elaborate Scenarios\n\n", "the status of Sell something", "status of Sell something")):
+        stop = till((cut, ""))
+        if name:
+            assert told(stop) == [said] and "1 thing gone, and the edit doesn't say so:" in stop and '`--remove "<name>"` for each thing that is to go' in stop, stop
+            assert till((cut, ""), remove=[name]) == "", name
+        else:
+            assert len(told(stop)) == 1 and told(stop)[0].startswith("slice 'Bring the money to the bank' in 'Sell something', with "), stop
+    assert till((bring, ""), remove=["Bring the money to the bank"]) == ""      # and with it everything that stood in it
+    assert "Named for nothing:\n- --remove \"Bring money\": it went with something else; name that" in till((bring, ""), remove=["Bring money"])
+    rest = t[:t.index("### See the sales")]                            # a write that stopped half way
+    assert [l.split(",")[0] for l in told(stops(SHOP, "till.md", rest))] == ["slice 'See the sales of a day' in 'Sell something'", "slice 'Bring the money to the bank' in 'Sell something'", "slice 'Hear from the bank' in 'Sell something'"]
+    assert told(stops(SHOP, "books.md", SHOP["books.md"].replace("  - from Money taken\n", ""))) == ["arrow 'Money taken \u21d2 Income'"]      # nothing reads that event any more
+
+
+def test_what_comes_does_not_hide_what_goes():
+    """A slice has many scenarios, notes and fields. A new one is no other name of the one that went in the same edit."""
+    t = SHOP["till.md"]
+    nothing = t[t.index("- spec Nothing was paid"):t.index("### See")]
+    other = "- spec The till is locked\n  - given Money brought\n  - when Take money\n  - then refused: the day is over\n\n"
+    assert told(till((nothing, other))) == ["spec 'Nothing was paid' in 'Take the money'"]
+    assert till(("- spec Nothing was paid", "- spec An amount is missing")) == ""      # the same scenario under another title
+    assert told(till(("    - ? Does a tip count?\n", "    - ! Gap: nobody counts the coins\n"))) == ["note '? Does a tip count?' on 'Money taken'"]
+    assert told(till(("  - event Money brought {amount: 12, bag: b-7}", "  - event Money brought {bag: b-7, weather: rain}"))) == ["field 'Money brought.amount'"]
+    assert till(("  - event Money brought {amount: 12, bag: b-7}", "  - event Money brought {total: 12, bag: b-7}")) == ""
+
+
+def test_what_only_moved_or_changed_is_not_gone():
+    t = SHOP["till.md"]
+    see, bring = (t[t.index(a):t.index(z)] for a, z in (("### See", "### Bring"), ("### Bring", "### Hear")))
+    assert till((see + bring, bring + see)) == ""                      # slices in another order
+    assert till(("### Bring the money to the bank", "### Take the day's money to the bank")) == ""
+    assert till(("screen Counter (Clerk)", "screen Cash desk (Clerk)")) == ""      # one thing in the place of another of its kind
+    assert till(("## Sell something\n", "## Sell something over the counter\n")) == ""
+    planned = {**SHOP, "till.md": t + "\n### Close the till [planned]\n"}
+    assert till(("### Close the till [planned]", "### Close the till for the night [planned]\n- command Close till\n  - screen Counter (Clerk)\n  - event Till closed"), files=planned) == ""
+    assert told(till(("### Close the till [planned]", "### Send a receipt [planned]"), files=planned)) == ["slice 'Close the till' in 'Sell something'"]      # that is another one
+    alone = {**SHOP, "till.md": t.replace("## Sell something\n", "## Take the money\n")}      # a workflow with the name of its slice
+    assert stops(alone, "till.md", M.write(M.rename(M.parse(alone["till.md"]), "Take the money", "Take payment")[0])) == ""
+    assert till(("\n### Bring the money", "\n## Bring it to the bank\n\n- status: 7 Elaborate Scenarios\n\n### Bring the money")) == ""      # one workflow becomes two
+    drawn = {**SHOP, "till.md": t.replace("  - event Money taken {sale: s-1, amount: 12}\n", "  - event Money taken {sale: s-1, amount: 12}\n  - event Sale refused {reason: no money}\n", 1)}
+    outcome = "- spec The customer has no money\n  - when Take money\n  - then Sale refused {reason: no money}\n"
+    assert told(till(("  - event Sale refused {reason: no money}\n", ""), files=drawn)) == ["event 'Sale refused' in 'Take the money', with 1 field"]
+    assert till(("  - event Sale refused {reason: no money}\n", ""), ("- spec Nothing was paid", outcome + "- spec Nothing was paid"), files=drawn) == ""      # an alternative outcome belongs to its scenario
+
+
+def test_an_end_that_loses_its_match_stops_the_save():
+    """Books takes in what the till records. Neither may forget the other."""
+    new = {n: t.replace("Money taken", "Money received") for n, t in SHOP.items()}
+    stop = stops(SHOP, "till.md", new["till.md"])
+    assert told(stop) == ["Event nobody sends: Books takes in 'Money taken' in slice 'See what was sold', but Till doesn't record it"] and "for now (Money taken)" in stop, stop
+    assert stops(SHOP, "till.md", new["till.md"], leave=["money taken"]) == ""
+    assert told(stops(SHOP, "books.md", new["books.md"])) == ["Event nobody sends: Books takes in 'Money received' in slice 'See what was sold', but Till doesn't record it"]
+    assert stops({**SHOP, "books.md": new["books.md"]}, "till.md", new["till.md"]) == ""      # with the outline at the other end changed beside it, both can be saved
+    assert stops({**SHOP, "till.md": new["till.md"]}, "books.md", new["books.md"]) == ""
+    tip = SHOP["books.md"].replace("- event Money taken (Till) {sale: s-1", "- event Money taken (Till) {tip: 1, sale: s-1")
+    assert told(stops(SHOP, "books.md", tip)) == ["Field nobody sends: Books knows 'Money taken.tip' in slice 'See what was sold', but Till doesn't send it"]      # whatever else is asked about that event
+
+
+def test_a_domain_that_changes_its_name_is_missed_by_the_others():
+    counter = SHOP["till.md"].replace("# Till\n", "# Counter\n").replace("- events: Till\n", "- events: Counter\n")
+    assert told(stops(SHOP, "till.md", counter)) == ["'Till' is no name here any more, but Books still uses it: `outside:`, `calls` or `caller`"]
+    assert stops(SHOP, "till.md", counter, leave=["Till"]) == "" == stops({**SHOP, "books.md": SHOP["books.md"].replace("Till", "Counter")}, "till.md", counter)
+
+
+def test_a_new_domain_is_told_what_has_no_match():
+    """Its ends are listed after the save as before: nothing is known yet of how it should fit. A name that leads nowhere inside it is a mistake at any time."""
+    only = {"till.md": SHOP["till.md"]}
+    assert stops(only, "books.md", SHOP["books.md"].replace("Money taken", "Money received")) == ""
+    assert told(stops(only, "books.md", SHOP["books.md"].replace("  - from Money taken", "  - from Money takn"))) == ["Unknown name: the view 'Income' is fed by 'Money takn', which nothing records; did you mean 'Money taken'?"]
+    assert "has a domain 'Till' already, in another file" in stops(only, "counter.md", SHOP["till.md"])
+
+
+def test_a_flag_names_something_or_stops():
+    """A flag for nothing is a slip too: what it was meant for would pass unseen, or not go."""
+    note = "    - ? Does a tip count?\n"
+    assert "Named for nothing:\n- --remove \"Counter\": nothing of that name is gone" in till((note, ""), remove=["a tip count", "Counter"])
+    assert "Named for nothing:\n- --open \"Money taken\": nothing is open under that name" in till(leave=["Money taken"])
+    assert "nothing of that name is gone" in till((note, ""), remove=["tip"])      # too short to say which
+    two = {**SHOP, "till.md": SHOP["till.md"].replace(note, note + "    - ? Does a tip count as income?\n")}
+    assert '--remove "a tip count": 2 things have that in them; name each' in till((note, ""), ("    - ? Does a tip count as income?\n", ""), files=two, remove=["a tip count"])
+    assert till((note, ""), ("    - ? Does a tip count as income?\n", ""), files=two, remove=["? Does a tip count?", "count as income"]) == ""
+
+
+# ---- as an agent meets it ------------------------------------------------
+def test_a_save_that_stops_writes_nothing():
+    b, was = board(SHOP)
+    f, html = b / "till.md", b / "index.html"
+    f.write_text(f.read_text().replace("  - from Money counted\n", "  - from Money conted\n").replace("    - ? Does a tip count?\n", ""))
+    text, page = f.read_text(), html.read_text()
+    err = cli("save", f, "--was", was / "till.md", ok=False)
+    assert err.startswith("Nothing was saved: till.md and the board stay as they are.\n\n1 name leading nowhere:\n") and "did you mean 'Money counted'?" in err and "on 'Money taken'" in err
+    assert f.read_text() == text and html.read_text() == page
+    seen = cli("check", f, "--was", was / "till.md")                   # and `check` tells it beforehand
+    assert err.split("\n\n", 1)[1].strip() in seen and "A save would stop here:" in seen
+    f.write_text(text.replace("Money conted", "Money counted"))
+    assert cli("save", f, "--was", was / "till.md", "--remove", "Does a tip count?").startswith("- note ? Does a tip count?") and html.read_text() != page
+
+
+def test_the_copy_from_before_is_a_copy():
+    b, was = board(SHOP)
+    assert "this is till.md itself" in cli("save", b / "till.md", "--was", b / "till.md", ok=False)
+    assert "--remove needs a value after it" in cli("save", b / "till.md", "--was", was / "till.md", "--remove", ok=False)
+
+
+def test_nothing_is_made_from_a_file_with_lines_that_get_lost():
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "till.md").write_text(SHOP["till.md"].replace("- outside: Bank\n", "- outside: Bank\n<!-- ask them -->\n"))
+    (d / "books.md").write_text(SHOP["books.md"])
+    before = (d / "till.md").read_text()
+    for args in (("page", d / "b", d / "till.md", d / "books.md"), ("rename", d / "till.md", "Counter", "Cash desk")):
+        assert "Nothing was written, for these lines wouldn't come through:\n- till.md, line 8: a comment" in cli(*args, ok=False)
+    assert not (d / "b").exists() and (d / "till.md").read_text() == before
+    drawn = subprocess.run([sys.executable, str(ROOT / "reference" / "layout.py"), str(d / "till.md"), "--report"], capture_output=True, text=True)
+    assert drawn.returncode and "till.md, line 8" in drawn.stderr
+    cli("convert", d / "till.md", "--out", d / "c")
+    assert "till.md, not carried over as it was: line 8: a comment" in cli("convert", d / "till.md", "--out", d / "e") and "A save would stop here:\n- line 8: a comment" in cli("check", d / "till.md")
+
+
+def test_a_page_says_when_a_name_leads_nowhere():
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "till.md").write_text(SHOP["till.md"].replace("  - from Money counted\n", "  - from Money conted\n"))
+    (d / "books.md").write_text(SHOP["books.md"])
+    assert "\nTill: 1 name leading nowhere. `check` says which.\n" in cli("page", d / "b", d / "till.md", d / "books.md")
+
+
+if __name__ == "__main__":
+    failed = 0
+    for name, test in sorted(globals().items()):
+        if name.startswith("test_"):
+            try:
+                test()
+                print("ok  ", name)
+            except AssertionError as err:
+                failed += 1
+                print("FAIL", name, "\n    ", str(err)[:1500])
+    sys.exit(1 if failed else 0)

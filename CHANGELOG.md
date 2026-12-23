@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.47.0: a careless change doesn't get through
+
+One slip in an outline could break a board unnoticed. A scenario went on naming an event that had been renamed, a slice was gone because an agent had written the file anew, a line was dropped because the script couldn't read it: `save` wrote it all, with a warning at best. Now `save` has a gate. It follows every name in the outline to what it leads to, before the change and after it, and writes nothing when the change broke something.
+
+- **It stops for three things:** a line that wouldn't come through; a name that leads nowhere since the change, or could mean two things; and anything that is gone without being named. Each case is told in a sentence, with the name that was probably meant. This holds within an outline and between two domains.
+- **What is meant has to be said:** `--remove "<name>"` for what is to go, `--open "<name>"` for a name that stays as it is for now. A flag that fits nothing stops the save too.
+- **Only what the change did counts.** A mistake that was there before stops nobody. Nor does a model in the making: the method's other rules, such as *No trigger*, stay warnings.
+- **`check --was` tells beforehand** what would stop a save.
+- **`rename` reaches fields:** `Order placed.address` for one element's, `address` for all of them, with the scenarios and the sources that name them.
+- **The list of changes leaves nothing out:** a note that moved, a slice that stands in two workflows, a line at the top. Before, some changes were saved as "Nothing changed".
+
+### Fixed
+
+- **A scenario could turn into its opposite.** When one left out the only field its command has (`{-amount}`), the next save or a new page dropped that, and the board showed the usual amount beside *refused: an amount is needed*. Now it stays. `{only}` is how to write that nothing is left of several.
+- **`page`, `rename` and `layout.py` left out what they couldn't read,** without a word. They stop now and name the line; `convert` tells it with the rest.
+
+### On an existing board
+
+Nothing has to be done. The page shows what it did, so whoever has one from 0.46 isn't offered another; from now on `save` offers a newer page only when there is something new on it. As after every release of this kind, an older copy of the plugin can't write to a board any more once this one has: it would have no gate.
+
+### Checked, and not
+
+In tests that run on every push: 1,854 careless edits of the example and the made-up shop, one at a time, are all stopped, by the word of a second judge that knows only the outline's form and none of the script. 243 edits of the same kinds that do no harm pass, and so do 799 everyday changes and the seven steps of the workshop on 15 outlines. With the two outlines of a real board added, 2,726 careless edits: 0.46.1 stopped 26, warned of 1,334 and let 1,366 through without a word. 6,000 random edits: no crash, and none that got through lost a word or went untold. In a browser, 0.46's page and this one draw the same outlines alike. **Not checked:** how agents get on with being stopped. **Not covered:** a change that reaches a board past `save`, such as a text edit of an outline on the board itself; and a `--was` that isn't the outline from before, such as a copy made after the change (only the file itself is refused).
+
 ## 0.46.1: a newer page needs no review
 
 Since 0.46.0, `event-model-review migrate` also says which names are third parties and people, and that changes a line in an outline. The skill reviews every domain whose outline a migration changed, so a mere new page would have started a full review, with fixes to the model that nobody asked for. When these names are all that changed, `model.py check` with all the outlines is enough now. Every other migration is reviewed as before.

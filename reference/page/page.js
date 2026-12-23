@@ -125,7 +125,7 @@ function parse(text) {
     for (const k of PARTS) s[k] = s[k].map(({ name: n, kind, inner }) => {
       kind ||= n.startsWith('??? ') ? 'placeholder' : kinds[n] || 'event';
       const only = inner !== null && /^only(?: |$)/.test(inner), parts = fieldsIn(only ? inner.slice(4) : inner || ''), fields = only ? parts : merged(m.fields[plain(n)] || [], parts);
-      return { name: n, ...(kind !== 'event' ? { kind } : {}), ...(fields.length ? { fields } : {}) };
+      return { name: n, ...(kind !== 'event' ? { kind } : {}), ...(fields.length || inner !== null && m.fields[plain(n)]?.length ? { fields } : {}) };
     });
     if (homes[s.slice][0] !== s.home) s.workflow = s.home;
     delete s.home; s.side = s.when.length ? 'command' : 'view';

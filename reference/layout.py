@@ -754,7 +754,7 @@ def by_hand(elements, order, model):
     for at, mo in moments(now):
         mo.update({"status": other[at]} if other.get(at) else {})
     was, now = parse(write(was)), parse(write(now))
-    said, before, after = changes(was, now), kinds_in(was), kinds_in(now)
+    said, before, after = changes(was, now, drawn=True), kinds_in(was), kinds_in(now)
     names = [f"- {k} {n}" for n, k in before.items() if n not in after and f"renamed {n} \u2192 " not in "\n".join(said)]
     names += [f"+ {k} {n}" for n, k in after.items() if n not in before and not any(s.startswith("renamed ") and s.endswith(f" \u2192 {n}") for s in said)]
     return names + said
@@ -906,7 +906,8 @@ def write_out(out, ops, report):
 def read_model(path):
     """A region's outline, or the same model as JSON."""
     if str(path).endswith(".md"):
-        from model import load
+        from model import load, whole
+        whole([path])
         return load(path)
     return json.loads(pathlib.Path(path).read_text())
 
