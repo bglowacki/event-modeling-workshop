@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.46.1: a newer page needs no review
+
+Since 0.46.0, `event-model-review migrate` also says which names are third parties and people, and that changes a line in an outline. The skill reviews every domain whose outline a migration changed, so a mere new page would have started a full review, with fixes to the model that nobody asked for. When these names are all that changed, `model.py check` with all the outlines is enough now. Every other migration is reviewed as before.
+
+Nothing changes on a board, and a page made by 0.46.0 is not called older. **Checked:** a board of two domains was brought from 0.45.0 to 0.46.0 this way, with one such line and no review.
+
 ## 0.46.0: only a third party is called one
 
 The Landscape called every system without an outline a third party, also the parts of your own system that just aren't modeled yet. It couldn't know better: an outline could name another system, but not say who runs it. Now it can, and what no outline says is no longer guessed.
