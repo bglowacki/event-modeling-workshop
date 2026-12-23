@@ -35,7 +35,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.51.1"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.52.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -662,7 +662,7 @@ held = lambda html, i: opened((HOLDS[i].search(html) or [""] * 3)[2]).strip()
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 51)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 52)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -1162,7 +1162,8 @@ def match(m, wanted):
     found = next(filter(None, ([e for e in everything if e[1].lower() == low], [e for e in everything if low in map(str.lower, called[e])],
                                *([e for e in everything if any(means(wanted, e[0], n, *way) for n in called[e])] for way in readings(wanted)), [e for e in everything if low in e[1].lower()])), None)
     if not found:
-        sys.exit(f"Nothing on the board is called '{wanted}'. `brief` lists the names; `find` looks in fields, specs and notes too.")
+        whole = wanted.startswith("#") and wanted[1:].lower() in [re.sub("^(?=comment-)", "the-", in_address(n)) for n in (m["region"], *(a for a, bs in m.get("formerly", {}).items() if m["region"] in bs))]      # page.js: area
+        sys.exit(f"'{wanted}' is the whole domain, {m['region']}. `brief` says what is in it." if whole else f"Nothing on the board is called '{wanted}'. `brief` lists the names; `find` looks in fields, specs and notes too.")
     if len({n for _, n in found}) > 1:
         more = f"; and {len(found) - 12} more" if len(found) > 12 else ""
         sys.exit(f"'{wanted}' could be: {'; '.join(f'{n} ({k})' for k, n in found[:12])}{more}")

@@ -51,7 +51,7 @@ Not decided yet, each to be settled on pictures of both versions: what a timelin
 ## Evidence on Hand
 
 - **Two boards to try things on:** `examples/order-demo/`, three real systems, and `tests/made_up_board.py`, a made-up shop of ten domains and 15 boxes. This repository is public, so tests and pictures use only these two, never somebody's real board.
-- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off or a row of the Contents doesn't lead to its card. Its table has what is to get better, with today's number as the limit and the goal.
+- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, or when the board moves further than it has to. Its table has what is to get better, with today's number as the limit and the goal.
 
 ## Product Principles
 

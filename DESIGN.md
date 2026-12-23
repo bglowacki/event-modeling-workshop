@@ -106,7 +106,7 @@ Strong colour on the notes, and next to none elsewhere. The variables in `:root`
 - **What one reads first:** a card's name and the text in a panel (16px), rows (15px), a slice's name (14px).
 - **What comes second:** a card's further lines, lanes and the lines in boxes (14px), a slice's status (13px).
 
-The board's zoom comes on top: a timeline opens at 90%, and goes from 20 to 160%.
+The board's zoom comes on top: a timeline opens at 90%, or at what the reader has set by hand, and goes from 20 to 160%.
 
 **The No-New-Size Rule.** No change adds a type size or a corner radius: there are 11 and 10, and 6 and 4 would do. It takes one that is there, or brings two together.
 
@@ -114,7 +114,9 @@ The board's zoom comes on top: a timeline opens at 90%, and goes from 20 to 160%
 
 A header 58 px high; under it the Contents (292 px), the board, and the panel (372 px). The board takes what is left and scrolls by itself. Under 1280 px the Contents lie over the board until something is picked, and up to 820 px, on a phone, the panel moves to the bottom.
 
-A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of lanes and workflows stay in view while the board moves sideways.
+A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of workflows and slices stand over the board and stay at the top while it scrolls down. Sideways they slide along until their workflow or slice ends, and the lanes' names all the way. A slice's name is never wider than a column, so all of it can be read up to the slice's last card.
+
+**The Still Board Rule.** The board moves only to bring something into view: sideways when it isn't, and down only for what doesn't fit from the board's top edge. Whoever goes from card to card shouldn't have to look for their place again.
 
 The Landscape stands in columns, about as wide as a screen, and opens as large as fits the window, but not under 60%.
 
@@ -122,7 +124,7 @@ Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for
 
 ## Elevation & Depth
 
-Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`), the zoom buttons (`0 2px 10px #0004`), and the Contents on a narrow window (`0 0 30px #0005`).
+Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`), the zoom buttons and, once a timeline is scrolled down, the names at its top (`0 2px 10px #0004`), and the Contents on a narrow window (`0 0 30px #0005`).
 
 **The Ring Rule.** A ring is a state and not depth: 2.5 px of ink round what is lit; 3 px of ground, then 4 px of ink round the card one is at; 3 px of ink round the picked box.
 

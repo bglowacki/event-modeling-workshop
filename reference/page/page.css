@@ -37,14 +37,19 @@ main{flex:1;min-height:0;display:flex}
 .zoom{position:absolute;right:12px;bottom:14px;display:flex;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px #0004;z-index:6}
 .zoom button{width:44px;height:44px;border:0;background:var(--ink);color:var(--ground);font-weight:600}
 
-#size{position:relative;overflow:hidden}
-#board{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;column-gap:36px;row-gap:6px;width:max-content;padding:0 60px 40px 24px;font-family:var(--narrow)}
+#size{position:relative;overflow:clip}
+#board,#ruler{transform-origin:0 0;display:grid;column-gap:36px;row-gap:6px;width:max-content;padding:0 60px 40px 24px;font-family:var(--narrow)}
+#board{position:absolute;left:0;top:0}
+/* The names of the workflows and slices. They stand over the board and not in it, because the browser can keep nothing in place inside of what is scaled. */
+#ruler{position:sticky;top:0;z-index:5;padding-bottom:6px;background:var(--ground)}
+#ruler.over{box-shadow:0 2px 10px #0004}
 .band{grid-column:1/-1;margin-inline:-24px -60px;background:var(--band)}
 .lane{grid-column:1/-1;align-self:start;justify-self:start;margin:1px 0 0 -16px;z-index:4;padding:3px 7px 0;background:var(--band);font:500 14px/1 var(--narrow);color:var(--soft)}
 .chapter{align-self:end;padding:14px 0 2px;z-index:1}
 .chapter button{border:0;background:none;padding:4px 0;font:700 22px/1.1 var(--narrow)}
-.edge{border-inline-start:1.5px solid var(--line);margin-inline-start:-19px;z-index:1;pointer-events:none}
+.edge{border-inline-start:1.5px solid var(--line);margin-inline-start:-19px;z-index:1;pointer-events:none}#ruler .edge{margin-bottom:-6px}
 .slice{border:0;background:none;padding:4px 0 5px;text-align:start;align-self:end;font:600 14px/1.2 var(--narrow);border-bottom:3px solid var(--line)}
+.slice span{display:block;width:fit-content;max-width:168px;overflow-wrap:anywhere}
 .slice small{display:block;font-weight:500;font-size:13px;color:var(--soft)}
 .cell{display:flex;flex-direction:column;gap:12px;padding:27px 0 16px;align-self:start;z-index:2}
 .cell.data{padding-top:52px}
@@ -60,7 +65,7 @@ path.miss{stroke-dasharray:5 5}
 #lines path.rule{stroke-dasharray:1 6;stroke-linecap:round}
 #lines path.far{stroke-width:1.4;opacity:.45}
 
-.card,.spec{position:relative;display:block;width:100%;border:0;border-radius:5px;text-align:start;overflow-wrap:anywhere;transition:opacity .14s,box-shadow .14s}
+.card,.spec{scroll-margin:calc(var(--cover) + 18px) 8px 8px;position:relative;display:block;width:100%;border:0;border-radius:5px;text-align:start;overflow-wrap:anywhere;transition:opacity .14s,box-shadow .14s}
 .card{padding:9px 11px 10px;color:var(--on);font:600 16px/1.14 var(--narrow);font-variant-ligatures:none}
 .event{background:var(--event)}.command{background:var(--command)}.view{background:var(--view)}
 .screen,.caller,.processor{background:var(--ui);box-shadow:inset 0 0 0 1.5px var(--on)}
@@ -90,7 +95,7 @@ path.miss{stroke-dasharray:5 5}
 .card>i.tag{top:-15px}.card>i.bad{background:#c2121a;color:#fff}
 
 /* The Landscape is ours, not the method's, so it looks like none of it: boxes in as many columns as fit a screen, and arrows in the colour of what they carry. */
-.land .find,.land #up{display:none}
+.land .find,.land #up,.land #ruler{display:none}
 .land #size{margin-inline:auto}
 .land #board{display:block;padding:14px 0 0}
 .key{margin:0 0 18px;padding-inline:14px;font-size:14px;line-height:1.5;color:var(--soft);text-align:center}

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.52.0: names that stay in view
+
+A timeline opened on one of its scenarios, with everything else faded, and each step of a walk put its card in the middle of the window. So the names of the workflows and slices were mostly out of view, and nobody could tell which slice a card belongs to. Now the names stay, and the board keeps still.
+
+- **A timeline opens at its start, with nothing lit,** from its box and by the domain's name in the header, as the address of a domain did already. The panel shows its open points.
+- **The names of the workflows and slices stay at the top** while one scrolls down to the findings and specs. A wide slice's name slides along sideways, as those of workflows and lanes do, so over every card, finding and spec one can read its slice.
+- **The board moves only when it has to:** sideways when what one goes to isn't in view, and down only for what doesn't fit from its top edge. Along the example's journeys it moved at each of 242 steps; now it does at 42, and in a larger window at 24.
+- **What *Fit* picks is for that one timeline.** It no longer comes along to the others and to the next visit. A zoom set by hand does, as before.
+- **A timeline has an address while nothing is lit:** `#order`. So a reload or a copied link leads back to it and not to the Landscape, and an agent that is given the link learns from `model.py show` that it is the whole domain.
+
+### Along with it
+
+- A slice comes into view as a whole, where there is room, also when its name was clicked on the board or a link leads to it.
+- `+` at the top of a timeline leaves the board there, and a card that gets the focus with Tab never stands under the names.
+- In a very low window, such as a phone's on its side, the names scroll away with the board, because they would leave it no room.
+- With *Details* open on a phone, the card stays in view.
+- The address of a domain that is called like a card, such as *Event store*, leads there when no card has that name. Until now the page said that the event was gone.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is. A zoom that a reader had set is forgotten once, because nobody can tell it from one that *Fit* had picked.
+
+### Checked, and not
+
+`tests/test_page.py` looks at every pixel one can scroll to, on all 13 timelines and at both sizes. In 0.51 a name was missing somewhere on 10 of them, now on none. It walks every journey and every spec's story there and back, 2,208 steps, and checks that the card is in view and that the board hasn't moved for nothing. 24 faults put into the page on purpose were all noticed. The other 25 numbers are the same. At rest a timeline looks as it did, except that a wide slice's name takes a second line when it is longer than a column. **Not checked:** Safari, Firefox, claude.ai's own frame, and a real phone: Chrome played one.
+
 ## 0.51.1: the page is tested in a browser
 
 No test had ever opened the page. So 0.42.0 could cut off the lower lanes of a timeline and pass them all, and every session that changed the page wrote its own script to look at it. Now a browser opens it on every push. On a board nothing changes.
