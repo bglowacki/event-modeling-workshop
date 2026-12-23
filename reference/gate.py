@@ -12,9 +12,9 @@ What was so before the edit stops nobody. MODEL.md -> The save gate says how to 
 from collections import Counter
 from difflib import SequenceMatcher
 
-from model import FIELD, MARK, all_names, count, ends, flow, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, uniq, usual_fields, with_name
+from model import ACTORS, ELEMENTS, FIELD, MARK, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
+    usual_fields, with_name
 
-ELEMENTS, ACTORS = ("command", "view", "event"), ("screen", "caller", "processor", "placeholder")
 UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names")      # the rules about a name that leads somewhere, only not to one thing
 keys = lambda lines: [k for k in map(key_of, lines) if k]
 items = lambda spec: [x for part in ("given", "when", "then") for x in spec.get(part, [])]
@@ -24,10 +24,10 @@ actors = lambda mo: [(k, t[k], t) for t in (mo.get("trigger"), mo.get("reader"))
 
 # ---- names that lead nowhere ---------------------------------------------
 class Names:
-    """Where every name of a model stands. `was`: names an edit changed, {from: to}."""
+    """Where every name of a model stands. `was`: names an edit changed, {from: to}; those that changed earlier stand in the model."""
 
     def __init__(self, m, was=None):
-        self.m, self.was, self.specs = m, was or {}, m.get("specs", [])
+        self.m, self.was, self.specs = m, {**{a: bs[0] for a, bs in m.get("formerly", {}).items()}, **(was or {})}, m.get("specs", [])
         self.story = [(w["name"], mo) for w in m["workflows"] for mo in w["moments"]]
         self.first, self.slices = {}, {}                              # name -> {kind: the moment it first stands in}; (workflow, slice) -> its moments
         for i, (wf, mo) in enumerate(self.story):
@@ -45,7 +45,7 @@ def adrift(m, around=(), before=None, was=None):
     """Every name in an outline that leads nowhere, as (rule, the name, in words). `around`: what the board's other domains go by. After an edit, `before` is the model it started
     from: with it, and with the names it changed (`was`), a place the edit forgot shows, where the old name would otherwise pass for a new one."""
     names = Names(m, was)
-    return uniq([*on_the_timeline(names, around), *in_specs(names, before), *in_sources(names, before), *twice(names), *(nearly(names, before) if before else [])])
+    return uniq([*on_the_timeline(names, around), *in_specs(names, before), *in_sources(names, before), *in_the_log(names), *twice(names), *(nearly(names, before) if before else [])])
 
 
 def on_the_timeline(names, around):
@@ -131,6 +131,12 @@ def in_sources(names, before):
             yield "Unknown name", stem, f"'{n}.{key_of(l)}' comes from '{src}', which the model doesn't have{names.hint(stem)}"
 
 
+def in_the_log(names):
+    """`- formerly Order taken \u2192 Order accepted`: what something is called now is a name on the board."""
+    here = addressed(names.m)
+    yield from (("Unknown name", b, f"by the Log, '{a}' is called '{b}' now, and nothing here is{meant(b, here)}") for a, bs in names.m.get("formerly", {}).items() for b in bs if b not in here)
+
+
 def twice(names):
     """One name for two things: no other line can say which of them it means."""
     for n, kinds in names.first.items():
@@ -159,13 +165,22 @@ def nearly(names, before):
 
 
 # ---- what an edit took away ----------------------------------------------
-def renamed(old, new):
-    """The names an edit only changed, {from: to}: one that went and one that came, in the same places. And the older model as it reads with them."""
-    names, kinds = {}, (kinds_in(old), kinds_in(new))
-    flows = lambda m, n: [flow(mo) for w in m["workflows"] for mo in w["moments"] if n in names_of(mo)]
-    for a in [n for n in kinds[0] if n not in kinds[1]]:
+same = lambda a, b: a.lower() == b.lower()
+meant_by = lambda remove, kind, name: any(same(name, r) or kind in ("spec", "note") and len(r) > 5 and r.lower() in name.lower() for r in remove)      # a scenario or a note goes by a part of its text too
+flows = lambda m, n: [flow(mo) for w in m["workflows"] for mo in w["moments"] if n in names_of(mo)]      # the moments a name stands in, as they read
+
+
+def renamed(old, new, remove=()):
+    """The names an edit only changed, {from: to}: what its Log says, as `rename` writes it down, and one that went and one that came in the same places. And the older model as it
+    reads with them. Never one that `--remove` names: that is gone, whatever came in its place."""
+    names, had, has = {}, addressed(old), addressed(new)
+    for a, b in [(a, b) for a, bs in new.get("formerly", {}).items() for b in bs if b not in old.get("formerly", {}).get(a, [])]:
+        if a in had and a not in {*has, *names} and b in has and b not in had and not meant_by(remove, "", a):
+            names[a], old = b, with_name(old, a, b)[0]
+    kinds = kinds_in(old), kinds_in(new)
+    for a in [n for n in kinds[0] if n not in kinds[1] and not meant_by(remove, "", n)]:
         for b in [n for n in kinds[1] if n not in kinds[0] and kinds[1][n] == kinds[0][a]]:
-            as_new = with_name(old, a, b)[0]
+            as_new = with_name(old, a, b, kinds[0][a])[0]
             if flows(as_new, b) == flows(new, b):
                 names[a], old = b, as_new
                 break
@@ -197,6 +212,7 @@ def holds(m, kind, name):
 
 
 alike = lambda a, b: SequenceMatcher(None, a, b).ratio()
+kin = lambda kind: "actor" if kind in ACTORS else kind
 
 
 def stands_for(old, t, new, c):
@@ -237,24 +253,55 @@ def less(a, b):
     return out
 
 
-def gone(old, new, names):
-    """What an edit took away, as [[kind, name, where, what went with it]], and what came in the place of something of its kind, {old name: new name}: that is a change, no loss.
-    Neither is an event lost that its slice's scenarios still tell: an alternative outcome belongs there and not on the timeline (BOARD.md -> Blueprint). `old` and `names` are what
-    `renamed` gives."""
-    a, b, now = things(old), things(new), {}
-    lost, came = less(a, b), less(b, a)
-    kin = lambda kind: "actor" if kind in ACTORS else kind
-    for t in list(lost):
-        like = [c for c in came if kin(c[0]) == kin(t[0]) and c[2] == now.get(t[2], t[2]) and stands_for(old, t, new, c)]
+PLACES = ("workflow", "slice")                                        # a slice, its processor and a workflow may well have one name, so what stands in them is looked for by kind too
+within = lambda kind: ("workflow",) if kind in ("slice", "purpose", "status", "summary") else ("card",) if kind in ("field", "image") else ("card", "slice") if kind == "note" else ("slice", "workflow")
+
+
+def in_its_place(old, new, remove=()):
+    """What an edit took away, and what of it something of its kind came in the place of, as [(what went, what came)]: that is a change, no loss, unless `remove` names it. And, for
+    any of them, what the place it stood in is called now."""
+    a, b, now, pairs = things(old), things(new), {}, []
+    lost, came, home = less(a, b), less(b, a), lambda t: next((now[k, t[2]] for k in within(t[0]) if (k, t[2]) in now), t[2])
+    for t in [t for t in lost if not meant_by(remove, *t[:2])]:
+        like = [c for c in came if kin(c[0]) == kin(t[0]) and c[2] == home(t) and stands_for(old, t, new, c)]
         if like:
             c = max(like, key=lambda c: alike(t[1], c[1]))
             lost.remove(t)
             came.remove(c)
-            now[t[1]] = c[1]
-    now = {x: y for x, y in now.items() if x not in all_names(new)}      # else only one of its places changed
+            now[t[0] if t[0] in PLACES else "card", t[1]] = c[1]
+            pairs.append((t, c))
+    return lost, pairs, home
+
+
+def other_names(old, new, remove=()):
+    """What has another name on the board since an edit, as [(kind, from, to)]: first what is the same thing by all signs, then what may as well be another thing in its place."""
+    names, before = renamed(old, new, remove)
+    return told_apart(names, before, new, in_its_place(before, new, remove)[1])
+
+
+def told_apart(names, before, new, pairs):
+    """The same from what `renamed` and `in_its_place` found. A link to the old name is to lead to the new one, so a doubt counts: better that it says the thing is gone than that it
+    leads to another."""
+    sure, unsure, still = [("", a, b) for a, b in names.items()], [], {(kin(kind), n) for kind, n, _ in things(new)}
+    sure += [("domain", before["region"], new["region"])] if before["region"] != new["region"] else []
+    fields, reads = lambda m, n: keys(m.get("fields", {}).get(n, [])), lambda m, n: [f.replace("??? ", "") for f in flows(m, n)]      # a ??? that has got its name is the same card
+    for (kind, a, _), (other, b, _) in pairs:
+        if kind in ("workflow", "slice", "spec", *ELEMENTS, *ACTORS) and (kin(kind), a) not in still:
+            one = kind in ("workflow", "slice", "spec") or (kind == other or "placeholder" in (kind, other)) and (
+                alike(bare(a), bare(b)) > .5 or fields(before, a) and fields(before, a) == fields(new, b) or reads(with_name(before, a, b, kind)[0], b) == reads(new, b))
+            (sure if one else unsure).append((kind, a, b))
+    return uniq(sure), uniq(unsure)
+
+
+def gone(old, new, names, remove=()):
+    """What an edit took away, as [[kind, name, where, what went with it]], and what came in the place of something of its kind: as {old name: new name}, and as in_its_place has it.
+    Neither is an event lost that its slice's scenarios still tell: an alternative outcome belongs there and not on the timeline (BOARD.md -> Blueprint). `old` and `names` are what
+    `renamed` gives."""
+    b, (lost, pairs, home) = things(new), in_its_place(old, new, remove)
+    now = {t[1]: c[1] for t, c in pairs if t[1] not in all_names(new)}       # else only one of its places changed
     outcomes = {(plain(x["name"]), s["slice"]) for s in new.get("specs", []) if s["when"] for x in s["then"]}
     fields = {f"{n}.{k}" for n, ls in usual_fields({**new, "fields": {}}).items() for k in keys(ls)}
-    lost = [t for t in lost if not (t[0] == "event" and (t[1], now.get(t[2], t[2])) in outcomes or t[0] == "field" and t[1] in fields)]
+    lost = [t for t in lost if not (t[0] == "event" and (t[1], home(t)) in outcomes or t[0] == "field" and t[1] in fields)]
     fed, still = links(old)[1], {names.get(e, e) for e in links(new)[1]}
     lost += [("arrow", f"{e} \u21d2 {views[0][0]}", views[0][0]) for e, views in fed.items() if e not in still and kinds_in(new).get(e) == "event"]      # nothing reads the event any more
     lost = [t for t in lost if t[0] != "slice" or t[1] not in [x[1] for x in b if x[0] == "slice"] or any(x[2] == t[1] for x in lost)]      # a slice that comes again may stand beside itself now
@@ -265,7 +312,7 @@ def gone(old, new, names):
             host[3].append(t)
         elif list(t) not in [h[:3] for h in out]:
             out.append([*t, []])
-    return out, now
+    return out, now, pairs
 
 
 # ---- the gate ------------------------------------------------------------
@@ -275,14 +322,14 @@ def left_behind(old, new, board):
     return [(n, users) for n in names if (users := [e["region"] for e in board if e["model"] is not new and n in {x[1] for x in e["crosses"]}])]
 
 
-def opened(old, new, board, names):
-    """The ends without a match that are open since an edit, as ([the names they go by], in words). `names`: what the edit changed, {from: to}."""
+def opened(old, new, board, slices):
+    """The ends without a match that are open since an edit, as ([the names they go by], in words). `slices`: those it gave another name, {from: to}."""
     me, name = lambda region: new["region"] if region == old["region"] else region, lambda what: plain(what.replace("\u2699 ", "", 1))
     between = lambda x: (x["rule"], me(x.get("from")), me(x.get("to")))
     key = lambda x: (*between(x), name(x["what"]) if "what" in x else tuple(sorted(x["names"])))
     before, after, left = loose_ends([ends(old) if e["model"] is new else e for e in board]), loose_ends(board), left_behind(old, new, board)
     known, still = set(map(key, before)), set(map(key, after))
-    closed = [(*between(x), names.get(x.get("slice"), x.get("slice"))) for x in before if key(x) not in still]
+    closed = [(*between(x), slices.get(x.get("slice"), x.get("slice"))) for x in before if key(x) not in still]
     out, off = [([n], f"'{n}' is no name here any more, but {join_list(who)} still {'use' if len(who) > 1 else 'uses'} it: `outside:`, `calls` or `caller`") for n, who in left], {e for _, who in left for e in who}
     for x in after:
         at = (*between(x), x.get("slice"))
@@ -308,26 +355,28 @@ def gate(new, slips, board, old=None, remove=(), leave=(), missed=()):
     what is to stay so for now. `missed`: what is known to be gone though nobody has the model from before (model.gone_since)."""
     if [e["region"] for e in board].count(new["region"]) > 1:
         return f"The board has a domain '{new['region']}' already, in another file. Is this the outline that belongs here?"
-    around = {n for e in board if e["model"] is not new for n in e["names"]}
+    around, taken, now_called = {n for e in board if e["model"] is not new for n in e["names"]}, taken_back(old or {}, new, remove), new.get("formerly", {})
     if old:
-        names, before = renamed(old, new)
-        lost, now = gone(before, new, names)
+        names, before = renamed(old, new, remove)
+        lost, now, pairs = gone(before, new, names, remove)
+        now_called = former(new, [t[1:] for t in told_apart(names, before, new, pairs)[0]], old, taken)      # as the save will write them
         was = {**{a: b for a, b in now.items() if b not in Names(before).known}, **names}
-        there, loose = Counter((rule, n) for rule, n, _ in adrift(before, around)), opened(old, new, board, {**now, **names})
+        slices = {**{a: b for a, b in names.items() if a not in [n for _, n in slices_of(new)]}, **{t[1]: c[1] for t, c in pairs if t[0] == "slice"}}
+        there, loose = Counter((rule, n) for rule, n, _ in adrift(before, around)), opened(old, new, board, slices)
     else:
         lost, before, was, there, loose = list(missed), None, {}, Counter(), []
-    for rule, n, said in adrift(new, around, before, was):
+    for rule, n, said in adrift({**new, "formerly": now_called}, around, before, was):
         if there[rule, n]:
             there[rule, n] -= 1
         else:
             loose.append(([n], f"{rule}: {said}"))
 
-    same, idle, going = lambda a, b: a.lower() == b.lower(), [], []
+    idle, going = [], []
     for r in remove:                                                  # a thing by its name; a scenario or a note also by a part of its text that no other has
-        hit = [t for t in lost if same(t[1], r)] or [t for t in lost if t[0] in ("spec", "note") and len(r) > 5 and r.lower() in t[1].lower()]
+        hit = [t for t in lost if same(t[1], r)] or [t for t in lost if meant_by([r], *t[:2])]
         if len(hit) == 1 or hit and same(hit[0][1], r):
             going += hit
-        else:
+        elif r.lower() not in [n.lower() for n in taken]:
             idle.append(f'--remove "{r}": ' + (f"{len(hit)} things have that in them; name each" if hit else "it went with something else; name that" if any(same(r, x[1]) for t in lost for x in t[3]) else "nothing of that name is gone"))
     idle += [f'--open "{o}": nothing is open under that name' for o in leave if not any(same(o, n) for ns, _ in loose for n in ns)]
     loose, lost = [x for x in loose if not any(same(o, n) for o in leave for n in x[0])], [t for t in lost if t not in going]

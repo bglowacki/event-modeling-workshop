@@ -3,7 +3,11 @@ const $ = s => globalThis.document?.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const name = s => esc(s).replace(/([a-z0-9])(?=[A-Z])/g, '$1<wbr>').replace(/(\w[._])(?=\w)/g, '$1<wbr>');   // long names break between their words
 const wire = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]/g, '<u>$1</u>').replace(/(\w[._])(?=\w)/g, '$1<wbr>');
-const slug = s => s.replace(/ł/gi, 'l').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = s => {                                                             // a name as an address has it: small letters, digits and hyphens. One in another script than this gets a code of its own
+  const t = s.replace(/ł/gi, 'l').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), left = t.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return /(?![a-z0-9])[\p{L}\p{N}]/u.test(t) ? [left, fingerprint(t)].filter(Boolean).join('-') : left;
+};
+const address = (kind, name) => [kind, slug(name)].filter(Boolean).join('-');   // "event-order-placed": see whereTo
 const plain = s => s.replace(/^\?\?\? /, '');
 const uniq = a => [...new Set(a)];
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -16,7 +20,7 @@ const source = new Map();                                                      /
 function parse(text) {
   const KEY = '[\\w.\\[\\]-]+', LOOSE = '(not sliced yet)', NAMES = { people: 'roles', events: 'events', outside: 'external', 'third parties': 'third' }, PARTS = ['given', 'when', 'then'];
   const NOTE = { '! ': 'problem', '? ': 'question', 'Assumed:': 'assumption', 'Accepted:': 'accepted' };
-  const m = { region: '', lanes: { roles: [], events: [], external: [] }, workflows: [], specs: [], findings: [], fields: {}, log: [] }, lanes = m.lanes, bad = [], levels = [];
+  const m = { region: '', lanes: { roles: [], events: [], external: [] }, workflows: [], specs: [], findings: [], fields: {}, log: [], formerly: {} }, lanes = m.lanes, bad = [], levels = [];
   const keyOf = l => l.match(RegExp(`^(${KEY}):`))?.[1], any = names => names.filter(Boolean).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '.^', no = why => { throw new Error(why); };
   const string = t => { const q = t.match(/^"(?:[^"\\]|\\.)*"/) || no('a quote is not closed'); return [JSON.parse(q[0]), t.slice(q[0].length)]; };
   const upTo = (t, end) => { let v; if (t[0] === '"') [v, t] = string(t); const e = t.match(end); return [v ?? (e ? t.slice(0, e.index) : t).trim(), e?.[0], e ? t.slice(e.index + e[0].length) : '']; };
@@ -42,13 +46,21 @@ function parse(text) {
   };
   const item = body => { let [n, inner] = braces(body), kind = n.match(/^(event|command|view) (?=")/)?.[1]; if (kind) n = n.slice(kind.length + 1); return { name: n[0] === '"' ? JSON.parse(n) : n.trim(), kind, inner }; };
 
+  const former = t => {                                                         // "Order taken → Order accepted": a name that something went by before
+    try { const [was, rest] = nameIn(t.trim(), [/ → /]), [now, left] = rest.startsWith('→ ') ? nameIn(rest.slice(2).trim(), []) : ['', '']; return was && now && !left && [was, now]; } catch { return false; }
+  };
+
   let wf, sl, blank, moment, spec, actor, where, log = false, piece;
   text.split('\n').forEach((raw, n) => {
     const line = raw.trim();
     if (!line || line.startsWith('<!--')) return;
     try {
       if (line.startsWith('# ')) { log = line === '# Log' && !!m.region; if (!log && m.region) no('a file holds one domain, and here starts another'); if (!log) m.region = line.slice(2).trim(); return; }
-      if (log) return m.log.push(line.replace(/^[- ]+/, ''));
+      if (log) {
+        const [was, now] = line.startsWith('- formerly ') && former(line.slice(11)) || [];
+        if (now) m.formerly[was] = uniq([...(Object.hasOwn(m.formerly, was) ? m.formerly[was] : []), now]); else m.log.push(line.replace(/^[- ]+/, ''));
+        return;
+      }
       if (line.startsWith('## ')) { m.workflows.push(wf = { name: line.slice(3).trim(), moments: [] }); sl = moment = spec = where = undefined; return; }
       if (line.startsWith('### ')) {
         const [, title, status] = line.match(/^### (.*?)(?: \[([^[\]]*)\])?$/);
@@ -74,6 +86,7 @@ function parse(text) {
         m.findings.push(f); return;
       }
       const at = body.indexOf(' '), word = at < 0 ? body : body.slice(0, at), rest = at < 0 ? '' : body.slice(at + 1);
+      if (word === 'formerly') no('a former name stands at the end of the file, under `# Log`');
       if (!wf) {
         const c = body.indexOf(': '), k = body.slice(0, c), v = body.slice(c + 2);
         if (NAMES[k]) {
@@ -140,12 +153,11 @@ function parse(text) {
 const byHand = (m, t) => t?.caller && [t.role, t.caller].find(n => m.lanes.roles?.includes(n));      // the person who calls without a screen, if it is one: then it is no outside system
 function build(m, home = new Map()) {
   const cards = [], arrows = [], slices = [], chapters = [], broken = [];
-  const events = {}, views = {}, screens = {}, ids = {}, asked = {};
+  const events = {}, views = {}, screens = {}, asked = {};
   const system = m.lanes.processors || 'System', outside = new Set(m.lanes.external || []);
   let col = -1, here = null, last = null, chapter;
-  const id = s => { ids[s] = (ids[s] || 0) + 1; return ids[s] > 1 ? s + '-' + ids[s] : s; };
   const add = (kind, title, lane, c, more) => {
-    const n = { id: id(slug(kind + '-' + title)), kind, name: title, lane, col: c, chapter, region: m.region, in: [], out: [], over: { in: [], out: [] }, ...more };
+    const n = { kind, name: title, lane, col: c, chapter, region: m.region, in: [], out: [], over: { in: [], out: [] }, ...more };
     cards.push(n); here?.push(n);
     return n;
   };
@@ -213,7 +225,7 @@ function build(m, home = new Map()) {
   };
   const specs = (m.specs || []).map((sp, i) => {
     const run = slices.find(s => s.name === sp.slice && (!sp.workflow || s.chapter === sp.workflow)), part = k => (sp[k] || []).map(x => ({ ...x, name: plain(x.name) }));
-    const s = { ...sp, i, id: id('spec-' + slug(sp.title)), query: !!sp.side && sp.side !== 'command', run, given: part('given'), when: part('when'), then: part('then') };
+    const s = { ...sp, i, query: !!sp.side && sp.side !== 'command', run, given: part('given'), when: part('when'), then: part('then') };
     s.names = new Set([...s.given, ...s.when, ...s.then].map(x => x.name));
     return s;
   });
@@ -241,6 +253,14 @@ function build(m, home = new Map()) {
   const used = new Set(cards.map(n => n.lane)), lanesOf = k => cards.filter(n => n.kind === k).map(n => n.lane), people = m.lanes.roles || [];
   const top = uniq([...lanesOf('caller').filter(l => !people.includes(l)), system, ...people, ...lanesOf('screen')]).filter(l => used.has(l));      // whoever calls by hand stands with the people
   const lanes = [...top, MID, ...uniq([...m.lanes.events, ...outside, ...lanesOf('event')]).filter(l => lanesOf('event').includes(l)), ...(used.has(NOTES) ? [NOTES] : []), ...(specs.length ? [SPECS] : [])];
+  const taken = new Set();
+  for (const n of [...cards, ...specs]) {                                       // what it is and where it stands; of two alike, the later one has a number
+    const base = [address(n.kind || 'spec', n.name ?? n.title), slug(n.slice || n.chapter)].filter(Boolean).join('--'); let id = base;
+    for (let k = 2; taken.has(id); k++) id = `${base}--${k}`;
+    taken.add(n.id = id);
+  }
+  for (const s of slices) s.id = address('slice', s.name);
+  for (const c of chapters) c.id = address('workflow', c.name);
   for (const n of cards) n.row = n.kind === 'event' ? lanes.lastIndexOf(n.lane) : lanes.indexOf(n.lane);      // by its place and not its name: a system that calls us and sends us events has a lane of its name above and one below, and so can a person or our own system
   return { cards, arrows, slices, chapters, specs, lanes, top, broken, loose, wide, outside, find, cols: col + 1 };
 }
@@ -1036,7 +1056,7 @@ function goTo(at) {
 let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
 const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'points']() : '';      // while nothing is pointed at
 function show(next, { keep, move, lead } = {}) {                                 // next: one of the views below, or null
-  settle(); seat = null;
+  settle(); seat = null; notice();
   past = keep && now?.shape ? [...past, now] : [];
   now = next;
   panel.innerHTML = now ? pages[now.page]() : rest();
@@ -1057,16 +1077,16 @@ const views = {                                                                 
   slice: s => {
     const shape = together(g.cards.filter(n => n.slice === s.name)), empty = !shape.steps.length;
     for (const n of g.cards) if (n.of === s) shape.lit.set(n, 'core');
-    return view('slice', shape, Math.max(0, shape.steps.findIndex(n => s.cards.includes(n))), { slice: s.name, status: s.status, run: s, ...(empty && { at: { box: boxOf(board.querySelector(`[data-slice="${g.slices.indexOf(s)}"]`)) } }) });      // without cards, its heading is what to go to
+    return view('slice', shape, Math.max(0, shape.steps.findIndex(n => s.cards.includes(n))), { slice: s.name, status: s.status, run: s, id: s.id, ...(empty && { at: { box: boxOf(board.querySelector(`[data-slice="${g.slices.indexOf(s)}"]`)) } }) });      // without cards, its heading is what to go to
   },
   journey: ({ start, first }) => { const shape = journey(g, first); return view('card', shape, shape.steps.indexOf(start)); },
-  chapter: c => { const shape = together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)); return view('chapter', shape, 0, { chapter: c, ...(!shape.steps.length && { at: { box: boxOf(board.querySelector(`[data-chapter="${g.chapters.indexOf(c)}"]`)) } }) }); },
+  chapter: c => { const shape = together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)); return view('chapter', shape, 0, { chapter: c, id: c.id, ...(!shape.steps.length && { at: { box: boxOf(board.querySelector(`[data-chapter="${g.chapters.indexOf(c)}"]`)) } }) }); },
   id: id => { const n = g.cards.find(n => n.id === id), s = g.specs.find(s => s.id === id); return n ? views.card(n) : s && views.spec(s); },
 };
 function step(i) {
   if (!now?.shape?.steps[i]) return;
-  if (now.page === 'slice' || now.page === 'chapter') { past = [...past, now]; now = { ...now, page: 'card' }; }
-  now.i = i; now.at = now.shape.steps[i];
+  if (now.page === 'slice' || now.page === 'chapter') { past = [...past, now]; now = { ...now, page: 'card', id: undefined }; }
+  now.i = i; now.at = now.shape.steps[i]; notice();
   const away = now.at.region !== m.region, kept = [now, past];
   if (away) { openRegion(regions.findIndex(r => r.m.region === now.at.region)); [now, past] = kept; }      // the walk goes on in another domain: that timeline comes up, and the walk stays
   const y = panel.scrollTop; panel.innerHTML = pages[now.page](); panel.scrollTop = y;
@@ -1115,17 +1135,65 @@ function fit() {                                                                
 }
 const KEY = 'event-model-view';
 let near;                                                                       // the zoom of the timelines; the Landscape always opens as large as fits the window
-function remember() {                                                           // the address of what is shown. A board of one domain also comes back to it on the next visit; one of several opens on its Landscape
-  const at = now?.id || now?.at?.id, link = at && (land ? slug(m.region) + '--' + at : at);
+const here = () => { const at = now?.id || now?.at?.id; return at ? land ? area(m.region) + '--' + at : at : ''; };      // the address of what is shown
+function remember() {                                                           // a board of one domain also comes back to it on the next visit; one of several opens on its Landscape
+  const link = here();
   if (cur >= 0) near = zoom;
-  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link, zoom: near, list: wanted, tab })); if (link || land) history.replaceState(null, '', '#' + (link || '')); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link || undefined, zoom: near, list: wanted, tab })); if (link || land) history.replaceState(null, '', '#' + link); } catch {}
 }
-function openLink(link) {                                                        // "event-order-placed", or "ordering--event-order-placed" when the board has several domains
-  const [a, b] = String(link || '').split('--'), many = regions.length > 1, i = many ? regions.findIndex(r => slug(r.m.region) === a) : 0, id = many ? b : a, to = regions[i]?.g;
-  if (!to || ![...to.cards, ...to.specs].some(n => n.id === id)) return false;
-  if (i !== cur || !g) openRegion(i);
-  show(views.id(id), { move: true });
-  return true;
+/* An address: "order--event-order-placed--place-an-order". The domain, on a board of several; what it is, with its name; the slice it stands in, or its workflow until there are slices; and
+   "--2" when two alike stand there. It is made of names, so it stays when steps come, go or move around it. When a name changes, model.py keeps the old one in the outline's Log, and an
+   address with that leads there too. One from before 0.50 doesn't say where it stands, and counted the cards of a name along the timeline: "event-order-placed-2". */
+const KINDS = ['event', 'command', 'view', 'screen', 'caller', 'processor', 'spec', 'slice', 'workflow'], isElement = k => ['event', 'command', 'view'].includes(k);
+const area = region => slug(region).replace(/^(?=comment-)/, 'the-');            // claude.ai keeps #comment-… for its own use
+const formerly = (m, name) => Object.keys(m.formerly || {}).filter(a => m.formerly[a].includes(name));
+const goesBy = (m, name, s) => !name ? 99 : slug(name) === s ? 0 : formerly(m, name).some(a => slug(a) === s) ? 1 : 99;      // 0: that is its name, 1: that was its name
+function nearest(among, { kind, what, at, no }, most) {                         // the thing of that name that stands nearest to where the address says, if that is near enough
+  const list = g => ({ spec: g.specs, slice: g.slices, workflow: g.chapters })[kind] || g.cards.filter(n => KINDS.includes(n.kind));
+  const place = (m, n) => !at || goesBy(m, n.slice || n.chapter, at) < 2 ? 0 : goesBy(m, n.chapter, at) < 2 ? 2 : 8;      // in that slice; in that workflow, which has slices by now; elsewhere
+  const off = ({ m, g }, n, name) => goesBy(m, n.name ?? n.title, name) + place(m, n) + (g.outside.has(n.lane) ? 4 : 0) + (!n.kind || n.kind === kind ? 0 : isElement(n.kind) === isElement(kind) ? 16 : 99);
+  const [, bare, count] = !at && what.match(/^(.+)-(\d+)$/) || [];
+  for (const [name, nth] of [[what, no], ...(bare ? [[bare, +count]] : [])]) {
+    const found = among.map(r => { const all = list(r.g), far = all.map(n => off(r, n, name)), least = Math.min(...far), same = all.filter((_, k) => far[k] === least); return { r, least, thing: same[nth - 1] || same.at(-1), name }; }).filter(x => x.least <= most).sort((a, b) => a.least - b.least)[0];
+    if (found) return found;
+  }
+}
+function whereTo(link, regions, missing = []) {                                 // { i, page, thing }: which domain, and what of it to show. `said`: what whoever followed the link should know; `gone`: it leads to nothing any more. null when this is no address
+  const parts = String(link || '').toLowerCase().split('--'), kindOf = p => KINDS.find(k => p === k || p?.startsWith(k + '-'));
+  const named = r => [r.region || '', ...(r.m ? [r.m.region, ...formerly(r.m, r.m.region)] : [])].some(n => n && area(n) === parts[0]) || r.file === parts[0] + '.md';
+  const home = regions.filter(named), lost = !home.length && missing.find(named), known = home.length || lost;
+  if (parts.length === 1 && home.length && !kindOf(parts[0])) return { i: regions.indexOf(home[0]) };
+  const read = ([card, at, no], own, reach) => { const kind = kindOf(card); return { kind, what: card.slice(kind.length + 1), at: ['slice', 'workflow'].includes(kind) ? undefined : at, no: +no || 1, own, reach }; };
+  const ways = [                                                                // to read it, the likeliest first. A domain can be called "Event store"; and one part more or less means that the board had one domain then and has several now, or the other way round
+    known && kindOf(parts[1]) && read(parts.slice(1), home), kindOf(parts[0]) && read(parts, regions.length + missing.length === 1 ? regions : [], 9), !known && kindOf(parts[1]) && read(parts.slice(1), home)].filter(Boolean);
+  if (!ways.length) return null;
+  if (lost && ways[0].own === home) return { i: -1, box: lost.region, gone: true, said: `This link leads to ${lost.region}, and its outline can’t be read.` };
+  for (const way of ways) {
+    const found = nearest(way.own, way, 90) || nearest(regions.filter(r => !way.own.includes(r)), way, way.reach || (way.at ? 7 : 1)); if (!found) continue;      // in another domain than it names, only where the slice came along
+    const { r, thing, name } = found, now = thing.name ?? thing.title, was = slug(now) !== name && formerly(r.m, now).find(a => slug(a) === name);
+    return { i: regions.indexOf(r), page: { spec: 'spec', slice: 'slice', workflow: 'chapter' }[way.kind] || 'card', thing, said: was ? `“${was}” is called “${now}” now.` : '' };
+  }
+  return leftOf(ways[0], regions);
+}
+function leftOf({ kind, what, at, own }, regions) {                             // what there still is of something that is gone: a spec that tells of the event, or the slice it stood in
+  const among = own.length ? own : regions, i = r => regions.indexOf(r), called = what.replace(/-?(?=\d*[a-f])[0-9a-f]{8}$/, '').replace(/-/g, ' ');
+  for (const r of isElement(kind) ? among : []) {
+    const only = r.g.loose.find(x => slug(x.name) === what);
+    if (only) return { i: i(r), page: 'spec', thing: only.specs.find(s => slug(s.slice) === at) || only.specs[0], said: `“${only.name}” has no card on the timeline any more. This spec tells it.` };
+  }
+  const find = (page, list) => among.flatMap(r => r.g[list].filter(s => at && goesBy(r.m, s.name, at) < 2).map(thing => ({ i: i(r), page, thing })))[0], slice = find('slice', 'slices'), stood = slice || find('chapter', 'chapters');
+  return { i: own.length ? i(own[0]) : -1, ...stood, gone: true, said: `${called ? `The ${(LABEL[kind] || kind).toLowerCase()} “${called}”` : 'What this link leads to'} isn’t on ${own.length && regions.length > 1 ? `${own[0].m.region}’s timeline` : 'this board'} any more.${
+    stood ? ` This is the ${slice ? 'slice' : 'workflow'} it stood in.` : ''}` };
+}
+function openLink(link, quiet) {                                                // false when there is nothing to open
+  const to = whereTo(link, regions, missing); if (!to || quiet && to.gone) return false;
+  if (to.box && land) openLand(land.boxes.find(b => b.name === to.box));
+  else if (to.i >= 0) { if (to.i !== cur || !g) openRegion(to.i); show(to.thing ? views[to.page](to.thing) : null, { move: true }); }
+  if (!quiet) notice(to.said);
+  return to.i >= 0 || !!(to.box && land);
+}
+function notice(text) {                                                         // a line over the board for whoever came by a link; it goes with the next thing they open
+  $('#notice').innerHTML = text ? `<p>${esc(text)}<button type="button" class="plain" aria-label="Close">×</button></p>` : '';
 }
 function level(i) {                                                             // the Landscape, or a domain's timeline
   if (cur >= 0 && g) near = zoom;
@@ -1192,6 +1260,7 @@ function wireUp() {
     $('header').insertAdjacentHTML('afterbegin', '<button id="up" type="button" aria-label="Back to the Landscape">‹<span> Landscape</span></button>');
     $('#up').onclick = () => openLand(land.boxes.find(b => b.i === cur));
   }
+  $('main').insertAdjacentHTML('beforebegin', '<div id="notice" role="status"></div>');
   const setList = open => { if (wide()) wanted = open; showList(open); remember(); };
   $('header').insertAdjacentHTML('afterbegin', '<button id="toc" type="button" aria-controls="list" aria-label="Contents">☰<span> Contents</span></button>');
   $('main').insertAdjacentHTML('afterbegin', `<nav id="list" aria-label="Contents" hidden><div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}">${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div></nav>`);
@@ -1215,9 +1284,9 @@ function wireUp() {
 
   const box = $('#find'), hits = $('#hits');
   const search = () => {
-    const q = box.value.trim().toLowerCase(), seen = new Set(), has = s => s.toLowerCase().includes(q);
-    const list = !q ? [] : [...g.cards.filter(n => n.lane !== NOTES && has(n.name) && !seen.has(n.kind + n.name) && seen.add(n.kind + n.name)).map(n => ({ id: n.id, dot: n.ghost ? 'ghost' : n.kind, text: n.name })), ...g.specs.filter(s => has(s.title)).map(s => ({ id: s.id, text: 'Spec: ' + s.title }))].slice(0, 14);
-    hits.innerHTML = list.map(h => `<li><button type="button" data-id="${h.id}">${h.dot ? `<i class="dot ${h.dot}"></i>` : ''}<span>${name(h.text)}</span></button></li>`).join('') || (q ? '<li><button type="button" disabled>Nothing has that name</button></li>' : '');
+    const q = box.value.trim().toLowerCase(), seen = new Set(), has = s => s.toLowerCase().includes(q), once = n => !has(n) && formerly(m, n).find(has);      // what a name was before is found too
+    const list = !q ? [] : [...g.cards.filter(n => n.lane !== NOTES && (has(n.name) || once(n.name)) && !seen.has(n.kind + n.name) && seen.add(n.kind + n.name)).map(n => ({ id: n.id, dot: n.ghost ? 'ghost' : n.kind, text: n.name, was: once(n.name) })), ...g.specs.filter(s => has(s.title) || once(s.title)).map(s => ({ id: s.id, text: 'Spec: ' + s.title, was: once(s.title) }))].sort((a, b) => !!a.was - !!b.was).slice(0, 14);
+    hits.innerHTML = list.map(h => `<li><button type="button" data-id="${h.id}">${h.dot ? `<i class="dot ${h.dot}"></i>` : ''}<span>${name(h.text)}${h.was ? `<small>formerly ${esc(h.was)}</small>` : ''}</span></button></li>`).join('') || (q ? '<li><button type="button" disabled>Nothing has that name</button></li>' : '');
     hits.hidden = !q;
     return list;
   };
@@ -1233,7 +1302,8 @@ function wireUp() {
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
   });
-  addEventListener('hashchange', () => { if (!location.hash.endsWith(now?.id || now?.at?.id)) openLink(location.hash.slice(1)); });
+  addEventListener('hashchange', () => { if (location.hash.slice(1) !== here()) openLink(location.hash.slice(1)); });
+  $('#notice').onclick = e => { if (e.target.closest('button')) notice(); };
   $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(firstView(), { move: true }); });
   let was = wide();
   addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now) panel.innerHTML = rest(); if (cur < 0) drawLand(); });
@@ -1273,12 +1343,13 @@ async function start() {
   [tab, wanted] = [TABS[old.tab] ? old.tab : 'workflows', old.list ?? true];
   if (regions.length > 1) { land = landscape(); cur = -1; }
   wireUp(); drawList(); showList(wide() && wanted);
-  const linked = openLink(location.hash.slice(1)) || !land && openLink(old.link);      // only a link to a card goes past the Landscape
+  const link = location.hash.slice(1), linked = openLink(link) || !land && openLink(old.link, true);      // only a link goes past the Landscape
   if (!linked && land) openLand();
   else if (!linked) { openRegion(0); show(firstView(), { move: true }); }
+  notice(whereTo(link, regions, missing)?.said);
   const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there. That is no new visit
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   document.fonts?.ready.then(() => { measure(); reveal(now?.at, true); });
 }
-globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, story, fieldPath, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

@@ -677,6 +677,7 @@ class Region:
 
 def merge(models, region=None):
     """One model out of several regions' models: the first gives the place, lanes are joined, workflows follow each other."""
+    from model import former
     out = json.loads(json.dumps(models[0]))
     out["region"] = region or out["region"]
     for m in models[1:]:
@@ -696,6 +697,8 @@ def merge(models, region=None):
             out["fields"] = {**m["fields"], **out.get("fields", {})}
         if m.get("log"):
             out["log"] = sorted(out.get("log", []) + m["log"], reverse=True)[:20]
+    was = [(m["region"], out["region"]) for m in models] + [(a, b) for m in models for a, bs in m.get("formerly", {}).items() for b in bs]
+    out["formerly"] = former({k: v for k, v in out.items() if k != "formerly"}, was)      # what links to these regions and to what they renamed are called now
     ours = set(out["lanes"].get("events", []))                       # a lane that was outside one model can be inside the joined one
     for k in ("external",) + ("third",) * ("third" in out["lanes"]):
         out["lanes"][k] = [l for l in out["lanes"].get(k, []) if l not in ours]

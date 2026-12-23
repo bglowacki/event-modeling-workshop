@@ -12,7 +12,7 @@ Go down only as far as the question needs:
 | where a word stands: a field, a reason, a name, a piece of a note | `model.py find <file>… "<text>"` | 50 to 500 |
 | what a person does, in one domain or in all of them | `model.py find <file>… "(<person>)"`, such as `"(Customer)"`; without a screen, `"caller <person>"` | 50 to 500 |
 | one slice, enough to build it: its command or view, its specs, the events it needs from other slices with their fields, who uses what it stores, and in another domain what takes its call or sends its command | `model.py show <file> "<slice>"` | 500 |
-| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"` | 250 |
+| one event, command, view, screen or spec: who stores it, who reads it (another domain too, when the page's `index.html` is beside the file), the specs it's in | `model.py show <file> "<name>"`; a name it had before does too, and so does what stands after the `#` in a link to the page | 250 |
 | where domains don't fit together: an event nobody sends, a call nobody takes | `model.py check <every domain's file>` | 100 |
 | what is unsettled | `model.py notes <file> [problem \| question \| assumption \| placeholder \| accepted]` | 300 |
 | where a field comes from and goes, and which have no source | `model.py fields <file> ["<element>" or "<field>"]` | 200 |
@@ -66,6 +66,7 @@ A customer orders from a restaurant and follows the order until it is accepted.
 
 # Log
 - 2026-12-22 17:40 event-modeling-workshop: + slice Accept the order
+- formerly Order created → Order placed
 ```
 
 - **Headings:** `##` a workflow, with its purpose in a line, its `status` (it starts with the step's number) and its summary in `>` lines; `###` a slice, with `[planned]`, `[in progress]` or `[done]`; one planned by name alone is just its heading. From top to bottom is from left to right in time.
@@ -81,6 +82,7 @@ A customer orders from a restaurant and follows the order until it is accepted.
 - **Notes** stand under what they are about (the domain, a slice, an element; never a scenario) and start as `BOARD.md` → Findings says: `! Gap:`, `? `, `Assumed:`, `Accepted:`.
 - **The same slice again:** repeat its heading where the story returns to it, with the moment alone; its specs stay at its first place.
 - **A field's source** is worked out from the example values: the same value in the command, or in an event given before, is where it comes from. So give different things different examples. Write a source down only where the examples can't show it: `opened_by: anna ← signed-in user`, `branch: main ← Repository added.default_branch`, `customer_id: c-1 ← ?` when nobody knows.
+- **What something was called before** stands at the end of the Log, a line each: `formerly <the old name> → <the one of now>`. `rename` and `save` write it, for the domain, its workflows, slices and specs, and everything that stands on a card, and keep the last 100. So a link with the old name still leads there (`PAGE.md` → Addresses), and whoever uses that name in the outline is told the new one. For a name that changed before anybody wrote it down, add the line yourself.
 - **A name that holds the outline's own punctuation** (`, ` in a list, `: `, ` {`, `[`, or brackets at its end) goes in double quotes.
 - The other lines at the top: `replaces:` a board this one took over from; `place:`, `page:` and `timeline:` matter only on a Whiteboard.
 
@@ -89,7 +91,7 @@ A customer orders from a restaurant and follows the order until it is accepted.
 ## Changing it
 
 1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview, and the outlines of the domains it talks to (the overview's lines under it name them). Those are only read, to check both ends of what crosses. `model.py check` with all of them says when one was changed without a save: see to that first (A change past the gate). Keep the outline as it is now: `cp ordering.md was.md`.
-2. **Edit the outline as text,** only the lines that change. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place in this outline that uses it. A field too: `"Order placed.address"` for that element's, `"address"` for all that have one. A domain's own name, or a part's, stands in other outlines too: `save` says which of them still use the old one, and there it has to change as well.
+2. **Edit the outline as text,** only the lines that change. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place in this outline that uses it and writes the old one down. A field too: `"Order placed.address"` for that element's, `"address"` for all that have one. A domain's own name, or a part's, stands in other outlines too: `save` says which of them still use the old one, and there it has to change as well.
 3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. The change has to get through the save gate first (below). Then `save` tidies the file, adds the change to the Log, and brings this domain's part of the page's overview and its Landscape up to date; it prints what changed, every warning, and every end without a match in another domain. Fix the warnings and save again. It also says which neighbours it couldn't check because their outlines aren't there. A new domain is saved without `--was`, beside the board's `index.html`. When there is a newer page than the board's, it says that too (`PAGE.md` → A newer page); when a newer version of the plugin has written the board, it stops and changes nothing.
 4. **Put it on the board:** on a page, publish the changed files (`PAGE.md` → Changing it); on a Whiteboard, run `layout.py` (`WHITEBOARD.md` → Drawing it).
 
@@ -105,8 +107,10 @@ In an outline every name is a thread: a view's to its events, a scenario's to it
 
 What you didn't mean, put right: a name in every place that uses it (`rename`), an end in the other outline as well. Change both side by side in one folder, then save the one and the other. What you did mean, say with the save, once for each:
 
-- `--remove "<name>"`: this is to go, with everything in it. A scenario or a note goes by a part of its text too.
+- `--remove "<name>"`: this is to go, with everything in it, whatever came in its place. A scenario or a note goes by a part of its text too. For a former name: nothing is to lead there from it any more.
 - `--open "<name>"`: this is to stay so for now, because its other end comes later or is the user's to decide. Put a question on it, so that somebody does.
+
+**When something else stands where something is gone,** the script can't always tell a new name from another thing. It takes the two for one only when the signs are clear, and lists the others after the save. If one of those is the same thing under another name, put the line it gives under `# Log` and save again; then the old links lead to it. If not, leave it: they say that it is gone.
 
 A flag is a statement that the change is meant, never a way past the gate. When you can't tell, ask the user; in a run without them, keep what was there, or leave the name open with a question, and say in the report what you removed and left open. When another domain takes in an event that is gone or renamed here, tell the user, and change that outline too once they agree. What was so before the change stops nobody, nor do the method's other rules, which a model in the making breaks on its way: they stay warnings.
 

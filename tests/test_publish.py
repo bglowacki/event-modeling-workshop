@@ -195,7 +195,7 @@ def test_a_board_in_one_file():
     cli("convert", one, "--out", was / "out")
     f = was / "out" / "till.md"
     f.write_text(f.read_text().replace("- spec One sale\n", "- spec Two sales\n"))
-    assert "+ spec See the sales of a day: Two sales" in cli("save", f, "--was", b / "till.md")
+    assert "renamed spec One sale \u2192 Two sales" in cli("save", f, "--was", b / "till.md")
     cli("page", one, f, was / "out" / "books.md")
     assert ask("Artifact", {"file_path": str(one)}) == ""
     text = one.read_text()

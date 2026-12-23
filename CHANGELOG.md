@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.50.0: a link to a card goes on working
+
+The last of the four steps that keep a board from breaking unnoticed. A card's address was made of its name and a number, so it opened the Landscape without a word once the card was renamed, and led to another card once one of the same name was added before it. Now it lasts.
+
+- **An address says where its card stands:** `#order--event-order-placed--place-an-order` is the domain, the card and its slice. Steps can be added, moved or taken out around it, and domains can be joined or split.
+- **A new name keeps the old address.** `rename` and `save` write the old one down in the outline's Log, `- formerly Order taken → Order accepted`. A link with it opens the card, and a line over the board says what it is called now. That holds for domains, workflows, slices and specs too.
+- **A link to something that is gone says so,** and opens the slice it stood in. One into a domain whose outline can't be read says that.
+- **Slices and workflows have addresses** of their own now, as cards and specs do. The search finds a card by a name it had before.
+- **All addresses given out so far go on working,** on every board.
+- **Agents can follow a link.** `model.py show <file> "<address>"` answers for the card, also under its former name. When a scenario uses a former name, the gate says what the thing is called now.
+- **A name that changed by hand is recognized** when the signs are clear, also when a command and its event changed at once, and the Log says *renamed* where it said *gone* and *new*. When something may be renamed or replaced, `save` asks instead of guessing.
+
+### Fixed
+
+- **`--remove` for something that another thing took the place of** was refused, because the gate took the two for one under a new name. It counts now: what an edit says is gone is gone.
+- **A slice, its processor and the steps after it, all renamed at once,** could stop a save when slice and processor had one name, as they mostly do: the gate lost track of which was which.
+- **A command that got another name than its slice,** where the two had one, made the Log tell of a slice that went and one that came.
+- **The Log's last entry** ended with "and -1 more" when two long changes were saved together.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. The old names are kept from the first save with this version on. What was renamed before that, nobody wrote down: add its line under `# Log`, and old links to it work again (`MODEL.md` → The outline). Until a board has the newer page, its open points list the former names at the end of the last changes.
+
+### Checked, and not
+
+Every address of four boards, a copy of a real one among them, was followed through 1,199 single changes and 160 runs of up to eight changes in a row, each with a real save. All lead to what they were made for, or say that it is gone. One case is left: when a command and its event get quite other names at once, by hand, and nothing else tells that they are the same, their links say *gone* until somebody writes the names down, which `save` asks for. All 516 addresses that the page of 0.49 gave out for these boards lead to the same cards. In Chrome, at 1500 and 390 px, in light and dark: 20 kinds of links, and without a link the boards look as they did in 0.49. **Not checked:** claude.ai itself, where the address bar follows the page only on the artifact's own page. **Not covered:** when one view stands twice in a slice, the second has a number, and one more before it shifts that to its neighbour. And a name that is changed on the board itself, without a save, is written down by nobody.
+
 ## 0.49.0: what goes on a board comes from a save
 
 Since 0.47.0 a careless change doesn't get through `save`, and since 0.48.0 the board says when something went past it. That an agent saves before it publishes was still only written in the skills. Now the plugin looks before each publish.

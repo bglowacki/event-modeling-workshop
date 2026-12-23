@@ -112,6 +112,14 @@ _Avoid_: validation, lint, gate alone (the review gate is another one)
 A short code worked out from an outline's text, which every save leaves in the page's overview. An outline with another one was changed without a save, so nothing has checked that change; the page calls it *unchecked* (`reference/MODEL.md` → A change past the gate). It says that something changed, not what or by whom.
 _Avoid_: checksum, hash, signature, version
 
+**Address**:
+What stands after the `#` in the URL of a page: where on the board to go. It is made of names (the domain, what the thing is and its own name, the slice it stands in), so it goes on leading there while the board changes around it (`reference/PAGE.md` → Addresses).
+_Avoid_: anchor, permalink, deep link, id
+
+**Former name**:
+What something on the board was called before. `rename` and `save` keep it in the outline's Log, so that an old link, and whoever still uses that name, gets to the thing as it is called now.
+_Avoid_: alias, synonym
+
 **Landscape**:
 What crosses between domains, and to and from systems without an outline on the board: the events, under their owner's name, the calls, and every end without a match. It follows from the outlines. A page of several domains opens on it, drawn as a box for each domain, with its people, each system that is *not modeled here* and each third party, with arrows between them, and the page's overview starts with it as text; on a Whiteboard it is a small region at the top.
 _Avoid_: context map (when meaning this), overview diagram
