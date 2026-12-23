@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.44.0: Open points stay closed once closed
+
+The page showed the open points whenever nothing was pointed at, so after closing them the next move of the mouse brought them back. Now they stay closed, and so does the Landscape's own panel, until the points button is pressed. Meanwhile pointing at a card still lights its journey, without opening the panel; a click opens the card, and closing it leaves the panel closed. Escape closes the open points too. The outlines stay as they are.
+
+### On an existing board
+
+A board keeps the fault until it gets the newer page. The next `save` says that its page is older; `event-model-review migrate` replaces it.
+
+### Checked, and not
+
+In a browser at 1400x850, on the example: the Landscape's panel and a timeline's open points stay closed while the mouse moves, after ×, after Escape, and after a card is opened and closed; the button brings them back. The same change was checked on a real board with an older page. **Not checked:** a phone.
+
 ## 0.43.0: a timeline opened from the Landscape shows all its lanes
 
 In 0.42.0 a timeline opened from the Landscape kept the Landscape's height: the lanes below it were cut off, and nothing scrolled to them. The page now lets go of that height when it draws a timeline. A link straight to a card was never affected. The outlines stay as they are.
