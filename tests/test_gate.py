@@ -559,6 +559,57 @@ def test_a_scenario_and_the_arrows_say_the_same():
     assert odd != SHOP["till.md"] and G.at_odds(M.parse(odd)) and after(("- ? Does a tip count?", "- ? Does a tip count, too?"), files={**SHOP, "till.md": odd}) == []
 
 
+ON_SCREEN = "On a screen, and like no field of what it shows or sends there: {}. What is missing belongs in the view or the command. Right when it only has another name here".format
+
+
+def test_what_a_screen_shows_is_like_a_field_there():
+    """Compared by words, because a screen is written in a person's and a field in the code's."""
+    alike = lambda a, b: (lambda x, y: x <= y or y <= x)(G.spoken(a), G.spoken(b))
+    for a, b in (("line items", "lineItems"), ("line items", "line_items"), ("Line item", "LINE_ITEMS"), ("id", "restaurantId"), ("restaurant", "restaurantID"), ("my orders and their state", "state"), ("categories", "category"), ("status", "state"),
+                 ("sum", "amount"), ("total", "amount"), ("street", "address"), ("city", "deliveryAddress"), ("zam\u00f3wienie", "zam\u00f3wienieId")):
+        assert alike(a, b) and alike(b, a), (a, b)
+    for a, b in (("shoe_size", "sale"), ("restaurant name", "restaurantId"), ("menus", "menuItemPrice2".replace("menu", "")), ("order number", "orderId"), ("size", "resize")):
+        assert not alike(a, b), (a, b)
+    odd = lambda *swaps, **more: [l for l in after(*swaps, **more) if l.startswith("On a screen")]
+    assert odd(("(Clerk): amount [Paid]", "(Clerk): amount, shoe_size [Paid]")) == [ON_SCREEN("'shoe_size' on Counter")]
+    assert odd(("(Manager): sale, amount\n- spec", "(Manager): sale, amount, shoe_size, clerk\n- spec")) == [ON_SCREEN("'shoe_size' on Sales, 'clerk' on Sales")]
+    assert odd(("(Manager): sale, amount\n- spec", "(Manager): sale, amount, bag\n- spec")) == []      # another view that the same screen reads has it
+    assert odd(("(Clerk): amount [Paid]", "(Clerk): amount: 12, sum [Paid]")) == [] == odd(more="\n### See the bags [planned]\n- view Bags\n  - from Money brought\n  - screen Bags (Manager): shoe_size\n")      # nobody has written this view's fields down
+    stood = {**SHOP, "till.md": SHOP["till.md"].replace("(Clerk): amount [Paid]", "(Clerk): amount, shoe_size [Paid]")}
+    assert odd(("- ? Does a tip count?", "- ? Does a tip count, too?"), files=stood) == [] == odd(("(Clerk): amount, shoe_size [Paid]", "(Clerk): shoe_size, amount [Paid] [Print]"), files=stood)      # what was so before isn't held against an edit
+    assert odd(("(Clerk): amount, shoe_size [Paid]", "(Clerk): amount, shoe_size, hat [Paid]"), files=stood) == [ON_SCREEN("'hat' on Counter")]
+    assert odd(("- view Sales of the day {sale: s-1, amount: 12}", "- view Sales of the day {sale: s-1}"), ("  - then Sales of the day {amount: 20}", "  - then Sales of the day")) == []      # Counted money, on the same screen, has an amount
+    gone = odd(("- view Counted money {bag: b-7, amount: 12}", "- view Counted money {bag: b-7}"), ("- view Sales of the day {sale: s-1, amount: 12}", "- view Sales of the day {sale: s-1}"), ("  - then Sales of the day {amount: 20}", "  - then Sales of the day"))
+    assert gone == [ON_SCREEN("'amount' on Sales")]                   # the field stood there, and the edit took away what it came from
+    new = G.to_settle(None, M.parse(stood["till.md"]))
+    assert ON_SCREEN("'shoe_size' on Counter") in new and stops(SHOP, "till.md", stood["till.md"]) == ""      # a new domain brings all of it; and it holds up nobody
+    b, d = board(SHOP)
+    (b / "till.md").write_text((b / "till.md").read_text().replace("amount [Paid]", "amount, shoe_size [Paid]"))
+    assert f"\n- {ON_SCREEN(chr(39) + 'shoe_size' + chr(39) + ' on Counter')}\n" in cli("save", b / "till.md", "--was", d / "till.md")
+    assert "shoe_size" not in "".join(w for w in M.check(M.parse(stood["till.md"]))[0]) and not any("shoe_size" in x for x in M.check(M.parse(stood["till.md"]))[1])      # never a warning, and `--observe` leaves it to `fields`
+
+
+def test_a_whole_outline_says_each_thing_once():
+    """`check --observe` has what layout.py saw, and what an edit that brought all of it would leave to look at. Both know some of the same."""
+    def seen(text, *others):
+        board_ = [ends_of(text), *map(ends_of, others)]
+        return M.check(board_[0]["model"], board_)[1]
+    till, books = SHOP["till.md"], SHOP["books.md"]
+    bare, idle, never = "No scenario yet in 'Sell something': Money to bring, Counted money", "No view and no scenario's given reads: Money brought", "Nothing reads it yet, no view, no scenario's `given` and no other domain: "
+    assert seen(till, books) == [bare, idle] and seen(books) == []      # and not once more as "No spec yet" and "Nothing reads it yet"
+    two = till.rstrip("\n") + "\n\n" + REFUND + "\n### Refund a sale [done]\n- command Refund sale\n  - screen Refunds (Clerk) [Refund]\n  - event Sale refunded\n"
+    twice = "Two states for one slice: Refund a sale. Give it the same at every place"
+    assert seen(two, books) == [bare, idle + ", Sale refunded", twice]
+    assert seen(two + "\n## Something later\n\n- status: 1 Brainstorming\n\n- event Shop closed\n", books) == [bare, twice, never + "Money brought, Sale refunded"]      # layout.py waits until every workflow is that far, and step 1 isn't asked
+    slip = till.replace("  - when Take money\n  - then Money taken", "  - when Take money\n  - then Money brought", 1)
+    assert seen(slip, books) == [bare, idle, DIFFER("'The clerk takes the money' ends with 'Money brought', and on the timeline only 'Bring money' stores that")]      # not as "stored by several commands" too, which only that scenario says
+    rest = "\n### Take the rest [planned]\n- command Take the rest\n  - screen Counter (Clerk) [Rest]\n  - event Money taken\n"
+    assert seen(till + rest, books) == [bare + ", Take the rest", "Event 'Money taken' is stored by several commands: Take money, Take the rest", idle]      # here the timeline says it
+    warnings, facts = M.check(M.parse(till.replace("- spec One sale\n", "- spec One sale\n  - given Something odd\n")))
+    assert warnings == ["Unknown name: the spec 'One sale' uses 'Something odd', which nothing records"] and facts == [bare, idle]
+    assert seen(till.replace("? Does a tip count?", "? Does a tip count, and if it does, who gets it: the clerk who took the money, or all?"), books) == [bare, idle, "A note of 19 words, and it has at most 15: '? Does a tip count, and\u2026'"]
+
+
 def test_what_an_edit_took_out_of_the_rest():
     """One request changes a scenario, and by mistake something beside it. It is said by name, not only somewhere in the list of what changed."""
     for swaps, said in (([("  - given Money taken {amount: 20}\n", "  - given Money brought\n")], "'One sale' is no longer given 'Money taken', but 'Money brought'"),

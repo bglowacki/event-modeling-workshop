@@ -1446,7 +1446,8 @@ def each(around, names, tell, look=reading):
         try:
             found = where_is(wanted, around.mine, around.rest, around.away, look)
         except SystemExit as err:
-            lost.append(str(err) + f" {left}" * bool(left))
+            said = str(err)
+            lost.append(said + ("." * (said[-1] not in ".?") + f" {left}") * bool(left and not any(file in said for file, _ in around.away.values())))
             continue
         away, too = not any(m is x for _, m, *_ in found for x in mine), no_card(wanted, mine) if around.several else ""
         if away and "--" not in wanted and " \u203a " not in wanted:   # an address says itself where it leads
