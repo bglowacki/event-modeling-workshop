@@ -18,10 +18,9 @@ import shutil
 import sys
 import tempfile
 
-from model import FRAME, PIECE, STEPS, UNKNOWN, Bad, advised, as_read, as_saved, changes, count, domain_of, fingerprint, guarded, held, join_list, parse, save, slug, summary, told_of, uniq
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slug, summary, told_of, uniq
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
-WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)      # how a file of a board that others have written to comes, when it comes as text
 outline_like = lambda text: bool(domain_of(text) and (FRAME.search(text) or STEPS.search(text)))
 
 
@@ -64,6 +63,15 @@ def files_in(where):
     named = PIECE.findall(held(page, "overview"))
     texts = {f.name: f.read_text(encoding="utf-8") for f in sorted(where.glob("*.md"))} if where.is_dir() else {}
     return page, {n: t for n, t in texts.items() if n in named or outline_like(t)}
+
+
+def board_in(where):
+    """The names of the outlines that make up the board in a folder: those its page names, in the page's order, then new ones. And of those that are none of it, each being a second outline of a
+    domain that the page has in another file here: somebody's copy."""
+    page, texts = files_in(where)
+    named = [n for n in PIECE.findall(held(page, "overview")) if n in texts]
+    copies = [n for n in texts if n not in named and domain_of(texts[n]) in [domain_of(texts[k]) for k in named]]
+    return named + [n for n in texts if n not in named + copies], copies
 
 
 def put(where, page, outlines):
@@ -209,6 +217,14 @@ def readable(name, text, whose):
                  ("Put this right, and open the files again:\n" if whose.startswith("Your") else "Somebody changed it there without a save. Tell the user:\n") + said)
 
 
+def read(text):
+    """An outline's model, or None when it can't be read."""
+    try:
+        return parse(text)
+    except Bad:
+        return None
+
+
 def short(a, b, most=5):
     """What changed from one outline to another, in a line."""
     try:
@@ -246,6 +262,9 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
 
 
 # ---- saving it -----------------------------------------------------------
+unchanged = lambda where: [f"Nothing in {where} has changed since its files came."]
+
+
 def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False):
     """Every outline that an edit changed through the gate, each compared with how it came, or none of them; and what to publish. `report` puts one save in words (model.said_of). `dry`:
     only what a save would say. It is made anew each time from the files as they came, so a second save of one edit still leaves one entry in the Log."""
@@ -274,15 +293,17 @@ def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False)
     if [n for n in todo if n in past] and was != UNKNOWN:
         stop(f"{join_list([n for n in todo if n in past])} came otherwise than its last save left it, so somebody changed it on the board without a save. See to that first (MODEL.md -> A change past the gate).")
     if not todo:
-        return [f"Nothing in {folder} has changed since its files came."]
+        return unchanged(folder)
     done, stops, spare = [], [], []
     with tempfile.TemporaryDirectory() as t:
         work = pathlib.Path(t)
         put(work, page, {n: text if n in past or n not in todo else fresh(text, base.get(n, ""), saved.get(n, "")) for n, text in now.items()})
+        edges = {n: es for n in todo if n in base for es in [[ends(m) for m in map(read, (base[n], now[n])) if m]] if len(es) == 2}
+        called = any(was_["names"] != is_["names"] for was_, is_ in edges.values())      # a domain has another name since, in its own outline and in those that name it
         for n in todo:
-            idle = []
+            idle, others = [], {is_["region"]: was_ for k, (was_, is_) in edges.items() if called and k != n}
             try:
-                done.append((n, save(work / n, UNKNOWN if n in past else str(at.before / n) if n in base else None, who, remove, leave, idle)))
+                done.append((n, save(work / n, UNKNOWN if n in past else str(at.before / n) if n in base else None, who, remove, leave, idle, others)))
             except SystemExit as err:
                 stops.append((n, re.sub(r"^Nothing was saved: .*\n\n", "", str(err))))
             except Bad as err:

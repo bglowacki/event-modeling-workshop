@@ -131,6 +131,7 @@ class Region:
         self.els = []          # (key, element) in back-to-front order
         self.warnings, self.observations = [], []
         self.breaks = []                                              # those of the warnings that the save gate goes by: (rule, the names in it, in words)
+        self.told = set()                                             # what an observation says has no scenario, or that nothing reads it: gate.py knows both too, and says neither again
         self.taken = set(taken)                                       # events of ours that another domain takes in: they are read, though not here
         self.cards = {}        # key -> element, for arrows
         names = [n for wf in model["workflows"] for mo in wf["moments"] for n in names_in(mo) - {mo.get("slice")}]
@@ -725,6 +726,7 @@ class Region:
                     out.append(f"Command '{mo['command']}': {', '.join(apart)} never appear in a scenario together with {names[0]}. "
                                "Alternative outcomes belong in the specs; the timeline shows one path")
             if step_of(wf) >= 7 and bare:
+                self.told.update(bare)
                 out.append(f"No scenario yet in '{wf['name']}': {', '.join(bare)}")
         given = {plain(i["name"]) for sp in specs for i in sp.get("given", []) if i.get("kind", "event") != "view"}
         known = set(self.home) | set(made_by)
@@ -736,6 +738,7 @@ class Region:
         if all(step_of(wf) >= 5 for wf in self.m["workflows"]):
             idle = sorted(e for e in made_by if e not in read | given | self.taken and self.home.get(e, ("", ""))[1] not in external)
             if idle:
+                self.told.update(idle)
                 out.append(f"No view and no scenario's given reads: {', '.join(idle)}")
         return out
 

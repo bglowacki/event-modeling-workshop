@@ -305,7 +305,8 @@ def loose(*texts):
 
 
 def test_the_sample_has_two_ends_without_a_match_and_no_other():
-    assert cli("check", *SAMPLE).splitlines() == ["Order: no warnings.", "Restaurant: no warnings.", "Courier: no warnings.", "", "2 ends without a match in the other domain:",
+    assert cli("check", *SAMPLE).splitlines() == ["Order: no warnings.", "Restaurant: no warnings.", "Courier: no warnings.",
+        "More to know: 17 things to look into (`--observe`: Order 5, Restaurant 7, Courier 5), 6 fields without a known source (`fields`: Order 1, Restaurant 3, Courier 2).", "", "2 ends without a match in the other domain:",
         "- Event nobody sends: Order takes in 'ShipmentExpiredEvent' in slice 'Mark the order as expired', but Courier doesn't record it",
         "- Direct read: Order reads 'MenuModel' straight from Restaurant in slice 'Let Order show the menus'; by the book, it would have a view of its own, fed by events from Restaurant"]
     d = folder()
@@ -1029,7 +1030,7 @@ def test_text_is_found_wherever_it_stands():
     out = cli("find", d / "payments.md", d / "order.md", "deliveryaddress")
     assert out.splitlines()[0].endswith("lines with 'deliveryaddress':") and "Order \u203a Order a meal and have it delivered \u203a Place an order" in out and "Payments" not in out
     assert "Payments \u203a Take a payment \u203a Record a payment" in cli("find", d / "payments.md", "record a payment")
-    assert "Nothing on the board holds 'zebra'." in cli("find", d / "order.md", "zebra")
+    assert cli("find", d / "order.md", "zebra") == "Nothing in Order holds 'zebra'.\n"      # and not "on the board": nobody knows here what else is on it
     assert "`find` looks in fields" in cli("show", d / "order.md", "zebra", ok=False)
 
 
@@ -1045,7 +1046,7 @@ def test_a_board_in_one_file_gives_its_outlines_back():
     assert html.count("</script>") == 3 and "](payments.md)" not in html  # overview, outlines, code: nothing ends early, and no file is promised
     assert cli("convert", d / "two.html") == M.write(M.parse(nasty)) + "\n" + ORDER
     assert "Payments \u203a Take a payment \u203a Record a payment" in cli("find", d / "two.html", "(Bank)")
-    assert "holds several domains: Payments, Order" in cli("show", d / "two.html", "Order paid", ok=False)
+    assert cli("show", d / "two.html", "Order paid").startswith("# Payments\nevent Order paid {ref: o-1}\n") and "holds several domains: Payments, Order" in cli("json", d / "two.html", ok=False)      # what takes several outlines takes them in one file
 
 
 # A slice planned by name alone, one with only a question, one with only a spec; an outcome that only specs tell; a lane with brackets of its own; and a slice whose name ends in some.
@@ -1199,7 +1200,7 @@ def test_convert_gives_every_model_a_whiteboard_keeps():
     assert [f.read_text() for f in (d / "outlines" / f"{n}.md" for n in ("order", "restaurant", "courier"))] == placed
     assert len(out) == 3 and out[1].startswith(f"{d / 'outlines' / 'restaurant.md'}: Restaurant, from its saved model; 2 workflows, ")
     assert "restaurant.md, courier.md: already in" in cli("convert", d / "saved.txt", "--out", d / "outlines", ok=False).replace("order.md, ", "")
-    assert "holds several domains: Order, Restaurant, Courier. `convert " in cli("show", d / "saved.txt", "Accept the order", ok=False)
+    assert cli("show", d / "saved.txt", "Accept the order").startswith("# Order\n## Order a meal and have it delivered\n### Accept the order [done]\n") and "holds several domains: Order, Restaurant, Courier. `convert " in cli("json", d / "saved.txt", ok=False)
     assert cli("check", d / "saved.txt") == cli("check", *SAMPLE)       # what takes several takes them all
     (d / "one by one").mkdir()                                          # as a tool with a folder saves them: a file for each, the document alone
     for line in (d / "saved.txt").read_text().splitlines():

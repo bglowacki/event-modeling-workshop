@@ -239,7 +239,7 @@ def test_the_name_itself_comes_before_one_with_the_same_letters():
         try:
             raise AssertionError(M.match(m, link))                    # the workflow it stood in isn't what the link was for
         except SystemExit as err:
-            assert str(err).startswith(f"Nothing on the board is called '{link}'."), err
+            assert str(err).startswith(f"Nothing in Shop is called '{link}'."), err
     twins = {"s.md": "# Shop\n- events: Shop\n\n## Sell\n\n### Take order\n- event Order taken\n\n### TakeOrder\n- event Order taken\n"}
     rows, = follow((twins, twins))
     assert [r[0] for r in rows if r[1][1] == "card"] == ["event-order-taken--take-order", "event-order-taken--takeorder"] and [r for r in rows if r[1] != r[2] or r[3]] == []
@@ -287,7 +287,7 @@ def test_names_in_any_script_have_addresses_of_their_own():
         try:
             raise AssertionError(M.match(m, link))                    # what has no letters isn't meant by its kind alone
         except SystemExit as err:
-            assert str(err).startswith(f"Nothing on the board is called '{link}'."), err
+            assert str(err).startswith(f"Nothing in \u0417\u0430\u043a\u0430\u0437\u044b is called '{link}'."), err
     assert M.match(m, next(x for x in links if x.endswith("--2") is False and "-5-" in x)) == ("event", "\u0417\u0430\u043a\u0430\u0437 5 \u0441\u043e\u0437\u0434\u0430\u043d")      # the script makes the same ones
 
 
