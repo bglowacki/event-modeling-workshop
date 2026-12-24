@@ -1,5 +1,5 @@
 {
-"from": "0.58.0",
+"from": "0.59.0",
 "texts": [
 "! Direct read: Order reads 'MenuModel' straight from Restaurant in slice 'Let Order show the menus'; by the book, it would have a view of its own, fed by events from Restaurant",
 "! Event nobody sends: Order takes in 'ShipmentExpiredEvent' in slice 'Mark the order as expired', but Courier doesn't record it",

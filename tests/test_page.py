@@ -82,8 +82,8 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Stops by Tab before the first card of Order": (7, 1, None, "at most 10"),
     "Places on Order's board where the focus can't be seen while a card is lit": (7, 0, None, "none"),
     "Steps that Enter alone walks from Next step": (7, 18, None, "all"),
-    "Type sizes in the stylesheet": (8, 11, None, "at most 6"),
-    "Corner radii in the stylesheet": (8, 10, None, "at most 4"),
+    "Type sizes in the stylesheet": (8, 6, None, "at most 6"),
+    "Corner radii in the stylesheet": (8, 4, None, "at most 4"),
 }
 
 # What the tests ask the page. When the page changes on purpose, some of it has to follow: it looks for the words "stored by" or "recorded by", "read by" or "nobody reads it", and "not built".
@@ -159,7 +159,7 @@ JS = r"""window.t = {
         if (document.querySelector('.card.cur') !== next.dom) why.push('another card is marked');
         if (!t.free(next.dom)) why.push('it is out of view, or something lies over it');
         if (was && (s.scrollLeft !== x || s.scrollTop !== y)) why.push(`the board moved by ${s.scrollLeft - x}, ${s.scrollTop - y}, though it was in view`);
-        if (s.scrollTop && s.scrollTop !== y && t.spare(t.round(next.dom)) > Math.min(12, s.scrollTop - 2)) why.push(`the board moved down to ${s.scrollTop}, further than it takes`);      // from its top edge
+        if (s.scrollTop && s.scrollTop !== y && t.spare(t.round(next.dom)) > Math.max(1.5, Math.min(12, s.scrollTop - 2))) why.push(`the board moved down to ${s.scrollTop}, further than it takes`);      // from its top edge
         if (why.length) wrong.push(`step ${t.state().now.i + 1} of ${at}, “${next.name}”: ${why.join(', ')}`);
       }
     }
@@ -835,7 +835,7 @@ def test_a_timeline_opens_at_its_start():
 
 
 def test_the_board_moves_no_further_than_it_has_to():
-    """Along every journey and every spec's story, there and back, the card one is at is in view, under the names. When it was already, the board stays where it is; and it moves down only for what doesn't fit from its top edge."""
+    """Along every journey and every spec's story, there and back, the card one is at is in view, under the names. When it was already, the board stays where it is; and it moves down only for what doesn't fit from its top edge, not counting the pixel and a half that the ring and the browser's rounding can add."""
     if not browser():
         return
     steps, bad = 0, []
@@ -847,6 +847,15 @@ def test_the_board_moves_no_further_than_it_has_to():
                 steps, bad = steps + walked, bad + [f"{size[0]} × {size[1]}, {w}" for w in wrong]
     print(f"     ({steps} steps)")
     assert not bad, f"{len(bad)} of {steps}: " + "; ".join(bad[:4])
+
+
+def test_an_empty_workflow_has_a_column_of_its_own():
+    """A workflow that is still empty stands between two others: the three names lie side by side, none over the next."""
+    if not browser():
+        return
+    with page(begun()[1]) as p:
+        boxes = p.evaluate("[...document.querySelectorAll('#ruler .chapter button')].map(e => { const r = e.getBoundingClientRect(); return [e.innerText, r.left, r.right]; })")
+    assert "Close a restaurant" in boxes[1][0] and all(a[2] <= b[1] for a, b in zip(boxes, boxes[1:])), boxes
 
 
 def test_the_landscape_is_fitted_in_its_own_typeface():
@@ -1958,7 +1967,12 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = ()
+REWORDED = (                                                       # 0.60: the smell's own name, no format of a file in a workflow's panel, and journeys that say which way they go on
+    (r".*", r"! Gap: (.* straight from .*)", r"! Direct read: \1"),
+    (r".*", r"to (.+)", r"goes on in \1"),
+    (r".*", r"from (.+)", r"comes from \1"),
+    (r".*", r"(\d+) [^·]+ · extracted · 2023-10-04 · (\w+)", r"Extracted up to step \1, on 4 October 2023, from commit \2"),
+)
 
 
 def test_the_panels_show_all_they_showed_before():

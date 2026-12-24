@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.60.0: a key, plainer words, fewer sizes
+
+The timeline had marks of its own that nothing explained, the keys were written nowhere, and some words came from the outline's format rather than from the reader's.
+
+- **New: a key** under a timeline: the badges, `???`, ⚙, planned and in progress, the short arrow, the dashed and the dotted line, and `/`, `←` `→`, `Esc`. Buttons say their keys under the pointer. Not on a phone or in a window under 600 px high.
+- **Words:** *Direct read* where a box said *Gap*. A workflow's panel says last *Extracted up to step 7, on 4 October 2023, from commit 5143a83*. A journey's parts say *goes on in* and *comes from*. While the outlines load, the page says so. *Copied* turns back into its button after two seconds.
+- **Six type sizes and four corner radii,** from 11 and 10.
+- **What can be pressed** is tinted under the pointer. Findings have looser lines.
+- **Room for what was tight:** what one does on a screen stands on a line of its own, a short arrow steps aside from a card's badge, and the domain's arrow stands by its name.
+- **A workflow that is still empty** has a column of its own, so its name no longer lies over the next one's.
+- **A screen reader** hears from a card what is at the other end of its short arrows.
+- The board no longer moves a few pixels further than it takes, under a card with values hanging from it.
+
 ## 0.59.0: contrast, marks and keyboard
 
 While a card was lit, the other cards faded to 13% and their names couldn't be read. Arrows were the faintest thing on the board, and it took 65 presses of `Tab` to get to the first card.
