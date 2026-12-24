@@ -11,6 +11,7 @@ The timeline had marks of its own that nothing explained, the keys were written 
 - **Room for what was tight:** what one does on a screen stands on a line of its own, a short arrow steps aside from a card's badge, and the domain's arrow stands by its name.
 - **A workflow that is still empty** has a column of its own, so its name no longer lies over the next one's.
 - **A screen reader** hears from a card what is at the other end of its short arrows.
+- **The Landscape fades no name:** around what is lit, a box loses its fill and outline, and its text stays readable.
 - The board no longer moves a few pixels further than it takes, under a card with values hanging from it.
 
 ## 0.59.0: contrast, marks and keyboard

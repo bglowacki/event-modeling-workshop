@@ -858,6 +858,18 @@ def test_an_empty_workflow_has_a_column_of_its_own():
     assert "Close a restaurant" in boxes[1][0] and all(a[2] <= b[1] for a, b in zip(boxes, boxes[1:])), boxes
 
 
+def test_the_landscape_fades_no_name():
+    """While a box's arrows are lit, the other boxes lose their fill and outline, and nothing of them is made see-through."""
+    if not browser():
+        return
+    with page("shop") as p:
+        p.locator(".box > button").nth(1).hover()
+        p.wait_for_function("document.querySelector('.lit .box:not(.on)')")
+        p.wait_for_timeout(300)
+        seen = p.evaluate("[...document.querySelectorAll('.box, .box *')].map(e => getComputedStyle(e).opacity)")
+    assert set(seen) == {"1"}, sorted(set(seen))
+
+
 def test_the_landscape_is_fitted_in_its_own_typeface():
     """It is drawn before the typefaces are there, in one that the computer has, and that may be wider. Then its size mustn't stay the one for that: here it would be a hundredth smaller, and on GitHub it was."""
     if not browser():

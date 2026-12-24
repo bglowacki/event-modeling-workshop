@@ -182,7 +182,7 @@ What is left out has four marks, so that nobody takes a part for the whole. None
 
 ### Boxes, people and counts
 
-The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
+The Landscape's own. Around what is lit, a box loses its fill and outline and keeps its text in `soft`. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
 
 ### Buttons and the search
 
