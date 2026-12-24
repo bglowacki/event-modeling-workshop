@@ -1243,7 +1243,7 @@ def test_the_first_press_shows_the_open_points_and_the_next_one_hides_them():
 
 def test_the_key_says_what_the_colours_stand_for():
     """Under a timeline, and under its slice map: first the kinds of card, each square in the colour that its cards have, in light and dark, and with the word that the panel has for them. All of the key can be read, on two lines at the most from 1280 px on.
-    The Landscape has a key of its own, and a phone has none."""
+    The Landscape has a key of its own, a phone has none, and in a contrast theme it doesn't speak of colours."""
     if not browser():
         return
     for dark in (False, True):
@@ -1269,6 +1269,8 @@ def test_the_key_says_what_the_colours_stand_for():
             assert not out and (high <= 55 or w < 1280), (w, high, out)
     with page("example", (390, 844), "#order", is_mobile=True, has_touch=True) as p:
         assert not p.is_visible("#key"), "a phone has no room for it"
+    with page("example", link="#order", forced_colors="active") as p:
+        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? not in code"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
 
 
 def test_the_contents_unfold_with_one_click_and_mark_the_picked_box():

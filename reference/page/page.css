@@ -306,6 +306,7 @@ h4.way{display:flex;gap:9px;align-items:baseline;margin:10px 0 0;background:none
 /* A contrast theme takes away the fills and shadows: the notes then have borders, and what is lit an outline. */
 @media (forced-colors:active){
   .card,.spec,.chip,.card[data-mark]::after{border:1px solid CanvasText}.card.ghost{border-style:dashed}
+  #key>:has(.event,.command,.view,.screen){display:none}      /* without their colours the squares say nothing */
   .lit .card.core,.lit .spec.core,.lit .chip.core,.box.cur,.who.on,.slice.on{outline:3px solid Highlight;outline-offset:1px}
   :is(.lit,.alone) :is(.card,.chip).cur{outline:5px solid Highlight;outline-offset:2px}
   #size :focus-visible,#size .card.ghost:focus-visible{outline:3px dashed CanvasText;outline-offset:3px}
