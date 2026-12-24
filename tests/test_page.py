@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes,
+"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes, Focus draws just what is picked and brings back the whole timeline as it was,
 each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
 They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py. They need Playwright, and its Chromium or another Chrome that CHROME names:
@@ -47,7 +47,7 @@ TWO = ("example", "shop")
 
 # What is to get better on the page, as it is today. Today's numbers are limits: a change may make them better, never worse. Whoever makes one better puts the new number here, up to its goal.
 # "none" and "at most" want a number down, "all" and "at least" want it up. Where it depends on the window, there is a limit for each.
-# The steps: 3 names that stay in view, 4 say to people what agents are told, 5 an overview of one timeline, where Fit shows the slice map of whatever is too long to be read as a whole, 6 more room for the board, 7 contrast, marks and keyboard, 8 type and wording.
+# The steps: 3 names that stay in view, 4 say to people what agents are told, 5 an overview of one timeline, where Fit shows the slice map of whatever is too long to be read as a whole, 5b Focus, which draws only what is picked, 6 more room for the board, 7 contrast, marks and keyboard, 8 type and wording.
 LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, goal)
     "Timelines that open on one picked card or spec, with the rest faded": (3, 0, 0, "none"),
     "Timelines that open with no workflow or slice name in view": (3, 0, 0, "none"),
@@ -66,6 +66,7 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Timelines that Fit can't fit into the window": (5, 0, 0, "none"),
     "Slices that aren't built, and say so after Fit": (5, 16, 16, "all"),
     "Slices with something open that say so after Fit": (5, 23, 23, "all"),
+    "Journeys and specs of the example that are wider than the visible board in Focus": ("5b", 4, 0, "at most 4 and 0"),      # without Focus it is 25 and 19
     "The board's share of the window's width, with the Contents and the panel open": (6, 74, 65, "at least 70% at 1440"),
     "The smallest text on the shop's Landscape": (6, 11.2, 13, "at least 11 px"),
     "The same once its panel is closed": (6, 11.2, 13, "at least 11 px"),
@@ -106,11 +107,14 @@ JS = r"""window.t = {
   open(e) {                                                                     // whether all of it is in view, with nothing over it
     const r = e.getBoundingClientRect(); return t.within(r, t.stage()) && [[r.left + 3, r.top + 3], [(r.left + r.right) / 2, (r.top + r.bottom) / 2], [r.right - 3, r.bottom - 3]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)));
   },
+  empty() {                                                                     // a point of the board with nothing on it
+    const s = t.stage(); for (let y = s.bottom - 160; y > s.top + 120; y -= 7) for (let x = s.left + s.width * .6; x < s.right - 60; x += 7) if (!document.elementFromPoint(x, y).closest('button,.box')) return [x, y];
+  },
   under: () => document.querySelector('#ruler').getBoundingClientRect().bottom,  // where the names end that stay at the top
   nameless() {                                                                  // the names that are missing: some workflow's, and over every card, finding and spec in view that of its slice, from the first letter to the last
     const { g } = t.state(), s = t.stage(), under = t.under(), says = new Map(), out = [...document.querySelectorAll('.chapter button')].some(t.open) ? [] : ['that of any workflow'];
     for (const n of [...g.cards, ...g.specs]) {
-      const about = n.about || n, run = about.run || about.of || g.slices.find(x => x.cards.includes(about)), r = run && n.dom.getBoundingClientRect(); if (!run || r.left < s.left || r.right > s.right || r.bottom <= under || r.top >= s.bottom) continue;
+      const about = n.about || n, run = about.run || about.of || g.slices.find(x => x.cards.includes(about)), r = run && n.dom?.getBoundingClientRect(); if (!r || r.left < s.left || r.right > s.right || r.bottom <= under || r.top >= s.bottom) continue;
       if (!says.has(run)) says.set(run, t.open(document.querySelector(`.slice[data-slice="${g.slices.indexOf(run)}"]`).firstChild));
       if (!says.get(run)) out.push(`“${run.name}” over “${n.name ?? n.title}”`);
     }
@@ -138,16 +142,20 @@ JS = r"""window.t = {
   },
   spare(r) { const z = document.querySelector('.zoom').getBoundingClientRect(), s = t.stage(); return (z.top > s.top && r.right > z.left ? z.top : s.bottom) - r.bottom; },      // px left under it, down to the window's edge, or to the zoom buttons where they lie over the board, on a phone
   free(card, more) { const r = t.round(card, more), s = t.stage(); return r.left >= s.left && r.right <= s.right && r.top >= t.under() && t.spare(r) >= 0; },      // whether all that is in view, and neither the names nor the zoom buttons lie over it
-  async walks(tab) {                                                            // every journey or every spec's story, there and back: [how many steps, what is wrong]
-    const s = document.querySelector('#scroll'), wrong = []; let steps = 0;
+  async walks(tab, alone = false) {                                             // every journey or every spec's story, there and back, in Focus too: [how many steps, what is wrong, how many of them led into another domain]
+    const s = document.querySelector('#scroll'), wrong = [], here = () => t.every('#board .card').map(e => e.id).join(); let steps = 0, ways = 0;
     document.querySelector(`#list [data-tab=${tab}]`).click();
     for (const at of [...document.querySelectorAll('#list [data-at]')].map(b => b.dataset.at).filter(at => tab !== 'specs' || at.includes('|spec|'))) {
-      t.row(at).click(); await t.still();
-      const last = t.state().now.shape.steps.length - 1;
+      t.row(at).click(); t.focus(alone); await t.still();
+      const last = t.state().now.shape.steps.length - 1; let cards = here();
       for (const [key, by, end] of [['ArrowRight', 1, last], ['ArrowLeft', -1, 0]]) while (t.state().now.i !== end) {
         const { now, m } = t.state(), next = now.shape.steps[now.i + by], was = next.region === m.region && t.free(next.dom, 2), [x, y] = [s.scrollLeft, s.scrollTop];
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); s.dispatchEvent(new Event('scroll')); steps++;
         const why = t.nameless().slice(0, 1).map(n => `the name is missing: ${n}`);
+        if (alone) {                                                            // what is drawn changes only where it goes on in another domain, and there too it is the journey's part alone
+          if (t.state().m !== m) { ways++; await t.still(); why.push(...t.alone(t.part())); } else if (here() !== cards) why.push('other cards are drawn');
+          cards = here();
+        }
         if (document.querySelector('.card.cur') !== next.dom) why.push('another card is marked');
         if (!t.free(next.dom)) why.push('it is out of view, or something lies over it');
         if (was && (s.scrollLeft !== x || s.scrollTop !== y)) why.push(`the board moved by ${s.scrollLeft - x}, ${s.scrollTop - y}, though it was in view`);
@@ -155,12 +163,102 @@ JS = r"""window.t = {
         if (why.length) wrong.push(`step ${t.state().now.i + 1} of ${at}, “${next.name}”: ${why.join(', ')}`);
       }
     }
-    return [steps, wrong];
+    return [steps, wrong, ways];
   },
   row(at) {                                                                     // a row of the Contents. A long list is folded
     const b = document.querySelector(`#list [data-at="${at}"]`); for (let n = 2; !b.offsetHeight && n--;) b.closest('details').querySelector('summary').click();
     return b;
   },
+  /* Focus. What it has to draw is taken from the whole timeline, where a journey is only lit. */
+  every(q) { return [...document.querySelectorAll(q)]; },
+  focus(on) { const b = document.querySelector('#alone'); if ((b.ariaPressed === 'true') !== on) b.click(); },
+  due() {                                                                       // what belongs to what is picked: the cards that are lit in full on the whole timeline, and the sheets. A slice's and a workflow's own, a spec's own, and for the rest those that light up, where their slice is drawn
+    const { g, now } = t.state(), lit = new Set(t.every('.card.core').map(e => e.id)), stands = s => g.cards.some(n => lit.has(n.id) && n.col >= s.from && n.col <= s.to);
+    const its = { slice: s => s.slice === now.slice, chapter: s => s.run?.chapter === now.chapter?.name, spec: s => s === now.sp }[now.page] || (s => s.dom?.matches('.core') && stands(s.run));
+    return [...lit, ...g.specs.filter(s => s.run && its(s)).map(s => s.id)].sort();
+  },
+  part() {                                                                      // the same for a journey that has come into another domain, or back: what of it is in this one
+    const { m, g, now: { shape } } = t.state(), its = n => n?.region === m.region && shape.lit.get(n) === 'core', cards = g.cards.filter(n => its(n) || its(n.about));
+    return [...cards, ...g.specs.filter(s => shape.specs.includes(s) && cards.some(n => n.col >= s.run.from && n.col <= s.run.to))].map(n => n.id).sort();
+  },
+  picture() {                                                                   // everything that there is to see of a timeline, and where it stands
+    const s = document.querySelector('#scroll'), html = q => document.querySelector(q).innerHTML; s.dispatchEvent(new Event('scroll')); return JSON.stringify([html('#board'), html('#ruler'), ...['#size', '.stage'].map(q => [...document.querySelector(q).classList].filter(c => c !== 'run').sort().join(' ')), t.zoom(), Math.round(s.scrollLeft), Math.round(s.scrollTop)]);
+  },
+  alone(due) {                                                                  // what is wrong with what Focus has drawn: exactly these cards and sheets, in their order, under their names, with their arrows, nothing over anything else, and marks that add up
+    t.scroll(...['scrollLeft', 'scrollTop'].map(k => document.querySelector('#scroll')[k]));      // so that the names stand where they will in the next frame
+    const { m, g, now } = t.state(), wrong = [], ids = q => t.every(q).map(e => e.id), all = [...g.cards, ...g.specs], cards = g.cards.filter(n => ids('#board .card').includes(n.id)), box = new Map(all.filter(n => n.dom).map(n => [n, n.dom.getBoundingClientRect()]));
+    const say = (n, what) => wrong.push(`“${n.name ?? n.title}” ${what}`), have = [...ids('#board .card'), ...ids('#board .spec')].sort(), notes = n => n.lane === 'Findings', small = e => e.querySelector('small')?.innerText ?? '', plural = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`;
+    for (const n of all) if (due.includes(n.id) !== have.includes(n.id)) say(n, due.includes(n.id) ? 'isn’t drawn' : 'has no business here');
+    if (new Set(have).size !== have.length) wrong.push('something is drawn twice');
+    for (const a of cards) for (const b of cards) {                             // time runs to the right, and each lane has its place
+      const p = box.get(a), q = box.get(b); if (a === b) continue;
+      if (a.col < b.col ? p.right > q.left : a.col === b.col && Math.abs(p.left - q.left) > 1) say(a, `stands wrong beside “${b.name}”`);
+      if (a.row < b.row ? p.bottom > q.top : a.row === b.row && a.col === b.col && p.bottom > q.top && q.bottom > p.top) say(a, `stands wrong over “${b.name}”`);
+    }
+    const cols = [...new Set(cards.map(n => n.col))].sort((a, b) => a - b), sheets = g.specs.filter(s => have.includes(s.id)), rows = [...new Set(cards.map(n => n.row))].sort((a, b) => a - b).map(r => g.lanes[r]).concat(sheets.length ? ['Specs'] : []);
+    const runs = g.slices.filter(s => cards.some(n => n.col >= s.from && n.col <= s.to) || sheets.some(x => x.run === s) || !cards.length && s === now.run), flows = g.chapters.filter(c => runs.some(s => s.chapter === c.name) || cards.some(n => !notes(n) && n.chapter === c.name) || c === now.chapter);
+    const lanes = t.every('.lane').map(e => e.innerText.replace(/ \(outside\)$/, '')), wide = getComputedStyle(document.querySelector('#board')).gridTemplateColumns.split(' ').length, bare = runs.filter(s => !cards.some(n => n.col >= s.from && n.col <= s.to)).length;
+    if (lanes.join('|') !== rows.join('|')) wrong.push(`its lanes are ${lanes.join(', ')}, not ${rows.join(', ')}`);
+    if (wide !== Math.max(1, cols.length + bare)) wrong.push(`it has ${wide} columns for ${cols.length} moments`);
+    const names = t.every('.slice'), over = t.every('.chapter button');
+    if (names.map(e => g.slices[e.dataset.slice]).some((s, i) => s !== runs[i]) || names.length !== runs.length) wrong.push(`the slices named are ${names.map(e => e.innerText.split('\n')[0]).join(', ')}, not ${runs.map(s => s.name).join(', ')}`);
+    if (over.map(e => g.chapters[e.dataset.chapter]).some((c, i) => c !== flows[i]) || over.length !== flows.length) wrong.push(`the workflows named are ${over.map(e => e.innerText).join(', ')}, not ${flows.map(c => c.name).join(', ')}`);
+    if (over.some(e => getComputedStyle(e).textAlign !== 'start')) wrong.push('a workflow’s name that takes two lines isn’t set from the left');
+    for (const e of [...names, ...over]) {                                      // each name over its own cards
+      const own = e.dataset.slice ? g.slices[e.dataset.slice] : g.chapters[e.dataset.chapter], r = (e.dataset.slice ? e : e.parentNode).getBoundingClientRect(); for (const n of cards) if (n.col >= own.from && n.col <= own.to && (box.get(n).left < r.left - 1 || box.get(n).right > r.right + 1)) say(n, `isn’t under “${own.name}”`);
+    }
+    let some = 0, there = 0;                                                    // the marks: of the cards that are drawn, and of all in the slices that are
+    names.forEach(e => {
+      const s = g.slices[e.dataset.slice], shown = s.cards.filter(n => cards.includes(n)).length, [, a, b] = small(e).match(/(\d+) of (\d+) cards?$/) || [];
+      some += +(a ?? s.cards.length); there += +(b ?? s.cards.length);
+      if (shown === s.cards.length ? a : +a !== shown || +b !== s.cards.length) wrong.push(`${s.name} says “${small(e)}”, and has ${shown} of its ${s.cards.length} cards here`);
+      if (!small(e).includes(s.status ?? '')) wrong.push(`${s.name} doesn’t say that it is ${s.status}`);
+    });
+    const loose = list => list.filter(n => !n.slice && !notes(n)), at = runs.map(s => g.slices.indexOf(s)), spots = [...new Set([...cols, ...runs.map(s => cards.some(n => n.col >= s.from && n.col <= s.to) ? cols[0] : s.from)])].sort((a, b) => a - b);
+    const gaps = spots.slice(1).flatMap((b, i) => { const a = spots[i], out = g.slices.filter(s => s.from > a && s.to < b).length, cards = loose(g.cards).filter(n => n.col > a && n.col < b).length; return out + cards ? [[out && plural(out, 'slice'), cards && plural(cards, 'card')].filter(Boolean).join(', ') + ' hidden'] : []; });
+    const cuts = t.every('#ruler .cut span'); if (cuts.map(e => e.innerText).join() !== gaps.join()) wrong.push(`the gaps say ${cuts.map(e => e.innerText).join('; ') || 'nothing'}, and should say ${gaps.join('; ') || 'nothing'}`);
+    const band = t.every('.band').map(e => e.getBoundingClientRect()), ground = getComputedStyle(document.body).backgroundColor, sides = t.every('#board .cut').map(e => { const r = e.getBoundingClientRect(), all = [...box.values()], left = all.filter(q => q.right <= r.left + 1).length, right = all.filter(q => q.left >= r.right - 1).length; return getComputedStyle(e).backgroundColor === ground && left && right && left + right === all.length && r.width > 15 && r.top <= band[0].top + 1 && r.bottom >= band.at(-1).bottom - 1; });
+    if (sides.length !== gaps.length || !sides.every(Boolean)) wrong.push('the lanes aren’t cut where something is left out');
+    const words = [...t.every('.slice span'), ...over, ...cuts].filter(e => !e.parentElement.closest('.slice span')).map(e => [e, e.getBoundingClientRect()]); for (const [e, p] of words) for (const [o, q] of words) if (e !== o && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) wrong.push(`“${e.innerText}” lies over “${o.innerText}”`);
+    const between = g.slices.filter((s, i) => i > at[0] && i < at.at(-1) && !runs.includes(s)).length; if (cuts.reduce((n, e) => n + +(e.innerText.match(/(\d+) slices?/)?.[1] ?? 0), 0) !== between) wrong.push(`${between} slices are left out in between`);
+    const said = document.querySelector('#only p')?.innerText ?? '', [, a, b] = said.match(/: (\d+) of (\d+) cards?/) || []; if (+a !== cards.filter(n => !notes(n)).length || +b !== g.cards.filter(n => !notes(n)).length) wrong.push(`the line says “${said}”`);
+    const outside = g.slices.filter(s => !runs.includes(s)).reduce((n, s) => n + s.cards.length, 0); if (some + loose(cards).length !== +a || there + outside + loose(g.cards).length !== +b) wrong.push(`what is shown and what is hidden make ${there + outside + loose(g.cards).length} cards, not ${b}`);
+    const z = t.zoom(), base = document.querySelector('#board').getBoundingClientRect(), flat = [...box].map(([n, r]) => [n, (r.left - base.left) / z, (r.top - base.top) / z, (r.right - base.left) / z, (r.bottom - base.top) / z]);      // on the board, where the arrows are
+    const pair = e => e.a.id + ' ' + e.b.id, drawn = e => cards.includes(e.a) && cards.includes(e.b), shape = (now.beside || now).shape, own = shape.lines.filter(e => e.kind === 'core' && drawn(e)), pairs = new Set(own.map(pair)), real = g.arrows.filter(e => !e.rule), others = real.filter(e => drawn(e) && !pairs.has(pair(e)));
+    const ink = t.every('#lines > path'), grey = t.every('#base > path[class]'), stubs = t.every('#base > path:not([class])'), ends = cards.flatMap(n => [real.some(e => e.b === n && !cards.includes(e.a)), real.some(e => e.a === n && !cards.includes(e.b))]).filter(Boolean).length;
+    if (ink.length !== own.length || grey.length !== others.length || stubs.length !== ends) wrong.push(`it has ${ink.length} arrows in ink, ${grey.length} in grey and ${stubs.length} stubs, not ${own.length}, ${others.length} and ${ends}`);
+    for (const e of [...ink, ...grey]) {
+      const long = e.getTotalLength(); for (let k = 12; k < long - 12; k += 6) { const { x, y } = e.getPointAtLength(k), hit = flat.find(([, l, t, r, b]) => x > l + 3 && x < r - 3 && y > t + 3 && y < b - 3); if (hit) { say(hit[0], 'has an arrow over it'); break; } }
+    }
+    const covers = t.every('#board .card, #board .card > i, #board .spec').map(e => e.getBoundingClientRect()); for (const e of stubs) { const r = e.getBoundingClientRect(); if (covers.some(c => r.left < c.right - 1 && r.right > c.left + 1 && r.top + 6 * z < c.bottom && r.bottom - 6 * z > c.top)) wrong.push('a stub is covered'); }
+    if (document.querySelector('.lit') || cards.some(n => +getComputedStyle(n.dom).opacity !== 1)) wrong.push('something fades');
+    const rings = cards.filter(n => / 7px(?! inset)/.test(getComputedStyle(n.dom).boxShadow)).map(n => n.dom); if (rings.length > 1 || rings[0] !== (cards.includes(now.at) ? now.at.dom : undefined)) wrong.push(`${rings.length} cards have a ring`);
+    t.cut().forEach(s => wrong.push(`${s} is cut off`)); t.nameless().forEach(s => wrong.push(`the name is missing: ${s}`));
+    return wrong;
+  },
+  things(i) {                                                                   // everything on a domain's timeline that one can pick, as a row would name it
+    const { g, T } = t.state().regions[i], nth = list => list.map((_, k) => k), fields = Object.entries(T.F).flatMap(([el, f]) => g.find(el) ? [...f.keys()].map(k => JSON.stringify([el, k])) : []);
+    return Object.entries({ journey: nth(eventModel.journeysOf(g)), spec: nth(g.specs), slice: nth(g.slices), chapter: nth(g.chapters), card: g.cards.map(n => n.id), field: fields }).flatMap(([kind, all]) => all.map(k => `${i}|${kind}|${k}`));
+  },
+  async apart() {                                                               // everything on a board that one can pick, drawn alone, and the whole timeline again: [how many, how many of them can't be drawn alone, what is wrong]
+    const wrong = [], frame = () => new Promise(requestAnimationFrame); let tried = 0, none = 0;
+    for (let i = 0; i < t.state().regions.length; i++) for (const at of t.things(i)) {
+      goTo(at); await frame(); await frame(); tried++;                          // the board goes to a card in the next frame
+      const due = t.due(), was = t.picture(), why = [];
+      if (document.querySelector('#alone').disabled) { none++; if (due.length) why.push('Focus can’t be pressed'); }
+      else { t.focus(true); why.push(...t.alone(due)); t.key('Escape'); if (t.picture() !== was) why.push('the whole timeline doesn’t come back as it was'); }
+      if (why.length) wrong.push(`${at}: ${why.slice(0, 3).join(', ')}`);
+    }
+    return [tried, none, wrong];
+  },
+  wider() {                                                                     // journeys and specs that are wider in Focus than the visible board, from the first card to the last: [how many, of how many]. Of a journey through several domains, the part in the first one
+    const out = []; for (const tab of ['journeys', 'specs']) {
+      document.querySelector(`#list [data-tab=${tab}]`).click();
+      for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\|(journey|spec)\|/.test(at))) { t.row(at).click(); t.focus(true); const all = t.every('#board .card').map(e => e.getBoundingClientRect()); out.push(Math.max(...all.map(r => r.right)) - Math.min(...all.map(r => r.left)) > document.querySelector('#scroll').clientWidth); }
+    }
+    return [out.filter(Boolean).length, out.length];
+  },
+  key: key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
   size: e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? parseFloat(getComputedStyle(e).fontSize) * (e.closest('#map') ? 1 : t.zoom()) : 99,      // of its text, as drawn
   title: () => Math.min(...[...document.querySelectorAll('.card:not(.question,.problem,.assumption,.accepted),.chip')].map(t.size)),      // of a card's name, on the timeline or on the slice map
   small() { const w = document.createTreeWalker(document.querySelector('#size'), NodeFilter.SHOW_TEXT); let least = 99; while (w.nextNode()) if (w.currentNode.textContent.trim()) least = Math.min(least, t.size(w.currentNode.parentElement)); return least; },
@@ -338,6 +436,36 @@ def odd():
     return boards
 
 
+def written(board, m):
+    """One domain as a board of its own, with its outline beside the page."""
+    parts = {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
+    (folder() / board).mkdir()
+    for name, text in {**parts, "index.html": M.tell(parts["index.html"], M.overview([m], ["domain.md"])), "domain.md": M.write(m)}.items():
+        (folder() / board / name).write_text(text, encoding="utf-8")
+    return board
+
+
+@functools.lru_cache(maxsize=None)
+def bare():
+    """Order, with a slice that is planned by name alone."""
+    m = M.parse(EXAMPLE[0].read_text(encoding="utf-8"))
+    m["workflows"][0]["moments"].append({"slice": "Give the money back", "status": "planned"})
+    return written("bare", m)
+
+
+@functools.lru_cache(maxsize=None)
+def begun():
+    """Restaurant as it can look on the way: before it has slices; and with a workflow in the middle that is still empty, and at the end a slice that has only its scenarios, one of them about nothing that is on the board."""
+    early, late = (M.parse(EXAMPLE[1].read_text(encoding="utf-8")) for _ in range(2))
+    early["workflows"] = [{**w, "moments": [{k: v for k, v in mo.items() if k not in ("slice", "status")} for mo in w["moments"]]} for w in early["workflows"]]
+    early["specs"], early["findings"] = [], [f for f in early["findings"] if "slice" not in f]
+    late["workflows"][-1]["moments"].append({"slice": "Give the money back", "status": "planned"})
+    late["workflows"].insert(1, {"name": "Close a restaurant", "moments": []})
+    late["specs"] += [{"slice": "Give the money back", "title": title, "side": "command", "given": given, "when": [{"name": "Give it back", "kind": "command", "fields": []}], "then": [{"name": "Given back", "fields": []}]}
+                      for title, given in (("Money goes back", []), ("Money of a restaurant goes back", [{"name": "RestaurantCreatedEvent", "fields": []}]))]
+    return written("early", early), written("late", late)
+
+
 @functools.lru_cache(maxsize=None)
 def address():
     quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *args: None})
@@ -477,6 +605,8 @@ def by_window(size):
             p.evaluate("t.still()")
             lost += not p.evaluate("['h2', '[data-do=next]'].every(q => t.within(document.querySelector('#panel ' + q).getBoundingClientRect(), document.querySelector('#panel').getBoundingClientRect()))")
         n["Steps of RestaurantOrderPreparedEvent's journey with the title or the buttons out of view"] = of(lost, steps)
+    with page("example", size) as p:
+        n["Journeys and specs of the example that are wider than the visible board in Focus"] = of(*p.evaluate("t.wider()"))
     with page("shop", size) as p:
         n["The smallest text on the shop's Landscape"] = px(p.evaluate("t.small()"))
         p.click("#panel [data-do=close]")
@@ -710,7 +840,7 @@ def test_the_board_moves_no_further_than_it_has_to():
     for size in (*SIZES, (1440, 700)):                                  # and in a low window, where more of a timeline hangs out below
         for board, tab in (("example", "journeys"), ("example", "specs"), ("shop", "journeys")):
             with page(board, size) as p:
-                walked, wrong = p.evaluate("tab => t.walks(tab)", tab)
+                walked, wrong, _ = p.evaluate("tab => t.walks(tab)", tab)
                 assert walked, f"no {tab} on the {board}"
                 steps, bad = steps + walked, bad + [f"{size[0]} × {size[1]}, {w}" for w in wrong]
     print(f"     ({steps} steps)")
@@ -909,15 +1039,18 @@ def test_the_columns_have_their_room_from_the_start():
 
 
 def test_the_zoom_buttons_cover_nothing():
-    """On a computer they stand in the header, beside what else is there, and never over a card. On a phone there is no room for that."""
+    """On a computer they stand in the header with *Focus*, beside what else is there, and never over a card. On a phone there is no room for that. In a window under 1000 px two buttons go without their words, so that the domain's name and
+    the search keep their width."""
     if not browser():
         return
-    for size in (*SIZES, (1280, 720), (900, 700), (821, 600)):
+    for size in (*SIZES, (1280, 720), (1000, 700), (999, 700), (821, 600)):
         for board, link in (("shop", ""), ("example", "#restaurant--event-restaurantorderpreparedevent"), ("alone", "")):
             with page(board, size, link) as p:
                 over = p.evaluate("""() => { const all = [...document.querySelectorAll('#toc,#up,#title,.find,#points,.zoom')].filter(e => e.checkVisibility()).map(e => [e.id || e.className, e.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left), head = document.querySelector('header').getBoundingClientRect(), wrong = [];
                   all.forEach(([name, r], i) => { if (r.top < head.top || r.bottom > head.bottom || r.left < 8 || r.right > innerWidth - 8) wrong.push(`${name} isn't in the header`); if (i && r.left < all[i - 1][1].right + 8) wrong.push(`${name} touches ${all[i - 1][0]}`); });
                   const b = document.querySelector('#fit'), r = b.getBoundingClientRect(); if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== b) wrong.push('nobody can press Fit');
+                  for (const [q, least] of [['#title', 45], ['.find', 175]]) if (document.querySelector(q).offsetWidth < least) wrong.push(`${q} has only ${document.querySelector(q).offsetWidth} px`);
+                  if ([...document.querySelectorAll('#toc,#up')].some(e => e.offsetWidth && e.querySelector('span').checkVisibility() !== innerWidth >= 1000)) wrong.push('Contents and Landscape don’t have their words where there is room for them, or have them where there is none');
                   return wrong; }""")
                 assert not over, (size, board, over)
 
@@ -998,6 +1131,25 @@ def test_what_one_points_at_stays_until_one_points_at_something_else():
             p.evaluate("document.querySelector('#panel [data-do=close]').click()")
             go("#board .card.command")
             assert says() == "" and lit(), "closed by hand, it stays closed"
+
+        with pointer("example", size, "#order") as (p, go, says, lit, beside):      # in Focus, which can be pressed while the panel keeps something. That is picked then, so it comes back whenever the pointer moves on; and pointing fades nothing
+            go("#board .card.command")
+            name = says()
+            beside()
+            assert says() == name and p.evaluate("[t.state().now, document.querySelector('#alone').disabled]") == [None, False], (size, name)
+            p.click("#alone")
+            p.clock.run_for(400)
+            picked = "[!!document.querySelector('.stage.alone'), t.state().now?.at.name, t.every('#board .card').length, t.every('.card').filter(e => / 7px(?! inset)/.test(getComputedStyle(e).boxShadow)).map(e => e.id).join(), document.querySelector('#lines').innerHTML]"
+            was = p.evaluate(picked)
+            assert was[:2] == [True, name], (size, was)
+            for q in ("#board .card.event", "#board .card.view", "#ruler .slice", "#panel button.row"):
+                go(q)
+                assert not lit() and p.evaluate(picked) == was and (q[1] == "p" or says() != name), (size, q, says())
+                go(p.evaluate("t.empty()"))
+                assert says() == name, (size, q, says())
+            go("#board .card.event")
+            p.keyboard.press("Escape")
+            assert lit() and says() == name, "the whole timeline is back, and the panel says what is lit there"
 
 
 def test_a_button_shows_what_it_has_opened_and_closes_it():
@@ -1100,14 +1252,13 @@ def test_two_clicks_on_a_box_open_its_timeline():
 
 
 def test_the_empty_board_is_dragged_with_the_mouse():
-    """A timeline, and a Landscape that is larger than the window. What is picked stays picked, and nothing gets picked. A click beside the cards still lets go of it, and a card is no handle."""
+    """A timeline, also in Focus, and a Landscape that is larger than the window. What is picked stays picked, and nothing gets picked. A click beside the cards still lets go of it, but not in Focus, and a card is no handle."""
     if not browser():
         return
     where = "[document.querySelector('#scroll').scrollLeft, document.querySelector('#scroll').scrollTop]"
-    empty = """() => { const s = t.stage(); for (let y = s.bottom - 160; y > s.top + 120; y -= 7) for (let x = s.left + s.width * .6; x < s.right - 60; x += 7) if (!document.elementFromPoint(x, y).closest('button,.box')) return [x, y]; }"""
 
     def drag(p, by, start=None):
-        x, y = start or p.evaluate(empty)
+        x, y = start or p.evaluate("t.empty()")
         p.mouse.move(x, y)
         p.mouse.down()
         for k in range(1, 11):
@@ -1133,8 +1284,19 @@ def test_the_empty_board_is_dragged_with_the_mouse():
             p.focus(".card.command")
             p.keyboard.press("Enter")
             assert p.evaluate("document.querySelector('.card.cur').innerText") == "PlaceOrderCommand", "the next key counts"
-            p.mouse.click(*p.evaluate(empty))
+            p.mouse.click(*p.evaluate("t.empty()"))
             assert p.evaluate("t.state().now") is None, "a click beside the cards"
+        with page("shop", size, "#orders") as p:                        # in Focus, on a journey that is wider than the window there too: it moves along, and a click beside the cards does nothing, so that nobody falls out of it by accident
+            p.click("#list [data-tab=journeys]")
+            p.evaluate("t.row(t.every('#list [data-at^=\\'3|journey|\\']').find(b => t.text(b).startsWith('Place an order')).dataset.at).click()")
+            p.click("#alone")
+            p.evaluate("t.still()")
+            shows = "[t.every('#board .card').map(e => e.id).join(), document.querySelector('.card.cur').id, !!document.querySelector('.stage.alone')]"
+            was = p.evaluate(shows)
+            assert was[2] and drag(p, (-300, 0)) == "grabbing" and p.evaluate(where)[0] == 300, (size, p.evaluate(where))
+            p.mouse.click(*p.evaluate("t.empty()"))
+            p.evaluate("t.still()")
+            assert p.evaluate(shows) == was and p.evaluate(where)[0] == 300, (size, "a click beside the cards")
         with page("shop", size) as p:
             assert p.evaluate("getComputedStyle(document.querySelector('#scroll')).cursor") != "grab", "all of it is in view"
             for _ in range(3):
@@ -1204,12 +1366,7 @@ def test_a_slice_without_cards_is_on_the_slice_map():
     """One that is planned by name alone. It says so there, and a click leads to its name on the timeline."""
     if not browser():
         return
-    m, page_ = M.parse(EXAMPLE[0].read_text(encoding="utf-8")), {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
-    m["workflows"][0]["moments"].append({"slice": "Give the money back", "status": "planned"})
-    (folder() / "bare").mkdir()
-    for name, text in {**page_, "index.html": M.tell(page_["index.html"], M.overview([m], ["order.md"])), "order.md": M.write(m)}.items():
-        (folder() / "bare" / name).write_text(text, encoding="utf-8")
-    with page("bare") as p:
+    with page(bare()) as p:
         p.click("#fit")
         assert p.evaluate("[...document.querySelectorAll('.tile')].at(-1).innerText.split('\\n').filter(Boolean)") == ["Give the money back", "planned"]
         p.evaluate("[...document.querySelectorAll('.tile')].at(-1).click()")
@@ -1288,6 +1445,381 @@ def test_the_slice_map_leads_back_to_the_timeline():
             p.keyboard.up("Control")
             p.evaluate("t.still()")
             assert at()[:2] == [False, .9], "one turn of the wheel leads back, and doesn't go on to zoom"
+
+
+def test_focus_draws_only_what_is_picked():
+    """Every journey, spec, slice, workflow, card and field of both boards, and of the small odd ones: exactly the cards that are lit in full without Focus, with the findings about them, in their order, under their names, with nothing over
+    anything else. The marks say what is left out, and what is shown and what is hidden add up to the whole timeline. Switched off again, that is as it was."""
+    if not browser():
+        return
+    total, bad = 0, []
+    for board in (*TWO, "alone", bare(), *begun(), *odd()):
+        for size in SIZES if board in TWO else SIZES[:1]:
+            with page(board, size) as p:
+                tried, none, wrong = p.evaluate("t.apart()")
+                assert tried and not none, f"{board}: {none} of {tried} things can't be drawn alone"
+                total, bad = total + tried, bad + [f"{board} at {size[0]} × {size[1]}, {w}" for w in wrong]
+    print(f"     ({total} things)")
+    assert total > 1200 and not bad, f"{len(bad)} of {total}: " + "; ".join(bad[:4])
+
+
+def test_a_walk_in_focus():
+    """Along every journey and every spec's story, there and back: the card one is at is drawn and in view, and what is drawn changes only where the walk goes on in another domain. There too it is the journey alone."""
+    if not browser():
+        return
+    steps, ways, bad = 0, 0, []
+    for size in SIZES:
+        for board, tab in (("example", "journeys"), ("example", "specs"), ("shop", "journeys")):
+            with page(board, size) as p:
+                walked, wrong, over = p.evaluate("tab => t.walks(tab, true)", tab)
+                assert walked, f"no {tab} on the {board}"
+                steps, ways, bad = steps + walked, ways + over, bad + [f"{size[0]} × {size[1]}, {w}" for w in wrong]
+    print(f"     ({steps} steps, {ways} of them into another domain)")
+    assert ways > 40 and not bad, f"{len(bad)} of {steps}: " + "; ".join(bad[:4])
+
+
+def test_a_click_in_focus_goes_to_that_step():
+    """On every card that is drawn, of every journey and spec: what is drawn stays, the panel says that card, and the walk goes on from there. A finding leads to its card. One that is no step, such as the screen over a spec's command, says
+    so, and the walk goes on from where it was. Where a call could lead to several commands, picking one draws the journey through that one."""
+    if not browser():
+        return
+    clicks, aside, rows, bad = 0, 0, 0, []
+    for board in TWO:
+        with page(board) as p:
+            n, off, wrong = p.evaluate("""() => { const wrong = []; let tried = 0, off = 0;
+              const here = () => t.every('#board .card').map(e => e.id).join(), says = () => document.querySelector('#panel .walk > span').lastChild?.data?.trim() ?? '';
+              for (const tab of ['journeys', 'specs']) { document.querySelector(`#list [data-tab=${tab}]`).click();
+                for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\\|(journey|spec)\\|/.test(at))) { t.row(at).click(); t.focus(true); const cards = here();
+                  for (const id of cards.split(',')) { t.row(at).click(); const more = t.state().now.shape.steps[t.state().now.i + 1]; if (more?.region === t.state().m.region) t.key('ArrowRight');      // not from the start
+                    const { g, now: was } = t.state(), n = g.cards.find(n => n.id === id), c = n.about || n, steps = was.shape.steps, i = steps.indexOf(c), why = []; tried++;
+                    n.dom.click(); const { now } = t.state();
+                    if (here() !== cards) why.push('other cards are drawn');
+                    if (now.at !== c || document.querySelector('.card.cur') !== c.dom) why.push(`it leads to “${now.at.name}”`);
+                    if (now.page === 'card' && t.text(document.querySelector('#panel h2')) !== c.name) why.push('the panel says something else');
+                    const line = steps.length < 2 ? i < 0 ? 'Not a step' : '' : i < 0 ? `Not one of the ${steps.length} steps` : `Step ${i + 1} of ${steps.length}`; if (says() !== line) why.push(`it says “${says()}”, not “${line}”`);
+                    if (i < 0) { off++; if (t.every('#panel .step.now').length || !document.querySelector('#panel [data-do=back]')) why.push('it looks like a step'); }
+                    const next = (i < 0 ? was.i : i) + 1; if (steps[next]) { t.key('ArrowRight'); if (t.state().now.i !== next || t.state().now.at !== steps[next]) why.push(`→ leads to step ${t.state().now.i + 1}`); }
+                    if (why.length) wrong.push(`${at}, “${c.name}”: ${why.join(', ')}`); } } }
+              return [tried, off, wrong]; }""")
+            clicks, aside, bad = clicks + n, aside + off, bad + [f"{board}, {w}" for w in wrong]
+        with page(board) as p:                                          # and so does a row of the panel, also where it leads into another domain
+            n, wrong = p.evaluate("""() => { const wrong = []; let tried = 0; const here = () => t.every('#board .card').map(e => e.id).join();
+              document.querySelector('#list [data-tab=journeys]').click();
+              for (const at of t.every('#list [data-at*="|journey|"]').map(b => b.dataset.at)) { t.row(at).click(); t.focus(true); while (t.state().now.i) t.key('ArrowLeft'); const { steps } = t.state().now.shape;
+                for (let i = 0; i < steps.length; i++) { if (i) t.key('ArrowRight'); for (let k = 0; k < t.every('#panel [data-at*="|card|"]').length; k++) {
+                  const row = t.every('#panel [data-at*="|card|"]')[k], [d, , id] = row.dataset.at.split('|'), c = t.state().regions[d].g.cards.find(n => n.id === id), from = t.state().m, was = here(), text = t.text(row), why = [];
+                  if (!steps.includes(c)) continue; tried++; row.click(); const { now, m } = t.state();
+                  if (now.at !== c || document.querySelector('.card.cur') !== c.dom || t.text(document.querySelector('#panel h2')) !== c.name) why.push(`it leads to “${now.at.name}”`);
+                  if (m === from ? here() !== was : t.alone(t.part()).length) why.push('other cards are drawn');
+                  document.querySelector('#panel [data-do=back]').click(); if (t.state().now.i !== i || t.state().m !== from || here() !== was) why.push('‹ doesn’t lead back');
+                  if (why.length) { wrong.push(`${at}, step ${i + 1}, the row “${text}”: ${why.join(', ')}`); if (wrong.length > 9) return [tried, wrong]; } } } }
+              return [tried, wrong]; }""")
+            rows, bad = rows + n, bad + [f"{board}, {w}" for w in wrong]
+    with page("shop") as p:                                             # a call that could come from several places
+        picked = p.evaluate("""() => { const i = t.state().regions.findIndex(r => r.m.region === 'Payments'), out = []; goTo(`${i}|card|` + t.state().regions[i].g.cards.find(n => n.name === 'Money set aside').id); t.focus(true);
+          while (!document.querySelector('[data-pick]')) t.key('ArrowLeft');
+          const names = t.every('[data-pick]').map(b => b.dataset.pick), [at] = [t.state().now.i];
+          for (const name of names) { t.every('[data-pick]').find(b => b.dataset.pick === name).click(); const { m, now } = t.state(); out.push([m.region, now.shape.steps.some(n => n.name === name), t.alone(t.part())]); while (t.state().m.region === m.region) t.key('ArrowRight'); if (!document.querySelector('[data-pick]')) t.key('ArrowLeft'); while (!document.querySelector('[data-pick]')) t.key('ArrowRight'); }
+          return [names, out]; }""")
+        assert picked == [["Have the money kept ready", "Refund the customer"], [["Returns", True, []]] * 2], picked
+    print(f"     ({clicks} clicks, {aside} on cards that are no step, and {rows} on rows)")
+    assert clicks > 300 and aside > 5 and rows > 50 and not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
+
+
+def test_focus_is_a_switch():
+    """It can be pressed while something is picked, or while the panel keeps what one has pointed at last, and is never on by itself. Whatever one picks then, in the Contents, the search, the panel or by its name on the board, is drawn alone
+    instead, and `‹` leads back. Esc, the button and *Show all* bring back the whole timeline, with what is picked still lit; a second Esc closes that; × closes both. A link, a reload and another domain show a whole timeline."""
+    if not browser():
+        return
+    for size in SIZES:
+        with page("example", size) as p:
+            look = lambda: p.evaluate("""() => { const b = document.querySelector('#alone'), { now } = t.state(); return [!b.disabled, b.ariaPressed === 'true', !!document.querySelector('.lit'), now?.shape ? t.text(document.querySelector('#panel h2')) : null]; }""")
+            line, cards = lambda: p.inner_text("#only").split("\n")[0], lambda: p.evaluate("t.every('#board .card').length")
+            pick = lambda tab, name: (p.click(f"#list [data-tab={tab}]"), p.evaluate("name => t.row(t.every('#list [data-at]').find(b => t.text(b.querySelector('span')).startsWith(name)).dataset.at).click()", name), p.evaluate("t.still()"))
+            row = lambda name: (p.evaluate("name => t.every('#panel button.row').find(b => t.text(b).startsWith(name)).click()", name), p.evaluate("t.still()"))
+            do = lambda *keys: ([p.keyboard.press(k) for k in keys], p.evaluate("t.still()"))
+            off = [False, False, False, None]
+            assert look() == off and p.evaluate("getComputedStyle(document.querySelector('#alone')).boxShadow") == "none", "on the Landscape there is nothing to draw alone"
+            p.evaluate("t.enter(1)")
+            assert look() == off, "nor on a timeline with nothing picked"
+            p.click("#points")
+            assert look() == off, "nor while the open points are what the panel shows"
+            do("Escape")
+
+            whole = cards()
+            pick("journeys", "Take the menu off")
+            assert look() == [True, False, True, "Menus"], "it isn't on by itself"
+            p.click("#in")
+            p.evaluate("t.scroll(700, 40)")
+            stands = "[t.zoom(), scroll.scrollLeft, scroll.scrollTop]"
+            was = p.evaluate(stands)
+            p.click("#alone")
+            p.evaluate("t.still()")
+            assert look() == [True, True, False, "Menus"] and line() == "Only “Take the menu off”: 8 of 39 cards" and p.evaluate(stands) == [was[0], 0, 0], (size, look(), line(), "it starts at its left edge, and the text keeps its size")
+            assert p.evaluate("getComputedStyle(document.querySelector('#alone')).boxShadow") != "none", "one sees that it is on"
+            for how in ("Escape", "#alone", "#only button"):            # three ways out of it
+                p.keyboard.press(how) if how == "Escape" else p.click(how)
+                p.evaluate("t.still()")
+                assert look() == [True, False, True, "Menus"] and line() == "" and cards() == whole, (size, how, look(), cards())
+                assert how != "#only button" or p.evaluate("document.activeElement.id") == "alone", "the focus isn't lost with the button"
+                p.click("#alone")
+            do("Escape", "Escape")
+            assert look() == off, "a second Esc closes the journey"
+            p.click("#out")
+
+            pick("journeys", "Open a restaurant")                       # one thing after another
+            p.click("#alone")
+            assert line() == "Only “Open a restaurant”: 11 of 39 cards" and cards() == p.evaluate("t.part().filter(id => !id.startsWith('spec')).length") < whole, (line(), cards())
+            pick("specs", "A menu is taken off")
+            assert look()[:2] == [True, True] and line() == "Only the spec “A menu is taken off”: 4 of 39 cards", line()
+            do("ArrowRight")
+            p.click("#board .spec")                                     # its own sheet leads to its first step, and is nothing else to be picked
+            assert p.evaluate("[t.state().now.i, !!document.querySelector('#panel [data-do=back]')]") == [0, False] and line().startswith("Only the spec “A menu is taken off”"), line()
+            pick("workflows", "Prepare an order")
+            assert line() == "Only the workflow “Prepare an order”: 17 of 39 cards", line()
+            p.fill("#find", "restaurantmenupassivatedevent")
+            do("Enter")
+            assert line().startswith("Only the journey of “RestaurantMenuPassivatedEvent”: ") and look() == [True, True, False, "RestaurantMenuPassivatedEvent"], line()
+            pick("workflows", "See the menus")
+            assert line() == "Only the slice “See the menus”: 4 of 39 cards", line()
+            alone = cards()
+            p.click("#board .card.view")
+            assert cards() == alone and look() == [True, True, False, "MenuModel"]
+            row("Margherita")                                           # a field
+            assert look() == [True, True, False, "menuItems"] and line().startswith("Only the field “menuItems” of MenuModel: "), line()
+            p.click("[data-do=back]")
+            assert look() == [True, True, False, "MenuModel"] and cards() == alone and line() == "Only the slice “See the menus”: 4 of 39 cards", "back to what was drawn before"
+            p.click("[data-do=back]")
+            assert look() == [True, True, False, "See the menus"] and cards() == alone
+            row("RestaurantCreatedEvent")                               # a card that isn't drawn
+            assert look() == [True, True, False, "RestaurantCreatedEvent"] and line().startswith("Only the journey of “RestaurantCreatedEvent”: ") and cards() != alone, line()
+            p.click(".slice")                                           # a name on the board
+            assert look() == [True, True, False, "Open a restaurant"] and line() == "Only the slice “Open a restaurant”: 3 of 39 cards", line()
+            p.click("[data-do=back]")
+            p.click("[data-do=back]")
+            assert look() == [True, True, False, "See the menus"] and cards() == alone
+
+            row("RestaurantCreatedEvent")                               # ‹ after one has switched it off
+            do("Escape")
+            p.click("[data-do=back]")
+            assert look() == [True, False, True, "See the menus"], "somebody switched it off, and it stays off"
+            row("RestaurantCreatedEvent")
+            p.click("#alone")
+            p.click("[data-do=back]")
+            assert look() == [True, True, False, "See the menus"], "it is on, and stays on"
+            row("RestaurantCreatedEvent")
+            p.click("#points")
+            assert look() == off, "nothing is picked any more"
+
+            pick("journeys", "Open a restaurant")
+            p.click("#alone")
+            p.fill("#find", "menu")
+            do("Escape")
+            assert look()[1] and p.input_value("#find") == "" and p.evaluate("document.querySelector('#hits').hidden"), "over the hits of the search, Esc closes those"
+            p.click("#panel [data-do=close]")
+            assert look() == off and cards() == whole, "× closes the journey, and Focus with it"
+            for how in ("the domain's name", "the Landscape", "a link", "a reload"):
+                pick("journeys", "Open a restaurant")
+                p.click("#alone")
+                assert look()[1], how
+                if how == "the domain's name":
+                    p.select_option("#region", label="Courier")
+                    assert look() == off
+                    p.select_option("#region", label="Restaurant")
+                elif how == "the Landscape":
+                    p.click("#up")
+                    assert not look()[1] and line() == ""
+                    p.evaluate("t.enter(1)")
+                elif how == "a link":
+                    p.evaluate("location.hash = '#restaurant--slice-see-the-menus'")
+                    p.wait_for_function("t.state().now?.slice")
+                    assert look() == [True, False, True, "See the menus"] and cards() == whole
+                else:
+                    p.reload()
+                    drawn(p)
+                    assert look() == [True, False, True, "Restaurants"] and cards() == whole, (how, look())
+
+            do("Escape")                                                # the keyboard's focus stays on what it was on
+            at = lambda: p.evaluate("t.text(document.activeElement).split(' ')[0]")
+            pick("journeys", "Take the menu off")
+            p.click("#alone")
+            p.focus(".card.command")
+            do("Enter")
+            assert look()[3] == at() == "PassivateRestaurantMenuCommand"
+            do("Escape")
+            assert at() == "PassivateRestaurantMenuCommand" and p.evaluate("document.activeElement === t.state().now.at.dom"), "on the whole timeline as well"
+            p.click("#alone")
+            p.focus(".slice >> nth=2")
+            do("Enter")
+            assert line().startswith("Only the slice “See the menus”") and p.evaluate("document.activeElement.matches('.slice')"), at()
+            p.focus(".card.view")
+            p.click("#fit")
+            do("Tab")
+            assert p.evaluate("document.querySelector('#alone').disabled") is False
+
+
+def test_focus_begins_at_the_start():
+    """Of a journey that is wider than the window: as long as the card one is at can be seen from there, it stands at its left edge, wherever the timeline stood. Otherwise it goes to that card."""
+    if not browser():
+        return
+    with page("shop") as p:
+        p.click("#list [data-tab=journeys]")
+        seen = []
+        for steps in (0, 3, 7):
+            p.evaluate("t.focus(false)")
+            p.evaluate("t.row('3|journey|0').click()")
+            for _ in range(steps):
+                p.keyboard.press("ArrowRight")
+            assert p.input_value("#region") == "3"
+            p.evaluate("t.scroll(t.state().now.at.box.x * t.zoom() - 60, 0)")      # the card at the window's left edge
+            was = p.evaluate("scroll.scrollLeft")
+            p.evaluate("t.focus(true)")
+            p.evaluate("t.still()")
+            assert p.evaluate("t.free(document.querySelector('.card.cur')) && scroll.scrollWidth > 1.5 * scroll.clientWidth"), steps
+            seen.append((was > 100, p.evaluate("scroll.scrollLeft") > 100))
+        assert seen == [(False, False), (True, False), (True, True)], seen
+
+
+def test_nothing_flickers_when_focus_comes_and_goes():
+    """For whoever hasn't asked for less motion: the cards of a lit journey are there in full all the time, in the drawing before and in the one after."""
+    if not browser():
+        return
+    with page("example", link="#restaurant") as p:
+        p.emulate_media(reduced_motion="no-preference")
+        p.click("#list [data-tab=journeys]")
+        p.evaluate("t.row('1|journey|1').click()")
+        p.wait_for_timeout(400)
+        for on in (True, False, True):
+            faint = p.evaluate("""async on => { t.focus(on); const least = []; for (let k = 0; k < 6; k++) { least.push(Math.min(...t.every('.card.core').map(e => +getComputedStyle(e).opacity))); await new Promise(requestAnimationFrame); } return least; }""", on)
+            assert min(faint) == 1, (on, faint)
+            p.wait_for_timeout(400)
+
+
+def test_zoom_and_fit_in_focus():
+    """Fit fits what is drawn, for nearly every journey and spec at a size one can read; for the others it shows their slices alone, with the names of the cards that are drawn, and how much is left out. Everything there leads back to the step.
+    A zoom set by hand stays on the whole timeline too; what Fit picked doesn't."""
+    if not browser():
+        return
+    read = []
+    for size in SIZES:
+        for board in TWO:
+            with page(board, size) as p:
+                fits, maps, wrong = p.evaluate("""async () => { const wrong = []; let fits = 0, maps = 0;
+                  for (const tab of ['journeys', 'specs']) { document.querySelector(`#list [data-tab=${tab}]`).click();
+                    for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\\|(journey|spec)\\|/.test(at))) { t.row(at).click(); t.focus(true); await t.still(); const why = [], due = t.part(), near = t.zoom(), { g, now } = t.state(), cards = g.cards.filter(n => due.includes(n.id)), own = cards.filter(n => n.lane !== 'Findings');
+                      document.querySelector('#fit').click(); await t.still();
+                      if (!document.querySelector('.mapped')) { fits++; if (t.small() < 11) why.push(`its text is ${t.small()} px`); if (!own.every(n => t.within(n.dom.getBoundingClientRect(), t.stage()))) why.push('a card is out of view'); }
+                      else { maps++;
+                        const names = t.every('.tile[data-slice]').map(e => e.dataset.slice).join(), runs = g.slices.filter(s => s.cards.some(n => cards.includes(n)) || g.specs.some(x => x.run === s && due.includes(x.id)));
+                        if (names !== runs.map(s => g.slices.indexOf(s)).join()) why.push('other slices are on the map');
+                        for (const e of t.every('.tile[data-slice]')) { const s = g.slices[e.dataset.slice], shown = s.cards.filter(n => cards.includes(n)), chips = [...e.querySelectorAll('.chip')].flatMap(c => c.dataset.cards.split(' ')).map(k => g.cards[k]), says = e.querySelector('.marks b')?.innerText ?? '';
+                          if (chips.length !== shown.length || !shown.every(n => chips.includes(n))) why.push(`${s.name} names other cards`); if (says !== (shown.length < s.cards.length ? `${shown.length} of ${s.cards.length} card${s.cards.length > 1 ? 's' : ''}` : '')) why.push(`${s.name} says “${says}”`); }
+                        for (const e of t.every('#map .chapter')) { const name = e.querySelector('button').innerText, all = g.slices.filter(s => s.chapter === name).length, here = runs.filter(s => s.chapter === name).length; if ((e.querySelector('small')?.innerText ?? '') !== (here < all ? `${here} of ${all} slices` : '')) why.push(`${name} doesn’t say how many of its slices there are`); }
+                        if (!t.fits() || t.small() < 11 || t.cut().length || t.every('.chip.cur').length !== 1 || document.querySelector('.lit')) why.push('the map isn’t right');
+                        const chip = t.every('.chip').at(-1), n = g.cards[chip.dataset.cards.split(' ')[0]]; chip.click(); await t.still(); if (t.state().now.at !== n || document.querySelector('.mapped') || !t.free(n.dom) || document.querySelector('#alone').ariaPressed !== 'true') why.push('a card there doesn’t lead to it'); }
+                      t.focus(false); if (t.zoom() !== near) why.push(`the whole timeline has a zoom of ${t.zoom()}`);
+                      if (why.length) wrong.push(`${at}: ${why.slice(0, 3).join(', ')}`); } }
+                  return [fits, maps, wrong]; }""")
+                assert not wrong, (size, board, len(wrong), wrong[:4])
+                read.append((fits, maps))
+    assert read[0][0] >= 38 and read[2][0] >= 40 and sum(m for _, m in read) > 2, f"fitted as they are, and on the map: {read}"
+    with page("example", link="#order--event-orderplacedevent") as p:
+        look = lambda: p.evaluate("[!!document.querySelector('.mapped'), document.querySelector('#alone').ariaPressed === 'true', +t.zoom().toFixed(3), scroll.scrollLeft]")
+        p.evaluate("t.scroll(300, 0)")
+        p.click("#fit")
+        assert look()[:2] == [True, False]
+        p.click("#alone")                                               # from the slice map to the timeline
+        assert look() == [False, True, .9, 0]
+        p.click("#fit")
+        assert look()[:2] == [True, True]
+        p.click("#fit")
+        assert look() == [False, True, .9, 0], "back to where it stood"
+        for q, page_ in ((".tile:nth-child(3) > button", "card"), ("[data-chapter]", "card")):
+            p.click("#fit")
+            p.click(f"#map {q}")
+            p.evaluate("t.still()")
+            assert look()[:2] == [False, True] and p.evaluate("t.state().now.page") == page_ and p.evaluate("t.free(document.querySelector('.card.cur'))"), q
+        p.click("#fit")
+        p.keyboard.press("Escape")
+        p.evaluate("t.still()")
+        assert look()[:3] == [False, False, .9] and p.evaluate("!!document.querySelector('.lit')"), "out of the map and out of Focus"
+        p.click("#alone")
+        p.click("#in")
+        p.keyboard.press("Escape")
+        assert look()[2] == 1.125, "zoomed by hand"
+        p.select_option("#region", label="Courier")
+        assert look()[2] == 1.125
+    with page("shop") as p:                                             # a timeline that is short enough to be fitted as it is: then the names of its slices say what is open, and so they do again after Focus
+        enter(p, "Support")
+        says = lambda: p.evaluate("t.every('.slice .open').filter(e => e.checkVisibility()).length")
+        assert not says()
+        p.click("#fit")
+        marked = says()
+        assert marked and not p.evaluate("!!document.querySelector('.mapped')")
+        p.evaluate("document.querySelector('.card.command').click()")
+        for do in ("#alone", "#fit", "#alone"):
+            p.click(do)
+            p.evaluate("t.still()")
+        assert says() == marked, (says(), marked)
+    with page(bare()) as p:                                             # nothing to fit but a name
+        p.evaluate("goTo('0|slice|' + t.state().g.slices.findIndex(s => s.name === 'Give the money back'))")
+        p.click("#alone")
+        assert p.inner_text("#only p") == "Only the slice “Give the money back”: 0 of 46 cards" and p.evaluate("t.every('.slice').map(e => e.innerText)") == ["Give the money back\n○ planned"]
+        p.click("#fit")
+        p.evaluate("t.still()")
+        assert p.evaluate("t.every('.tile').map(e => e.innerText.split('\\n').filter(Boolean))") == [["Give the money back", "planned"]]
+
+
+def test_what_focus_says_can_be_read():
+    """In light and dark: the line over the board, how much of a slice there is, where slices are left out, and *Show all*. On a journey that goes on in other domains, the line says where, in every one of them."""
+    if not browser():
+        return
+    for dark in (False, True):
+        with page("example", dark=dark) as p:
+            p.click("#list [data-tab=journeys]")
+            p.evaluate("t.row('0|journey|0').click()")
+            p.click("#alone")
+            said = {}
+            while p.evaluate("t.state().now.i < t.state().now.shape.steps.length - 1"):
+                said.setdefault(p.input_value("#region"), p.inner_text("#only p"))
+                p.keyboard.press("ArrowRight")
+            assert said == {"0": "Only “Place an order”: 14 of 46 cards in Order. It goes on in Restaurant and comes back.", "1": "Only “Place an order”: 7 of 39 cards in Restaurant. It comes from Order and goes on in Order."}, said
+            p.evaluate("t.row('1|journey|4').click()")
+            assert p.inner_text("#only p") == "Only “Mark the order as prepared”: 8 of 39 cards in Restaurant. It goes on in Order and Courier."
+            p.evaluate("t.row('1|journey|1').click()")
+            assert p.inner_text("#only p") == "Only “Take the menu off”: 8 of 39 cards"
+            faint = p.evaluate("""() => { const ground = e => { while (e && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement; return t.colour(e || document.body, 'backgroundColor'); };
+              return ['#only p', '#only b', '#only button', '#ruler .cut span', '.slice small b', '.slice small'].map(q => [q, t.every(q).length ? +Math.min(...t.every(q).map(e => t.contrast(t.colour(e), ground(e)))).toFixed(1) : 0]); }""")
+            assert all(c >= 4.5 for _, c in faint), (dark, faint)
+
+
+def test_focus_on_a_phone():
+    """Upright and on its side: the button is there, a walk goes on with the card in view, Fit and the way back work, and nothing is cut off."""
+    if not browser():
+        return
+    for size in ((390, 844), (780, 360)):
+        with page("example", size, is_mobile=True, has_touch=True, device_scale_factor=2) as p:
+            p.tap(".box > button")
+            p.tap("[data-do=open]")
+            assert p.is_disabled("#alone"), size
+            p.tap(".card.command")
+            p.evaluate("t.still()")
+            was = p.evaluate("t.every('#board .card').length")
+            p.tap("#alone")
+            p.evaluate("t.still()")
+            now = p.evaluate("t.every('#board .card').length")
+            wrong = [w for w in p.evaluate("t.alone(t.part())") if size[1] > 400 or not w.startswith("the name is missing")]      # on its side the names scroll away with the board
+            assert now < was and not wrong, (size, wrong)
+            for button in ("next", "next", "next", "prev"):
+                p.tap(f"[data-do={button}]")
+                p.evaluate("t.still()")
+                assert p.evaluate("t.free(document.querySelector('.card.cur')) && !t.cut().length") and p.evaluate("t.every('#board .card').length") == now, (size, button)
+            p.tap("#fit")
+            p.evaluate("t.still()")
+            assert p.evaluate("!t.cut().length && t.small() >= 11"), size
+            p.tap("#only button")
+            p.evaluate("t.still()")
+            assert p.evaluate("t.every('#board .card').length") == was and p.evaluate("!!document.querySelector('.lit') && t.free(document.querySelector('.card.cur'))"), size
 
 
 def test_tab_leaves_no_card_under_the_names():

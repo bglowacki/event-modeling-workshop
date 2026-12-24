@@ -77,7 +77,7 @@ The page as it is, with the values of `reference/page/page.css`. What a change l
 
 Event Modeling is done with notes on a wall. This is that wall after the workshop, hung straight: notes in the method's colours on quiet lanes, time from left to right, and everything around them steps back. It is read up close at a desk, and from the other end of a meeting room.
 
-At rest the board is calm. When someone points at a note, its story lights up in ink and the rest fades. What the method doesn't know, above all the Landscape and the slice map, is drawn differently, so that nobody takes it for a part of the notation.
+At rest the board is calm. When someone points at a note, its story lights up in ink and the rest fades; in *Focus* the rest isn't there at all. What the method doesn't know, above all the Landscape and the slice map, is drawn differently, so that nobody takes it for a part of the notation.
 
 **Key Characteristics:**
 
@@ -97,7 +97,7 @@ Strong colour on the notes, and next to none elsewhere. The variables in `:root`
 
 **The Notation Rule.** A card's colour says what kind of thing it is, as Event Modeling has it, and nothing else: no state, no owner, no brand.
 
-**The Ink Rule.** On the board, a line or a ring in ink means lit, and at rest arrows are grey and no card has a ring.
+**The Ink Rule.** On the board, a line or a ring in ink means lit, and at rest arrows are grey and no card has a ring. In Focus the arrows of what is picked are in ink, and only the card one is at has a ring: there is nothing beside it to be told apart from.
 
 ## Typography
 
@@ -124,6 +124,8 @@ A header 58 px high; under it the board, which takes what the Contents and the p
 
 **The One Column.** Most answers fit into 560 px of height, so the panel has two thirds of the column, and in a low window all but 200 px. When one of the two is closed, the other has all of it. The panel is set tighter there, with 5 px above and below a row instead of 8, in the same type. At 1730 px the board gets as much beside both columns as it has beside the one at 1440.
 
+The header is full under 1000 px. There *Contents* and *Landscape* stand without their words, so that the domain's name and the search keep their width.
+
 The columns are there from the first moment, before the outlines have come, so nothing jumps aside. While they come and go, a timeline stays where it is on the screen, and the Landscape and the slice map are fitted into their room again.
 
 A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of workflows and slices stand over the board and stay at the top while it scrolls down. Sideways they slide along until their workflow or slice ends, and the lanes' names all the way. A slice's name is never wider than a column, so all of it can be read up to the slice's last card.
@@ -134,7 +136,7 @@ A slice map has as few columns as fit into the window's height, so that names ha
 
 The Landscape stands in columns, about as wide as a screen, and is as large as fits the window, but not under 60% unless somebody presses *Fit*.
 
-Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for a finger.
+Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for a finger. *Show all*, in the line over the board, is 32 px high and can be hit 6 px around it.
 
 ## Elevation & Depth
 
@@ -162,13 +164,24 @@ A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strip
 
 A line over each, as under its name on the timeline; dashed and in ink where it isn't built yet. Under it the name (16px), then in one line its status in `ink`, how much is open on the yellow of a question, and how many specs it has in `soft`. Then its cards as strips in the notation's colours, each only as wide as its name (13px). **Lit:** the ring of a card. **Faded:** 35%, and 50% for the neighbours. The slices' names and marks never fade.
 
+### Focus
+
+What is picked, drawn as at rest: no rings but the one of the card one is at, and nothing fades. Lanes and columns with nothing left in them are taken out. The arrows of what is picked are in ink, and any other between two cards that are drawn is grey.
+
+What is left out has four marks, so that nobody takes a part for the whole. None of them makes the drawing wider:
+
+- **A line over the board,** on `band`: what is drawn, how many cards of how many, where the journey goes on, and *Show all*.
+- **A cut through the lanes** where slices are left out between two columns: 22 px of `ground` in the gap that is there anyway. *5 slices hidden* stands over it in `soft` (13px), in a row of its own above the slices' names.
+- ***1 of 3 cards*** beside the status of a slice that is shown in part, in `ink`.
+- **A stub** for every arrow to a card that isn't drawn, as a far arrow has on the whole timeline.
+
 ### Boxes, people and counts
 
 The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. The zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, and under *Fit* while the slice map is shown. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 

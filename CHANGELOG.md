@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.58.0: Focus draws only what is picked
+
+A journey often runs over several workflows, with a lot in between that has nothing to do with it. All of that only faded, so one had to scroll past it, or zoom out until nothing could be read. At 1440 × 900, 25 of the example's 40 journeys and specs were wider than the board.
+
+- **New: *Focus*,** a button beside the zoom. It draws only the journey or the spec that is picked, under the names of its workflows and slices, and so it does with a slice, a workflow or a field. Every other card disappears, and what is left moves together. Now 4 of the 40 are wider than the board, and at 1920 × 1080 none.
+- **It is a switch.** It stays on for whatever one picks next, until one presses it again, *Show all* or `Esc`. Then the whole timeline stands there as before, with what is picked still lit. It is never on by itself: a link, a reload and another visit show the whole timeline.
+- **A click on a card leads to that step,** and the picture stays. A card that is no step, such as the screen over a spec's command, says so in the panel. Something else in the Contents, the search or the panel is drawn alone instead, and `‹` leads back.
+- **Where a journey goes on in another domain,** `→` brings up that domain's timeline, with only the journey there too.
+- **It says what it hides:** a line over the board (*Only “Open a restaurant”: 11 of 39 cards*, and in which domains the journey goes on), *5 slices hidden* where slices are left out, *1 of 3 cards* under the name of a slice that is shown in part, and a short arrow wherever one leads to a hidden card.
+- **Fit** fits what is drawn. Where that would be too small to read, the slice map has only its slices and cards.
+
+### Along with it
+
+- In a window under 1000 px the header has no room for one more button. So *Contents* and *Landscape* stand there without their words, as they do on a phone.
+- On a phone one sees the line under *Fit* while the slice map is shown. It ran into the board.
+- A workflow's name that takes two lines is no longer centred.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+Everything one can pick on the example, the shop and 23 small odd boards was drawn alone, 2,083 times. Each time there are exactly the cards that are lit in full without Focus, in their order, with nothing over anything else. The marks add up to the whole timeline, and that is as it was once Focus is off. On 1,472 steps of walks, 100 of them into another domain, the card one is at is in view, and 556 clicks on cards and rows lead to their step.
+
+Outside of Focus nothing changed: in 2,266 states of the two boards, at both sizes, the timeline, the panel, the slice map and the address are the same as in 0.56. So are the other numbers of `tests/test_page.py`. 76 faults put into the page on purpose were all noticed. It was tried in WebKit too, Safari's engine, in its version for Linux. **Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
+
 ## 0.57.0: two edits at the same time both stay
 
 claude.ai refuses files that say an older version than the board has. But it compares only the number. An agent that is refused can look up the newest one and send the same files again: they go through, what somebody else changed meanwhile is gone, and the board looks whole. On a private board it went just like that, and `check` found nothing wrong afterwards. And when one change touched two outlines, each was saved by itself, so one could go in without the other.

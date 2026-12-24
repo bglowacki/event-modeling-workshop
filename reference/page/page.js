@@ -633,7 +633,8 @@ const unbuilt = (r, chapter) => [...slicesIn(r)].filter(([, s]) => AHEAD[s.statu
 
 /* ---------- 6. What lights up ----------
    A shape is { lit: Map(card → 'core' | 'far'), lines: [{ a, b, kind }], steps: [card], tags, chips, specs }. A journey can run through several domains. It also has
-   legs: its steps, a stretch in one domain after another; enters: card → the step where a stretch comes in; offers: card → what the reader can pick from there. */
+   legs: its steps, a stretch in one domain after another; enters: card → the step where a stretch comes in; offers: card → what the reader can pick from there.
+   For Focus, which draws a shape by itself: called: its name, for the line over the board; sheets: the specs that belong to it, also where none of their cards does; own: the slice or workflow that it is. */
 const isData = n => ['event', 'command', 'view'].includes(n.kind);
 const isEdge = n => isData(n) || n.kind === 'processor';
 
@@ -715,7 +716,7 @@ function story(g, T, sp) {                                                      
   }
   for (const [n] of given) for (const e of n?.in || []) { pale(e); e.a.in.filter(o => !o.rule).forEach(pale); }          // how each Given came to be
   for (const n of ends) for (const e of n.out) if (!e.rule) { pale(e); if (e.b.kind === 'view') e.b.out.forEach(pale); }   // and where the outcome is seen
-  return { lit, lines, tags, chips, steps, items, specs: [sp] };
+  return { lit, lines, tags, chips, steps, items, specs: [sp], sheets: [sp] };
 }
 
 function fieldPath(g, T, el, field, at) {                                       // one value, back to where it starts and on to where it ends up
@@ -761,27 +762,64 @@ function inTime(cards) {                                                        
 }
 const inOrder = shape => ({ ...shape, steps: inTime([...shape.lit].filter(([, k]) => k === 'core').map(([n]) => n)) });
 
-/* ---------- 7. Drawing ---------- */
+/* ---------- 7. Drawing ----------
+   All of a timeline; or in Focus only what is picked, without the columns and lanes that have nothing left in them. One place says what is drawn and where: drawn(). The model keeps its own columns and lanes, because journeys, find()
+   and the addresses count on them. A card that isn't drawn has no element and no box. In here Focus is called `alone`, since focus is the keyboard's. */
 const board = $('#board'), ruler = $('#ruler'), scroll = $('#scroll'), panel = $('#panel');      // ruler: the names of the workflows and slices, over the board
 let regions = [], missing = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];      // cur: the domain whose timeline is shown, or -1 for the Landscape. missing: the domains whose outline can't be had
+let alone = null, d;                                                            // alone: in Focus, the shape that is drawn by itself (section 6). d: what is drawn
 
+function drawn() {                                                              // { cards, specs, lanes, top, cols, slices: [{ s, i, from, to, shown }], chapters: [{ c, i, from, to }], cuts: [{ x, text }] }. A card stands in column x and lane y of that. cuts: before which columns something is left out
+  if (!alone) {
+    for (const n of g.cards) [n.x, n.y] = [n.col, n.row];
+    return { ...g, top: g.top.length, slices: g.slices.map((s, i) => ({ s, i, from: s.from, to: s.to, shown: s.cards })), chapters: g.chapters.map((c, i) => ({ c, i, from: c.from, to: c.to })), cuts: [] };
+  }
+  const lit = n => n?.region === m.region && alone.lit.get(n) === 'core', sorted = list => uniq(list).sort((a, b) => a - b), { own, sheets = [] } = alone;
+  const cards = g.cards.filter(n => lit(n) || lit(n.about)), stands = s => cards.some(n => n.col >= s.from && n.col <= s.to);      // the findings about a card go along
+  const specs = g.specs.filter(s => s.run && (sheets.includes(s) || alone.specs?.includes(s) && stands(s.run)));      // its own; and those that mention it, where their slice is drawn
+  const cols = sorted([...cards.map(n => n.col), ...specs.filter(s => !stands(s.run)).map(s => s.run.from)]), rows = sorted([...cards.map(n => n.row), ...(specs.length ? [g.lanes.lastIndexOf(SPECS)] : [])]);
+  const bare = !cols.length; if (bare) cols.push(own.from);                     // planned by name alone: just the name. An empty workflow has no column of its own, and shares that of the next one
+  for (const n of cards) [n.x, n.y] = [cols.indexOf(n.col), rows.indexOf(n.row)];
+  const part = list => list.flatMap(o => { const from = cols.findIndex(c => c >= o.from), to = cols.findLastIndex(c => c <= o.to); return from >= 0 && from <= to ? [{ ...o, from, to }] : []; });
+  const cuts = cols.flatMap((b, x) => {
+    const a = x ? cols[x - 1] : b, slices = g.slices.filter(s => s.from > a && s.to < b).length, loose = g.cards.filter(n => !n.slice && n.lane !== NOTES && n.col > a && n.col < b).length;      // loose: in no slice yet
+    return slices || loose ? [{ x, text: `${[slices && count(slices, 'slice'), loose && count(loose, 'card')].filter(Boolean).join(', ')} hidden` }] : [];
+  });
+  const slices = part(g.slices.map((s, i) => ({ s, i, from: s.from, to: s.to, shown: s.cards.filter(n => cards.includes(n)) }))).filter(({ s }) => !bare || s === own);
+  const chapters = part(g.chapters.map((c, i) => ({ c, i, from: c.from, to: c.to }))).filter(({ c }) => bare ? c === own || c.name === own.chapter : c.moments.length);
+  return { cards, specs, cuts, slices, chapters, lanes: rows.map(r => g.lanes[r]), top: rows.filter(r => r < g.top.length).length, cols: cols.length };
+}
+const ours = list => list.filter(n => n.lane !== NOTES).length, listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+function sayAlone() {                                                           // the line over the board: what is drawn, how much of the timeline that is, and which other domains it runs through
+  const legs = (alone?.legs || []).map(l => l.steps[0].region), [first, last] = [legs.indexOf(m?.region), legs.lastIndexOf(m?.region)], way = (part, how, then = '') => { const names = uniq(part.filter(r => r !== m.region)); return names.length ? [how + esc(listed(names)) + then] : []; };
+  const ways = legs.length ? [...way(legs.slice(0, first), 'comes from '), ...way(legs.slice(first, last), 'goes on in ', ' and comes back'), ...way(legs.slice(last + 1), 'goes on in ')] : [];
+  for (const q of ['.stage', '#size']) $(q).classList.toggle('alone', !!alone);
+  if (alone) $('#size').classList.remove('lit');                                // before the cards are there, or they would come up out of the faded ones
+  $('#only').innerHTML = alone ? `<p>Only ${alone.called}: ${ours(d.cards)} of ${count(ours(g.cards), 'card')}${ways.length ? ` in ${esc(m.region)}. It ${listed(ways)}.` : ''}</p><button type="button">Show all</button>` : '';
+}
 function draw() {
-  const row = i => 1 + i, cells = {}, columns = `repeat(${g.cols},168px)`, away = (l, i) => g.outside.has(l) && !(i < g.top.length && m.lanes.roles.includes(l));      // a person can be called like an outside system, and is none
-  const edges = last => g.chapters.slice(1).map(c => `<div class="edge" style="grid-area:1/${c.from + 1}/${last}"></div>`).join('');      // where the next workflow starts
-  for (const n of g.cards) (cells[n.col + '|' + n.row] ??= []).push(n);
+  d = drawn(); sayAlone();
+  const row = i => 1 + i, cells = {}, columns = `repeat(${d.cols},168px)`, away = (l, i) => g.outside.has(l) && !(i < d.top && m.lanes.roles.includes(l)), names = d.cuts.length ? 3 : 2;      // away: a person can be called like an outside system, and is none. names: the line of the slices' names, under that of the cuts
+  const edges = last => d.chapters.slice(1).map(c => `<div class="edge" style="grid-area:1/${c.from + 1}/${last}"></div>`).join('');      // where the next workflow starts
+  const cuts = (area, text) => d.cuts.map(c => `<div class="cut" style="grid-area:${area(c.x + 1)}">${text(c)}</div>`).join('');
+  for (const n of d.cards) (cells[n.x + '|' + n.y] ??= []).push(n);
   Object.assign(board.style, { width: '', height: '', gridTemplateColumns: columns });
   ruler.style.gridTemplateColumns = columns;
   ruler.innerHTML =
-    g.chapters.map((c, i) => `<div class="chapter" style="grid-area:1/${c.from + 1}/2/${c.to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>`).join('') + edges(3) +
-    g.slices.map((s, i) => `<button type="button" class="slice" data-slice="${i}" style="grid-area:2/${s.from + 1}/3/${s.to + 2}"><span>${name(s.name)}${s.status ? `<small>${{ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || ''}${esc(s.status)}</small>` : ''}${openOn(s)}</span></button>`).join('');
+    d.chapters.map(({ c, i, from, to }) => `<div class="chapter" style="grid-area:1/${from + 1}/2/${to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>`).join('') + edges(names + 1) + cuts(x => `2/${x}`, c => `<span>${c.text}</span>`) +
+    d.slices.map(({ s, i, from, to, shown }) => {
+      const says = [s.status && ({ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || '') + esc(s.status), shownOf(s, shown)].filter(Boolean).join(', ');
+      return `<button type="button" class="slice" data-slice="${i}" style="grid-area:${names}/${from + 1}/${names + 1}/${to + 2}"><span>${name(s.name)}${says && `<small>${says}</small>`}${openOn(s)}</span></button>`;
+    }).join('');
   board.innerHTML =
-    g.lanes.map((l, i) => `<div class="band" style="grid-row:${row(i)}"></div><div class="lane" style="grid-row:${row(i)}">${esc(l)}${away(l, i) ? ' (outside)' : ''}</div>`).join('') + edges(row(g.lanes.length)) +
-    Object.values(cells).map(list => `<div class="cell${list[0].row < g.top.length ? ' top' : list[0].lane === NOTES ? '' : ' data'}" style="grid-area:${row(list[0].row)}/${list[0].col + 1}">${list.map(cardHtml).join('')}</div>`).join('') +
-    uniq(g.specs.map(s => s.run).filter(Boolean)).map(s => `<div class="cell specs" style="grid-area:${row(g.lanes.lastIndexOf(SPECS))}/${s.from + 1}/auto/${s.to + 2};grid-template-columns:repeat(${s.to - s.from + 1},168px)">${g.specs.filter(x => x.run === s).map(specHtml).join('')}</div>`).join('') +
+    d.lanes.map((l, i) => `<div class="band" style="grid-row:${row(i)}"></div><div class="lane" style="grid-row:${row(i)}">${esc(l)}${away(l, i) ? ' (outside)' : ''}</div>`).join('') + cuts(x => `1/${x}/${row(d.lanes.length)}`, () => '') + edges(row(d.lanes.length)) +
+    Object.values(cells).map(list => `<div class="cell${list[0].y < d.top ? ' top' : list[0].lane === NOTES ? '' : ' data'}" style="grid-area:${row(list[0].y)}/${list[0].x + 1}">${list.map(cardHtml).join('')}</div>`).join('') +
+    uniq(d.specs.map(s => s.run).filter(Boolean)).map(s => { const { from, to } = d.slices.find(o => o.s === s); return `<div class="cell specs" style="grid-area:${row(d.lanes.lastIndexOf(SPECS))}/${from + 1}/auto/${to + 2};grid-template-columns:repeat(${to - from + 1},168px)">${d.specs.filter(x => x.run === s).map(specHtml).join('')}</div>`; }).join('') +
     '<svg id="base"></svg><svg id="lines"></svg>';
   for (const n of [...g.cards, ...g.specs]) n.dom = document.getElementById(n.id);
   measure();
 }
+const shownOf = (s, shown) => shown.length < s.cards.length ? `<b>${shown.length} of ${count(s.cards.length, 'card')}</b>` : '';      // in Focus, of a slice that is drawn in part
 function cardHtml(n) {
   const mark = T.gaps.some(x => x.el === n.name) ? '!' : g.cards.some(q => q.about === n && q.kind === 'question') ? '?' : '';
   const text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
@@ -798,15 +836,16 @@ const boxOf = dom => { let x = 0, y = 0, el = dom; while (el && el !== board && 
 function measure() {                                                            // the browser lays the cards out, so nothing in the model says where one sits
   if (cur < 0) return measureLand();
   if (mapped) return layMap();
-  for (const n of [...g.cards, ...g.specs]) if (n.dom) n.box = boxOf(n.dom);
+  for (const n of [...g.cards, ...g.specs]) n.box = n.dom ? boxOf(n.dom) : undefined;
   whole = { w: Math.max(board.offsetWidth, ruler.offsetWidth), h: ruler.offsetHeight + board.offsetHeight, top: ruler.offsetHeight };      // a workflow that is still empty has a name right of all cards
   labels = [...board.querySelectorAll('.lane')].map(el => ({ el, from: 0, room: 1e9 })).concat([...ruler.querySelectorAll('.chapter button,.slice span')].map(el => ({ el, from: el.parentNode.offsetLeft - 14, room: el.parentNode.offsetWidth - el.offsetWidth })));
   resize();
-  const far = e => Math.abs(e.a.col - e.b.col) > 2, below = (n, o) => o.box.y >= n.box.y + n.box.h, real = g.arrows.filter(e => !e.rule);
-  const stub = (n, x, under, inward, count) => { const y = under ? n.box.y + n.box.h : n.box.y, end = y + (under ? 21 : -21), near = y + (under ? 5 : -5); return `<path d="M${x},${inward ? end : y} V${inward ? near : end}" marker-end="url(#h)"/>${count > 1 ? `<text x="${x + 8}" y="${under ? end : end + 9}">${count}</text>` : ''}`; };
-  $('#base').innerHTML = tip('h', 'var(--line)') + real.filter(e => !far(e)).map(e => path(e, '', 'h')).join('') + g.cards.map(n => {   // an arrow over more than two columns shows only when lit; until then a stub at each end says it's there
+  const far = e => alone ? !e.a.box || !e.b.box : Math.abs(e.a.col - e.b.col) > 2, below = (n, o) => o.box ? o.box.y >= n.box.y + n.box.h : o.row > n.row, real = g.arrows.filter(e => !e.rule);
+  const pair = e => e.a.id + '\n' + e.b.id, inked = new Set(alone?.lines.filter(e => e.kind === 'core' && e.a.region === m.region).map(pair)), tagged = n => alone?.tags?.has(n), hang = n => 20 * (alone?.chips?.get(n)?.length || 0);      // in Focus light() draws the shape's own arrows in ink; and a stub stands beside the tag of a spec's step, and under the values
+  const stub = (n, x, under, inward, count) => { const y = under ? n.box.y + n.box.h + hang(n) : n.box.y, end = y + (under ? 21 : -21), near = y + (under ? 5 : -5); return `<path d="M${x},${inward ? end : y} V${inward ? near : end}" marker-end="url(#h)"/>${count > 1 ? `<text x="${x + 8}" y="${under ? end : end + 9}">${count}</text>` : ''}`; };
+  $('#base').innerHTML = tip('h', 'var(--line)') + real.filter(e => !far(e) && !inked.has(pair(e))).map(e => path(e, '', 'h')).join('') + d.cards.map(n => {   // an arrow over more than two columns shows only when lit; until then a stub at each end says it's there. In Focus one stands for every arrow to a card that isn't drawn
     const i = n.in.filter(e => !e.rule && far(e)), o = n.out.filter(e => !e.rule && far(e));
-    return (i.length ? stub(n, n.box.x + 13, below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - 13, below(n, o[0].b), false, 0) : '');
+    return (i.length ? stub(n, n.box.x + (tagged(n) && !below(n, i[0].a) ? n.box.w - 33 : 13), below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - 13, below(n, o[0].b), false, 0) : '');
   }).join('');
   if (now?.shape) light(now.shape);
 }
@@ -814,19 +853,19 @@ const tip = (id, colour) => `<defs><marker id="${id}" viewBox="0 0 10 10" refX="
 const path = (e, cls, id, step = 0) => `<path class="${cls} ${e.miss ? 'miss' : e.rule ? 'rule' : ''}" style="--s:${step}" marker-end="url(#${id})" d="${route(e.a, e.b)}"/>`;
 
 function route(from, to) {                                                      // right-angled, through the gaps between lanes and columns, never across a card. What goes down runs down the middle of a card, what goes up beside it
-  const a = from.box, b = to.box, G = 12, R = 12 + (to.col % 3) * 6, right = to.col >= from.col, UP = 24;
-  const hit = (x, y1, y2) => g.cards.some(n => n !== from && n !== to && n.box.x < x && x < n.box.x + n.box.w && n.box.y < Math.max(y1, y2) - 1 && n.box.y + n.box.h > Math.min(y1, y2) + 1);
+  const a = from.box, b = to.box, G = 12, R = 12 + (to.x % 3) * 6, right = to.x >= from.x, UP = 24;
+  const hit = (x, y1, y2) => d.cards.some(n => n !== from && n !== to && n.box.x < x && x < n.box.x + n.box.w && n.box.y < Math.max(y1, y2) - 1 && n.box.y + n.box.h > Math.min(y1, y2) + 1);
   const up = b.y + b.h <= a.y, down = a.y + a.h <= b.y;
   let p;
-  if (from.col === to.col && (up || down)) {
+  if (from.x === to.x && (up || down)) {
     const y1 = up ? a.y : a.y + a.h, y2 = up ? b.y + b.h : b.y, x = a.cx + (up ? UP : 0), side = up ? [a.x, a.x - G, b.x] : [a.x + a.w, a.x + a.w + G, b.x + b.w];
     p = hit(x, y1, y2) ? [[side[0], a.cy], [side[1], a.cy], [side[1], b.cy], [side[2], b.cy]] : [[x, y1], [x, y2]];
   } else {
     const ax = right ? a.x + a.w : a.x, bx = right ? b.x : b.x + b.w, ga = ax + (right ? G : -G), gb = bx + (right ? -G : G);
-    if (!up && !down && Math.abs(to.col - from.col) === 1) p = [[ax, a.cy], [gb, a.cy], [gb, b.cy], [bx, b.cy]];
+    if (!up && !down && Math.abs(to.x - from.x) === 1) p = [[ax, a.cy], [gb, a.cy], [gb, b.cy], [bx, b.cy]];
     else {
-      const lane = g.cards.filter(n => n.row === to.row && n.box).map(n => n.box);
-      const rail = up ? (to.row < g.top.length ? b.y + b.h : Math.max(...lane.map(l => l.y + l.h))) + R : Math.min(...lane.map(l => l.y)) - R;
+      const lane = d.cards.filter(n => n.y === to.y).map(n => n.box);
+      const rail = up ? (to.y < d.top ? b.y + b.h : Math.max(...lane.map(l => l.y + l.h))) + R : Math.min(...lane.map(l => l.y)) - R;
       const y1 = rail < a.y ? a.y : a.y + a.h, y2 = rail < b.y ? b.y : b.y + b.h, x1 = a.cx + (rail < a.y ? UP : 0), x2 = b.cx + (rail < b.y ? 0 : UP);
       p = [...(hit(x1, y1, rail) ? [[ax, a.cy], [ga, a.cy], [ga, rail]] : [[x1, y1], [x1, rail]]), ...(hit(x2, rail, y2) ? [[gb, rail], [gb, b.cy], [bx, b.cy]] : [[x2, rail], [x2, y2]])];
     }
@@ -872,12 +911,12 @@ function stick() {                                                              
 }
 
 function light(shape, run) {
-  $('#size').classList.toggle('lit', !!shape);
+  $('#size').classList.toggle('lit', !!shape && !alone);                       // in Focus nothing fades, and only the card one is at has a ring
   if (cur < 0) return lightLand(shape);
   $('#size').classList.toggle('run', !!run);
   board.querySelectorAll('.card>i').forEach(i => i.remove());
   const here = n => n.region === m.region, place = new Map((shape?.steps || []).filter(here).map((n, i) => [n, i]).reverse()), pinned = shape && shape === now?.shape;      // a walk can have steps in other domains
-  for (const n of g.cards) {
+  for (const n of d.cards) {
     const kind = shape?.lit.get(n) || (n.about && shape?.lit.get(n.about)), tags = shape?.tags?.get(n);
     n.dom.classList.toggle('core', kind === 'core');
     n.dom.classList.toggle('far', kind === 'far');
@@ -889,7 +928,13 @@ function light(shape, run) {
   for (const s of g.specs) s.dom?.classList.toggle('core', !!shape?.specs?.includes(s));
   ruler.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
   if (mapped) lightMap(shape, pinned && now.at);
-  $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.filter(e => here(e.a)).map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
+  if (alone?.chips) roomFor([...board.querySelectorAll('.card>i')].map(boxOf));
+  $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.filter(e => here(e.a) && (!alone || e.kind === 'core')).map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
+}
+
+function roomFor(boxes) {                                                       // in Focus the values under a card can stick out of what is drawn, since there may be nothing beside or below it
+  const [w, h] = [Math.max(whole.w, ...boxes.map(b => b.x + b.w + 24)), Math.max(whole.h, ...boxes.map(b => whole.top + b.y + b.h + 24))];
+  if (w > whole.w || h > whole.h) { Object.assign(whole, { w, h }); resize(); }
 }
 
 /* ---------- 8. The Landscape ----------
@@ -960,16 +1005,17 @@ function lightLand(shape) {
 }
 
 /* ---------- 8b. The slice map ----------
-   What Fit shows of a timeline that is too long to be read as a whole: its slices in rows, in the order of the timeline, each with the names of its cards, what isn't built, and what is open.
+   What Fit shows of a timeline that is too long to be read as a whole: its slices in rows, in the order of the timeline, each with the names of its cards, what isn't built, and what is open. In Focus: only those that are drawn, and how much of the rest there is.
    Ours, not the method's. It lies in the timeline's place, and whatever one picks there leads back to the timeline. Nothing else in the page needs it: without this part, Fit makes the timeline as small as it takes. */
 const READ = 11 / 13;                                                           // the zoom at which a timeline's smallest text, of 13 px, has 11
 let mapped = null;                                                              // while the map is shown: where the timeline stood before
 function showMap() {
   mapped ??= { zoom, x: scroll.scrollLeft, y: scroll.scrollTop }; zoom = 1;
-  const own = c => [...g.slices.flatMap((s, i) => s.from >= c.from && s.to <= c.to ? { col: s.from, html: tile(s, i) } : []),
-    ...Object.values(Object.groupBy(g.cards.filter(n => !n.slice && n.lane !== NOTES && n.col >= c.from && n.col <= c.to), n => n.col)).map(list => ({ col: list[0].col, html: `<div class="tile">${chips(list)}</div>` }))]      // cards that are in no slice yet: a tile for each moment
+  const own = c => [...d.slices.flatMap(o => o.s.from >= c.from && o.s.to <= c.to ? { col: o.s.from, html: tile(o) } : []),
+    ...Object.values(Object.groupBy(d.cards.filter(n => !n.slice && n.lane !== NOTES && n.col >= c.from && n.col <= c.to), n => n.col)).map(list => ({ col: list[0].col, html: `<div class="tile">${chips(list)}</div>` }))]      // cards that are in no slice yet: a tile for each moment
     .sort((a, b) => a.col - b.col).map(t => t.html).join('');
-  $('#map').innerHTML = `<p>All slices in the order they happen, row by row. Click one to see it on the timeline.</p>` + g.chapters.map((c, i) => `<div class="chapter"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div><div class="tiles">${own(c)}</div>`).join('');
+  const some = c => { const [n, all] = [d.slices, g.slices].map(list => list.filter(o => (o.s || o).chapter === c.name).length); return n < all ? `<small>${n} of ${count(all, 'slice')}</small>` : ''; };
+  $('#map').innerHTML = `<p>${alone ? 'Its' : 'All'} slices in the order they happen, row by row. Click one to see it on the timeline.</p>` + d.chapters.map(({ c, i }) => `<div class="chapter"><button type="button" data-chapter="${i}">${esc(c.name)}</button>${some(c)}</div><div class="tiles">${own(c)}</div>`).join('');
   mapButtons(); layMap(); scroll.scrollTo(0, 0); light(now?.shape); reveal(now?.at);
 }
 function mapButtons() {
@@ -977,10 +1023,10 @@ function mapButtons() {
   $('#fit').setAttribute('aria-pressed', !!mapped); $('#out').disabled = !!mapped;
 }
 const openOn = s => { const n = openIn(cur).filter(o => o.slices.includes(s.name)).length; return n ? `<span class="open">${n} open</span>` : ''; };      // on the map, and after Fit on a timeline that is short enough to be read as it is
-function tile(s, i) {
-  const specs = g.specs.filter(x => x.run === s).length;
-  const marks = [AHEAD[s.status] && `<span class="late">${s.status}</span>`, openOn(s), specs && `<span>${count(specs, 'spec')}</span>`].filter(Boolean).join('');
-  return `<div class="tile${AHEAD[s.status] ? ' ahead' : ''}" data-slice="${i}"><button type="button">${name(s.name)}</button>${marks && `<div class="marks">${marks}</div>`}${chips(s.cards)}</div>`;
+function tile({ s, i, shown }) {
+  const specs = d.specs.filter(x => x.run === s).length, part = shownOf(s, shown);
+  const marks = [AHEAD[s.status] && `<span class="late">${s.status}</span>`, part && `<span>${part}</span>`, openOn(s), specs && `<span>${count(specs, 'spec')}</span>`].filter(Boolean).join('');
+  return `<div class="tile${AHEAD[s.status] ? ' ahead' : ''}" data-slice="${i}"><button type="button">${name(s.name)}</button>${marks && `<div class="marks">${marks}</div>`}${chips(shown)}</div>`;
 }
 const chips = list => Object.values(Object.groupBy(inTime(list), n => `${n.kind} ${n.ghost} ${n.name}`)).map(same => `<button type="button" class="chip ${same[0].kind}${same[0].ghost ? ' ghost' : ''}" data-cards="${same.map(n => g.cards.indexOf(n)).join(' ')}">${same[0].ghost ? '??? ' : same[0].kind === 'processor' ? '⚙ ' : ''}${name(same[0].name)}</button>`).join('');      // a card that stands twice in a slice is named once
 const chipCards = el => el.dataset.cards.split(' ').map(i => g.cards[i]);
@@ -1022,7 +1068,8 @@ const atCard = (i, n) => n && `${i}|card|${n.id}`, atField = (i, el, f) => regio
 const fieldRow = (el, f) => row(atField(cur, el, f), `<q>${esc(T.usual(el, f))}</q><b>${esc(f)}</b>`, whence(el, f));
 const turn = () => `<div class="turn">${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close">×</button></div>`;
 const head = (dot, over, title, walk = '') => `<div class="head">${walk}${turn()}<div class="top">${over ? `<small>${dot ? `<i class="dot ${dot}"></i>` : ''}<span>${esc(over)}</span></small>` : ''}<h2>${name(title)}</h2></div></div>`;
-const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk${n > 1 ? '' : ' lone'}">${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}<span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button></div>`; };
+const offWalk = () => !!now.beside && !now.shape.steps.includes(now.at);          // in Focus, a card that is drawn and is no step: a screen over a spec's command, an event that is only checked
+const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk${n > 1 ? '' : ' lone'}">${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}<span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${offWalk() ? n > 1 ? `Not one of the ${n} steps` : 'Not a step' : n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button></div>`; };
 const act = (text, button = '<button type="button" data-do="copy">Copy for Claude</button>') => `<div class="act"><span>${text}</span>${button}</div>`;
 const more = html => `<div class="more">${html}</div>`;                         // on a phone only behind *Details*
 
@@ -1030,8 +1077,8 @@ const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in pro
 const within = (at, r = regions[cur]) => { const all = [at].flat(), s = slicesIn(r); return all.length ? `${s.has(all[0]) ? 'slice' : 'workflow'} ${all.map(n => n + (built[AHEAD[s.get(n)?.status]] || '')).join(', ')}` : ''; };      // "slice See all orders (in progress)"; one or several, or the workflow until there are slices
 const standsIn = n => (n.slice || n.chapter || '') + (['', '', ' again', ' a 3rd time'][n.run?.no ?? 0] ?? ` a ${n.run.no}th time`);      // the story can come back to a slice: "See my orders again", as model.py says it
 const steps = title => {                                                        // a walk through several domains says which one each stretch is in, and where it came from; a name that comes more than once, which slice each stands in
-  const { steps: all, legs = [now.shape] } = now.shape, twice = n => all.filter(o => o.name === n.name).length > 1; let i = 0;
-  const step = n => `<li><button type="button" class="row step${i === now.i ? ' now' : ''}" data-step="${i++}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}${twice(n) || n.calls ? `<small>${esc([twice(n) && standsIn(n), n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))}</small>` : ''}</span></button></li>`;
+  const { steps: all, legs = [now.shape] } = now.shape, twice = n => all.filter(o => o.name === n.name).length > 1, at = offWalk() ? -1 : now.i; let i = 0;
+  const step = n => `<li><button type="button" class="row step${i === at ? ' now' : ''}" data-step="${i++}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}${twice(n) || n.calls ? `<small>${esc([twice(n) && standsIn(n), n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))}</small>` : ''}</span></button></li>`;
   return `<div class="steps"><h3>${title}</h3>` + legs.map(l => (legs.length > 1 ? `<p class="flow"><b>${name(l.steps[0].region)}</b> ${esc(l.via)}</p>` : '') + `<ol>${l.steps.map(step).join('')}</ol>`).join('') + '</div>';
 };
 
@@ -1159,7 +1206,7 @@ const pages = {
     const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
     return head(n.ghost ? 'ghost' : n.kind, `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
       more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because the code has nothing of this name.</p>' : '') + g.cards.filter(q => q.about === n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
-      more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + steps('Journey'));
+      more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + (now.beside?.sp ? '' : steps('Journey')));      // beside a spec's story, that story isn't its journey
   },
   spec() {
     const s = now.sp, n = now.at, items = now.shape.items, { part, x } = items[now.i] || {};
@@ -1294,19 +1341,64 @@ function found(text) {                                                          
 let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
 const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'domain']() : '';      // while nothing is pointed at
 function show(next, how = {}) {                                                 // next: one of the views below, a page of the panel that lights nothing, or null. how: the way back, and what reveal() asks
+  const last = now?.at, keep = keepFocus();
   settle(); seat = held = null; notice();
-  if (mapped && (next?.at || next?.sp)) { const inside = $('#map').contains(document.activeElement); leaveMap(); if (inside) (next.page === 'slice' ? ruler.querySelector(`[data-slice="${g.slices.indexOf(next.run)}"]`) : next.page === 'chapter' ? ruler.querySelector(`[data-chapter="${g.chapters.indexOf(next.chapter)}"]`) : next.at.dom).focus({ preventScroll: true }); }      // the focus goes along
+  if (mapped && (next?.at || next?.sp)) leaveMap();
   past = how.back || [];
   now = next;
   still(() => { panel.classList.remove('wait'); panel.innerHTML = now ? pages[now.page]() : rest(); });
   if (entered) scroll.scrollLeft = 0;
   entered = false; panel.scrollTop = 0;
-  light(now?.shape, true);
-  if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, how));      // a spec of a slice that has no cards yet: to the spec itself
-  remember(); mark(); pressed();
+  if (!redraw(last, how)) {
+    light(now?.shape, true);
+    if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, how));      // a spec of a slice that has no cards yet: to the spec itself
+  }
+  keep(); remember(); mark(); pressed();
+}
+function keepFocus() {                                                          // for when the board is drawn anew or its slice map goes: what the keyboard's focus was on has it again afterwards, or else the card one is at
+  const e = document.activeElement, on = $('#size').contains(e), at = on && e.closest('[data-slice],[data-chapter]')?.dataset, id = on && (e.dataset.cards ? chipCards(e)[0].id : e.id);
+  return () => { if (on && !e.offsetWidth) (document.getElementById(id) || at && ruler.querySelector(at.slice ? `[data-slice="${at.slice}"]` : `[data-chapter="${at.chapter}"]`) || now?.at?.dom || scroll).focus({ preventScroll: true }); };
 }
 const close = () => { if (!now?.shape && !held) shut = true; show(null); };       // closing a card goes back to what stands there at rest; closing that, or the open points, leaves the panel shut
-const pressed = () => $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && (now ? ['land', 'points'].includes(now.page) : cur < 0));      // whether the open points are what the panel shows
+function pressed() {                                                            // what the buttons say: whether the open points are what the panel shows; whether Focus is on, and whether there is something that it could draw
+  $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && (now ? ['land', 'points'].includes(now.page) : cur < 0));
+  $('#alone').setAttribute('aria-pressed', !!alone); $('#alone').disabled = !drawable(now || held);
+}
+/* Focus. A switch that draws only what is picked, and then whatever is picked next, until it is switched off or nothing is picked any more. It is never on by itself. */
+let solo = false, before = null;                                                // solo: whether it is on. before: how the whole timeline stood
+const drawable = v => cur >= 0 && !!v?.shape?.lit && (!!v.shape.own || !!v.shape.sheets?.some(s => s.run) || [...v.shape.lit].some(([n, kind]) => kind === 'core' && n.region === m.region));
+function redraw(last = now?.at, how) {                                          // draws what there is to draw by now, if that is something else than before: alone, from its start; or everything again, as it stood, with the card in view that one was at
+  const next = solo && drawable(now) ? now.shape : null, was = alone; solo = !!next;
+  if (next === was) return false;
+  if (next && !was) before = { x: scroll.scrollLeft, y: scroll.scrollTop, zoom, ...mapped, fitted, near, marked: $('#size').matches('.marked') };
+  if (mapped) leaveMap();
+  if (!next) { [zoom, fitted] = before && near === before.near ? [before.zoom, before.fitted] : [near, false]; $('#size').classList.toggle('marked', !!before?.marked); }      // a zoom set by hand stays; what Fit picked was for what Focus drew
+  alone = next; draw(); light(now?.shape);
+  if (!next) { const k = before ? zoom / before.zoom : 0; scroll.scrollTo(k && before.x * k, k && before.y * k); before = null; }      // in another domain than where it was switched on, from the start
+  reveal(now?.at || now?.sp || last, next ? { link: true, lead: false, jump: true } : { ...how, jump: true });
+  return true;
+}
+function turnAlone(on) {                                                        // by the button; Esc and *Show all* switch it off
+  const keep = keepFocus(); settle(); take(); solo = on;
+  if (seat !== null) { panel.innerHTML = pages[now.page](); panel.scrollTop = seat; seat = null; }      // it was saying what one points at, and that may be gone
+  redraw(); keep(); pressed();
+}
+/* In Focus a card that is drawn, here or in another domain that the walk comes to, leads to its step, and what is drawn stays. One that is no step shows its page beside the walk, which goes on from where it was. */
+const along = n => !!n && !n.of && alone?.lit.get(n.about || n) === 'core';
+function describe(n) { const at = n.about || n, i = alone.steps.indexOf(at), beside = now.beside || { ...now, past }; return { page: 'card', shape: alone, i: i < 0 ? beside.i : i, at, beside }; }
+function goAlong(n, back) {
+  const c = n.about || n, i = alone.steps.indexOf(c), keep = keepFocus();
+  settle(); seat = null;
+  if (mapped) leaveMap();
+  if (i >= 0) { const { past: way = past, ...walk } = now.beside || now; [now, past] = [{ ...walk }, back || way]; step(i); }
+  else {
+    const next = describe(c); past = back || (now.beside ? past : [...past, spot()]);
+    if (c.region !== m.region) { const kept = past; openRegion(regions.findIndex(r => r.m.region === c.region), alone); past = kept; entered = false; }
+    now = next; panel.innerHTML = pages.card(); panel.scrollTop = 0;
+    light(now.shape); reveal(c); remember(); mark();
+  }
+  keep();
+}
 const spot = b => ({ i: cur, was: now, top: panel.scrollTop, row: [...panel.querySelectorAll('button')].indexOf(b) }), onward = b => ({ back: [...past, spot(b)] });      // where one was: which board, what was shown, how far down the panel, and the row that was pressed
 function goBack() {
   const { i, was, top, row } = past.at(-1), back = past.slice(0, -1);
@@ -1323,34 +1415,37 @@ function leadsTo(kind, k) {                                                     
   return views[kind]?.(g[{ chapter: 'chapters', slice: 'slices', spec: 'specs' }[kind]][k]) || { page: kind };      // the open points, or what a domain does
 }
 function goTo(at, how) {                                                        // where a row of the Contents or the panel leads, or a hit of the search: on whichever domain's timeline that is
-  const [, i, kind, k] = at.match(/^(-?\d+)\|(\w+)\|(.*)$/s);
+  const [, i, kind, k] = at.match(/^(-?\d+)\|(\w+)\|(.*)$/s), n = alone && kind === 'card' && regions[i].g.cards.find(n => n.id === k);
+  if (along(n)) return goAlong(n, how?.back || []);
   if (+i !== cur) +i < 0 ? enterLand() : openRegion(+i);
   if (['land', 'points', 'domain'].includes(kind)) { shut = false; if (cur >= 0) panel.classList.remove('peek'); }
   show(leadsTo(kind, k), how);
 }
 const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
 const heading = q => ({ get box() { return { ...boxOf(ruler.querySelector(q)), y: 0, h: 0 }; } });      // where to go for a slice or a workflow without cards: to its name, at the board's top edge
+const called = (what, title, more = '') => `${what}<b>“${name(title)}”</b>${more}`;      // how the line over the board names what Focus draws
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
   who: (who, b) => ({ page: 'who', who, at: b, shape: { ways: [], boxes: land.boxes.filter(o => o.people.some(p => p.who === who)), who, steps: [] } }),
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
-  card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.enters.get(c)); },
-  spec: s => view('spec', story(g, T, s), 0, { sp: s, id: s.id }),
-  field: (el, field) => { const shape = fieldPath(g, T, el, field, (now || held)?.at); return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
+  card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = { ...journey(g, c), called: called('the journey of ', c.name) }; return view('card', shape, shape.enters.get(c)); },
+  spec: s => view('spec', { ...story(g, T, s), called: called('the spec ', s.title) }, 0, { sp: s, id: s.id }),
+  field: (el, field) => { const shape = { ...fieldPath(g, T, el, field, (now || held)?.at), called: called('the field ', field, ` of ${name(el)}`) }; return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
   slice: s => {
-    const shape = together(g.cards.filter(n => n.slice === s.name)), empty = !shape.steps.length;
+    const shape = { ...together(g.cards.filter(n => n.slice === s.name)), called: called('the slice ', s.name), own: s, sheets: g.specs.filter(x => x.run?.name === s.name) }, empty = !shape.steps.length;
     for (const n of g.cards) if (n.of === s) shape.lit.set(n, 'core');
     return view('slice', shape, Math.max(0, shape.steps.findIndex(n => s.cards.includes(n))), { slice: s.name, status: s.status, run: s, id: s.id, ...(empty && { at: heading(`[data-slice="${g.slices.indexOf(s)}"]`) }) });
   },
-  journey: ({ start, first }) => { const shape = journey(g, first); return view('card', shape, shape.steps.indexOf(start)); },
-  chapter: c => { const shape = together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)); return view('chapter', shape, 0, { chapter: c, id: c.id, ...(!shape.steps.length && { at: heading(`[data-chapter="${g.chapters.indexOf(c)}"]`) }) }); },
+  journey: ({ start, first, name: n }) => { const shape = { ...journey(g, first), called: called('', n) }; return view('card', shape, shape.steps.indexOf(start)); },
+  chapter: c => { const shape = { ...together(g.cards.filter(n => n.chapter === c.name && n.lane !== NOTES)), called: called('the workflow ', c.name), own: c, sheets: g.specs.filter(x => x.run?.chapter === c.name) }; return view('chapter', shape, 0, { chapter: c, id: c.id, ...(!shape.steps.length && { at: heading(`[data-chapter="${g.chapters.indexOf(c)}"]`) }) }); },
 };
 function step(i) {
   if (!now?.shape?.steps[i]) return;
+  if (now.beside) { const { past: way, ...walk } = now.beside; [now, past] = [walk, way]; }      // back into the walk
   if (now.page === 'slice' || now.page === 'chapter') { past = [...past, spot(document.activeElement)]; now = { ...now, page: 'card', id: undefined }; }
   now.i = i; now.at = now.shape.steps[i]; notice();
   const away = now.at.region !== m.region, kept = [now, past];
-  if (away) { openRegion(regions.findIndex(r => r.m.region === now.at.region)); [now, past] = kept; entered = false; }      // the walk goes on in another domain: that timeline comes up, and the walk stays
+  if (away) { openRegion(regions.findIndex(r => r.m.region === now.at.region), alone && now.shape); [now, past] = kept; entered = false; }      // the walk goes on in another domain: that timeline comes up, and the walk stays, and so does Focus
   const seen = () => { const r = panel.querySelector('.now')?.getBoundingClientRect(), p = panel.getBoundingClientRect(), top = Math.max(p.top, panel.querySelector('.head').getBoundingClientRect().bottom); return r && { top: r.top - top, bottom: r.bottom - p.bottom }; };      // how far the step in the list is from the edges between which one can see it
   const was = seen(), y = panel.scrollTop, list = () => panel.querySelector('.steps,.gwt')?.getBoundingClientRect().top || 0, at = list();
   panel.innerHTML = pages[now.page](); panel.scrollTop = 0;
@@ -1363,17 +1458,18 @@ function step(i) {
 }
 function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
   const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
-  now.shape = journey(regions.find(r => r.m.region === start.region).g, start, new Map([...picks, [now.at, what]]));
+  now.shape = { ...journey(regions.find(r => r.m.region === start.region).g, start, new Map([...picks, [now.at, what]])), called: now.shape.called };
   step(now.shape.enters.get(into));
 }
 /* Pointing at something lights it at once. The panel follows once the pointer has come to rest, because on the way to the panel it crosses other cards.
-   While nothing is picked, the panel goes on saying it when the pointer moves on (held), so that one can get to the buttons in there; whoever presses one has picked it. When something is picked, that comes back. */
+   While nothing is picked, the panel goes on saying it when the pointer moves on (held), so that one can get to the buttons in there; whoever presses one has picked it. When something is picked, that comes back. So it does in Focus, where
+   something always is, and pointing lights nothing. */
 const PAUSE = 180;
 let lit, said = 0, aim, seat = null, held = null;                                 // aim: what one points at. seat: how far down the panel was scrolled at what is picked, while it says something else
 const settle = () => { clearTimeout(lit); clearTimeout(said); said = 0; };
 function peek(next) {                                                           // at something on the board, or at nothing there
   settle(); aim = next;
-  lit = setTimeout(() => light((next || now)?.shape), next ? 40 : 90);
+  if (!alone) lit = setTimeout(() => light((next || now)?.shape), next ? 40 : 90);
   if (next ? now || !shut : seat !== null) linger(next ? PAUSE : 140);
 }
 function linger(ms) {
@@ -1388,7 +1484,7 @@ function linger(ms) {
     pressed();
   }, ms);
 }
-const hint = next => { clearTimeout(lit); lit = setTimeout(() => light((next || now || held)?.shape), next ? 40 : 90); };      // in the panel: at what a row leads to, or else at what the panel is about
+const hint = next => { clearTimeout(lit); if (!alone) lit = setTimeout(() => light((next || now || held)?.shape), next ? 40 : 90); };      // in the panel: at what a row leads to, or else at what the panel is about
 function take() {                                                               // what the panel goes on saying is picked, once somebody uses it there
   if (now || !held) return;
   [now, held] = [held, null]; light(now.shape); remember(); mark(); pressed();
@@ -1434,7 +1530,7 @@ function fit() {                                                                
   if (cur < 0) return fitLand(0);
   if (mapped) return leaveMap(mapped.zoom, mapped.x / mapped.zoom, mapped.y / mapped.zoom);
   const lit = litHere(); marked(!lit.length);
-  const b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
+  const b = (lit.length ? lit : [...d.cards, ...d.specs]).map(n => n.box).filter(Boolean);
   const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
   const z = Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1 + whole.top));
   if (z < READ) { marked(false); return showMap(); }
@@ -1502,6 +1598,7 @@ function leftOf({ kind, what, at, own }, regions, by) {                         
 }
 function openLink(link, quiet) {                                                // false when there is nothing to open
   const to = whereTo(link, regions, missing); if (!to || quiet && to.gone) return false;
+  solo = false;                                                                 // a link shows the whole timeline
   if (to.box && land) openLand(land.boxes.find(b => b.name === to.box));
   else if (to.i >= 0) { if (to.i !== cur || !g || !to.thing) openRegion(to.i); show(to.thing ? views[to.page](to.thing) : null, { link: true }); }
   if (!quiet) notice(to.said);
@@ -1512,10 +1609,10 @@ function notice(text) {                                                         
 }
 let entered = false;                                                            // a timeline that has just been brought up stands at its start, whatever comes or goes beside it
 function level(i) {                                                             // the Landscape, or a domain's timeline
-  cur = i; zoom = i < 0 ? 1 : near; fitted = false; now = held = null; past = [];
+  cur = i; zoom = i < 0 ? 1 : near; fitted = false; now = held = alone = before = null; past = [];
   if (mapped) { mapped = null; mapButtons(); }
   $('#size').classList.remove('marked');
-  document.body.classList.toggle('land', i < 0);
+  document.body.classList.toggle('land', i < 0); sayAlone();
   scroll.setAttribute('aria-label', i < 0 ? 'Landscape of the domains' : 'Event model timeline'); scroll.tabIndex = i < 0 ? -1 : 0;      // on the Landscape Tab comes to everything there is; a timeline is a place to scroll
 }
 function enterLand() {
@@ -1526,8 +1623,8 @@ function enterLand() {
   scroll.scrollTo(0, 0);
 }
 const openLand = from => { enterLand(); show(from ? views.box(from) : null); };  // coming out of a timeline, its box is lit
-function openRegion(i) {                                                        // a timeline, at its start and with nothing lit
-  level(i); ({ m, g, T } = regions[i]);
+function openRegion(i, only = null) {                                           // a timeline, at its start and with nothing lit. only: a shape that goes on there in Focus
+  level(i); alone = only; ({ m, g, T } = regions[i]);
   $('#title').innerHTML = regions.length > 1 ? `<select id="region" aria-label="Domain">${regions.map((r, n) => `<option value="${n}"${n === i ? ' selected' : ''}>${esc(r.m.region)}</option>`).join('')}</select>` : esc(m.region);
   $('#points').innerHTML = tally(points(i));
   scroll.scrollTo(0, 0); draw(); entered = true;
@@ -1538,7 +1635,8 @@ function wireUp() {
     if (cur < 0) { const el = e.target.closest?.('[data-who],.box,.sum'), b = land.boxes[el?.closest('.box')?.dataset.box]; return el && { el, next: () => !b ? views.way(land.ways[el.dataset.way]) : el.dataset.who ? views.who(el.dataset.who, b) : views.box(b) }; }
     const el = e.target.closest?.('.card,.spec,.chip,[data-slice],[data-chapter]'); if (!el) return null;
     const n = el.matches('.chip') ? chipCards(el)[0] : g.cards.find(n => n.dom === el), s = !n && g.specs.find(s => s.dom === el), sl = g.slices[el.dataset.slice], ch = g.chapters[el.dataset.chapter];
-    return { el, next: () => n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
+    const its = alone && mapped && (sl || ch) && (list => list.find(c => sl ? c.run === sl : c.region === m.region && c.chapter === ch.name)), there = along(n) ? n : its && (its(alone.steps) || its(d.cards));      // in Focus, the card it leads to; from its slice map, a slice or a workflow does as well
+    return { el, there, own: s && (now?.beside || now)?.sp === s, next: () => there ? describe(there) : n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
   };
   let over = null, from;                                                        // moves only: a board scrolling under a resting pointer lights nothing. from: where the pause began, and a hand is never quite still
   const xy = e => ({ x: e.clientX, y: e.clientY }), nearby = (e, p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4;
@@ -1573,7 +1671,8 @@ function wireUp() {
   scroll.addEventListener('click', e => {
     if (dragged) return;
     if (e.detail === 2 && first) { openRegion(first.i); first = null; return show(null); }
-    const t = target(e); if (t) show(t.next()); else if (now || held) show(null);
+    const t = target(e);
+    if (t?.there) goAlong(t.there); else if (alone && t?.own) step(0); else if (t) show(t.next(), alone ? { back: [...past, spot()] } : {}); else if (!alone && (now || held)) show(null);      // beside the cards nobody falls out of Focus by accident
     first = cur < 0 && t?.el.matches('.box') && now.box.i >= 0 ? now.box : null;
   });
   panel.addEventListener('click', async e => {
@@ -1613,6 +1712,8 @@ function wireUp() {
     }
     else setList(false);
   });
+  $('#alone').onclick = () => turnAlone(!alone);
+  $('#only').onclick = e => { if (e.target.closest('button')) { turnAlone(false); $('#alone').focus({ preventScroll: true }); } };
   $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
   new ResizeObserver(follow).observe(scroll);
@@ -1649,7 +1750,7 @@ function wireUp() {
   addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; if (!wide() && !e.target.closest('#list,#toc')) showList(false); });
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && !wide() && !list.hidden) return showList(false);
-    if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now || held) close(); }
+    if (e.key === 'Escape') { const open = !hits.hidden; hits.hidden = true; box.value = ''; if (alone) { if (!open) turnAlone(false); } else if (now || held) close(); }      // out of Focus first, and what is picked stays lit
     if (e.target.closest?.('.find')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }

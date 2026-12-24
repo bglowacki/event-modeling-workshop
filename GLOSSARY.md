@@ -152,6 +152,10 @@ _Avoid_: actor, persona, user
 What *Fit* shows on a page when a timeline is too long to be read as a whole: its slices in rows, each with the names of its cards, what isn't built and what is open. Ours, like the Landscape: the timeline is the model.
 _Avoid_: overview (that is the text for agents), storyboard, board
 
+**Focus**:
+A switch on a page. While it is on, only what is picked is drawn, a journey for example, without the slices, lanes and cards that have nothing to do with it, and with marks that say what is left out. Ours, like the slice map: the timeline is the model.
+_Avoid_: filter, zoom, highlight (without Focus, what is picked is lit and the rest fades), the keyboard's focus
+
 **Journey**:
 What led to a card and what follows from it, up to the screens where people see the outcome or decide. A page lights it when someone points at the card, and walks through it with `←` and `→`, on into every domain that an arrow of the Landscape leads to. The Contents name each one once, after the slice it starts with: a person acting on a screen, or something that nothing on the board led to, such as an outside event.
 _Avoid_: flow, path, trace

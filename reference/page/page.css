@@ -26,7 +26,7 @@ h1 select{font:inherit;color:inherit;background:none;border:0;max-width:100%;hei
 #hits .dot{align-self:start;margin-top:3px}#hits .rest{padding:10px 8px;color:var(--soft);font-size:15px;line-height:1.3;overflow-wrap:anywhere}
 #points{flex:none;min-width:133px;height:44px;border:0;border-radius:6px;background:#fff;color:#15171a;font-weight:600;padding:0 14px}#points:empty{visibility:hidden}
 #up,#toc{flex:none;height:44px;border:0;border-radius:6px;background:#33363c;color:#fff;font-weight:600;padding:0 14px}
-/* A line under a button: what it opens is open. In a white one it stands a little higher, or it would be a part of the header. */
+/* A line under a button: what it opens is open. In a white one it stands a little higher, or it would be a part of the header; and so it does on a phone, where the zoom buttons lie over the board. */
 #toc[aria-expanded=true],.zoom [aria-pressed=true]{box-shadow:inset 0 -3px 0 currentColor}#points[aria-expanded=true]{box-shadow:inset 0 -4px 0 #fff,inset 0 -7px 0 #15171a}
 
 #alarm{flex:none;margin:0;padding:8px 16px;background:var(--problem);color:var(--on);font-size:15px;line-height:1.35;overflow-wrap:anywhere}
@@ -35,13 +35,19 @@ h1 select{font:inherit;color:inherit;background:none;border:0;max-width:100%;hei
 #notice button{margin:-6px 0;margin-inline-start:auto}
 #hits small{display:block;font-size:14px;color:var(--soft)}
 main{flex:1;min-height:0;display:flex}
-.stage{flex:1;position:relative;min-height:0}
-#scroll{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.stage{flex:1;position:relative;min-height:0;display:flex;flex-direction:column}
+#scroll{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
 #scroll.loose{cursor:grab}#scroll.drag{cursor:grabbing;user-select:none}
-.zoom{position:absolute;right:12px;bottom:14px;display:flex;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px #0004;z-index:6}
-.zoom button{width:44px;height:44px;border:0;background:var(--ink);color:var(--ground);font-weight:600}.zoom button:disabled{color:color-mix(in srgb,var(--ground) 45%,var(--ink))}
+.zoom{position:absolute;right:12px;bottom:14px;display:flex;gap:8px;z-index:6}.zoom>*{border-radius:8px;overflow:hidden;box-shadow:0 2px 10px #0004}.zoom>div{display:flex}
+.zoom button{width:44px;height:44px;border:0;background:var(--ink);color:var(--ground);font-weight:600}.zoom #alone{width:70px}.zoom button:disabled{color:color-mix(in srgb,var(--ground) 45%,var(--ink))}
 /* On a computer they stand in the header, where they cover nothing. In the page they still come after the board, so that Tab gets there sooner. */
-@media (min-width:821px){header{padding-inline-end:160px}.zoom{position:fixed;top:7px;right:16px;bottom:auto;z-index:11;border-radius:6px;box-shadow:none}.zoom button{background:#33363c;color:#fff}.zoom button:disabled{color:#fff7}}
+@media (min-width:821px){header{padding-inline-end:242px}.zoom{position:fixed;top:7px;right:16px;bottom:auto;gap:12px;z-index:11}.zoom>*{border-radius:6px;box-shadow:none}.zoom button{background:#33363c;color:#fff}.zoom button:disabled{color:#fff7}}
+/* Under 1000 px the header has no room for all of that, so the two buttons at its left go without their words. */
+@media (max-width:999px){#up span,#toc span{display:none}#up,#toc{width:44px;padding:0;font-size:22px}#toc{font-size:19px}}
+/* In Focus: what is drawn, how much of the timeline that is, and the way back. */
+#only{flex:none;display:flex;align-items:center;gap:14px;background:var(--band);border-bottom:1px solid var(--rule);padding:6px 16px 6px 22px;font-size:15px;line-height:1.3}#only:empty{border:0;padding:0}
+#only p{margin:0;overflow-wrap:anywhere}#only b{font-weight:600}
+#only button{position:relative;flex:none;min-height:32px;border:1.5px solid var(--ink);border-radius:6px;background:none;font-weight:600;padding:0 12px}#only button::after{content:"";position:absolute;inset:-6px}
 
 #size{position:relative;overflow:clip}
 #board,#ruler{transform-origin:0 0;display:grid;column-gap:36px;row-gap:6px;width:max-content;padding:0 60px 40px 24px;font-family:var(--narrow)}
@@ -52,11 +58,14 @@ main{flex:1;min-height:0;display:flex}
 .band{grid-column:1/-1;margin-inline:-24px -60px;background:var(--band)}
 .lane{grid-column:1/-1;align-self:start;justify-self:start;margin:1px 0 0 -16px;z-index:4;padding:3px 7px 0;background:var(--band);font:500 14px/1 var(--narrow);color:var(--soft)}
 .chapter{align-self:end;padding:14px 0 2px;z-index:1}
-.chapter button{border:0;background:none;padding:4px 0;font:700 22px/1.1 var(--narrow)}
+.chapter button{border:0;background:none;padding:4px 0;font:700 22px/1.1 var(--narrow);text-align:start}
 .edge{border-inline-start:1.5px solid var(--line);margin-inline-start:-19px;z-index:1;pointer-events:none}#ruler .edge{margin-bottom:-6px}
 .slice{border:0;background:none;padding:4px 0 5px;text-align:start;align-self:end;font:600 14px/1.2 var(--narrow);border-bottom:3px solid var(--line)}
 .slice span{display:block;width:fit-content;max-width:168px;overflow-wrap:anywhere}
-.slice small{display:block;font-weight:500;font-size:13px;color:var(--soft)}
+.slice small{display:block;font-weight:500;font-size:13px;color:var(--soft)}.slice small b,.marks b{font-weight:500;color:var(--ink)}
+/* In Focus, where slices are left out: the lanes are cut, in the gap that is there anyway, and the words stand in a line of their own over the slices' names. */
+.cut{justify-self:start;width:22px;margin-inline-start:-29px;z-index:1;pointer-events:none}#board .cut{background:var(--ground)}
+#ruler .cut{position:relative;height:16px;z-index:2;font:500 13px/1.2 var(--narrow);color:var(--soft)}#ruler .cut span{position:absolute;left:50%;transform:translateX(-50%);padding-inline:5px;background:var(--ground);white-space:nowrap}
 .cell{display:flex;flex-direction:column;gap:12px;padding:27px 0 16px;align-self:start;z-index:2}
 .cell.data{padding-top:52px}
 .cell.top{align-self:end}
@@ -92,7 +101,7 @@ path.miss{stroke-dasharray:5 5}
 .lit .card{opacity:.13}.lit .spec{opacity:.35}.lit #base{opacity:.3}
 .lit .card.far{opacity:.5}
 .lit .card.core,.lit .spec.core{opacity:1;box-shadow:0 0 0 2.5px var(--ink)}
-.lit .card.cur{box-shadow:0 0 0 3px var(--ground),0 0 0 7px var(--ink);z-index:2}
+:is(.lit,.alone) .card.cur{box-shadow:0 0 0 3px var(--ground),0 0 0 7px var(--ink);z-index:2}
 .run .card.core{transition-delay:calc(var(--s,0)*45ms)}
 .run #lines path{animation:show .18s backwards;animation-delay:calc(var(--s,0)*45ms)}
 @keyframes show{from{opacity:0}}
@@ -104,7 +113,7 @@ path.miss{stroke-dasharray:5 5}
 #map{display:none;padding:10px 16px 0;font-family:var(--narrow)}
 #map.long{padding-bottom:16px}.mapped #map{display:block}.mapped #ruler,.mapped #board{display:none}
 #map p{margin:0;font-size:14px;line-height:1.2;color:var(--soft)}
-#map .chapter{padding:6px 0 4px}
+#map .chapter{padding:6px 0 4px}#map .chapter small{margin-inline-start:10px;font-size:14px;color:var(--soft)}
 .tiles{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:9px 14px}
 .tile{border-top:3px solid var(--line);padding-top:4px}
 .tile[data-slice]{cursor:pointer}
@@ -118,7 +127,7 @@ path.miss{stroke-dasharray:5 5}
 .chip.ghost{background:var(--ghost)}
 .lit .chip{opacity:.35}.lit .chip.far{opacity:.5}
 .lit .chip.core{opacity:1;box-shadow:0 0 0 2.5px var(--ink)}
-.lit .chip.cur{position:relative;z-index:1;box-shadow:0 0 0 2px var(--ground),0 0 0 5px var(--ink)}
+:is(.lit,.alone) .chip.cur{position:relative;z-index:1;box-shadow:0 0 0 2px var(--ground),0 0 0 5px var(--ink)}
 
 /* The Landscape is ours, not the method's, so it looks like none of it: boxes in as many columns as fit a screen, and arrows in the colour of what they carry. */
 .land #up,.land #ruler{display:none}
@@ -245,14 +254,15 @@ h4.way{display:flex;gap:9px;align-items:baseline;margin:10px 0 0;background:none
 @media (min-width:821px) and (max-width:1279px){#panel{grid-row:1/3;border-top:0}}
 @media (max-width:820px){
   #find:not(:focus){padding:0;color:transparent;background:radial-gradient(circle at 20px 20px,#0000 5.4px,#fff 6px 7.4px,#0000 8px),linear-gradient(45deg,#0000 42%,#fff 46% 54%,#0000 58%) 25px 25px/8px 8px no-repeat,#33363c}#find:not(:focus)::placeholder{color:transparent}
-  header{padding-inline:12px;gap:8px}h1{font-size:19px;flex:0 1 auto}#points span,#up span,#toc span{display:none}#points{min-width:82px;padding:0 12px}#panel.wait{display:none}#map.long{padding-bottom:64px}#up,#toc{width:44px;padding:0;font-size:22px}#toc{font-size:19px}#list{width:100%;border:0}.find{flex:none;width:44px;min-width:0;position:static}#find:focus{position:absolute;z-index:11;top:7px;left:12px;width:calc(100% - 24px)}#hits{left:12px;right:12px;width:auto;top:54px}
+  header{padding-inline:12px;gap:8px}h1{font-size:19px;flex:0 1 auto}#points span{display:none}#points{min-width:82px;padding:0 12px}#panel.wait{display:none}#map.long{padding-bottom:64px}#list{width:100%;border:0}.find{flex:none;width:44px;min-width:0;position:static}#find:focus{position:absolute;z-index:11;top:7px;left:12px;width:calc(100% - 24px)}#hits{left:12px;right:12px;width:auto;top:54px}
   main{flex-direction:column}
   #panel{width:auto;height:52%;border:0;border-top:2px solid var(--ink);padding:0 16px 24px}
+  .zoom [aria-pressed=true]{box-shadow:inset 0 -4px 0 var(--ink),inset 0 -7px 0 currentColor}
   .head{margin-inline:-16px;padding:8px 8px 6px 16px}.walk.lone~.top{grid-area:2/1/auto/-1;margin:6px 8px 0 0}
   #panel.peek{height:auto;max-height:52%}
   #panel.peek .more{display:none}
   #panel.peek .told{display:block;margin-top:5px;line-height:1.35}.told .dot{display:inline-block;margin-inline-end:8px}.told small{display:block;color:var(--soft);font-size:14px}
   h2{font-size:21px}
 }
-@media (max-width:820px) and (max-height:480px){#panel{scroll-padding-top:0}.head{position:relative}}      /* a phone on its side: it scrolls along, or it would leave no room */
+@media (max-width:820px) and (max-height:480px){#panel{scroll-padding-top:0}.head{position:relative}#only{padding-block:3px;font-size:13px}#only button{min-height:26px}}      /* a phone on its side: it scrolls along, or it would leave no room, and the line of Focus is as low as it can be */
 @media (min-width:821px){.fold,.lone{display:none!important}}
