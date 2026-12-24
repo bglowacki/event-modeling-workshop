@@ -72,16 +72,16 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "The same once its panel is closed": (6, 11.2, 13, "at least 11 px"),
     "Answers about an event, a slice or a domain that one sees whole, beside the Contents": (6, 133, 153, "at least 133"),      # what the one column costs, under 1730 px. With the Contents closed it is 152
     "Slices whose panel shows without scrolling what they need and who uses them": (6, 82, 86, "at least 82"),      # at least where each of the two begins
-    "Contrast of the timeline's arrows, in light": (7, 2.0, None, "at least 3:1"),
-    "Contrast of the timeline's arrows, in dark": (7, 2.7, None, "at least 3:1"),
-    "Contrast of slice names while a card is lit, in light": (7, 2.2, None, "at least 4.5:1"),
-    "Contrast of slice names while a card is lit, in dark": (7, 3.1, None, "at least 4.5:1"),
-    "Contrast of the names of cards that fade, in light": (7, 1.2, None, "at least 3:1"),
-    "Contrast of the names of cards that fade, in dark": (7, 1.3, None, "at least 3:1"),
-    "Stops by Tab before the first box of the Landscape": (7, 48, None, "at most 10"),
-    "Stops by Tab before the first card of Order": (7, 65, None, "at most 10"),
-    "Places on Order's board where the focus can't be seen while a card is lit": (7, 46, None, "none"),
-    "Steps that Enter alone walks from Next step": (7, 1, None, "all"),
+    "Contrast of the timeline's arrows, in light": (7, 3.1, None, "at least 3:1"),
+    "Contrast of the timeline's arrows, in dark": (7, 3.1, None, "at least 3:1"),
+    "Contrast of slice names while a card is lit, in light": (7, 18.0, None, "at least 4.5:1"),
+    "Contrast of slice names while a card is lit, in dark": (7, 16.9, None, "at least 4.5:1"),
+    "Contrast of the names of cards that fade, in light": (7, 5.8, None, "at least 3:1"),
+    "Contrast of the names of cards that fade, in dark": (7, 4.9, None, "at least 3:1"),
+    "Stops by Tab before the first box of the Landscape": (7, 1, None, "at most 10"),
+    "Stops by Tab before the first card of Order": (7, 1, None, "at most 10"),
+    "Places on Order's board where the focus can't be seen while a card is lit": (7, 0, None, "none"),
+    "Steps that Enter alone walks from Next step": (7, 18, None, "all"),
     "Type sizes in the stylesheet": (8, 11, None, "at most 6"),
     "Corner radii in the stylesheet": (8, 10, None, "at most 4"),
 }
@@ -663,18 +663,20 @@ def anywhere():
             n[f"Contrast of slice names while a card is lit, in {mode}"], n[f"Contrast of the names of cards that fade, in {mode}"] = map(ratio, p.evaluate("t.faint()"))
 
     def stops(p, goal):
-        """How often Tab has to be pressed to get there."""
+        """How often Tab has to be pressed to get there. The skip link counts as what it is: one Tab, and Enter."""
         for k in range(200):
             if p.evaluate("q => !!document.activeElement.closest(q)", goal):
                 return k
             p.keyboard.press("Tab")
+            if p.evaluate("document.activeElement.id === 'skip'"):
+                p.keyboard.press("Enter")
+                assert p.evaluate("q => !!document.activeElement.closest(q)", goal), f"the skip link doesn't lead to {goal}"
+                return k + 1
         raise AssertionError(f"Tab doesn't come to {goal}")
 
     with page("example") as p:
-        n["Stops by Tab before the first box of the Landscape"] = plain(stops(p, ".box") - 1)
-        enter(p, "Order")
-        p.keyboard.press("Escape")
-        p.focus("#toc")                                                 # the first stop of all
+        n["Stops by Tab before the first box of the Landscape"] = plain(stops(p, ".box"))
+    with page("example", link="#order") as p:
         n["Stops by Tab before the first card of Order"] = plain(stops(p, ".card"))
     with page("example", link="#order--event-orderplacedevent") as p:
         p.keyboard.press("Shift")                                       # from the keyboard, so that the focus is drawn
@@ -1764,7 +1766,7 @@ def test_zoom_and_fit_in_focus():
     with page(bare()) as p:                                             # nothing to fit but a name
         p.evaluate("goTo('0|slice|' + t.state().g.slices.findIndex(s => s.name === 'Give the money back'))")
         p.click("#alone")
-        assert p.inner_text("#only p") == "Only the slice “Give the money back”: 0 of 46 cards" and p.evaluate("t.every('.slice').map(e => e.innerText)") == ["Give the money back\n○ planned"]
+        assert p.inner_text("#only p") == "Only the slice “Give the money back”: 0 of 46 cards" and p.evaluate("t.every('.slice').map(e => e.innerText)") == ["Give the money back\nplanned"]
         p.click("#fit")
         p.evaluate("t.still()")
         assert p.evaluate("t.every('.tile').map(e => e.innerText.split('\\n').filter(Boolean))") == [["Give the money back", "planned"]]
