@@ -93,23 +93,31 @@ A customer orders from a restaurant and follows the order until it is accepted.
 
 ## Changing it
 
-1. **Get the files** into a fresh folder: this domain's outline and, from a page, `index.html`, which carries the overview, and the outlines of the domains it talks to (the overview's lines under it name them). Those are only read, to check both ends of what crosses. `model.py check` with all of them says when one was changed without a save: see to that first (A change past the gate). Keep the outline as it is now: `cp ordering.md was.md`.
+1. **Open the files** in a fresh folder: `model.py open board <the files> --version <the version they came with>` (`PAGE.md` → Changing it). They are `index.html`, which carries the overview, this domain's outline, and those of the domains it talks to (the overview's lines under it name them), to check both ends of what crosses. The folder keeps how they came, so no copy has to be made. When one was changed without a save, `open` says so: see to that first (A change past the gate).
 2. **Edit the outline as text,** only the lines that change. A new slice starts from its template (`model.py template`). A slice that says `[done]` and now has to do something else is `[planned]` again, at every place where it stands; a new name, a note or other words change nothing. A name: `model.py rename ordering.md "<old>" "<new>"`, which reaches every place in this outline that uses it and writes the old one down; words on screens, on buttons and in sentences are changed by hand. A spec's title too, and a field: `"Order placed.address"` for that element's, `"address"` for all that have one. A domain's own name, or a part's, stands in other outlines too: `save` says which of them still use the old one, and there it has to change as well.
-3. **Save:** `model.py save ordering.md --was was.md --by <skill>`. The change has to get through the save gate first (below). Then `save` tidies the file, adds the change to the Log, and brings this domain's part of the page's overview and its Landscape up to date; it prints what changed, every warning, every end without a match in another domain, and what the change leaves *to look at*. Settle each of those: put it right and save again, or tell the user. It also says which neighbours it couldn't check because their outlines aren't there. A new domain is saved without `--was`, beside the board's `index.html`. When there is a newer page than the board's, it says that too (`PAGE.md` → A newer page); when a newer version of the plugin has written the board, it stops and changes nothing.
-4. **Put it on the board:** on a page, publish the changed files (`PAGE.md` → Changing it); on a Whiteboard, run `layout.py` (`WHITEBOARD.md` → Drawing it).
+3. **Save the folder:** `model.py save board --by <skill>`. It takes every outline that you changed there, or none of them. Each change has to get through the save gate first (below). Then `save` tidies the files, adds the change to each Log, and brings the page's overview and its Landscape up to date; it prints what changed, every warning, every end without a match in another domain, what the change leaves *to look at*, and what to publish. Settle each point: put it right and save again, or tell the user. Saving again is free: until the publish, an edit is one entry in the Log, however often it was saved. It also says which neighbours it couldn't check because their outlines aren't there. An outline that is new in the folder is a new domain. When there is a newer page than the board's, it says that too (`PAGE.md` → A newer page); when a newer version of the plugin has written the board, it stops and changes nothing.
+4. **Put it on the board:** publish what the save lists (`PAGE.md` → Changing it).
 
-When the board refuses because someone changed it since, get the files again. If this domain's outline is still as you had it, save again beside the new `index.html`; if not, make your change on the new outline. One batch of changes per step or run, inside one domain.
+**A Whiteboard** has no `index.html` to open. Keep the outline as it is before you change it, `cp ordering.md was.md`, save it with `model.py save ordering.md --was was.md --by <skill>`, and draw it (`WHITEBOARD.md` → Drawing it).
+
+One batch of changes per step or run, inside one domain.
+
+### When the board has changed meanwhile
+
+The publish is refused, because somebody else's went through first. `open` the board's newer files into the same folder (`PAGE.md` → Changing it, step 4), and your edit is put on them, part by part: a scenario stays in its slice, whatever the other one put after it, and what either renamed is renamed in what the other wrote. `open` says what came meanwhile. Nothing can tell whether the two still make sense together, so read it.
+
+Where both changed the same line, or one changed what the other took out, the board's words stand, and yours are in a line under them: `- ? <<yours: …>>`. No save gets past it. Which of the two holds is the user's to say, also when their request seems to say it: they don't know yet what the other one did. Write what they decide, and take the line out. In a run without them, leave the board's words, put yours into a question there (`- ? Or is it called 'Receive tool'?`), and say so in the report. The edit as it was before is in the folder, under `.before/yours`.
 
 ### The save gate
 
-In an outline every name is a thread: a view's to its events, a scenario's to its command, another domain's to the event it takes in. `save` follows them all, before the change and after it. When the change has cut one, brought a slice that lacks what its pattern needs, or taken something out without saying so, it writes nothing, names each case and ends with an error. `model.py check <file> --was <copy>` tells the same beforehand. It stops for
+In an outline every name is a thread: a view's to its events, a scenario's to its command, another domain's to the event it takes in. `save` follows them all, before the change and after it. When the change has cut one, brought a slice that lacks what its pattern needs, or taken something out without saying so, it writes nothing, names each case and ends with an error. `model.py check board` tells the same beforehand. It stops for
 
 - **a line that wouldn't come through:** something an outline can't hold or takes for something else, such as a comment, a scenario without its `then`, brackets that name no lane. Write it another way;
 - **a name that leads nowhere** since the change, in this outline or between it and another, **or that could mean two things** (`CHECKLIST.md` → The outline, Between domains);
 - **a slice that lacks a part of its pattern, or holds what it can't:** a command that nobody sends or that stores nothing, a processor without its to-do list, a view that nothing feeds, a field of a view when nothing says where its value comes from (`← ?` with a question says that nobody knows), two commands in one slice, a rule of ours that rests on another system's event (`CHECKLIST.md` → What the script holds). It counts from the step on that the workflow's `status` names: until then it is a model in the making, and the save that moves the status on asks for all that the step needs;
 - **something gone that you didn't name:** a workflow, slice, command, view, event, screen, scenario, note or field, or the last arrow out of an event. What moved, goes by another name, or is told by its own scenario now isn't gone.
 
-What you didn't mean, put right: a name in every place that uses it (`rename`), an end in the other outline as well. A part that nobody can name yet is there as `??? <what is missing>`, with a question under it. Change both side by side in one folder, then save the one and the other. What you did mean, say with the save, once for each:
+What you didn't mean, put right: a name in every place that uses it (`rename`), an end in the other outline as well. A part that nobody can name yet is there as `??? <what is missing>`, with a question under it. What you did mean, say with the save, once for each:
 
 - `--remove "<name>"`: this is to go, with everything in it, whatever came in its place. A scenario or a note goes by a part of its text too. For a former name: nothing is to lead there from it any more.
 - `--open "<name>"`: this is to stay so for now, because its other end comes later or is the user's to decide. Put a question on it, so that somebody does.
@@ -118,26 +126,34 @@ What you didn't mean, put right: a name in every place that uses it (`rename`), 
 
 A flag is a statement that the change is meant, never a way past the gate. When you can't tell, ask the user; in a run without them, keep what was there, or leave the name open with a question, and say in the report what you removed and left open. When another domain takes in an event that is gone or renamed here, tell the user, and change that outline too once they agree. What was so before the change stops nobody.
 
-**What is left to look at** after a save, and in `check --was`, is only what the change brought and the script can't judge: a slice that does something else now and still says `[done]`, a command or a view with no spec, an event that feeds a view while no spec says what it does there, an event that nothing reads, a view that nobody reads, a button that sends no command, a value that starts inside the system, a note of more than 15 words.
+**What is left to look at** after a save, and in `check`, is only what the change brought and the script can't judge:
+
+- a slice that does something else now and still says `[done]`;
+- a scenario that tells another story than the arrows: it is given an event that never reaches the view, or ends with one that only another command stores;
+- what the change took out of something that is still there, or put something else for: a scenario's step, a screen's field, button or person, an arrow into a view. It is right when the request says so, and a slip when it doesn't;
+- a command or a view with no spec, or an event that feeds a view while no spec says what it does there;
+- an event that nothing reads, a view that nobody reads, a button that sends no command, a value that starts inside the system;
+- a note of more than 15 words.
 
 ### At the publish
 
 In Claude Code and Cowork, which run a plugin's hooks, this plugin looks at every publish before it happens. It stops
 
 - an outline that no save has let through, or that goes up without the `index.html` of its save, and the other way round;
+- files that would go over another version of the board than the one they came with, and an edit that goes up only in part;
 - a publish after which a file is missing that the board needs;
 - an edit of an outline on the board itself.
 
-The answer says what is wrong and how to go on, most often: save, then publish the outline and `index.html` in one call. Do that; don't look for another way in. It goes by the files and their fingerprints and can't see the board, so start from the files as the board has them. Where no hooks run, as in chat, the board itself is all that tells, and only afterwards (below).
+The answer says what is wrong and how to go on, most often: save, then publish what the save lists in one call. Do that; don't look for another way in. It goes by the files, their fingerprints and what the opened folder knows, and can't see the board, so start from the files as the board has them. Where no hooks run, as in chat, claude.ai still refuses files that say an older version; what no save has checked, only the board itself tells, and only afterwards (below).
 
 ### A change past the gate
 
-Every save leaves a **fingerprint** of the outline in the page's overview, a short code worked out from its text. Whoever changes the outline on the board without a save leaves the old one there, and nothing has checked that change. From then on the page tells everybody who opens it, every command that reads the outline tells you, and `save` takes no copy of it as `--was`. See to that change before you make your own:
+Every save leaves a **fingerprint** of the outline in the page's overview, a short code worked out from its text. Whoever changes the outline on the board without a save leaves the old one there, and nothing has checked that change. From then on the page tells everybody who opens it, every command that reads the outline tells you, and `save` takes no change of yours on top of it. See to that change before you make your own:
 
 1. **Tell the user,** and ask whether they know of it and can get the outline from before: in an earlier version of the artifact, the button **Copy the whole model** stands at the end of what the domain does, and on a page from before 0.53 at the end of its *Open points*.
-2. **With the outline from before:** `model.py save ordering.md --was <it>`. The gate names all that the change broke or took out.
-3. **Without it:** `model.py save ordering.md --was unknown`. Every name is checked as in a new outline, and what is gone is told from the overview, which still has the workflows, slices, steps, open notes and the number of scenarios of the last save. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing, and on a big board not even the steps it leaves out: say so to the user.
-4. **Settle each case** as at the gate, with `rename`, `--remove` and `--open`, and put the board right. Then make your own change, on a new copy.
+2. **With the outline from before:** open that one in place of the board's, copy the board's over it in the folder, and save. The gate names all that the change broke or took out.
+3. **Without it:** `model.py save board --was unknown`. Every name is checked as in a new outline, and what is gone is told from the overview, which still has the workflows, slices, steps, open notes and the number of scenarios of the last save. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing, and on a big board not even the steps it leaves out: say so to the user.
+4. **Settle each case** as at the gate, with `rename`, `--remove` and `--open`, and publish. Then `open board --published <the new version>`, and make your own change.
 
 In a run without the user, do step 3. When that passes without a flag, go on, and report it. When something leads nowhere or is gone, leave this domain as it is and say so in the report: only the user knows what was meant. Don't write a fingerprint yourself, nor make the page anew to be rid of one: `page` stops at such an outline too.
 

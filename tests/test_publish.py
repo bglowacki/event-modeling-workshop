@@ -250,7 +250,7 @@ def test_an_edit_on_the_board_itself():
             "two answers at once": talk([entry(REPORT, "Status report"), (json.dumps({"path": "till.md", "slug": BOARD}), SHOP["till.md"])])}
     for how, record in seen.items():
         why = ask(SERVER + "edit_version", edit(path="till.md"), record)
-        assert told(why) == ["This changes till.md on the board itself, where nothing checks it."] and "publish both in one call" in why, how
+        assert told(why) == ["This changes till.md on the board itself, where nothing checks it."] and "model.py open DIR FILE... --version" in why.replace("'", "") and "save DIR" in why, how
         by_hand = told(ask(SERVER + "edit_version", edit(), record))    # many a page may be called so: whoever edits it has seen what it is
         assert by_hand == ([] if how in ("its title", "a list", "its head") else ["This changes the board's page by hand. `model.py save` writes what agents read there and `model.py page` all the rest, so the next one would undo it."]), how
         assert told(ask(SERVER + "publish_files", {"slug": BOARD, "files": [], "remove": ["till.md"]}, record)) == ["This takes till.md off the board and leaves its index.html, which goes on naming what is gone."]
@@ -261,6 +261,40 @@ def test_an_edit_on_the_board_itself():
     whiteboard = talk('{"artifacts":[' + entry(BOARD, "Event model: Shop", type_slug="b4ef", type_title="Whiteboard") + "]}")
     for record in (talk(), whiteboard, talk(entry(BOARD, "Our plans")), None):      # what people write proves nothing, and a Whiteboard has no outline to edit
         assert ask(SERVER + "edit_version", edit(path="till.md"), record) == ""
+
+
+# ---- a folder that was opened for the edit -------------------------------
+def test_files_go_over_the_version_they_came_with():
+    """The version number is all that claude.ai compares. The newest one, with files from before, would wipe out what somebody else changed."""
+    b, _ = board()
+    d = fresh() / "mine"
+    cli("open", d, *(b / n for n in ("index.html", "till.md", "books.md")), "--version", "1-a")
+    text = (d / "till.md").read_text()
+    (d / "till.md").write_text(text.replace("- ? Does a tip count?", "- ? Does a tip count? And who gets it?"))
+    why = put(d, "index.html", "till.md")                             # not saved yet: the way to do that is the folder's
+    assert told(why) == [UNSAVED] and f"save {shlex.quote(str(d))}`" in why and "--was" not in why
+    cli("save", d)
+    assert put(d, "index.html", "till.md") == "" == put(d, "index.html", "till.md", base_version="")
+    why = put(d, "index.html", "till.md", base_version="2-b")
+    assert told(why) == ["These files came with version 1-a of the board, and this would put them over 2-b. Whatever changed in between would be gone."]
+    assert f"open {shlex.quote(str(d))} --published 2-b`" in why and f"open {shlex.quote(str(d))} FILE... --version 2-b`" in why
+    cli("open", d, "--published", "2-b")                              # a number that tells no time, so nobody can say that it is an older one
+    assert put(d, "index.html", "till.md", base_version="2-b") == ""
+    e = fresh() / "no version"                                        # nobody said which one it was
+    cli("open", e, *(b / n for n in ("index.html", "till.md")))
+    assert put(e, "index.html", "till.md", base_version="2-b") == ""
+
+
+def test_an_edit_goes_up_whole():
+    b, _ = board()
+    d = fresh() / "mine"
+    cli("open", d, *(b / n for n in ("index.html", "till.md", "books.md")), "--version", "1-a")
+    for name in ("till.md", "books.md"):
+        (d / name).write_text((d / name).read_text().replace("- people: ", "- people: Auditor, "))
+    cli("save", d)
+    assert told(put(d, "index.html", "till.md")) == ["The save changed books.md too, and this leaves it out: the board would call the old one unchecked."]
+    assert put(d, "index.html", "till.md", "books.md") == ""
+    assert told(put(d, "index.html")) == ["index.html goes up alone. The save changed the outline too, and the board would call the old one unchecked."]
 
 
 # ---- how it is hooked up -------------------------------------------------

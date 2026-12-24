@@ -53,11 +53,16 @@ One per pattern ([`PATTERNS.md`](PATTERNS.md) → The four patterns), to copy in
   - given <<Event that puts something there>>
   - given <<Event that takes it away>>
   - then <<What it shows>> {only none}
+
+### See <<what>> [planned]
+- view <<What it shows>>
+  - from <<Event that takes it away>>
+  - screen <<Its title>> (<<Person>>): <<field>>, <<field>>
 ```
 
 - Seeing, printing or exporting changes nothing, so it has no command and no event.
+- **Every event a scenario is given has its arrow to the view.** `from` takes only what happened earlier on the timeline, so for a later event the slice stands there again: its second part goes after the slice that stores that event, with a `from` for each such event so far, no fields and no specs. What nothing takes away needs neither that part nor the last scenario.
 - A field has the example of the event it comes from. When the examples can't show it, write it down: `total: 36 € ← the sum of the items`. When nothing records it: `phone: 555-01 ← ?`, with a question.
-- `from` takes only events that happened earlier on the timeline. For a later one, repeat the slice's heading after it, with the view, that `from` and the screen: no fields again, and no specs.
 
 ## Automation
 
