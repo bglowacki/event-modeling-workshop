@@ -124,7 +124,7 @@ Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for
 
 ## Elevation & Depth
 
-Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`), the zoom buttons and, once a timeline is scrolled down, the names at its top (`0 2px 10px #0004`), and the Contents on a narrow window (`0 0 30px #0005`).
+Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`, and a hairline of `rule`, since a shadow doesn't show in the dark), the zoom buttons (`0 2px 10px #0004`), the Contents on a narrow window (`0 0 30px #0005`), and, once something is scrolled under them, the names at the top of a timeline and the head of the panel (`0 2px 10px #0004`).
 
 **The Ring Rule.** A ring is a state and not depth: 2.5 px of ink round what is lit; 3 px of ground, then 4 px of ink round the card one is at; 3 px of ink round the picked box.
 
@@ -132,13 +132,13 @@ Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only 
 
 Softly cornered: 5 px on cards, notes and rows, 6 px on buttons and fields, 8 px on what floats, 9 px on boxes, and pills for people, actions and counts.
 
-Dashed means *not there yet*: a `???` card, a planned arrow, a person for whom nothing is built. The one other use is the box of a third party.
+Dashed means *not there yet*: a `???` card, an arrow or a person of whom nothing is built. The one other use is the box of a third party.
 
 ## Components
 
 ### Cards
 
-A name on a coloured note. A screen adds its fields and actions, an automation what it calls. **Lit:** a ring. **Faded:** 13%, and 50% for the neighbours of what is lit. **Badge** at the corner: `?` for a question, `!` for a field without a source.
+A name on a coloured note. A screen adds its fields and actions, an automation whom it calls, an event which domain takes it in (`→ Order`). **Lit:** a ring. **Faded:** 13%, and 50% for the neighbours of what is lit. **Badge** at the corner: `?` for a question, `!` for a field without a source.
 
 ### Specs
 
@@ -146,19 +146,21 @@ A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strip
 
 ### Boxes, people and counts
 
-The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
+The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 
-In the Contents and the panel. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge.
+In the Contents and the panel. What stands second in a row, such as the slice, is 14 px in `soft`. In the panel, a row that leads somewhere is a button and ends in `›`; one that doesn't is plain text, without a hand as pointer. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge.
 
 ### Panel
 
-A small line with what it is and where it stands, the title, then the details. A walk adds the step, and `←` and `→`.
+**The head** stays in view while the rest scrolls: a small line with what it is and where it stands, and the title, with `‹` and `×` beside them. A walk puts `←`, `→` and the step above that, so that they keep their place however long the title is.
+
+**Under the head** a line in `soft` with the panel's one button at its end, *Copy for Claude* or *Open timeline*. Then the answer to what people ask (`PRODUCT.md` → Users), then the details, and a journey last. What is open on a slice stands there as a note in its colour, as on the board.
 
 ## Do's and Don'ts
 

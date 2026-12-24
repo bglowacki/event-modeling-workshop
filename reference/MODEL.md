@@ -128,7 +128,7 @@ The answer says what is wrong and how to go on, most often: save, then publish t
 
 Every save leaves a **fingerprint** of the outline in the page's overview, a short code worked out from its text. Whoever changes the outline on the board without a save leaves the old one there, and nothing has checked that change. From then on the page tells everybody who opens it, every command that reads the outline tells you, and `save` takes no copy of it as `--was`. See to that change before you make your own:
 
-1. **Tell the user,** and ask whether they know of it and can get the outline from before: in an earlier version of the artifact, *Open points* end with the button **Copy the whole model**.
+1. **Tell the user,** and ask whether they know of it and can get the outline from before: in an earlier version of the artifact, the button **Copy the whole model** stands at the end of what the domain does, and on a page from before 0.53 at the end of its *Open points*.
 2. **With the outline from before:** `model.py save ordering.md --was <it>`. The gate names all that the change broke or took out.
 3. **Without it:** `model.py save ordering.md --was unknown`. Every name is checked as in a new outline, and what is gone is told from the overview, which still has the workflows, slices, steps, open notes and the number of scenarios of the last save. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing, and on a big board not even the steps it leaves out: say so to the user.
 4. **Settle each case** as at the gate, with `rename`, `--remove` and `--open`, and put the board right. Then make your own change, on a new copy.

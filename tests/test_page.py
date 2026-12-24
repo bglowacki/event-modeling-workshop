@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
+"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, each of the five questions in PRODUCT.md gets its answer within
+two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
-They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table. They need Playwright, and its Chromium or another Chrome that CHROME names:
+They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py. They need Playwright, and its Chromium or another Chrome that CHROME names:
 
     pip install playwright==1.65.3 && playwright install chromium
 
@@ -13,9 +14,11 @@ The page's typefaces come from Google Fonts. Where that can't be reached, FONTS 
 The limits were measured with these versions, and .github/workflows/test.yml has the same. With others, some numbers can differ a little.
 """
 import atexit
+import collections
 import contextlib
 import functools
 import http.server
+import json
 import os
 import pathlib
 import re
@@ -32,8 +35,15 @@ except ImportError:
     sync_playwright = None
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
+import model as M  # noqa: E402
+from made_up_board import OUTLINES  # noqa: E402
+from test_model import PAYMENTS, SHOP, several  # noqa: E402
+
+EXAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")]
 FONTS = os.environ.get("FONTS") and pathlib.Path(os.environ["FONTS"]).resolve()
 SIZES = ((1440, 900), (1920, 1080))
+TWO = ("example", "shop")
 
 # What is to get better on the page, as it is today. Today's numbers are limits: a change may make them better, never worse. Whoever makes one better puts the new number here, up to its goal.
 # "none" and "at most" want a number down, "all" and "at least" want it up. Where it depends on the window, there is a limit for each.
@@ -44,12 +54,12 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Timelines with a scroll position where a name is missing": (3, 0, 0, "none"),
     "Steps of OrderPreparedEvent's journey with no such name in view": (3, 0, 0, "none"),
     "Timelines after whose Fit another opens smaller, at once or on the next visit": (3, 0, 0, "none"),
-    "Open points that the example's Landscape counts": (4, 2, None, "all"),
-    "Slices with something open whose panel says so": (4, 0, None, "all"),
-    "Events whose panel says who stores and who reads them": (4, 0, None, "all"),
-    "Boxes of the shop that say how many slices aren't built": (4, 0, None, "all"),
-    "Slices, workflows, fields and other domains' cards that the search on Order finds": (4, 14, None, "all"),
-    "Steps of RestaurantOrderPreparedEvent's journey with the title or the buttons out of view": (4, 13, 12, "none"),
+    "Open points that the example's Landscape counts": (4, 28, None, "all"),
+    "Slices with something open whose panel says so": (4, 18, None, "all"),
+    "Events whose panel says who stores and who reads them": (4, 21, None, "all"),
+    "Boxes of the shop that say how many slices aren't built": (4, 6, None, "all"),
+    "Slices, workflows, fields and other domains' cards that the search on Order finds": (4, 94, None, "all"),
+    "Steps of RestaurantOrderPreparedEvent's journey with the title or the buttons out of view": (4, 0, 0, "none"),
     "Timelines with card titles under 8 px after Fit": (5, 9, 8, "none"),
     "The smallest card title after Fit": (5, 3.2, 3.8, "at least 11 px"),
     "Timelines with any text under 11 px after Fit": (5, 10, 9, "none"),
@@ -115,7 +125,7 @@ JS = r"""window.t = {
     if (s.scrollLeft || s.scrollTop) wrong.push(`it stands at ${s.scrollLeft}, ${s.scrollTop}`);
     if (Math.abs(t.zoom() - .9) > .001) wrong.push(`its zoom is ${t.zoom()}`);
     if (now || document.querySelector('.lit')) wrong.push('something is lit');
-    if (document.querySelector('#panel h2')?.innerText !== 'Open points') wrong.push('the panel shows something else than the open points');
+    if (document.querySelector('#panel h2')?.innerText !== region) wrong.push('the panel shows something else than what the domain does');
     if (location.hash !== `#${eventModel.area(region)}`) wrong.push(`its address is ${location.hash}`);
     return wrong.join(', ');
   },
@@ -186,6 +196,52 @@ JS = r"""window.t = {
     }
     return [all.length, wrong];
   },
+  text: e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let out = ''; while (w.nextNode()) out += (w.currentNode.previousSibling?.tagName === 'WBR' ? '' : ' ') + w.currentNode.data; return out.replace(/\s+/g, ' ').trim(); },      // as one reads it: a long name may break where it has a <wbr>
+  told() {                                                                      // what the panel says, by its headings: { title, line, "Read by": [{ under, main, small, leads }] }. A row's `under` is what stands over its list: an arrow, a workflow
+    const P = document.querySelector('#panel'), out = { title: t.text(P.querySelector('h2')), line: P.querySelector('.act span') ? t.text(P.querySelector('.act span')) : '', '': [] }; let at = '', way = '', flow = '';
+    for (const e of P.querySelectorAll('h3,h4,.flow,.row,.note,p')) {
+      if (e.tagName === 'H3') { out[at = t.text(e)] ??= []; way = flow = ''; } else if (e.tagName === 'H4') { way = t.text(e); flow = ''; } else if (e.matches('.flow')) flow = t.text(e);
+      else { const under = [way, flow].filter(Boolean).join(' / '); const small = [...e.querySelectorAll('small')].map(t.text).join(' / '), copy = e.cloneNode(true); copy.querySelectorAll('small').forEach(x => x.remove()); out[at].push({ under, main: t.text(copy), small, leads: e.matches('button') }); }
+    }
+    return out;
+  },
+  pieces(e) {                                                                   // its texts, each as it stands there; only where a long name may break does one go on
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), out = []; let last;
+    while (w.nextNode()) { const n = w.currentNode, by = n.previousSibling; if (last && by?.tagName === 'WBR' && by.previousSibling === last) out[out.length - 1] += n.data; else out.push(n.data); last = n; }
+    return out.map(s => s.replace(/\s+/g, ' ').trim()).filter(s => /[\p{L}\p{N}]/u.test(s) && s !== 'Less' && s !== 'Details');      // those two are for a phone
+  },
+  looks: () => [...document.querySelectorAll('#panel :is(.row,.note)')].filter(r => { const leads = r.matches('button:not(:disabled)'), arrow = getComputedStyle(r, '::after').content === '"›"', hand = getComputedStyle(r).cursor === 'pointer'; return arrow !== leads || hand !== leads; }).map(t.text),      // the rows of the panel that lead somewhere and don't show it, or the other way round
+  alike() {                                                                     // the steps in the panel whose name stands there more than once, and that don't say in which slice they are, or say it of two; and those whose square doesn't tell a ⚙ from a screen
+    const { now } = t.state(), rows = [...document.querySelectorAll('#panel .step')].map((r, i) => ({ n: now.shape.steps[i], name: t.text(r.querySelector('span').cloneNode(true)), small: r.querySelector('small') ? t.text(r.querySelector('small')) : '', gear: getComputedStyle(r.querySelector('.dot'), '::before').content === '"⚙"' }));
+    const where = n => n.run || n.chapter, first = r => r.small.split(', ')[0];
+    return rows.filter(r => r.gear !== (r.n.kind === 'processor' && !r.n.ghost) || rows.some(o => o !== r && o.n.name === r.n.name && (!first(r).startsWith(r.n.slice || r.n.chapter) || where(o.n) !== where(r.n) && o.n.region === r.n.region && first(o) === first(r)))).map(r => r.name);
+  },
+  panels() {                                                                    // what every panel says: { "box Order": its texts, … }, each opened with the click that a reader opens it with; the rows in them that don't look like what they are; and the steps that can't be told apart
+    const $ = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)], out = {}, odd = [], twins = [], press = (key, e) => { e.click(); out[key] = t.pieces($('#panel')); odd.push(...t.looks().map(r => `${key}: “${r}”`)); if ($('#panel .step')) twins.push(...t.alike().map(r => `${key}: “${r}”`)); };
+    if ($('.land')) {
+      $('#board').click(); out['the Landscape'] = t.pieces($('#panel'));
+      for (const b of all('.box')) press(`box ${land.boxes[b.dataset.box].name}`, b.firstChild);
+      for (const b of all('.who')) press(`person ${b.dataset.who}`, b);
+      for (const b of all('.sum')) press(`arrow ${b.getAttribute('aria-label').split(': ')[0]}`, b);
+    }
+    t.state().regions.forEach(({ m: { region }, g, T }, i) => {
+      t.enter(i); out[region] = t.pieces($('#panel')); press(`${region}: open points`, $('#points'));
+      for (const e of all('.card:not(.problem,.question,.assumption,.accepted),.spec')) press(`${region}: ${e.id}`, e);
+      for (const e of all('.slice')) press(`${region}: slice ${e.dataset.slice}`, e);
+      for (const e of all('.chapter button')) press(`${region}: ${g.chapters[e.dataset.chapter].id}`, e);
+      for (const el in T.F) if (g.find(el)) for (const f of T.F[el].keys()) { document.getElementById(g.find(el).id).click(); press(`${region}: field ${el}.${f}`, all('#panel .row').find(r => r.querySelector('b')?.innerText === f && r.querySelector('q'))); }
+    });
+    return [out, odd, twins];
+  },
+  enter(i) {                                                                    // a domain's timeline, at rest: from the Landscape by its box, from another timeline by its name in the header
+    if (document.querySelector('.land')) { document.querySelectorAll('.box > button')[land.boxes.findIndex(b => b.i === i)].click(); return document.querySelector('[data-do=open]').click(); }
+    const s = document.querySelector('#region'); if (!s) return; s.value = i; s.dispatchEvent(new Event('change', { bubbles: true }));      // a board of one domain is there already
+  },
+  hits: () => [...document.querySelectorAll('#hits button')].map(b => { const small = b.querySelector('small'), copy = b.cloneNode(true); copy.querySelector('small').remove(); return [t.text(copy), t.text(small)]; }),      // of the search: [the name, what it is and where]
+  shown(e) {                                                                    // whether one can read it in the panel without scrolling: under its head, and over the window's edge
+    const r = e.getBoundingClientRect(), p = document.querySelector('#panel').getBoundingClientRect(), top = document.querySelector('#panel .head').getBoundingClientRect().bottom; return r.height > 0 && r.top >= top - 1 && r.bottom <= p.bottom + 1;
+  },
+  first(...titles) { return titles.filter(q => { const h = [...document.querySelectorAll('#panel h3')].find(h => t.text(h) === q), next = h?.nextElementSibling; return !h || !t.shown(h) || !t.shown(next.matches('ul') ? next.firstElementChild : next); }); },      // those of these headings that one can't read without scrolling, with what comes first under them
   rgb(c) { const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); },
   colour: (e, p = 'color') => t.rgb(getComputedStyle(e)[p]),
   over: (top, under, o) => top.map((v, i) => v * o + under[i] * (1 - o)),
@@ -213,23 +269,53 @@ def chrome():
     return pw.chromium.launch(executable_path=path) if path else pw.chromium.launch(channel="chromium")      # the whole browser, not the smaller one that Playwright takes by itself
 
 
+# What somebody changed in Orders by hand: an open point of every kind, a smell that was accepted, and a name from before.
+UNCHECKED = (("- outside: Payments, Stock, Shipping\n", "- outside: Payments, Stock, Shipping\n- ! Gap: nobody looks after an order that comes back\n"),
+             ("- command Place order\n", "- command Place order\n  - Assumed: one basket for each customer\n"),
+             ("### Reserve the items [done]\n", "### Wrap it as a gift [planned]\n- ? What does that cost?\n\n### Reserve the items [done]\n- Accepted: Reserve the items · no answer · Stock always has them\n"),
+             ("- view My orders\n", "- view My orders {number: 17 ← ?, total}\n"), ("  - from Order confirmed\n", "  - from Order conformed\n"),
+             ("  - caller Support: GET /orders\n", "  - caller Support: GET /orders\n\n# Log\n- 2026-12-23 09:00 ann: renamed Order taken → Order placed\n- formerly Order taken → Order placed\n"))
+
+
 @functools.lru_cache(maxsize=None)
 def folder():
-    """The boards, drawn by the page as it is now: the example in one file, one of its domains alone, and the shop with its outlines beside it."""
+    """The boards, drawn by the page as it is now: the example in one file, one of its domains alone, the shop with its outlines beside it, and the shop as nobody has checked it."""
     d = pathlib.Path(tempfile.mkdtemp())
     atexit.register(shutil.rmtree, d, True)
     run = lambda *args: subprocess.run([sys.executable, *map(str, args)], check=True, stdout=subprocess.DEVNULL)
-    for name, domains in (("example", ("order", "restaurant", "courier")), ("alone", ("order",))):
+    for name, domains in (("example", EXAMPLE), ("alone", EXAMPLE[:1])):
         (d / name).mkdir()
-        run(ROOT / "reference" / "model.py", "page", d / name / "index.html", *(ROOT / "examples" / "order-demo" / f"{n}.md" for n in domains))
+        run(ROOT / "reference" / "model.py", "page", d / name / "index.html", *domains)
     run(ROOT / "tests" / "made_up_board.py", d / "shop")
+    shutil.copytree(d / "shop", d / "unchecked")                        # the shop after somebody changed Orders without the save that checks it, and lost Support
+    (d / "unchecked" / "support.md").unlink()
+    f = d / "unchecked" / "orders.md"
+    text = f.read_text(encoding="utf-8")
+    for was, now in UNCHECKED:
+        assert text.count(was) == 1, was
+        text = text.replace(was, now)
+    f.write_text(text, encoding="utf-8")
     return d
+
+
+@functools.lru_cache(maxsize=None)
+def odd():
+    """The small boards of test_model.py as pages, which break every rule and have every kind of crossing and of name; and one whose domain also hears of an event by the name of its own. {board: its outlines}"""
+    boards, parts = {}, {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
+    for texts in [*several(), [PAYMENTS + "\n### Hear of it from the bank [done]\n- event Order paid (Bank)\n", SHOP]]:
+        if len(texts) == len(set(texts) - {f.read_text(encoding="utf-8") for f in EXAMPLE} - set(OUTLINES.values())):      # the example and the shop have pages of their own
+            board, read = f"odd-{len(boards)}", [M.parse(t) for t in texts]
+            boards[board], files = [M.write(m) for m in read], [f"{i}.md" for i in range(len(read))]
+            (folder() / board).mkdir()
+            for name, text in {**parts, "index.html": M.tell(parts["index.html"], M.overview(read, files)), **dict(zip(files, boards[board]))}.items():
+                (folder() / board / name).write_text(text, encoding="utf-8")
+    return boards
 
 
 @functools.lru_cache(maxsize=None)
 def address():
     quiet = type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *args: None})
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(quiet, directory=str(folder())))
+    server = type("Server", (http.server.ThreadingHTTPServer,), {"handle_error": lambda *args: None})(("127.0.0.1", 0), functools.partial(quiet, directory=str(folder())))      # a window may close while something is on its way to it
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{server.server_port}"
 
@@ -295,7 +381,7 @@ def of(n, total, more=""):
 def timelines(size):
     """Every domain, opened from the Landscape on a first visit, and looked at wherever one can scroll to, then fitted; how another opens after that, at once and on the next visit; and this one by the other ways in."""
     seen = []
-    for board in ("example", "shop"):
+    for board in TWO:
         with page(board, size) as p:
             domains = p.evaluate("t.state().regions.map(r => r.m.region)")
         for domain in domains:
@@ -457,6 +543,91 @@ def report():
     return "\n".join([line(rows[0]), "|" + "|".join("-" * (w + 2) for w in wide) + "|", *map(line, rows[1:])]), bad
 
 
+@functools.lru_cache(maxsize=None)
+def panels(board):
+    """What every panel of a board says, the rows that don't look like what they are, and the steps that can't be told apart."""
+    with page(board) as p:
+        return p.evaluate("t.panels()")
+
+
+# ---- what agents are told ------------------------------------------------------
+@functools.lru_cache(maxsize=None)
+def models(board):
+    """A board as model.py reads it: its domains, and the edge of each."""
+    read = [M.parse(t) for t in ([f.read_text(encoding="utf-8") for f in EXAMPLE] if board == "example" else OUTLINES.values() if board == "shop" else odd()[board])]
+    return read, [M.ends(m) for m in read]
+
+
+def not_built(m):
+    """The slices of a domain that aren't built yet, with their status."""
+    return {name: v["status"] for (_, name), v in M.slices_of(m).items() if v["status"] in ("planned", "in progress")}
+
+
+def places(board, domain, kinds, what, ours):
+    """Where another domain takes this in from ours, or calls: its slices, as the page names them, each once."""
+    e, m = next((e, m) for e, m in zip(models(board)[1], models(board)[0]) if m["region"] == domain)
+    return M.uniq(f"slice {sl}" + (f" ({not_built(m)[sl]})" if sl in not_built(m) else "") for kind, whose, w, _, sl, *_ in e["crosses"] if kind in kinds and M.plain(w) == what and whose in ours)
+
+
+def early(m, name):
+    """What a view of this slice reads before anything has recorded it. `show` doesn't say it; model.py's check does."""
+    out, seen = [], set()
+    for w in m["workflows"]:
+        for mo in w["moments"]:
+            out += [f"{mo['view']} names “{e}”, which nothing earlier records" for e in map(M.plain, mo.get("fed_by", [])) if e not in seen and mo.get("slice") == name]
+            seen |= {M.plain(e["name"]) for e in mo.get("events", [])}
+    return out
+
+
+def as_told(board, m, kind, name):
+    """What `model.py show` says of a slice or an event, in the pieces that the panel says it in: {heading: [(the line over the list, what, where)]}. All that the page adds is whether a slice is built, and that a workflow without slices is none."""
+    text, late, own, out = M.shown(m, kind, name, models(board)[1]), not_built(m), {sl for _, sl in M.slices_of(m)}, collections.defaultdict(list)
+    at = lambda sl: "this slice" if kind == "slice" and sl == name else ("slice " if sl in own else "workflow ") + sl + (f" ({late[sl]})" if sl in late else "")
+    pairs = lambda said: [re.fullmatch(r"(.+) \(slice (.+)\)", x).groups() for x in said.split("; ")]
+    fields = lambda inner: ", with " + ", ".join(filter(None, map(M.key_of, M.split_fields(inner)))) if inner else ""
+
+    def other(what, said):                                              # "taken by another domain: Courier, with CreateShipmentCommand"
+        how, rest = said.split(": ", 1)
+        to, *by = M.split_list(rest.replace(", with ", ", "))
+        whole = functools.partial(places, board, to, ours=M.ends(m)["names"])
+        rows = [("", p) for p in whole(("event",), what)] if how.startswith("taken in") else [(f"{'with ' if how.startswith('taken') else ''}{b}, ", p) for b in by for p in whole(("calls",) if how.startswith("called") else ("command", "view"), b)]
+        return how, [(to, a + p) for a, p in rows]
+    if kind == "slice":
+        lines_, *parts = re.split(r"\n\n(?=Needs, from|Used by:|On the timeline:)", text)
+        lines = {p.split(":")[0]: p.split("\n")[1:] for p in parts}
+        out["Open"] = [("", note, "") for note in re.findall(r"^ *- (! .*|\? .*|Assumed:.*)$", lines_, re.M)]
+        out["Open"] += [("", f"! {M.says(x)}", "") for x in M.loose_ends(models(board)[1]) if x.get("slice") == name and x["from" if x["rule"] == "Call nobody takes" else "to"] == m["region"]]
+        for l in lines.get("Needs, from other slices", []):
+            what, inner, sl = re.fullmatch(r"- (.+?)(?: \{(.*)\})? from slice (.+)", l).groups()
+            first, *more = M.split_list(sl) if sl[:3] != "???" else [""]
+            out["Needs, from other slices"].append(("", what, (", ".join(["from " + at(first)] + [at(x)[6:] for x in more]) if first else "nothing stores it") + fields(inner)))
+        for l in lines.get("Used by", []):
+            what, said = re.fullmatch(r"- (.+?) is (.+)", l).groups()
+            if said.startswith("read by "):
+                out["Used by"] += [(f"{what} is read by", a, at(sl)) for a, sl in pairs(said[8:])]
+            else:
+                how, rows = other(what, said)
+                out["Used by"] += [(f"{what} is {how}", *r) for r in rows]
+        return out
+    first, *rest = text.split("\n")
+    out["Fields"] = [k for k in map(M.key_of, M.split_fields((re.search(r" \{(.*)\}$", first) or ["", ""])[1])) if k]
+    for l in rest:
+        if l.startswith("lane: "):
+            out["lane"] = l[6:]
+        elif l.startswith("stored by: "):
+            out["Stored by"] = [("", "No command" if a == "no command" else a, at(sl)) for a, sl in pairs(l[11:])]
+        elif l.startswith("read by: "):
+            out["Read by"] = [("", a, at(sl)) for a, sl in pairs(l[9:])] if "(slice " in l else []
+        elif re.match(r"(given|when|then) in specs of: ", l):
+            out["Specs"] += [f"{l[:5].strip()} in {x}" for x in l.split(": ", 1)[1].split("; ")]
+        elif l.startswith("note: "):
+            out["notes"].append(l[6:])
+        else:
+            how, rows = other(name, l)
+            out["Taken in by another domain"] += [("", *r) for r in rows]
+    return out
+
+
 # ---- the tests ---------------------------------------------------------------
 def test_nothing_is_cut_off():
     """Whatever the page draws is in view or can be scrolled to: on every timeline as it opens and after Fit, and on the Landscape one comes back to."""
@@ -482,7 +653,7 @@ def test_every_row_of_the_contents_leads_to_its_card():
 
 
 def test_a_timeline_opens_at_its_start():
-    """From its box, by the domain's name in the header and after a reload: at the left and at the top, at a size one can read, with nothing lit, and the open points beside it."""
+    """From its box, by the domain's name in the header and after a reload: at the left and at the top, at a size one can read, with nothing lit, and what the domain does beside it."""
     if not browser():
         return
     bad = [f"{x['domain']} at {w} × {h}, {how}: {wrong}" for w, h in SIZES for x in timelines((w, h)) for how, wrong in x["start"].items() if wrong]
@@ -502,6 +673,22 @@ def test_the_board_moves_no_further_than_it_has_to():
                 steps, bad = steps + walked, bad + [f"{size[0]} × {size[1]}, {w}" for w in wrong]
     print(f"     ({steps} steps)")
     assert not bad, f"{len(bad)} of {steps}: " + "; ".join(bad[:4])
+
+
+def test_the_landscape_is_fitted_in_its_own_typeface():
+    """It is drawn before the typefaces are there, in one that the computer has, and that may be wider. Then its size mustn't stay the one for that: here it would be a hundredth smaller, and on GitHub it was."""
+    if not browser():
+        return
+    shutil.copytree(folder() / "shop", folder() / "wide")
+    css, narrow = (folder() / "wide" / "page.css").read_text(encoding="utf-8"), '--narrow:"Barlow Semi Condensed",'
+    assert css.count(narrow) == 1, "page.css has the names' typeface in another way now"
+    (folder() / "wide" / "page.css").write_text(css.replace(narrow, narrow + "monospace,"), encoding="utf-8")
+    for size in SIZES:
+        zooms = []
+        for board in ("shop", "wide"):
+            with page(board, size) as p:
+                zooms.append(p.evaluate("[zoom, Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h), scroll.scrollLeft, scroll.scrollTop]"))
+        assert zooms[0] == zooms[1] and zooms[0][0] == zooms[0][1] and zooms[0][2:] == [0, 0], (size, zooms)
 
 
 def test_a_zoom_set_by_hand_stays():
@@ -540,6 +727,22 @@ def test_tab_leaves_no_card_under_the_names():
     assert tried > 20 and not bad, f"{len(bad)} of {tried}, such as {bad[:3]}"
 
 
+def test_tab_leaves_no_row_under_the_panels_head():
+    """Nor does it know that the panel's title and buttons lie over what is under them."""
+    if not browser():
+        return
+    tried, bad = 0, []
+    for size in (SIZES[0], (1440, 600)):
+        for link in ("#restaurant--event-restaurantorderpreparedevent", "#restaurant--slice-take-an-order", "#order--spec-a-placed-order-is-rejected", "#order", ""):
+            with page("example", size, link) as p:
+                n, wrong = p.evaluate("""() => { const P = document.querySelector('#panel'), head = P.querySelector('.head'), bad = []; let tried = 0;
+                  for (const e of P.querySelectorAll('button')) { if (head.contains(e)) continue; document.activeElement.blur(); P.scrollTop = 0; P.scrollTop = e.getBoundingClientRect().top - head.getBoundingClientRect().bottom + 12; if (t.shown(e)) continue;
+                    tried++; e.focus(); if (!t.shown(e)) bad.push(t.text(e)); }
+                  return [tried, bad]; }""")
+                tried, bad = tried + n, bad + [f"{link or 'the Landscape'} at {size[0]} × {size[1]}: “{x}”" for x in wrong]
+    assert tried > 60 and not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:4])
+
+
 def test_a_board_of_one_domain():
     """It opens at its start too, and comes back to the card somebody was on. A card's address is its element's id there, so the browser itself scrolls to it, and further than it takes: the board still stands at its top edge."""
     if not browser():
@@ -563,7 +766,7 @@ def test_a_board_of_one_domain():
 
 
 def test_a_phone_still_works():
-    """Upright and on its side: a timeline, a card, a walk, the details. The card is in view each time, between the names and the panel; and where the names would leave the board no room, they scroll away with it."""
+    """Upright and on its side: a timeline, a card, a walk, the details. The card is in view each time, between the names and the panel; and where the names would leave the board no room, they scroll away with it, as the panel's title does with the panel."""
     if not browser():
         return
     for size, stay in (((390, 844), True), ((780, 360), False)):
@@ -577,6 +780,9 @@ def test_a_phone_still_works():
                 p.evaluate("t.still()")
                 assert p.evaluate("t.free(document.querySelector('.card.cur')) && !t.cut().length"), (size, button, p.evaluate("document.querySelector('.card.cur').innerText"))
                 p.tap(f"[data-do={button}]")
+            p.evaluate("document.querySelector('#panel').scrollTop = 1e5")
+            assert p.evaluate("t.within(document.querySelector('#panel h2').getBoundingClientRect(), document.querySelector('#panel').getBoundingClientRect())") == stay, size
+            p.evaluate("document.querySelector('#panel').scrollTop = 0")
             p.tap("[data-do=fold]")
             p.evaluate("t.still()")
             p.evaluate("t.scroll(0, 1e5)")
@@ -584,6 +790,392 @@ def test_a_phone_still_works():
             p.tap("[data-do=close]")
             p.evaluate("t.still()")
             assert p.evaluate("t.under() > t.stage().top + 50"), "without the panel there is room for them"
+
+
+def test_the_page_says_of_slices_and_events_what_agents_are_told():
+    """Of every slice what is open on it, what it needs from other slices and who uses it, and of every event who stores it and who reads it, in the words of `model.py show`. Every card of an event says all of it."""
+    if not browser():
+        return
+    tried, bad = collections.Counter(), []
+    rows = lambda said, title: [(r["under"], r["main"], r["small"]) for r in said.get(title, []) if r["leads"] or r["small"] or title == "Open"]
+    for board in (*TWO, *odd()):
+        by, edges = {m["region"]: m for m in models(board)[0]}, models(board)[1]
+        with page(board) as p:
+            slices = p.evaluate("[...document.querySelectorAll('#list [data-at*=\"|slice|\"]')].map(b => { b.click(); const { now, m } = t.state(); return [m.region, now.slice, now.status, t.told()]; })")
+            events = p.evaluate("""() => t.state().regions.flatMap((r, i) => { t.enter(i);
+              return r.g.cards.filter(n => n.kind === 'event').map(n => { document.getElementById(n.id).click(); return [r.m.region, n.name, n.lane, t.told()]; }); })""")
+        assert {(r, n) for r, n, *_ in slices} == {(r, sl) for r, m in by.items() for _, sl in M.slices_of(m)} and {(r, n) for r, n, *_ in events} == {(r, M.plain(e["name"])) for r, m in by.items() for w in m["workflows"] for mo in w["moments"] for e in mo.get("events", [])}, f"{board}: it leaves something out"
+        for region, name, status, said in slices:
+            m, want = by[region], as_told(board, by[region], "slice", name)
+            theirs = [(w, l) for wf in m["workflows"] for mo in wf["moments"] if mo.get("slice") == name for w, l in ((M.plain(e["name"]), e["lane"]) for e in mo.get("events", [])) if l in m["lanes"]["external"]]
+            got = {title: [(a, b.removeprefix("⚙ ") if a.endswith(" is read by") else b, c) for a, b, c in rows(said, title)] for title in ("Open", "Needs, from other slices", "Used by")}
+            taken = [r for r in got["Needs, from other slices"] if not re.match("from slice |nothing stores it", r[2])]      # what comes from another system stands there too: `show` has it in the slice's lines, with the system's name
+            got["Needs, from other slices"] = [r for r in got["Needs, from other slices"] if r not in taken]
+            got["Open"], want["Open"] = [(a, b, "") for a, b, _ in got["Open"]], want["Open"] + [("", f"! {x}", "") for x in early(m, name)]
+            wrong = [f"{title}: {sorted(got[title])}, and model.py says {sorted(want[title])}" for title in got if collections.Counter(got[title]) != collections.Counter(want[title])]
+            wrong += [f"it takes in {taken}, and in the outline that is {theirs}"] * (sorted((w, l) for w, l in set(theirs)) != sorted((b, re.match(r"from ([^,]+)", c)[1]) for _, b, c in taken))
+            n, specs = len(want["Open"]), len([x for x in m["specs"] if x["slice"] == name]) if m.get("specs") else 0
+            line = ", ".join(filter(None, [n and f"{n} open point{'s' * (n > 1)}", f"{specs} spec{'s' * (specs > 1)}" if specs else "no specs yet"]))
+            wrong += [f"it says “{said['line']}”, not “{line}”"] * (said["line"] != line) + ["without specs it doesn't say so"] * (not specs and [r["main"] for r in said["Specs"]] != ["No specs yet."])
+            bad += [f"{board}, slice {name}: {w}" for w in wrong]
+            tried["slices"] += 1
+        checks = collections.defaultdict(set)
+        for region, name, lane, said in events:
+            m, want, ours = by[region], as_told(board, by[region], "event", name), lane not in by[region]["lanes"]["external"]
+            got = {title: [(a, b.removeprefix("⚙ "), c) for a, b, c in rows(said, title)] for title in (("Stored by", "Read by", "Taken in by another domain") if ours else ("Read by",))}
+            got["Fields"], got["lane"] = [r["main"].split()[-1] for r in said.get("Fields", [])], want["lane"] if said["line"] in want["lane"].split(", ") else said["line"]      # two systems can send an event of one name, and each has its card
+            got["Specs"] = [f"{k} in {sl} ({n})" for (k, sl), n in collections.Counter((k, sl) for r in said.get("Specs", []) for ks, sl in [r["small"].split(" / ")[0].split(" in ", 1)] for k in ks.split(", ")).items()]
+            wrong = [f"{title}: {got[title]}, and model.py says {want[title]}" for title in got if sorted(got[title]) != sorted(want[title])]
+            wrong += [f"it doesn't say: {x}" for x in want["notes"] if x not in [r["main"] for r in said[""]]]
+            none = [r["main"] for r in said["Read by"] if not r["leads"]]
+            wrong += [f"of its readers it says {none}"] * (none != ([] if want["Read by"] else ["Nothing on this timeline."] if want["Taken in by another domain"] else ["Nobody reads it."]))
+            wrong += [f"it comes from {said.get('Comes from')}"] * (not ours and (said.get("Comes from") or [{}])[0].get("main") != next((e["region"] for e in edges if lane in e["names"]), lane))
+            checks[region, name].add(tuple(rows(said, "Only checked by")))
+            wrong += ["another card of it names other commands that check it"] * (len(checks[region, name]) > 1)
+            bad += [f"{board}, {region}, event {name}: {w}" for w in wrong]
+            tried["events of its own" if ours else "events it takes in"] += 1
+    print(f"     ({', '.join(f'{n} {what}' for what, n in tried.items())})")
+    assert not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
+
+
+# What a panel says otherwise since 0.52.0, on purpose: (which panels, what it said, what it says now)
+REWORDED = (
+    (r".*: event-.*", "Goes to", "Taken in by another domain"),                 # as `model.py show` says it
+    (r".*: open points", "Crosses the edge of this domain", "Goes out"),        # that is no open point: it stands with what the domain does, by its direction
+    (r"(?:box|arrow) .*", r"(\d+ (?:event|call)s?), (\d+ )?planned", r"\1, \2not built yet"),      # what is in progress isn't planned
+)
+
+
+def test_the_panels_show_all_they_showed_before():
+    """tests/panels.json has every text of every panel of the example in 0.52.0, and of what the shop's Landscape leads to. Each is still in that panel, as often as it was, or in the words that REWORDED has for it. Of the open points, half
+    stands with what the domain does now, beside its timeline at rest. After a release in which panels change on purpose, `python3 tests/test_page.py --record` writes the file anew."""
+    if not browser():
+        return
+    kept, tried, bad = json.loads((ROOT / "tests" / "panels.json").read_text(encoding="utf-8")), 0, []
+    for board, then in kept["panels"].items():
+        by = {m["region"]: m for m in models(board)[0]}
+        trails, stands = {r: M.Trail(m) for r, m in by.items()}, {r: collections.defaultdict(set) for r in by}
+        for r, m in by.items():
+            for w, sl, _, moments in M.runs_of(m):
+                for n in {n for mo in moments for n in M.names_of(mo)}:
+                    stands[r][n].add(sl)
+        now, *_ = panels(board)
+        for panel, texts in then.items():
+            region, _, what = panel.partition(": ")
+            if panel not in now:
+                bad.append(f"{board}, {panel}: there is no such panel any more")
+                continue
+            says = "\n".join(now[panel] + (now[region] if what == "open points" else []))
+            for text, times in collections.Counter(kept["texts"][int(i)] for i in texts.split()).items():
+                tried += times
+                if says.count(text) >= times or any(re.fullmatch(where, panel) and re.fullmatch(was, text) and re.sub(was, new, text) in says for where, was, new in REWORDED):
+                    continue
+                if " → " in text and all(part.replace("⚙ ", "") in says for part in text.split(" → ")):      # "Restaurant: Take an order → Order: Accept the order": each slice has its domain before it, and each event stands under its arrow
+                    continue
+                if what == "open points" and any(sl in says for sl in stands[region].get(text, ())):      # a point names the slice it is about, where it named a card
+                    continue
+                if what.startswith("field ") and re.match("Worked out, not copied$|from ", text):      # not where one knows what it is copied from
+                    el, k = next((el, k) for el, k in trails[region].source if f"{el}.{k}" == what[6:])
+                    if any(not x.startswith("worked out from ") for x in trails[region].source[el, k]):
+                        continue
+                bad.append(f"{board}, {panel}: “{text}” {f'only {says.count(text)} of {times} times' if text in says else 'is gone'}")
+    print(f"     ({tried} texts in {sum(map(len, kept['panels'].values()))} panels)")
+    assert not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:6])
+
+
+def record():
+    """Writes what the panels say now into tests/panels.json, for the next change to be compared with."""
+    said = {board: {k: v for k, v in panels(board)[0].items() if whole or ": " not in k or k.endswith(": open points")} for board, whole in (("example", True), ("shop", False))}
+    texts = sorted({x for own in said.values() for v in own.values() for x in v})
+    at = {x: str(i) for i, x in enumerate(texts)}
+    kept = {"from": M.VERSION, "texts": texts, "panels": {b: {k: " ".join(at[x] for x in v) for k, v in own.items()} for b, own in said.items()}}
+    (ROOT / "tests" / "panels.json").write_text(json.dumps(kept, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+
+
+def test_a_row_looks_as_if_it_leads_somewhere_only_where_it_does():
+    """In every panel of both boards: `›` and a hand as pointer at what leads somewhere, and neither at the rest."""
+    if not browser():
+        return
+    odd = [f"{board}, {x}" for board in TWO for x in panels(board)[1]]
+    assert not odd, f"{len(odd)} rows: " + "; ".join(odd[:4])
+
+
+def test_steps_of_one_name_can_be_told_apart():
+    """In every list of steps on both boards: where a name stands more than once, each says its slice, and "again" where the story comes back to it. And a ⚙ has a square of its own."""
+    if not browser():
+        return
+    alike = [f"{board}, {x}" for board in TWO for x in panels(board)[2]]
+    assert not alike, f"{len(alike)} steps: " + "; ".join(alike[:4])
+
+
+def test_the_panel_keeps_its_title_and_its_buttons_in_view():
+    """Along whole journeys, there and back, and however far one has scrolled: the title and the buttons are there, and ← and → in one place, however long the title is. Whoever reads the list of steps goes on reading it, with the step
+    one is at in view; anyone else gets each card's answer, at the top, also from somewhere on the way down."""
+    if not browser():
+        return
+    walk = """how => { const reading = how === 'reading the list', P = document.querySelector('#panel'), at = q => { const r = P.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right].map(Math.round).join(); }, wrong = [], last = t.state().now.shape.steps.length - 1, press = key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      while (t.state().now.i) press('ArrowLeft');
+      if (reading) P.scrollTop += P.querySelector('.steps').getBoundingClientRect().top - P.querySelector('.head').getBoundingClientRect().bottom;      // down to the list
+      const place = [at('[data-do=prev]'), at('[data-do=next]')]; let steps = 0;
+      for (const [key, end] of [['ArrowRight', last], ['ArrowLeft', 0]]) while (t.state().now.i !== end) {
+        if (how === 'a little down') { P.scrollTop = 60; if (P.querySelector('.step.now').getBoundingClientRect().top < P.getBoundingClientRect().bottom) P.scrollTop = 0; }      // unless the list is there already
+        const read = P.scrollTop > 0 && t.shown(P.querySelector('.step.now')); press(key); steps++; const { now } = t.state(), h = P.querySelector('h2'), r = h.getBoundingClientRect(), p = P.getBoundingClientRect(), why = [], row = P.querySelector('.step.now');
+        if (!t.within(r, p) || !h.contains(document.elementFromPoint(r.left + 4, r.top + 8)) || !h.contains(document.elementFromPoint(r.left + 4, r.bottom - 8))) why.push('its title is out of view');
+        if (at('[data-do=prev]') !== place[0] || at('[data-do=next]') !== place[1]) why.push(`the buttons are at ${at('[data-do=prev]')} and ${at('[data-do=next]')}, and were at ${place}`);
+        if (reading ? read && !t.shown(row) : P.scrollTop) why.push(reading ? 'the step in the list is out of view' : `the panel is scrolled to ${P.scrollTop}`);
+        if (why.length) wrong.push(`step ${now.i + 1}, ${now.at.name}: ${why.join(', ')}`); }
+      return [steps, wrong]; }"""
+    tried, bad = 0, []
+    for size in (*SIZES, (1440, 600)):
+        for link in ("#restaurant--event-restaurantorderpreparedevent", "#order--event-orderplacedevent", "#courier--event-shipmentassignedevent"):
+            with page("example", size, link) as p:
+                for how in ("at the top", "a little down", "reading the list"):
+                    steps, wrong = p.evaluate(walk, how)
+                    tried, bad = tried + steps, bad + [f"{link} at {size[0]} × {size[1]}, {how}: {w}" for w in wrong]
+    print(f"     ({tried} steps)")
+    assert not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:4])
+
+
+def test_an_open_point_of_every_kind_is_counted_and_listed_and_told_on_its_slice():
+    """On the shop that somebody changed without the save (UNCHECKED), and that has lost an outline. What is only accepted, or isn't built yet, is no open point."""
+    if not browser():
+        return
+    with page("unchecked") as p:
+        said = lambda *click: ([p.evaluate(c) for c in click], p.evaluate("t.told()"))[1]
+        rows = lambda said, title: [(r["main"], r["small"], r["leads"]) for r in said.get(title, [])]
+        slice_ = lambda name: said("[...document.querySelectorAll('.slice span')].find(e => e.firstChild.data === %r).click()" % name)
+        land = said()
+        assert rows(land, "Not checked") == [("Support outline can’t be read", "", False), ("Orders changed without the save that checks it", "", True)]
+        assert rows(land, "Open points") == [(x, "", True) for x in ("1 Messages", "6 Orders", "1 Payments", "1 Reports", "1 Shipping")] + [("Nothing is open in Catalog, Customers, Returns and Stock.", "", False)]
+        assert len(rows(land, "Without a match in the other domain")) == 2 + 1 and p.inner_text("#points") == "9 open points", "six in Orders, two that stand in the lists of two domains each, and the outline that is lost"
+        assert p.evaluate("[...document.querySelectorAll('.box')].filter(b => b.querySelector('em')).map(b => [b.querySelector('button').firstChild.data, [...b.querySelectorAll('em')].map(e => e.innerText)])") == [["Orders", ["! Unchecked", "! Doesn’t add up"]]]
+        orders = said("[...document.querySelectorAll('.box > button')].find(b => b.innerText.startsWith('Orders')).click()")
+        assert [r["main"].split(":")[0] for r in orders[""]] == ["! Unchecked", "! Doesn’t add up"] and rows(orders, "Open") == [("6 open points", "unchecked, 1 line that doesn’t add up, 1 field with no source, 1 problem, 1 question, 1 assumption", True)], orders
+        point = {"Doesn’t add up": ("My orders names “Order conformed”, which nothing earlier records", "See my orders", True), "Fields with no source": ("number on My orders", "Nobody knows yet where it comes from. See my orders", True),
+                 "Problems": ("Gap: nobody looks after an order that comes back", "The whole model", False), "Questions": ("What does that cost?", "Wrap it as a gift", True), "Assumptions": ("one basket for each customer", "Place an order · Place order", True)}
+        points = said("document.querySelector('[data-do=open]').click(); document.querySelector('#points').click()")
+        assert {k: rows(points, k) for k in point} == {k: [v] for k, v in point.items()} and points["line"] == "6 open points, 2 slices not built yet" and points[""][0]["main"].startswith("! Unchecked: "), points
+        assert set(points) == {"title", "line", "", *point, "Not built yet", "More"}, "nothing else stands there"
+        for title, there in (("Doesn’t add up", "See my orders"), ("Fields with no source", "number"), ("Questions", "Wrap it as a gift"), ("Assumptions", "Place order")):
+            assert said("title => [...document.querySelectorAll('#panel h3')].find(h => h.innerText === title).nextElementSibling.querySelector('button').click()".replace("title =>", f"(title => ") + f")({json.dumps(title)})")["title"] == there, title
+            assert said("document.querySelector('[data-do=back]').click()")["title"] == "Open points"
+        for name, line, note in (("See my orders", "2 open points, no specs yet", ["! My orders names “Order conformed”, which nothing earlier records", "! number on My orders: Nobody knows yet where it comes from."]), ("Wrap it as a gift", "1 open point, no specs yet", ["? What does that cost?"]),
+                                 ("Place an order", "1 open point, no specs yet", ["Assumed: one basket for each customer"]), ("Reserve the items", "no specs yet", [])):
+            got = slice_(name)
+            assert (got["title"], got["line"], [r["main"] for r in got.get("Open", [])]) == (name, line, note), got
+        assert rows(got, "Accepted") == [("Accepted: Reserve the items · no answer · Stock always has them", "", False)]
+        assert p.evaluate("(q => { const find = document.querySelector('#find'); find.value = q; find.dispatchEvent(new Event('input')); return t.hits(); })('order taken')") == [["Order placed", "Event · Orders · Place an order formerly Order taken"]]      # a name from before
+
+
+def test_one_keeps_ones_place_in_a_list():
+    """From every row of the open points, of the Landscape and of what a domain does, `‹` leads back to the list as it was: as far down, and with the row marked that one came from. Also from another domain's timeline."""
+    if not browser():
+        return
+    tried, bad = 0, []
+    for board in TWO:
+        with page(board) as p:
+            n, wrong = p.evaluate("""async () => { const P = document.querySelector('#panel'), wrong = []; let tried = 0;
+              const list = async where => { const title = P.querySelector('h2').innerText, rows = P.querySelectorAll('button[data-at]').length, address = location.hash;
+                for (let k = 0; k < rows; k++) { const own = [...P.querySelectorAll('button[data-at]')], b = own[k], text = t.text(b); if (b.closest('details')) b.closest('details').open = true; b.scrollIntoView({ block: 'center' }); const top = P.scrollTop; tried++;
+                  b.click(); await t.still(); const back = P.querySelector('[data-do=back]'); if (!back) { wrong.push(`${where}, “${text}”: no way back`); return; }
+                  back.click(); await t.still(); const now = P.querySelectorAll('button[data-at]')[k], why = [];
+                  if (P.querySelector('h2').innerText !== title || location.hash !== address) why.push(`it leads back to “${P.querySelector('h2').innerText}”, ${location.hash}`);
+                  if (Math.abs(P.scrollTop - top) > 1) why.push(`the list stands at ${P.scrollTop}, not at ${top}`);
+                  if (!now?.classList.contains('now') || document.activeElement !== now) why.push('nothing says where one was');
+                  if (why.length) wrong.push(`${where}, “${text}”: ${why.join(', ')}`); } };
+              await list('the Landscape');
+              for (let i = 0; i < t.state().regions.length; i++) { const name = t.state().regions[i].m.region; t.enter(i); await list(`what ${name} does`); document.querySelector('#points').click(); await list(`what is open in ${name}`); }
+              return [tried, wrong]; }""")
+            tried, bad = tried + n, bad + [f"{board}, {w}" for w in wrong]
+    print(f"     ({tried} rows)")
+    assert tried > 100 and not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:4])
+
+
+def test_the_search_finds_whatever_has_a_name():
+    """In every domain, from the Landscape and from a timeline, as `model.py find` does: domains, people, other systems, workflows, slices, cards, specs, fields and notes. Each hit says what it is and in which domain, and leads there."""
+    if not browser():
+        return
+    tried, bad = 0, []
+    for board in TWO:
+        read, edges = models(board)
+        want = {("Domain", m["region"], "") for m in read} | {("Person", who, "") for e in edges for who in e["people"]} | {(kind, n, "") for kind, names in zip(("Third party", "Not modeled here"), M.strangers(edges)) for n in names}
+        for m in read:
+            r, kinds = m["region"], M.kinds_in(m)
+            want |= {("Workflow", w["name"], r) for w in m["workflows"]} | {("Slice", sl, r) for _, sl in M.slices_of(m)} | {("Spec", x["title"], r) for x in m.get("specs", [])} | {("Field", k, r) for own in M.usual_fields(m).values() for k in map(M.key_of, own) if k}
+            want |= {("", n, r) for w in m["workflows"] for mo in w["moments"] for n in M.names_of(mo)} | {("", M.words_of(f["text"]), r) for f in m.get("findings", []) if f["kind"] != "accepted"}
+        with page(board) as p:
+            for where in ("the Landscape", "a timeline"):
+                if where == "a timeline":
+                    p.evaluate("t.enter(0)")
+                got = p.evaluate("""names => { const find = document.querySelector('#find'); return names.map(q => { find.value = q; find.dispatchEvent(new Event('input')); return t.hits(); }); }""", [n for _, n, _ in want])
+                for (kind, name, region), hits in zip(want, got):
+                    tried += 1
+                    if not any(text == name and what.startswith(kind) and (not region or f" · {region}" in what) for text, what in hits):
+                        bad.append(f"{board}, from {where}: “{name}” ({kind or 'a card or a note'} of {region or 'the board'}) isn't among {hits[:3]}")
+            for kind, name, region in sorted(want):                     # each leads to what it says
+                if kind in ("Workflow", "Slice", "Spec", "Domain", "Person", "Third party", "Not modeled here", "Field"):
+                    title, home = p.evaluate("""([kind, name, region]) => { const find = document.querySelector('#find'); find.value = name; find.dispatchEvent(new Event('input'));
+                      const k = t.hits().findIndex(([text, what]) => text === name && what.startsWith(kind) && (!region || what.includes(` · ${region}`))); document.querySelectorAll('#hits button')[k].click(); return [t.text(document.querySelector('#panel h2')), document.querySelector('.land') ? '' : t.state().m.region]; }""", [kind, name, region])
+                    bad += [f"{board}: {kind} “{name}” of {region or 'the board'} leads to “{title}” of {home or 'the board'}"] * ((title, home) != (name, region))
+    print(f"     ({tried} names)")
+    assert not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:4])
+
+
+def test_one_gets_through_the_hits_with_the_keyboard():
+    """`/` goes to the search, on the Landscape too; ↓ into the hits, ↑ back; Enter opens one. A long list says how many more there are, and a second word makes it shorter. What isn't there is said to be nowhere on the board."""
+    if not browser():
+        return
+    with page("example") as p:
+        rest = lambda: p.evaluate("document.querySelector('#hits .rest')?.innerText")
+        at = lambda: p.evaluate("[document.activeElement.id, [...document.querySelectorAll('#hits button')].indexOf(document.activeElement)]")
+        p.keyboard.press("/")
+        p.keyboard.type("order")
+        listed, total = p.evaluate("[document.querySelectorAll('#hits button').length, found('order').length]")
+        assert at() == ["find", -1] and listed == 40 and rest() == f"and {total - 40} more. Another word brings them up.", (at(), listed, total, rest())
+        p.keyboard.type(" prepared")
+        few = p.evaluate("t.hits()")
+        assert 3 < len(few) < 40 and rest() is None and {"OrderPreparedEvent", "Mark the order as prepared", "An accepted order is marked as prepared"} <= {text for text, _ in few}, few
+        for key, there in (("ArrowDown", 0), ("ArrowDown", 1), ("ArrowUp", 0), ("ArrowUp", -1), ("ArrowDown", 0), ("ArrowDown", 1)):
+            p.keyboard.press(key)
+            assert at()[1] == there and (there >= 0 or at()[0] == "find"), (key, at())
+        p.keyboard.press("Enter")
+        assert p.evaluate("[t.text(document.querySelector('#panel h2')), document.querySelector('#hits').hidden]") == [few[1][0], True]
+        p.keyboard.press("/")
+        p.keyboard.type("CourierCreatedEvent")
+        p.keyboard.press("Enter")                                       # the first one, from the field itself
+        assert p.evaluate("[t.state().m.region, t.state().now.at.name]") == ["Courier", "CourierCreatedEvent"]
+        p.keyboard.press("/")
+        p.keyboard.type("no such thing")
+        assert rest() == "Nothing on the board holds “no such thing”." and not p.evaluate("document.querySelector('#hits button')")
+
+
+def test_an_event_says_which_domain_takes_it_in():
+    """In small type on its own card, as a ⚙ says whom it calls: every event that another domain takes in, and no other."""
+    if not browser():
+        return
+    marks = 0
+    for board in (*TWO, *odd()):
+        read, edges = models(board)
+        with page(board) as p:
+            got = p.evaluate("""() => t.state().regions.map((r, i) => { t.enter(i); return r.g.cards.filter(n => n.kind === 'event').map(n => [n.name, r.g.outside.has(n.lane), [...n.dom.querySelectorAll('span')].map(t.text)]); })""")
+        for m, cards in zip(read, got):
+            to = collections.defaultdict(list)
+            for what, domain in M.taken(m, edges):
+                to[what].append(domain)
+            for name, theirs, said in cards:
+                want = [] if theirs else sorted(to[name])               # not on the card of another system's event that has the same name
+                assert len(said) == bool(want) and [x for line in said for x in sorted(line.removeprefix("→ ").split(", "))] == want, f"{board}, {m['region']}, {name}: {said}, not {want}"
+                marks += bool(want)
+    print(f"     ({marks} events)")
+    assert marks > 10
+
+
+def test_copy_for_claude_takes_what_agents_are_told():
+    """A slice comes as `model.py show` prints it, the whole brief for whoever builds it; a card or a spec with its own lines. The button stands under the title."""
+    if not browser():
+        return
+    with page("example", permissions=["clipboard-read", "clipboard-write"]) as p:
+        order, edges = models("example")[0][0], models("example")[1]
+        for link, slice_, holds in (("#order--slice-mark-the-order-as-paid", "Mark the order as paid", M.shown(order, "slice", "Mark the order as paid", edges)), ("#order--slice-see-my-orders", "See my orders", M.shown(order, "slice", "See my orders", edges)),
+                                    ("#order--event-orderrejectedevent", "Reject the order", "- command RejectOrderCommand {orderId: o-17}\n  - processor Reject the order reads Orders the restaurant has rejected\n  - event OrderRejectedEvent {orderId: o-17}"),
+                                    ("#order--spec-a-placed-order-is-rejected", "Reject the order", "- spec A placed order is rejected\n  - given OrderPlacedEvent {only orderId: o-17}\n  - when RejectOrderCommand\n  - then OrderRejectedEvent")):
+            p.evaluate("link => { location.hash = link }", link)
+            p.wait_for_function("link => t.state().now && document.querySelector('[data-do=copy]') && location.hash.startsWith(link)", arg=link)
+            assert p.evaluate("t.shown(document.querySelector('[data-do=copy]'))"), f"{link}: one has to scroll to the button"
+            p.click("[data-do=copy]")
+            p.wait_for_function("document.querySelector('[data-do=copy]').innerText.startsWith('Copied')")
+            got = p.evaluate("navigator.clipboard.readText()")
+            assert got.startswith(f"Event model “Order”, slice “{slice_}”:\n{holds}\n\n"), f"{link}: {got}"
+        p.click("#up")
+        p.click("[data-model]")                                         # and the whole model, with what the domain does
+        p.wait_for_function("document.querySelector('[data-model]').innerText === 'Copied'")
+        assert p.evaluate("navigator.clipboard.readText()").strip() == EXAMPLE[0].read_text(encoding="utf-8").strip()
+
+
+def test_each_of_the_five_questions_is_answered_within_two_clicks():
+    """The questions people come with (PRODUCT.md), asked of every domain, event and slice of both boards, from the Landscape and with a mouse. Where the thing has a name, one goes to it with the search: a click into it, and one on the hit.
+    The answer starts in view, but for what crosses: that stands under what the domain does."""
+    if not browser():
+        return
+    bad, asked = [], collections.Counter()
+    for board in TWO:
+        read, edges = models(board)
+        ways, off, told = M.arrows(edges), M.loose_ends(edges), {}
+        with page(board) as p:
+            def ask(question, name, *clicks):                           # from the Landscape as it is at rest
+                assert len(clicks) <= 2
+                p.evaluate("() => { const up = document.querySelector('#up'); if (up.offsetParent) up.click(); document.querySelector('#board').click(); }")
+                assert p.evaluate("[document.body.className, document.querySelector('#panel h2').innerText]") == ["land", "Landscape"]
+                for c in clicks:
+                    p.click(c) if isinstance(c, str) else c()
+                asked[question] += 1
+                said = p.evaluate("t.told()")
+                return said, lambda *titles: [f"{question} {name}: one has to scroll to “{x}”" for x in p.evaluate("titles => t.first(...titles)", list(titles))]
+
+            def hit(what, name, region):                                # types it, and clicks the hit that says what one is looking for
+                def go():
+                    p.keyboard.insert_text(name)
+                    hits = p.evaluate("t.hits()")
+                    k = next((k for k, (text, small) in enumerate(hits) if text == name and small.startswith(f"{what} · {region} · ")), None)
+                    assert k is not None, f"the search for “{name}” doesn't list the {what.lower()} of {region}: {hits[:3]}"
+                    p.click(f"#hits li:nth-child({k + 1}) button")
+                return go
+
+            for m, e in zip(read, edges):
+                region, late = m["region"], not_built(m)
+                box = p.evaluate("name => land.boxes.findIndex(b => b.name === name)", region)
+
+                said, scroll = ask("What does it do, what isn't built?", region, f'[data-box="{box}"] > button')
+                own = {w["name"]: {sl for wf, sl in M.slices_of(m) if wf == w["name"]} for w in m["workflows"]}
+                want = [(" ".join(filter(None, [w["name"], w.get("purpose")])), f"{len(own[w['name']])} slice{'s' * (len(own[w['name']]) > 1)}" + (f", {n} not built yet" if (n := len(own[w["name"]] & set(late))) else "")) for w in m["workflows"]]
+                if [(r["main"], r["small"]) for r in said["Workflows"]] != want:
+                    bad.append(f"what {region} does: {said['Workflows']}, not {want}")
+                if [r["main"] for r in said["Not built yet"]] != ([f"{status} {name}" for name, status in late.items()] or ["Every slice is built."]):
+                    bad.append(f"what isn't built of {region}: {said['Not built yet']}, not {late}")
+                bad += scroll("Workflows", "Not built yet", "Open")
+
+                asked["What crosses?"] += 1                             # it stands on the same page
+                for title, end, other in (("Goes out", "from", "to"), ("Comes in", "to", "from")):
+                    want = []
+                    for a in [a for a in ways if a[end] == region]:
+                        n, ahead, places_ = len(a["items"]), sum(i["planned"] for i in a["items"]), lambda at: ", ".join(dict.fromkeys(sl + {"○ ": " (planned)", "◐ ": " (in progress)", "": ""}[mark] for _, sl, _, mark in at))
+                        head = f"{a['from']} → {a['to']}" if a["kind"] == "event" else f"{a['from']} calls {a['to']}"
+                        head += f" {n} {a['kind']}{'s' * (n > 1)}" + (f", {'' if ahead == n else f'{ahead} '}not built yet" if ahead else "")
+                        want += [(head, ("! " if i["off"] else "") + i["what"], " → ".join(f"{a[k]}: {places_(i[k])}" for k in ("from", "to") if i[k])) for i in a["items"]]
+                    got = [(r["under"].split(" / ")[0], r["main"], r["small"].split(" / ")[0]) for r in said.get(title, []) if r["small"]]
+                    if sorted(got) != sorted(want):
+                        bad.append(f"what {title.lower()} of {region}: {sorted(set(got) - set(want))}, not {sorted(set(want) - set(got))}")
+
+                home = lambda f: f.get("slice") or next(sl for wf, sl, _, mos in M.runs_of(m) for mo in mos if wf["name"] == f["workflow"] and f["on"] in M.names_of(mo))
+                notes = [f for f in m.get("findings", []) if f["kind"] != "accepted"]
+                want = [(M.words_of(f["text"]), " · ".join(filter(None, [home(f), f.get("on")])) if f.get("on") or f.get("slice") else "The whole model") for f in notes]
+                want += [(M.says(x).replace(": ", " ", 1), x["slice"] if x["from" if x["rule"] == "Call nobody takes" else "to"] == region else "") for x in off if region in (x["from"], x["to"])]
+                told[region] = len(want)
+                if want:
+                    row = p.evaluate("name => { document.querySelector('#up').offsetParent && document.querySelector('#up').click(); document.querySelector('#board').click(); return [...document.querySelectorAll('#panel ul:first-of-type .row')].findIndex(r => r.querySelector('b').innerText === name) }", region)
+                    said, scroll = ask("What is still open?", region, "#points", f"#panel ul:first-of-type li:nth-child({row + 1}) .row")
+                    got = [(r["main"], r["small"]) for title, rows in said.items() if title not in ("title", "line", "", "Not built yet", "More") for r in rows]
+                    if sorted(got) != sorted(want) or said["line"].split(",")[0] != f"{len(want)} open point{'s' * (len(want) > 1)}":
+                        bad.append(f"what is open in {region} ({said['line']}): {sorted(set(got) - set(want))}, not {sorted(set(want) - set(got))}")
+                    if [r["main"] for r in said.get("Not built yet", [])] != [f"{status} {name}" for name, status in late.items()]:
+                        bad.append(f"what is open in {region} leaves out what isn't built: {said.get('Not built yet')}")
+
+                for name in e["stored"]:
+                    if any(M.plain(x["name"]) == name for w in m["workflows"] for mo in w["moments"] for x in mo.get("events", [])):      # not an outcome that only a scenario tells
+                        said, scroll = ask("Where does it come from, who reads it?", name, "#find", hit("Event", name, region))
+                        bad += [f"“{name}” leads to “{said['title']}”"] * (said["title"] != name) + scroll("Stored by", "Read by")
+                for name in {sl: 1 for _, sl in M.slices_of(m)}:
+                    said, scroll = ask("What does it need?", name, "#find", hit("Slice", name, region))
+                    bad += [f"“{name}” leads to “{said['title']}”"] * (said["title"] != name) + scroll("Needs, from other slices", "Used by")
+
+            said, scroll = ask("What is still open?", "the whole board", "#points")
+            total = sum(len([f for f in m.get("findings", []) if f["kind"] != "accepted"]) for m in read) + len(off)
+            got = {r["main"].split(" ", 1)[1]: int(r["main"].split(" ", 1)[0]) for r in said["Open points"] if r["leads"]}
+            if got != {r: n for r, n in told.items() if n} or p.inner_text("#points") != f"{total} open points" or sorted(r["main"] for r in said["Without a match in the other domain"] if r["leads"]) != sorted(M.says(x).replace(": ", " ", 1) for x in off):
+                bad.append(f"what is open on the {board}: {p.inner_text('#points')} and {got}, not {total} and {told}")
+            bad += scroll("Open points", "Without a match in the other domain")
+    print(f"     ({'; '.join(f'{q} {n} times' for q, n in asked.items())})")
+    assert not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
 
 
 def test_no_number_gets_worse():
@@ -619,6 +1211,8 @@ def test_the_example_is_drawn_by_this_page():
 if __name__ == "__main__":
     if not sync_playwright:
         sys.exit(f"There is no Playwright here.\n\n{__doc__}")
+    if "--record" in sys.argv:
+        sys.exit(record())
     failed = 0
     for name, test in sorted(globals().items()):
         if name.startswith("test_"):
