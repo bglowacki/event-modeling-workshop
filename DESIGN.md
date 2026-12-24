@@ -58,6 +58,7 @@ spacing:
   lane-gap: "6px"
   card-gap: "12px"
   control: "44px"
+  side-column: "372px"
 components:
   card: { textColor: "{colors.on}", typography: "{typography.card}", rounded: "{rounded.card}", padding: "9px 11px 10px", width: "168px" }
   box: { backgroundColor: "{colors.band}", textColor: "{colors.ink}", typography: "{typography.box}", rounded: "{rounded.box}" }
@@ -112,7 +113,18 @@ The board's zoom comes on top: a timeline opens at 90%, or at what the reader ha
 
 ## Layout
 
-A header 58 px high; under it the Contents (292 px), the board, and the panel (372 px). The board takes what is left and scrolls by itself. Under 1280 px the Contents lie over the board until something is picked, and up to 820 px, on a phone, the panel moves to the bottom.
+A header 58 px high; under it the board, which takes what the Contents and the panel leave it and scrolls by itself. Where those two stand depends on the window's width:
+
+| Window | Contents and panel | Board |
+|---|---|---|
+| up to 820 px, a phone | the panel at the bottom, the Contents over everything | all of the width |
+| 821 to 1279 px | one column of 372 px on the left: the panel, and over it the Contents until something is picked | from 55 to 71% |
+| 1280 to 1729 px | the same column: the Contents above, the panel below | from 71 to 78% |
+| from 1730 px | the Contents on the left (292 px), the panel on the right (372 px) | 62% and more |
+
+**The One Column.** Most answers fit into 560 px of height, so the panel has two thirds of the column, and in a low window all but 200 px. When one of the two is closed, the other has all of it. The panel is set tighter there, with 5 px above and below a row instead of 8, in the same type. At 1730 px the board gets as much beside both columns as it has beside the one at 1440.
+
+The columns are there from the first moment, before the outlines have come, so nothing jumps aside. While they come and go, a timeline stays where it is on the screen, and the Landscape and the slice map are fitted into their room again.
 
 A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of workflows and slices stand over the board and stay at the top while it scrolls down. Sideways they slide along until their workflow or slice ends, and the lanes' names all the way. A slice's name is never wider than a column, so all of it can be read up to the slice's last card.
 
@@ -120,13 +132,13 @@ A timeline is a grid with a column for each moment and a row for each lane. From
 
 A slice map has as few columns as fit into the window's height, so that names have room, but none wider than 330 px unless there are no more slices, and none under 160. Each workflow starts a new row.
 
-The Landscape stands in columns, about as wide as a screen, and opens as large as fits the window, but not under 60%.
+The Landscape stands in columns, about as wide as a screen, and is as large as fits the window, but not under 60% unless somebody presses *Fit*.
 
 Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for a finger.
 
 ## Elevation & Depth
 
-Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`, and a hairline of `rule`, since a shadow doesn't show in the dark), the zoom buttons (`0 2px 10px #0004`), the Contents on a narrow window (`0 0 30px #0005`), and, once something is scrolled under them, the names at the top of a timeline and the head of the panel (`0 2px 10px #0004`).
+Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`, and a hairline of `rule`, since a shadow doesn't show in the dark), a phone's zoom buttons (`0 2px 10px #0004`), the Contents on a narrow window (`0 0 30px #0005`), and, once something is scrolled under them, the names at the top of a timeline and the head of the panel (`0 2px 10px #0004`).
 
 **The Ring Rule.** A ring is a state and not depth: 2.5 px of ink round what is lit; 3 px of ground, then 4 px of ink round the card one is at; 3 px of ink round the picked box.
 
@@ -156,17 +168,19 @@ The Landscape's own. A domain is a grey box, a system that isn't modeled here an
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Fit* has a line under it while the slice map is shown. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. The zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, and under *Fit* while the slice map is shown. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 
-In the Contents and the panel. What stands second in a row, such as the slice, is 14 px in `soft`. In the panel, a row that leads somewhere is a button and ends in `›`; one that doesn't is plain text, without a hand as pointer. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge.
+In the Contents and the panel. What stands second in a row, such as the slice, is 14 px in `soft`. In the panel, a row that leads somewhere is a button and ends in `›`; one that doesn't is plain text, without a hand as pointer. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge, also at the name of the domain whose box is picked. A domain's arrow points down only once all of its rows are there.
 
 ### Panel
 
 **The head** stays in view while the rest scrolls: a small line with what it is and where it stands, and the title, with `‹` and `×` beside them. A walk puts `←`, `→` and the step above that, so that they keep their place however long the title is.
 
 **Under the head** a line in `soft` with the panel's one button at its end, *Copy for Claude* or *Open timeline*. Then the answer to what people ask (`PRODUCT.md` → Users), then the details, and a journey last. What is open on a slice stands there as a note in its colour, as on the board.
+
+**Pointing** lights a card at once. The panel follows when the pointer has rested for 180 ms, because on the way to the panel it crosses other cards, and goes on saying it until one points at something else. The empty board has a hand as pointer where it can be dragged.
 
 ## Do's and Don'ts
 
