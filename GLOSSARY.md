@@ -105,8 +105,12 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Save gate**:
-What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts. In Claude Code and Cowork a hook asks before every publish whether an outline has been through it.
+What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, every slice it brings holds what its pattern needs, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts. In Claude Code and Cowork a hook asks before every publish whether an outline has been through it.
 _Avoid_: validation, lint, gate alone (the review gate is another one)
+
+**Template**:
+What a slice of one pattern holds, with a `<<blank>>` for each thing to fill in (`reference/TEMPLATES.md`). `model.py template <pattern>` prints it, and the save gate stops for a blank that is left.
+_Avoid_: contract (what a slice shares with its neighbours), schema, form
 
 **Fingerprint**:
 A short code worked out from an outline's text, which every save leaves in the page's overview. An outline with another one was changed without a save, so nothing has checked that change; the page calls it *unchecked* (`reference/MODEL.md` → A change past the gate). It says that something changed, not what or by whom.

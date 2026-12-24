@@ -5,17 +5,21 @@ they are a graph. It is worked out from the text each time and stored nowhere, s
 
 - every line of the file comes through (parse in model.py collects the others, as `slips`),
 - every name leads somewhere, and means one thing,
+- every slice it brings holds what its pattern needs, once its workflow has come to that step (layout.py has the rules, as `breaks`),
 - nothing is gone that the edit doesn't name.
 
 What was so before the edit stops nobody. MODEL.md -> The save gate says how to go on when it stops you; tests/test_gate.py has the careless edits it was made for.
 """
+import json
+import re
 from collections import Counter
 from difflib import SequenceMatcher
 
-from model import ACTORS, ELEMENTS, FIELD, MARK, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
-    usual_fields, with_name
+from layout import Region, step_of
+from model import ACTORS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
+    usual_fields, with_name, words_of, Writer
 
-UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names")      # the rules about a name that leads somewhere, only not to one thing
+UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name")      # the rules about a name that leads somewhere, only not to one thing
 keys = lambda lines: [k for k in map(key_of, lines) if k]
 items = lambda spec: [x for part in ("given", "when", "then") for x in spec.get(part, [])]
 elements = lambda mo: [(k, mo[k]) for k in ("command", "view") if mo.get(k)] + [("event", plain(e["name"])) for e in mo.get("events", [])]
@@ -45,7 +49,7 @@ def adrift(m, around=(), before=None, was=None):
     """Every name in an outline that leads nowhere, as (rule, the name, in words). `around`: what the board's other domains go by. After an edit, `before` is the model it started
     from: with it, and with the names it changed (`was`), a place the edit forgot shows, where the old name would otherwise pass for a new one."""
     names = Names(m, was)
-    return uniq([*on_the_timeline(names, around), *in_specs(names, before), *in_sources(names, before), *in_the_log(names), *twice(names), *(nearly(names, before) if before else [])])
+    return uniq([*on_the_timeline(names, around), *in_specs(names, before), *in_sources(names, before), *in_the_log(names), *twice(names), *no_name(names), *(nearly(names, before) if before else [])])
 
 
 def on_the_timeline(names, around):
@@ -59,7 +63,9 @@ def on_the_timeline(names, around):
             if e not in names.known:
                 yield "Unknown name", e, f"the view '{mo['view']}' is fed by '{e}', which nothing records{names.hint(e)}"
             elif first is None or first > i:
-                yield "No source" if first is None else "Implausible order", e, f"the view '{mo['view']}' {at} is fed by '{e}', which " + (f"has no place on the timeline{names.hint(e)}" if first is None else "happens only later")
+                ticks = first is not None and (names.story[first][1].get("trigger") or {}).get("reads") == mo["view"]
+                yield "No source" if first is None else "Implausible order", e, f"the view '{mo['view']}' {at} is fed by '{e}', which " + (
+                    f"has no place on the timeline{names.hint(e)}" if first is None else "happens only later" + (f". It takes the row off the list, so it belongs in a spec of the list (`given {e}`, `then {mo['view']} {{only none}}`) and not in `from`" if ticks else ""))
         for e in mo.get("events", []):
             if e.get("lane") not in parts:
                 yield "Unlisted lane", e["lane"], f"'{e['name']}' {at} stands in the lane '{e['lane']}', which no line at the top lists"
@@ -145,6 +151,21 @@ def twice(names):
     flows, specs = Counter(w["name"] for w in names.m["workflows"]), Counter((s["title"], s["slice"], s.get("workflow")) for s in names.specs)
     yield from (("Two under one name", n, f"two workflows are called '{n}'") for n, times in flows.items() if times > 1)
     yield from (("Two under one name", n, f"two specs of slice '{sl}' are called '{n}'") for (n, sl, _), times in specs.items() if times > 1)
+
+
+KINDS = {"journey": "a journey isn't written: the page follows the arrows. This makes a slice", "workflow": "`##` makes a workflow, without the word", "chapter": "`##` makes a workflow, without the word",
+         "slice": "`###` makes a slice, without the word", "spec": "a spec is a line under its slice, `- spec <title>`, and no heading", "scenario": "a spec is a line under its slice, `- spec <title>`, and no heading"}
+
+
+def no_name(names):
+    """What stands where a name belongs and says something else: a kind before it, or an arrow in it."""
+    for n in uniq([w["name"] for w in names.m["workflows"]] + [sl for _, sl in names.slices if sl]):
+        kind = re.match(rf"({'|'.join(KINDS)})\s*:", n, re.I)
+        if kind:
+            yield "Unclear name", n, f"'{n}': {KINDS[kind[1].lower()]}"
+    for n in names.first:
+        if re.search(r"(?<=\s)[-=]+>(?=\s)", n):
+            yield "Unclear name", n, f"'{n}': an arrow isn't written. It follows from what stands under what, and from `from <event>` and `reads <view>`"
 
 
 def nearly(names, before):
@@ -261,11 +282,13 @@ def in_its_place(old, new, remove=()):
     """What an edit took away, and what of it something of its kind came in the place of, as [(what went, what came)]: that is a change, no loss, unless `remove` names it. And, for
     any of them, what the place it stood in is called now."""
     a, b, now, pairs = things(old), things(new), {}, []
+    was, is_ = ({(s["title"], s["slice"]): w.spec(s)[1:] for s in m.get("specs", [])} for m in (old, new) for w in [Writer(m)])
+    word_for_word = lambda t, c: t[0] == "spec" and was[t[1:]] == is_[c[1:]]      # when one scenario became two, this tells which of them it was
     lost, came, home = less(a, b), less(b, a), lambda t: next((now[k, t[2]] for k in within(t[0]) if (k, t[2]) in now), t[2])
     for t in [t for t in lost if not meant_by(remove, *t[:2])]:
-        like = [c for c in came if kin(c[0]) == kin(t[0]) and c[2] == home(t) and stands_for(old, t, new, c)]
+        like = [c for c in came if kin(c[0]) == kin(t[0]) and c[2] == home(t) and (word_for_word(t, c) or stands_for(old, t, new, c))]
         if like:
-            c = max(like, key=lambda c: alike(t[1], c[1]))
+            c = max(like, key=lambda c: (word_for_word(t, c), alike(t[1], c[1])))
             lost.remove(t)
             came.remove(c)
             now[t[0] if t[0] in PLACES else "card", t[1]] = c[1]
@@ -315,6 +338,88 @@ def gone(old, new, names, remove=()):
     return out, now, pairs
 
 
+# ---- what a slice holds --------------------------------------------------
+def drawn(m):
+    return Region(json.loads(json.dumps(m))).build()
+
+
+def breaks(m, before=False):
+    """The rules of the method that a model breaks, each as (by what one tells it from those of another version of the model, [the names in it], in words). `before`: as untraced has it."""
+    out = [((rule, *names), names, f"{rule}: {said}") for rule, names, said in drawn(m).breaks]
+    return out + [(("Untraced field", f"{v}.{k}"), [f"{v}.{k}", k, v], f"Untraced field: nothing that feeds the view '{v}' has the value of '{k}'. Write where it comes from: `{line} \u2190 <event>.<field>`, "
+                   f"`\u2190 <how it is worked out>`, or `\u2190 ?` with a question") for v, k, line in untraced(m, before)]
+
+
+def untraced(m, before=False):
+    """The fields of views that no example shows the source of and nobody wrote one down for, as (view, field, its line). Whether a value is worked out from others only a person can say.
+    A view that is fed by a name that leads nowhere has that to put right first. Then what its fields lacked all along may show: so `before` an edit, those count as well."""
+    there, late = {plain(e["name"]) for w in m["workflows"] for mo in w["moments"] for e in mo.get("events", [])}, {}
+    for w in m["workflows"]:
+        for mo in w["moments"]:
+            if mo.get("view") and step_of(w) >= 5:
+                late.setdefault(mo["view"], []).extend(plain(e) in there for e in mo.get("fed_by", []))
+    t, guess = Trail(m), ("worked out from ", "? ") if before else "worked out from "
+    return [(v, k, f"{k}: {t.usual[v][k]}") for (v, k), src in t.source.items() if late.get(v) and (before or all(late[v])) and k in t.usual.get(v, {}) and src and all(x.startswith(guess) for x in src)]
+
+
+def does(m):
+    """What each slice does, by the look of it: what stands in it and how many fields that has, and what its scenarios are about. Words don't count. A step whose screen, button or reason is told
+    otherwise does what it did, and so does one whose event got another name (`renamed` has put that right before)."""
+    out = {}
+    for _, mo in Names(m).story:
+        who = [("screen" if k == "placeholder" else k, t.get("role"), t.get("reads"), t.get("calls"), len(t.get("fields", [])), len(t.get("actions", []))) for k, _, t in actors(mo)]
+        out.setdefault(mo.get("slice"), []).append(([(k, n, len(keys(m.get("fields", {}).get(n, [])))) for k, n in elements(mo)], sorted(map(plain, mo.get("fed_by", []))), who))
+    for s in m.get("specs", []):
+        out.setdefault(s["slice"], []).append(([[plain(x["name"]) for x in s[part]] for part in ("given", "when", "then")], bool(s.get("refused"))))
+    return {sl: sorted(map(repr, held)) for sl, held in out.items()}
+
+
+def to_settle(old, new, board=(), remove=()):
+    """What an edit leaves to look at, in words: nothing that has to be wrong, so it stops nobody. `old` is the model before the edit, none for a new domain."""
+    before = renamed(old, new, remove)[1] if old else {"workflows": [], "lanes": {}}
+    moments, had = [(w, mo) for w in new["workflows"] for mo in w["moments"]], kinds_in(before)
+    ours = {plain(e["name"]) for _, mo in moments for e in mo.get("events", []) if e["lane"] not in new["lanes"].get("external", [])}
+    status = lambda m: {sl: uniq(mo.get("status") for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == sl and mo.get("status")) for _, sl in slices_of(m) if sl}
+    was, now, act, out = status(before), status(new), (does(before), does(new)), []
+    done = [sl for sl, st in now.items() if "done" in st and "done" in was.get(sl, []) and act[0][sl] != act[1][sl]]
+    out += [f"Does something else now, and still done: {join_list(done)}. Where the code doesn't have that yet, `[planned]` is right, at every place of the slice"] if done else []
+    mixed = [sl for sl, st in now.items() if len(st) > 1 and len(was.get(sl, [])) < 2]
+    out += [f"Two states for one slice: {join_list(mixed)}. Give it the same at every place"] if mixed else []
+    told = {plain(x["name"]) for s in new.get("specs", []) for x in s["when"]} | {plain(x["name"]) for s in new.get("specs", []) if not s["when"] for x in s["then"]}
+    lists = {s["slice"] for s in new.get("specs", []) if not s["when"]}      # a view whose only spec ends with nothing
+    worked = {(mo.get("trigger") or {}).get("reads") for _, mo in moments} | {mo["view"] for _, mo in moments if mo.get("view") and (mo.get("reader") or {}).get("processor")}
+    shown, ext = {}, {plain(e["name"]) for _, mo in moments for e in mo.get("events", [])} - ours
+    for _, mo in moments:
+        shown.setdefault(mo.get("view"), set()).update(map(plain, mo.get("fed_by", [])))
+    simple = {v for v, es in shown.items() if v and es and es <= ext and v not in worked}      # it only shows what another system says, and needs no scenario (CHECKLIST.md -> Missing spec)
+    bare_ = uniq(n for w, mo in moments if step_of(w) >= 7 for kind, n in elements(mo) if kind != "event" and n not in had and n not in told and n not in simple and not (kind == "view" and mo.get("slice") in lists))
+    out += [f"No spec yet: {join_list(bare_)}"] if bare_ else []
+    given = {(plain(x["name"]), n) for s in new.get("specs", []) if not s["when"] for x in s["given"] for n in [plain(y["name"]) for y in s["then"]] or [s["slice"]]}
+    feeds = lambda m: uniq((plain(e), mo["view"], mo.get("slice")) for w in m["workflows"] if step_of(w) >= 7 for mo in w["moments"] if mo.get("view") for e in mo.get("fed_by", []))
+    fed = {f[:2] for f in feeds(before)}
+    silent = uniq(f"'{e}' to '{v}'" for e, v, sl in feeds(new) if (e, v) not in fed and v not in bare_ and v not in simple and not {(e, v), (e, sl)} & given)
+    out += [f"No spec says what an event does to the view it feeds: {join_list(silent)}"] if silent else []
+    read = {plain(e) for _, mo in moments for e in mo.get("fed_by", [])} | {plain(x["name"]) for s in new.get("specs", []) for x in s["given"]} | {plain(x[2]) for e in board if e["model"] is not new for x in e["crosses"] if x[1] in ends(new)["names"]}
+    idle = uniq(n for w, mo in moments if step_of(w) >= 5 for kind, n in elements(mo) if kind == "event" and n in ours and n not in had and n not in read)
+    out += [f"Nothing reads it yet, no view, no scenario's `given` and no other domain: {join_list(idle)}"] if idle else []
+    seen_by = {mo["view"] for _, mo in moments if mo.get("view") and mo.get("reader")} | {(mo.get("trigger") or {}).get("reads") for _, mo in moments}
+    alone = uniq(mo["view"] for w, mo in moments if step_of(w) >= 5 and mo.get("view") and mo["view"] not in had and mo["view"] not in seen_by)
+    out += [f"Nobody reads the view: {join_list(alone)}. Add the screen, the caller or the processor under it"] if alone else []
+    acts = lambda m: {(t[k], a) for w in m["workflows"] if step_of(w) >= 4 for mo in w["moments"] for k, _, t in actors(mo) if k in ("screen", "placeholder") for a in t.get("actions", [])}
+    sends = {a for _, mo in moments if mo.get("command") for a in (mo.get("trigger") or {}).get("actions", [])}
+    loose = sorted((s, a) for s, a in acts(new) - acts(before) if a not in sends)
+    out += ["A button that sends no command: " + ", ".join(f"[{a}] on {s}" for s, a in loose) + ". Right when it only opens, shows or prints something"] if loose else []
+    born = Trail(new).born
+    fresh = [f"{n}.{k}" for n, k in born if n in ours and f"{n}.{k}" not in {f for f, *_ in own_fields(before)}]
+    out += [f"Starts inside the system: {join_list(fresh)}. Right for an id or a time; anything else comes from the command, or needs its source"] if fresh else []
+    who, cards = {n: k for _, mo in moments for k, n, _ in actors(mo)}, kinds_in(new)
+    there, long = {f["text"] for f in before.get("findings", [])}, lambda text: len(re.sub(r"^\w+: ", "", words_of(text)).split())      # `! Gap: ` is no part of the sentence
+    out += [f"A note of {long(f['text'])} words, and it has at most 15: '{' '.join(f['text'].split()[:6])}\u2026'" for f in new.get("findings", []) if f["text"] not in there and long(f["text"]) > 15]
+    out += [f"A note on '{n}' stands where that name comes first, and both a {cards[n]} and a {who[n]} have it: call one of them something else" for n in
+            uniq(f.get("on") for f in new.get("findings", []) if f["text"] not in there) if n in who and n in cards]
+    return out
+
+
 # ---- the gate ------------------------------------------------------------
 def left_behind(old, new, board):
     """The names this domain or a part of it went by until an edit, each with the domains that still call it so."""
@@ -350,9 +455,10 @@ def called(t):
     return said + (", with " + ", ".join(count(n, k) for k, n in Counter(x[0] for x in inside).items()) if inside else "")
 
 
-def gate(new, slips, board, old=None, remove=(), leave=(), missed=()):
+def gate(new, slips, board, old=None, remove=(), leave=(), missed=None):
     """What stands in the way of a save, in words; empty when nothing does. `old` is the model before the edit, none for a new domain. `remove` names what is meant to go, `leave`
-    what is to stay so for now. `missed`: what is known to be gone though nobody has the model from before (model.gone_since)."""
+    what is to stay so for now. `missed`: what is known to be gone though nobody has the model from before (model.gone_since). Then nobody knows either which of the rules it broke
+    already, so those only show as warnings."""
     if [e["region"] for e in board].count(new["region"]) > 1:
         return f"The board has a domain '{new['region']}' already, in another file. Is this the outline that belongs here?"
     around, taken, now_called = {n for e in board if e["model"] is not new for n in e["names"]}, taken_back(old or {}, new, remove), new.get("formerly", {})
@@ -364,12 +470,21 @@ def gate(new, slips, board, old=None, remove=(), leave=(), missed=()):
         slices = {**{a: b for a, b in names.items() if a not in [n for _, n in slices_of(new)]}, **{t[1]: c[1] for t, c in pairs if t[0] == "slice"}}
         there, loose = Counter((rule, n) for rule, n, _ in adrift(before, around)), opened(old, new, board, slices)
     else:
-        lost, before, was, there, loose = list(missed), None, {}, Counter(), []
+        lost, before, was, there, loose = list(missed or []), None, {}, Counter(), []
     for rule, n, said in adrift({**new, "formerly": now_called}, around, before, was):
         if there[rule, n]:
             there[rule, n] -= 1
         else:
             loose.append(([n], f"{rule}: {said}"))
+    broken, stood, now_a = [], [key for key, *_ in breaks(before, True)] if before else [], {}
+    for t, c in pairs if before else []:                              # a slice and its processor may have had one name, and each got another
+        now_a.setdefault(t[1], {t[1]}).add(c[1])
+    for key, ns, said in breaks(new) if before or missed is None else []:
+        same_one = next((k for k in stood if k[0] == key[0] and len(k) == len(key) and all(b in now_a.get(a, {a}) for a, b in zip(k[1:], key[1:]))), None)
+        if same_one:                                                  # it was so before, maybe under its old name
+            stood.remove(same_one)
+        else:
+            broken.append((ns, said))
 
     idle, going = [], []
     for r in remove:                                                  # a thing by its name; a scenario or a note also by a part of its text that no other has
@@ -378,12 +493,18 @@ def gate(new, slips, board, old=None, remove=(), leave=(), missed=()):
             going += hit
         elif r.lower() not in [n.lower() for n in taken]:
             idle.append(f'--remove "{r}": ' + (f"{len(hit)} things have that in them; name each" if hit else "it went with something else; name that" if any(same(r, x[1]) for t in lost for x in t[3]) else "nothing of that name is gone"))
-    idle += [f'--open "{o}": nothing is open under that name' for o in leave if not any(same(o, n) for ns, _ in loose for n in ns)]
-    loose, lost = [x for x in loose if not any(same(o, n) for o in leave for n in x[0])], [t for t in lost if t not in going]
+    idle += [f'--open "{o}": nothing is open under that name' for o in leave if not any(same(o, n) for ns, _ in loose + broken for n in ns)]
+    loose, broken = ([x for x in xs if not any(same(o, n) for o in leave for n in x[0])] for xs in (loose, broken))
+    lost = [t for t in lost if t not in going]
     vague, out = [said for _, said in loose if said.startswith(UNCLEAR)], []
     for title, lines in ((f"{count(len(slips), 'line')} of the file wouldn't come through:", [f"line {n}: {why}" for n, why in sorted(slips)]),
                          (f"{count(len(loose) - len(vague), 'name')} leading nowhere:", [said for _, said in loose if said not in vague]), (f"{count(len(vague), 'name')} not clear:", vague),
+                         (f"{count(len(broken), 'thing')} that a slice lacks or can't hold:", [said for _, said in broken]),
                          (f"{count(len(lost), 'thing')} gone, and the edit doesn't say so:", [called(t) for t in lost]), ("Named for nothing:", idle)):
         out += [title] + [f"- {l}" for l in lines] if lines else []
-    said = ['`--remove "<name>"` for each thing that is to go'] * bool(lost) + [f'`--open "<name>"` for a name that is to stay so for now ({join_list(uniq(ns[0] for ns, _ in loose))})'] * bool(loose)
-    return "\n".join(out + ["", "Put that right, here or in the outline at the other end, and save again." + (f" What was meant, name: {', and '.join(said)}." if said else "")]) if out else ""
+    said = ['`--remove "<name>"` for each thing that is to go'] * bool(lost) + [f'`--open "<name>"` for a name that is to stay so for now ({join_list(uniq(ns[0] for ns, _ in loose + broken))})'] * bool(loose or broken)
+    unknown = " A part that nobody can name yet stands there as `??? <what is missing>`, with a question." if broken else ""
+    own = lambda m, n: set(keys(m.get("fields", {}).get(n, [])))
+    others = uniq(k for kind, _, n, _ in lost if kind == "field" and before for k in own(new, n) - own(before, n))
+    unknown += f" When {join_list(others)} is one of these fields under another name, `rename` it first, with its old example, and change that afterwards." if others else ""
+    return "\n".join(out + ["", "Put that right, here or in the outline at the other end, and save again." + unknown + (f" What was meant, name: {', and '.join(said)}." if said else "")]) if out else ""
