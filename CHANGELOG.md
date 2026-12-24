@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.56.0: more room for the board
+
+In a laptop's window of 1440 px, the Contents and the panel took almost half of the width. The shop's Landscape was drawn at 63%, with text of 8 px, and stayed that small when one closed the panel. And what the panel said of a box was gone before one got to its button.
+
+- **One column instead of two:** in a window of 1280 to 1729 px, the Contents and the panel share a column on the left, the Contents above and the panel below. At 1440 the board has 74% of the width there; it was 54%. When one of the two is closed, the other has the whole height. A wider window has one on each side, as before.
+- **The Landscape and the slice map follow their room.** When a column comes or goes, or the window changes, they are fitted again, unless one has zoomed the Landscape by hand.
+- **The board stays still.** What one sees of a timeline keeps its place while a column comes and goes, and nothing jumps aside while the page loads.
+- **The panel waits.** It follows the pointer where that comes to rest, and goes on saying what one has pointed at last. So one gets to *Open timeline*, also across other boxes.
+- **New: a double click on a box** opens its timeline.
+- **New: the empty board can be dragged** with the mouse.
+
+**What it costs,** at 1440 × 900 with both open: the Contents show 6 lines instead of 23, and one sees 133 of 153 answers whole, where it was 150. With the Contents closed it is 152.
+
+### Along with it
+
+- The zoom buttons stand in the header, where they cover no card. On a phone they lie over the board, as before.
+- *Contents* and *open points* have a line under them while what they open is open, and a second press closes it.
+- On the Landscape, the Contents mark the domain whose box is picked.
+- On a big board, the first click on a domain's name in the Contents brings up its slices. It used to fold the domain.
+- In a window of 821 to 1279 px the panel stands on the left as well, and the Contents lie over it instead of over the board.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+At 1440 × 900 the smallest text on the shop's Landscape has 11.2 px now, and at 1920 × 1080 still 13. The 9,478 texts of 375 panels of 0.54 are all there, word for word. A click on each of 640 things on the boards, at both sizes, lights and says what it did before. The 29 other numbers of `tests/test_page.py` are the same, and there are two new ones, for what the one column costs. 48 faults put into the page on purpose were all noticed. Where the columns stand, the fitting, pointing, double clicks and dragging were tried in WebKit too, Safari's engine, in its version for Linux. **Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
+
 ## 0.54.0: a whole timeline that can be read
 
 *Fit* made a long timeline as small as it took. On the example's Order its card titles were 3 px high, and a quarter of it was still cut off. Of the 13 timelines of the example and the shop, 10 had text that nobody could read.

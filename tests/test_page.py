@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, each of the five questions in PRODUCT.md gets its answer within
-two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
+"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes,
+each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
 They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py. They need Playwright, and its Chromium or another Chrome that CHROME names:
 
@@ -66,9 +66,11 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Timelines that Fit can't fit into the window": (5, 0, 0, "none"),
     "Slices that aren't built, and say so after Fit": (5, 16, 16, "all"),
     "Slices with something open that say so after Fit": (5, 23, 23, "all"),
-    "The board's share of the window's width, with the Contents and the panel open": (6, 54, 65, "at least 70%"),
-    "The smallest text on the shop's Landscape": (6, 8.2, 13, "at least 11 px"),
-    "The same once its panel is closed": (6, 8.2, 13, "at least 11 px"),
+    "The board's share of the window's width, with the Contents and the panel open": (6, 74, 65, "at least 70% at 1440"),
+    "The smallest text on the shop's Landscape": (6, 11.2, 13, "at least 11 px"),
+    "The same once its panel is closed": (6, 11.2, 13, "at least 11 px"),
+    "Answers about an event, a slice or a domain that one sees whole, beside the Contents": (6, 133, 153, "at least 133"),      # what the one column costs, under 1730 px. With the Contents closed it is 152
+    "Slices whose panel shows without scrolling what they need and who uses them": (6, 82, 86, "at least 82"),      # at least where each of the two begins
     "Contrast of the timeline's arrows, in light": (7, 2.0, None, "at least 3:1"),
     "Contrast of the timeline's arrows, in dark": (7, 2.7, None, "at least 3:1"),
     "Contrast of slice names while a card is lit, in light": (7, 2.2, None, "at least 4.5:1"),
@@ -134,7 +136,7 @@ JS = r"""window.t = {
   round(card, more = 0) {                                                       // what belongs to a card one is at: its ring, the tag of a step over it, and the values that hang under it
     const r = card.getBoundingClientRect(), k = t.zoom(); return { left: r.left - (7 + more) * k, top: r.top - (17 + more) * k, right: r.right + (7 + more) * k, bottom: Math.max(r.bottom, ...[...card.querySelectorAll(':scope > i')].map(i => i.getBoundingClientRect().bottom)) + (7 + more) * k };
   },
-  spare(r) { const z = document.querySelector('.zoom').getBoundingClientRect(); return (r.right > z.left ? z.top : t.stage().bottom) - r.bottom; },      // px left under it, down to the window's edge, or to the zoom buttons where they lie over the board
+  spare(r) { const z = document.querySelector('.zoom').getBoundingClientRect(), s = t.stage(); return (z.top > s.top && r.right > z.left ? z.top : s.bottom) - r.bottom; },      // px left under it, down to the window's edge, or to the zoom buttons where they lie over the board, on a phone
   free(card, more) { const r = t.round(card, more), s = t.stage(); return r.left >= s.left && r.right <= s.right && r.top >= t.under() && t.spare(r) >= 0; },      // whether all that is in view, and neither the names nor the zoom buttons lie over it
   async walks(tab) {                                                            // every journey or every spec's story, there and back: [how many steps, what is wrong]
     const s = document.querySelector('#scroll'), wrong = []; let steps = 0;
@@ -249,6 +251,21 @@ JS = r"""window.t = {
   shown(e) {                                                                    // whether one can read it in the panel without scrolling: under its head, and over the window's edge
     const r = e.getBoundingClientRect(), p = document.querySelector('#panel').getBoundingClientRect(), top = document.querySelector('#panel .head').getBoundingClientRect().bottom; return r.height > 0 && r.top >= top - 1 && r.bottom <= p.bottom + 1;
   },
+  parts: { event: ['Stored by', 'Comes from', 'Read by', 'Taken in by another domain', 'Only checked by'], slice: ['Open', 'Accepted', 'Needs, from other slices', 'Used by'], domain: ['Workflows', 'Not built yet', 'Open'] },      // of the answer: what stands first in the panel
+  whole(kind) {                                                                 // whether one can read all of the answer without scrolling
+    const last = [...document.querySelectorAll('#panel h3')].filter(h => t.parts[kind].includes(t.text(h))).at(-1); let e = last;
+    while (e.nextElementSibling && !e.nextElementSibling.matches('h3,.more,.steps,.wide')) e = e.nextElementSibling;
+    return e.getBoundingClientRect().bottom <= document.querySelector('#panel').getBoundingClientRect().bottom + 1;
+  },
+  answers() {                                                                   // of every event, slice and domain of a board: [what it is, its name, whether one sees the answer whole, whether one sees where each of the two parts of a slice's begins]
+    const { regions } = t.state(), out = [], ask = (kind, name) => out.push([kind, name, t.whole(kind), kind !== 'slice' || !t.first('Needs, from other slices', 'Used by').length]);
+    regions.forEach(({ m, g }, i) => {
+      t.enter(i); ask('domain', m.region);
+      for (const n of new Map(g.cards.filter(n => n.kind === 'event' && !g.outside.has(n.lane)).reverse().map(n => [n.name, n])).values()) { document.getElementById(n.id).click(); ask('event', n.name); }
+      for (const s of new Map(g.slices.filter(s => s.cards.length).reverse().map(s => [s.name, s])).values()) { document.querySelector(`.slice[data-slice="${g.slices.indexOf(s)}"]`).click(); ask('slice', s.name); }
+    });
+    return out;
+  },
   first(...titles) { return titles.filter(q => { const h = [...document.querySelectorAll('#panel h3')].find(h => t.text(h) === q), next = h?.nextElementSibling; return !h || !t.shown(h) || !t.shown(next.matches('ul') ? next.firstElementChild : next); }); },      // those of these headings that one can't read without scrolling, with what comes first under them
   rgb(c) { const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); },
   colour: (e, p = 'color') => t.rgb(getComputedStyle(e)[p]),
@@ -287,13 +304,14 @@ UNCHECKED = (("- outside: Payments, Stock, Shipping\n", "- outside: Payments, St
 
 @functools.lru_cache(maxsize=None)
 def folder():
-    """The boards, drawn by the page as it is now: the example in one file, one of its domains alone, the shop with its outlines beside it, and the shop as nobody has checked it."""
+    """The boards, drawn by the page as it is now: the example in one file, one of its domains alone, in one file and with its outline beside it, the shop with its outlines beside it, and the shop as nobody has checked it."""
     d = pathlib.Path(tempfile.mkdtemp())
     atexit.register(shutil.rmtree, d, True)
     run = lambda *args: subprocess.run([sys.executable, *map(str, args)], check=True, stdout=subprocess.DEVNULL)
     for name, domains in (("example", EXAMPLE), ("alone", EXAMPLE[:1])):
         (d / name).mkdir()
         run(ROOT / "reference" / "model.py", "page", d / name / "index.html", *domains)
+    run(ROOT / "reference" / "model.py", "page", d / "single", EXAMPLE[0])
     run(ROOT / "tests" / "made_up_board.py", d / "shop")
     shutil.copytree(d / "shop", d / "unchecked")                        # the shop after somebody changed Orders without the save that checks it, and lost Support
     (d / "unchecked" / "support.md").unlink()
@@ -464,7 +482,21 @@ def by_window(size):
         p.click("#panel [data-do=close]")
         p.evaluate("t.still()")
         n["The same once its panel is closed"] = px(p.evaluate("t.small()"))
+    said = answers(size)
+    n["Answers about an event, a slice or a domain that one sees whole, beside the Contents"] = of(sum(whole for *_, whole, _ in said), len(said))
+    n["Slices whose panel shows without scrolling what they need and who uses them"] = of(sum(begins for kind, *_, begins in said if kind == "slice"), sum(kind == "slice" for kind, *_ in said))
     return n
+
+
+def answers(size, contents=True):
+    """Of every event, slice and domain of both boards, whether one sees its answer without scrolling."""
+    said = []
+    for board in TWO:
+        with page(board, size) as p:
+            if not contents:
+                p.click("#toc")
+            said += p.evaluate("t.answers()")
+    return said
 
 
 @functools.lru_cache(maxsize=None)
@@ -701,6 +733,418 @@ def test_the_landscape_is_fitted_in_its_own_typeface():
         assert zooms[0] == zooms[1] and zooms[0][0] == zooms[0][1] and zooms[0][2:] == [0, 0], (size, zooms)
 
 
+def test_where_the_columns_stand():
+    """Under 1730 px both stand on the left, the Contents over the panel, and when one of them is closed the other has the whole height. From there on, one stands on each side. The board has all the rest of the window. Under 1280 px, the
+    Contents lie over the panel until something is picked."""
+    if not browser():
+        return
+    look = """() => { const at = q => { const e = document.querySelector(q), r = e.getBoundingClientRect(); return e.checkVisibility() ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; }; return ['main', '#list', '#panel', '.stage'].map(at); }"""
+    for (w, h), one, both in (((821, 700), True, False), ((1279, 800), True, False), ((1280, 720), True, True), ((1440, 600), True, True), ((1440, 900), True, True), ((1729, 1000), True, True), ((1730, 1000), False, True), ((1920, 1080), False, True)):
+        with page("example", (w, h), "#order--event-orderplacedevent") as p:
+            top, high = 58, h - 58
+            split = top + high - round(min(max(high * .667, 560), high - min(200, high * .4)))      # the panel has two thirds, and in a low window all but 200 px
+            column = lambda a, b: [0, a, 372, b]
+
+            def stands(contents, panel):
+                p.evaluate("t.still()")
+                main, *got = p.evaluate(look)
+                left = 372 if one and (contents and both or panel) else 292 if contents and not one else 0
+                want = [None if not contents else column(top, h) if one and not (panel and both) else column(top, split) if one else [0, top, 292, h],
+                        None if not panel else column(split if contents and both else top, h) if one else [w - 372, top, w, h], [left, top, w - 372 if panel and not one else w, h]]
+                assert main == [0, top, w, h] and all(a == b or a and b and max(abs(x - y) for x, y in zip(a, b)) <= 1 for a, b in zip(got, want)), f"at {w} × {h}, {'with' if contents else 'without'} the Contents and {'with' if panel else 'without'} the panel: {got}, not {want}"
+                assert not p.evaluate("t.cut()"), (w, h, contents, panel)
+
+            stands(both, True)
+            p.click("#toc")
+            stands(not both, True)
+            if not both:                                                # they go when something is picked
+                assert p.evaluate("getComputedStyle(document.querySelector('#list')).zIndex") > "0"
+                p.click("#list [data-at='0|slice|2']")
+                stands(False, True)
+            p.keyboard.press("Escape")
+            p.click("#panel [data-do=close]")
+            stands(False, False)
+            p.click("#toc")
+            stands(True, False)
+            p.click("#list .tabs .plain")
+            stands(False, False)
+            p.click(".card.command")
+            stands(False, True)
+    said = answers(SIZES[0], contents=False)
+    assert sum(whole for *_, whole, _ in said) >= 152 and all(begins for *_, begins in said), "without the Contents one sees nearly every answer whole"
+
+
+def test_the_board_stays_where_it_is_while_a_column_comes_and_goes():
+    """What one sees of a timeline keeps its place on the screen when the Contents or the panel open and close, by the button, the × or Esc. One that has just been brought up stands at its start."""
+    if not browser():
+        return
+    for size in SIZES:
+        with page("example", size, "#order") as p:
+            def moved(*clicks):
+                """How far the board goes on the screen when these are pressed."""
+                was = p.evaluate("(t.scroll(900, 0), document.querySelectorAll('.card')[20].getBoundingClientRect().left)")
+                for c in clicks:
+                    p.keyboard.press(c) if c == "Escape" else p.click(c)
+                    p.evaluate("t.still()")
+                return round(p.evaluate("document.querySelectorAll('.card')[20].getBoundingClientRect().left") - was)
+
+            for what in (("#toc",), ("#panel [data-do=close]",), ("#points",), ("#points",), ("#toc",), ("#points",), ("#toc", "#toc"), ("#panel [data-do=close]", "#toc")):
+                assert moved(*what) == 0, (size, what)
+            p.evaluate("t.scroll(900, 0)")                              # both are closed by now: a card in the middle that one clicks stays where it is, though the panel comes with it, and goes again
+            card = "[...document.querySelectorAll('.card')].find(e => { const r = e.getBoundingClientRect(), s = t.stage(); return r.left > s.left + 600 && r.right < s.right - 400; })"
+            was = p.evaluate(f"(window.one = {card}, one.getBoundingClientRect().left)")
+            for do in ("one.click()", "document.querySelector('[data-do=close]').click()"):
+                p.evaluate(do)
+                p.evaluate("t.still()")
+                assert abs(p.evaluate("one.getBoundingClientRect().left") - was) < 1, (size, do)
+            p.select_option("#region", label="Courier")                 # and with both closed, a timeline still comes up at its start
+            p.evaluate("t.still()")
+            assert p.evaluate("[document.querySelector('#scroll').scrollLeft, document.querySelector('#scroll').scrollTop, !document.querySelector('#panel').innerHTML]") == [0, 0, True], size
+            p.evaluate("goTo('0|card|' + regions[0].g.cards.find(n => n.col === 2).id)")      # in view from there, and also if the board had gone aside for the panel
+            p.evaluate("t.still()")
+            assert p.evaluate("[document.querySelector('#scroll').scrollLeft, !!document.querySelector('#panel').innerHTML, t.free(document.querySelector('.card.cur'))]") == [0, True, True], size
+
+
+def test_the_landscape_and_the_slice_map_follow_their_room():
+    """Whenever a column comes or goes, the window changes or a line comes over the board, the Landscape is fitted into the room that it has then, and so is the slice map. A Landscape that somebody has zoomed by hand stays as it is, until Fit."""
+    if not browser():
+        return
+    fitted = "[+zoom.toFixed(4), +Math.max(.6, Math.min(1, t.stage().width / whole.w, t.stage().height / whole.h)).toFixed(4)]"
+    for size in SIZES:
+        with page("shop", size) as p:
+            seen = []
+
+            def fits(how):
+                p.evaluate("t.still()")
+                now, want = p.evaluate(fitted)
+                assert now == want, f"at {size[0]}, {how}: it is drawn at {now:.1%}, and there is room for {want:.1%}"
+                assert p.evaluate("!t.cut().length && !scroll.scrollLeft && !scroll.scrollTop && (zoom === .6 || t.within(document.querySelector('#size').getBoundingClientRect(), t.stage()))"), (size, how)
+                seen.append(now)
+
+            fits("as it opens")
+            for how, do in (("without the panel", "#panel [data-do=close]"), ("without the Contents", "#toc"), ("with the panel, for a box", ".box > button"), ("without it again", "Escape"), ("with the open points", "#points"), ("with both", "#toc")):
+                p.keyboard.press(do) if do == "Escape" else p.click(do)
+                fits(how)
+            for w, h in ((1100, 700), (1000, 500), (1500, 640), (1729, 900), (1730, 900), size):
+                p.set_viewport_size({"width": w, "height": h})
+                fits(f"in a window of {w} × {h}")
+            p.evaluate("location.hash = '#orders--event-no-such-event'")
+            p.wait_for_function("document.querySelector('#notice p')")
+            p.click("#up")
+            fits("back from a timeline")
+            p.evaluate("notice('A line over the board'.repeat(40))")
+            fits("under a line over the board")
+            assert len(set(seen)) > 4, f"it never changed: {seen}"
+            p.click("#in")
+            own = p.evaluate("zoom")
+            for do in ("#toc", "#points", "#toc", "#points"):
+                p.click(do)
+                p.evaluate("t.still()")
+                assert p.evaluate("zoom") == own, "somebody zoomed it by hand"
+            p.click("#fit")
+            fits("after Fit")
+            p.set_viewport_size({"width": 1000, "height": 420})
+            p.evaluate("t.still()")
+            assert p.evaluate("zoom") < .5 and p.evaluate("t.within(document.querySelector('#size').getBoundingClientRect(), t.stage())"), "since Fit it shows all of it, however small, and no longer stops at 60%"
+
+        with page("example", size, "#order") as p:                      # the slice map
+            p.click("#fit")
+            wide = set()
+
+            def lies(how):
+                p.evaluate("t.still()")
+                n, tile, most = p.evaluate("[+document.querySelector('#map').style.getPropertyValue('--n'), document.querySelector('.tile').offsetWidth, Math.max(...[...document.querySelectorAll('.tiles')].map(e => e.children.length))]")
+                assert p.evaluate("!!document.querySelector('.mapped') && t.fits() && t.small() >= 11 && !t.cut().length"), f"at {size[0]}, {how}: the slice map isn't in the window as a whole"
+                room = p.evaluate("t.stage().height - 16")
+                less = p.evaluate("n => { const map = document.querySelector('#map'); map.style.setProperty('--n', n - 1); const h = map.offsetHeight; map.style.setProperty('--n', n); return h; }", n) if n > 1 else 1e9
+                assert 160 <= tile and (tile <= 330 or n == most) and (less > room or p.evaluate("n => (t.stage().width - 32 - 14 * (n - 2)) / (n - 1) > 330", n)), f"at {size[0]}, {how}: {n} columns of {tile} px are more than it needs"
+                wide.add(round(p.evaluate("t.stage().width")))
+
+            lies("as it comes")
+            for how, do in (("without the panel", "#panel [data-do=close]"), ("without the Contents", "#toc"), ("with the open points", "#points"), ("with both", "#toc")):
+                p.click(do)
+                lies(how)
+            for w, h in ((1300, 800), (1729, 900), (1730, 900), size):
+                p.set_viewport_size({"width": w, "height": h})
+                lies(f"in a window of {w} × {h}")
+            assert len(wide) > 3
+
+
+def test_the_columns_have_their_room_from_the_start():
+    """Before the outlines have come, and before the script has: so nothing in the header, and not the board either, jumps aside when they do. Also for whoever has closed the Contents."""
+    if not browser():
+        return
+    at = "['.stage', '#toc', '.find', '#points', '.zoom'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); })"
+    for size in (*SIZES, (1100, 800), (390, 844)):
+        for board, link in (("shop", ""), ("shop", "#orders"), ("single", "")):
+            for closed in (False, True):
+                with chrome().new_context(viewport={"width": size[0], "height": size[1]}) as window:
+                    if FONTS:
+                        window.route(re.compile(r"^https://fonts\.googleapis\.com/"), typefaces)
+                    held, p = {"js": [], "md": []}, window.new_page()
+                    p.route(re.compile(r"page\.js$"), lambda r: held["js"].append(r))
+                    p.route(re.compile(r"\.md$"), lambda r: held["md"].append(r))
+                    p.add_init_script("window.t = { fonts: () => Promise.allSettled([...document.fonts].map(f => f.load())) }")
+                    p.goto(f"{address()}/{board}/{link}", wait_until="commit")
+                    if closed:
+                        p.evaluate("localStorage.setItem('event-model-view', '{\"list\":false}')")
+                    p.wait_for_selector("#panel", state="attached")
+                    p.evaluate("t.fonts()")
+                    early = p.evaluate(at)                              # the page alone
+                    while not held["js"]:
+                        p.wait_for_timeout(20)
+                    held["js"].pop().continue_()
+                    while len(held["md"]) < (10 if board == "shop" else 1):
+                        p.wait_for_timeout(20)
+                    p.evaluate("t.fonts()")
+                    then = p.evaluate(at)                               # the script waits for the outlines
+                    for r in held["md"]:
+                        r.continue_()
+                    p.wait_for_function("document.querySelector('#board').children.length")
+                    p.evaluate("t.fonts().then(() => new Promise(requestAnimationFrame))")
+                    now = p.evaluate(at)
+                    where = f"{board}{link} at {size[0]}{', the Contents closed' if closed else ''}"
+                    assert then == now, f"{where}: {then}, and with the outlines {now}"
+                    assert early == now or closed and size[0] >= 1730, f"{where}: {early}, and with the script {now}"      # before the script nobody knows that they are closed
+
+
+def test_the_zoom_buttons_cover_nothing():
+    """On a computer they stand in the header, beside what else is there, and never over a card. On a phone there is no room for that."""
+    if not browser():
+        return
+    for size in (*SIZES, (1280, 720), (900, 700), (821, 600)):
+        for board, link in (("shop", ""), ("example", "#restaurant--event-restaurantorderpreparedevent"), ("alone", "")):
+            with page(board, size, link) as p:
+                over = p.evaluate("""() => { const all = [...document.querySelectorAll('#toc,#up,#title,.find,#points,.zoom')].filter(e => e.checkVisibility()).map(e => [e.id || e.className, e.getBoundingClientRect()]).sort((a, b) => a[1].left - b[1].left), head = document.querySelector('header').getBoundingClientRect(), wrong = [];
+                  all.forEach(([name, r], i) => { if (r.top < head.top || r.bottom > head.bottom || r.left < 8 || r.right > innerWidth - 8) wrong.push(`${name} isn't in the header`); if (i && r.left < all[i - 1][1].right + 8) wrong.push(`${name} touches ${all[i - 1][0]}`); });
+                  const b = document.querySelector('#fit'), r = b.getBoundingClientRect(); if (document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== b) wrong.push('nobody can press Fit');
+                  return wrong; }""")
+                assert not over, (size, board, over)
+
+
+def test_what_one_points_at_stays_until_one_points_at_something_else():
+    """While nothing is picked, the panel goes on saying what one has pointed at last, so that one can get to its buttons: the pointer crosses the board on the way, and the panel follows only where it rests. Once something is picked, that comes
+    back. With the panel closed by hand, pointing only lights a journey."""
+    if not browser():
+        return
+    middle = "q => { const e = q[0] === '=' ? [...document.querySelectorAll('.box')].find(b => b.querySelector('button').firstChild.data === q.slice(1)) : [...document.querySelectorAll(q)].find(e => t.within(e.getBoundingClientRect(), q.startsWith('#panel') ? document.querySelector('#panel').getBoundingClientRect() : t.stage())), r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + Math.min(r.height / 2, 60)]; }"
+
+    @contextlib.contextmanager
+    def pointer(board, size, link=""):
+        """A page whose clock goes only when it is told to, so that a slow computer changes nothing; and three ways to use the mouse."""
+        with page(board, size, link) as p:
+            p.clock.install()
+            at = [0, 0]
+
+            def go(to, ms=0):
+                """There, as a hand does it: fast at first and slowly at the end. Then the pointer rests."""
+                to = p.evaluate(middle, to) if isinstance(to, str) else to
+                for k in range(1, 41) if ms else [40]:
+                    e = 1 - (1 - k / 40) ** 2
+                    p.mouse.move(at[0] + (to[0] - at[0]) * e, at[1] + (to[1] - at[1]) * e)
+                    p.clock.run_for(ms // 40)
+                at[:] = to
+                p.clock.run_for(400)
+            says = lambda: p.evaluate("document.querySelector('#panel h2')?.innerText ?? ''")
+            lit = lambda: p.evaluate("!!document.querySelector('.lit')")
+            beside = lambda: go(p.evaluate("(() => { const r = t.stage(); return [r.right - 5, r.bottom - 5]; })()"))
+            yield p, go, says, lit, beside
+
+    for size in SIZES:
+        with pointer("shop", size) as (p, go, says, lit, beside):
+            p.evaluate("(window.heard = [], new MutationObserver(() => heard.push(document.querySelector('#panel h2')?.innerText)).observe(document.querySelector('#panel'), { childList: true }))")
+            far, near = ("Customers", "Stock") if size == SIZES[0] else ("Payments", "Orders")      # the box farthest from the panel, and one on the way
+            go(f"={far}")
+            assert says() == far and lit() and p.get_attribute("#points", "aria-expanded") == "false", (size, says())
+            for ms in (400, 1000, 2400):
+                p.evaluate("heard.length = 0")
+                go("#panel [data-do=open]", ms)
+                assert p.evaluate("[heard, t.state().now]") == [[], None] and says() == far and lit(), (size, ms, p.evaluate("heard"))      # and once in the panel, it is lit again
+                go(f"={far}", 400)
+            beside()
+            assert says() == far and not lit(), "beside the boxes the board is calm, and the panel still says it"
+            go(f"={near}")
+            assert says() == near, "until one points at something else"
+            p.keyboard.press("Escape")
+            assert says() == "Landscape" and p.get_attribute("#points", "aria-expanded") == "true"
+            beside()
+            go(f"={far}")
+            p.evaluate("document.querySelector('#board').click()")      # beside the boxes
+            assert says() == "Landscape"
+            beside()
+            go(f"={far}")
+            go("#panel [data-do=open]", 1000)
+            p.mouse.down()
+            p.mouse.up()                                                # the button on the first screen
+            assert p.evaluate("[t.state().m?.region, !!t.state().now]") == [far, False] and says() == far
+
+        with pointer("example", size, "#order") as (p, go, says, lit, beside):      # on a timeline
+            go("#board .card.event")
+            name = says()
+            assert name.endswith("Event") and p.evaluate("location.hash") == "#order"
+            go("#panel button.row", 1000)
+            title = p.evaluate("document.querySelector('#panel button.row b').innerText")
+            p.mouse.down()
+            p.mouse.up()
+            assert says() == title
+            p.evaluate("document.querySelector('[data-do=back]').click()")
+            assert says() == name and p.evaluate("document.querySelector('.card.cur')?.innerText.split('\\n')[0]") == name, "whoever has used the panel has picked what it said"
+            beside()
+            go("#board .card.command")
+            assert says().endswith("Command"), "pointing at another one, while something is picked"
+            beside()
+            assert says() == name and p.evaluate("!!document.querySelector('.card.cur')"), "what is picked comes back"
+            p.keyboard.press("Escape")
+            p.evaluate("document.querySelector('#panel [data-do=close]').click()")
+            go("#board .card.command")
+            assert says() == "" and lit(), "closed by hand, it stays closed"
+
+
+def test_a_button_shows_what_it_has_opened_and_closes_it():
+    """The Contents and the open points: a line under the button while they are there, on the Landscape and on a timeline, and a second press closes them. So it is on a phone."""
+    if not browser():
+        return
+    for size, more in ((SIZES[0], {}), (SIZES[1], {}), ((1100, 800), {}), ((390, 844), {"is_mobile": True, "has_touch": True})):
+        with page("example", size, **more) as p:
+            def state(q):
+                return p.evaluate("q => { const b = document.querySelector(q), s = getComputedStyle(b).boxShadow; return [b.getAttribute('aria-expanded') === 'true', s !== 'none', document.getElementById(b.getAttribute('aria-controls')).checkVisibility()]; }", q)
+
+            for where in ("Landscape", "Order"):
+                if where == "Order":
+                    p.evaluate("t.enter(0)")
+                rest = where == "Landscape" and size[0] > 820           # there the panel says it at rest
+                assert state("#points")[:2] == [rest] * 2, (size, where)
+                if rest:
+                    p.click("#points")
+                    assert state("#points") == [False] * 3, (size, where, "it doesn't close")
+                p.click("#points")
+                assert state("#points") == [True] * 3 and p.inner_text("#panel h2") == ("Landscape" if where == "Landscape" else "Open points"), (size, where)
+                p.click("#points")
+                assert state("#points") == [False] * 3, (size, where)
+                p.click("#points")
+                p.evaluate("document.querySelector('.box > button,.card.event').click()")
+                assert state("#points")[:2] == [False] * 2, (size, where, "the panel says something else by now")
+                p.click("#points")
+                assert state("#points") == [True] * 3, (size, where)
+                was = state("#toc")
+                assert was == [size[0] >= 1280] * 3, (size, where)
+                for turn in (1, 2):
+                    p.click("#toc")
+                    assert state("#toc") == [was[0] != bool(turn % 2)] * 3, (size, where, turn)
+                p.click("#points")
+            for there in (False, True) if size[0] >= 1280 else ():      # on the next visit the Contents are as one has left them
+                p.click("#toc")
+                p.reload()
+                drawn(p)
+                assert state("#toc") == [there] * 3, (size, there)
+
+
+def test_the_contents_unfold_with_one_click_and_mark_the_picked_box():
+    """On a big board a domain shows only its workflows at first, and doesn't look open. One click brings up its slices, the next one folds it. The domain whose box is picked is marked there, also one without a row of its own."""
+    if not browser():
+        return
+    with page("shop") as p:
+        for i in range(3):
+            part = f"#list [data-part='{i}']"
+            look = lambda: p.evaluate("q => { const d = document.querySelector(q), arrow = getComputedStyle(d.querySelector('summary'), '::before').transform; return [d.querySelectorAll('ul ul').length > 0 && [...d.querySelectorAll('ul ul')].every(e => e.checkVisibility()), d.querySelector('.lead').checkVisibility(), arrow]; }", part)
+            brief = look()
+            p.click(f"{part} summary")
+            full = look()
+            p.click(f"{part} summary")
+            shut = look()
+            assert [brief[:2], full[:2], shut[:2]] == [[False, True], [True, True], [False, False]] and brief[2] == shut[2] != full[2], (brief, full, shut)
+            p.click(f"{part} summary")
+            assert look() == full
+        marked = lambda: p.evaluate("[...document.querySelectorAll('#list [aria-current]')].map(e => e.innerText.trim().split('\\n')[0])")
+        assert marked() == []
+        for tab in ("workflows", "specs"):                              # the shop has no specs, so there each domain only says so
+            p.click(f"#list [data-tab={tab}]")
+            for name in ("Support", "Catalog", "Orders"):
+                p.evaluate("name => [...document.querySelectorAll('.box > button')].find(b => b.firstChild.data === name).click()", name)
+                got = marked()
+                assert len(got) == 1 and got[0].startswith(name), (tab, name, got)
+                assert p.evaluate("t.within(document.querySelector('#list [aria-current]').getBoundingClientRect(), document.querySelector('#list .rows').getBoundingClientRect())"), f"{name} is marked out of view"
+        for other in ("[data-who]", ".sum", ".box.third > button"):
+            p.evaluate("q => document.querySelector(q).click()", other)
+            assert marked() == [], other
+
+
+def test_two_clicks_on_a_box_open_its_timeline():
+    """Also when the panel comes with the first one, and the boxes move. Two clicks on a third party, a person or a count open nothing."""
+    if not browser():
+        return
+    middle = "([name, q]) => { const b = [...document.querySelectorAll('.box')].find(b => b.querySelector('button').firstChild.data === name), r = (q ? b.querySelector(q) : b).getBoundingClientRect(); return [r.x + r.width / 2, r.y + (q ? r.height / 2 : 12)]; }"
+    for size in SIZES:
+        for closed in (False, True):
+            with page("shop", size) as p:
+                if closed:                                              # the picture has the whole window
+                    p.click("#panel [data-do=close]")
+                    p.click("#toc")
+                    p.evaluate("t.still()")
+                was = p.evaluate("zoom")
+                p.mouse.click(*p.evaluate(middle, ["Customers", None]))
+                p.evaluate("t.still()")
+                assert p.evaluate("document.querySelector('#panel h2').innerText") == "Customers" and (not closed or size == SIZES[1] or p.evaluate("zoom") < was), "the panel takes its room, and the boxes move"
+                p.keyboard.press("Escape")
+                p.evaluate("t.still()")
+                p.mouse.dblclick(*p.evaluate(middle, ["Customers", None]), delay=20)
+                p.evaluate("t.still()")
+                assert p.evaluate("[document.body.className, t.state().m?.region, t.state().now, document.querySelector('#scroll').scrollLeft]") == ["", "Customers", None, 0], (size, closed)
+                p.click("#up")
+                for name, q in (("Price comparison", None), ("Customers", ".who")):
+                    p.mouse.dblclick(*p.evaluate(middle, [name, q]), delay=20)
+                    p.evaluate("t.still()")
+                    assert p.evaluate("document.body.className") == "land", (size, name, q)
+                p.mouse.dblclick(*p.evaluate("(() => { const r = document.querySelector('.sum').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()"), delay=20)
+                assert p.evaluate("document.body.className") == "land", size
+
+
+def test_the_empty_board_is_dragged_with_the_mouse():
+    """A timeline, and a Landscape that is larger than the window. What is picked stays picked, and nothing gets picked. A click beside the cards still lets go of it, and a card is no handle."""
+    if not browser():
+        return
+    where = "[document.querySelector('#scroll').scrollLeft, document.querySelector('#scroll').scrollTop]"
+    empty = """() => { const s = t.stage(); for (let y = s.bottom - 160; y > s.top + 120; y -= 7) for (let x = s.left + s.width * .6; x < s.right - 60; x += 7) if (!document.elementFromPoint(x, y).closest('button,.box')) return [x, y]; }"""
+
+    def drag(p, by, start=None):
+        x, y = start or p.evaluate(empty)
+        p.mouse.move(x, y)
+        p.mouse.down()
+        for k in range(1, 11):
+            p.mouse.move(x + by[0] * k / 10, y + by[1] * k / 10)
+        hand = p.evaluate("getComputedStyle(document.querySelector('#scroll')).cursor")
+        p.mouse.up()
+        p.evaluate("t.still()")
+        return hand
+
+    for size in SIZES:
+        with page("example", size, "#order--event-orderplacedevent") as p:
+            p.evaluate("t.scroll(200, 0)")
+            assert p.evaluate("getComputedStyle(document.querySelector('#scroll')).cursor") == "grab"
+            assert drag(p, (-300, -60)) == "grabbing" and p.evaluate(where) == [500, 60], (size, p.evaluate(where))
+            assert p.evaluate("[document.querySelector('.card.cur')?.innerText, getSelection().toString(), getComputedStyle(document.querySelector('#scroll')).cursor]") == ["OrderPlacedEvent", "", "grab"], size
+            drag(p, (250, 100))
+            assert p.evaluate(where) == [250, 0], (size, p.evaluate(where))
+            card = p.evaluate("(() => { const r = [...document.querySelectorAll('.card')].find(e => t.within(e.getBoundingClientRect(), t.stage())).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+            drag(p, (-120, 0), card)
+            assert p.evaluate(where) == [250, 0], "a card is no handle"
+            p.evaluate("(document.querySelector('.card.command').focus(), t.scroll(250, 0))")
+            drag(p, (-40, 0))
+            p.focus(".card.command")
+            p.keyboard.press("Enter")
+            assert p.evaluate("document.querySelector('.card.cur').innerText") == "PlaceOrderCommand", "the next key counts"
+            p.mouse.click(*p.evaluate(empty))
+            assert p.evaluate("t.state().now") is None, "a click beside the cards"
+        with page("shop", size) as p:
+            assert p.evaluate("getComputedStyle(document.querySelector('#scroll')).cursor") != "grab", "all of it is in view"
+            for _ in range(3):
+                p.click("#in")
+            assert p.evaluate("getComputedStyle(document.querySelector('#scroll')).cursor") == "grab"
+            p.evaluate("t.scroll(100, 100)")
+            drag(p, (-80, 50))
+            assert p.evaluate(where) == [180, 50] and p.evaluate("t.state().now") is None, (size, p.evaluate(where))
+
+
 def test_a_zoom_set_by_hand_stays():
     """The other timelines open with it, and so does the next visit. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before."""
     if not browser():
@@ -717,7 +1161,7 @@ def test_a_zoom_set_by_hand_stays():
         assert (zoom("#in"), zoom(domain="Stock")) == (1.125, 1.125)
         p.evaluate("t.scroll(300, 0)")
         assert zoom("#in") > 1.4 and p.evaluate("document.querySelector('#scroll').scrollTop") == 0, "its first lane goes under the names"
-        assert zoom("#out") == 1.125 and zoom(domain="Catalog") == 1.125 and zoom("#fit") < 1 and zoom(domain="Support") == 1.125
+        assert zoom("#out") == 1.125 and zoom(domain="Catalog") == 1.125 and zoom("#fit") < 1.12 and zoom(domain="Support") == 1.125
         p.reload()
         drawn(p)
         assert zoom() == 1.125, "the next visit"
@@ -979,48 +1423,28 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
     assert not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
 
 
-# What a panel says otherwise since 0.52.0, on purpose: (which panels, what it said, what it says now)
-REWORDED = (
-    (r".*: event-.*", "Goes to", "Taken in by another domain"),                 # as `model.py show` says it
-    (r".*: open points", "Crosses the edge of this domain", "Goes out"),        # that is no open point: it stands with what the domain does, by its direction
-    (r"(?:box|arrow) .*", r"(\d+ (?:event|call)s?), (\d+ )?planned", r"\1, \2not built yet"),      # what is in progress isn't planned
-)
+# What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
+REWORDED = ()
 
 
 def test_the_panels_show_all_they_showed_before():
-    """tests/panels.json has every text of every panel of the example in 0.52.0, and of what the shop's Landscape leads to. Each is still in that panel, as often as it was, or in the words that REWORDED has for it. Of the open points, half
-    stands with what the domain does now, beside its timeline at rest. After a release in which panels change on purpose, `python3 tests/test_page.py --record` writes the file anew."""
+    """tests/panels.json has every text of every panel of the example, and of what the shop's Landscape leads to, as the release showed them that it names. Each is still in that panel, as often as it was, or in the words that REWORDED has
+    for it. Before a step that changes panels on purpose, `python3 tests/test_page.py --record`, run on main, writes the file anew."""
     if not browser():
         return
     kept, tried, bad = json.loads((ROOT / "tests" / "panels.json").read_text(encoding="utf-8")), 0, []
     for board, then in kept["panels"].items():
-        by = {m["region"]: m for m in models(board)[0]}
-        trails, stands = {r: M.Trail(m) for r, m in by.items()}, {r: collections.defaultdict(set) for r in by}
-        for r, m in by.items():
-            for w, sl, _, moments in M.runs_of(m):
-                for n in {n for mo in moments for n in M.names_of(mo)}:
-                    stands[r][n].add(sl)
         now, *_ = panels(board)
         for panel, texts in then.items():
-            region, _, what = panel.partition(": ")
             if panel not in now:
                 bad.append(f"{board}, {panel}: there is no such panel any more")
                 continue
-            says = "\n".join(now[panel] + (now[region] if what == "open points" else []))
+            says = "\n".join(now[panel])
             for text, times in collections.Counter(kept["texts"][int(i)] for i in texts.split()).items():
                 tried += times
-                if says.count(text) >= times or any(re.fullmatch(where, panel) and re.fullmatch(was, text) and re.sub(was, new, text) in says for where, was, new in REWORDED):
-                    continue
-                if " → " in text and all(part.replace("⚙ ", "") in says for part in text.split(" → ")):      # "Restaurant: Take an order → Order: Accept the order": each slice has its domain before it, and each event stands under its arrow
-                    continue
-                if what == "open points" and any(sl in says for sl in stands[region].get(text, ())):      # a point names the slice it is about, where it named a card
-                    continue
-                if what.startswith("field ") and re.match("Worked out, not copied$|from ", text):      # not where one knows what it is copied from
-                    el, k = next((el, k) for el, k in trails[region].source if f"{el}.{k}" == what[6:])
-                    if any(not x.startswith("worked out from ") for x in trails[region].source[el, k]):
-                        continue
-                bad.append(f"{board}, {panel}: “{text}” {f'only {says.count(text)} of {times} times' if text in says else 'is gone'}")
-    print(f"     ({tried} texts in {sum(map(len, kept['panels'].values()))} panels)")
+                if says.count(text) < times and not any(re.fullmatch(where, panel) and re.fullmatch(was, text) and re.sub(was, new, text) in says for where, was, new in REWORDED):
+                    bad.append(f"{board}, {panel}: “{text}” {f'only {says.count(text)} of {times} times' if text in says else 'is gone'}")
+    print(f"     ({tried} texts in {sum(map(len, kept['panels'].values()))} panels of {kept['from']})")
     assert not bad, f"{len(bad)} of {tried}: " + "; ".join(bad[:6])
 
 
@@ -1235,7 +1659,7 @@ def test_copy_for_claude_takes_what_agents_are_told():
 
 def test_each_of_the_five_questions_is_answered_within_two_clicks():
     """The questions people come with (PRODUCT.md), asked of every domain, event and slice of both boards, from the Landscape and with a mouse. Where the thing has a name, one goes to it with the search: a click into it, and one on the hit.
-    The answer starts in view, but for what crosses: that stands under what the domain does."""
+    The answer starts in view, but for what crosses: that stands under what the domain does. And of a slice that needs a lot, who uses it may stand further down while the Contents are open (LIMITS)."""
     if not browser():
         return
     bad, asked = [], collections.Counter()
@@ -1294,7 +1718,7 @@ def test_each_of_the_five_questions_is_answered_within_two_clicks():
                 told[region] = len(want)
                 if want:
                     row = p.evaluate("name => { document.querySelector('#up').offsetParent && document.querySelector('#up').click(); document.querySelector('#board').click(); return [...document.querySelectorAll('#panel ul:first-of-type .row')].findIndex(r => r.querySelector('b').innerText === name) }", region)
-                    said, scroll = ask("What is still open?", region, "#points", f"#panel ul:first-of-type li:nth-child({row + 1}) .row")
+                    said, scroll = ask("What is still open?", region, f"#panel ul:first-of-type li:nth-child({row + 1}) .row")      # the list stands there at rest
                     got = [(r["main"], r["small"]) for title, rows in said.items() if title not in ("title", "line", "", "Not built yet", "More") for r in rows]
                     if sorted(got) != sorted(want) or said["line"].split(",")[0] != f"{len(want)} open point{'s' * (len(want) > 1)}":
                         bad.append(f"what is open in {region} ({said['line']}): {sorted(set(got) - set(want))}, not {sorted(set(want) - set(got))}")
@@ -1307,9 +1731,9 @@ def test_each_of_the_five_questions_is_answered_within_two_clicks():
                         bad += [f"“{name}” leads to “{said['title']}”"] * (said["title"] != name) + scroll("Stored by", "Read by")
                 for name in {sl: 1 for _, sl in M.slices_of(m)}:
                     said, scroll = ask("What does it need?", name, "#find", hit("Slice", name, region))
-                    bad += [f"“{name}” leads to “{said['title']}”"] * (said["title"] != name) + scroll("Needs, from other slices", "Used by")
+                    bad += [f"“{name}” leads to “{said['title']}”"] * (said["title"] != name) + scroll("Needs, from other slices")
 
-            said, scroll = ask("What is still open?", "the whole board", "#points")
+            said, scroll = ask("What is still open?", "the whole board")
             total = sum(len([f for f in m.get("findings", []) if f["kind"] != "accepted"]) for m in read) + len(off)
             got = {r["main"].split(" ", 1)[1]: int(r["main"].split(" ", 1)[0]) for r in said["Open points"] if r["leads"]}
             if got != {r: n for r, n in told.items() if n} or p.inner_text("#points") != f"{total} open points" or sorted(r["main"] for r in said["Without a match in the other domain"] if r["leads"]) != sorted(M.says(x).replace(": ", " ", 1) for x in off):

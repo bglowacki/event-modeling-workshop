@@ -844,8 +844,22 @@ let cover = 0;                                                                  
 function resize() {
   Object.assign($('#size').style, { width: whole.w * zoom + 'px', height: whole.h * zoom + 'px' });
   board.style.transform = ruler.style.transform = `scale(${zoom})`; board.style.top = whole.top * zoom + 'px';
-  pin(); stick();
+  pin(); stick(); grip();
 }
+/* The board's room changes when a column beside it comes or goes, with the window, and with a line over the board. The Landscape is then fitted again, unless somebody has zoomed it by hand, and the slice map laid out anew. */
+function follow() {
+  if (!whole) return;
+  if (cur >= 0 && mapped) layMap(); else if (cur >= 0) { pin(); stick(); } else if (fitted) fitLand(floor);
+  grip();
+}
+function still(change) {                                                        // a column comes or goes, and what one sees of a timeline stays where it is
+  const was = scroll.getBoundingClientRect(); change();
+  const is = scroll.getBoundingClientRect(); if (is.left === was.left && is.width === was.width && is.height === was.height) return;
+  if (cur >= 0 && !mapped) scroll.scrollLeft += is.left - was.left;
+  follow();
+}
+const grip = () => scroll.classList.toggle('loose', scroll.scrollWidth > scroll.clientWidth || scroll.scrollHeight > scroll.clientHeight);      // whether there is more of the board than fits, so that it can be dragged
+const corner = () => { const z = $('.zoom').getBoundingClientRect(), s = scroll.getBoundingClientRect(); return z.top > s.top ? { x: z.left - s.left, y: z.top - s.top } : null; };      // where the zoom buttons lie over the board: only on a phone
 function pin() {                                                                // they stay there while the board scrolls down, but not in a window so low that they would leave it no room, such as a phone's on its side
   cover = whole.top * zoom < scroll.clientHeight / 3 ? whole.top * zoom : 0;
   ruler.style.position = cover ? '' : 'relative';
@@ -935,7 +949,10 @@ function measureLand() {                                                        
   whole = { w: board.offsetWidth, h: board.offsetHeight, top: 0 }; labels = [];
   resize(); lightLand(now?.shape);
 }
-const fitLand = (least = 0) => { setZoom(Math.max(least, Math.min(1, scroll.clientWidth / whole.w, scroll.clientHeight / whole.h))); };
+let floor = 0;                                                                  // how small it may get: 60% as it opens, small enough to see it all and never too small to read; after Fit, as small as it takes
+function fitLand(least) {                                                       // as large as its room, and no larger than it is
+  setZoom(Math.max(floor = least, Math.min(1, scroll.offsetWidth / whole.w, scroll.offsetHeight / whole.h))); fitted = true;
+}
 function lightLand(shape) {
   for (const b of land.boxes) { b.dom.classList.toggle('on', !!shape?.boxes.includes(b)); b.dom.classList.toggle('cur', !!shape && shape === now?.shape && now.box === b); }
   for (const w of land.ways) for (const el of [w.sum, w.line]) el.classList.toggle('on', !!shape?.ways.includes(w));
@@ -967,14 +984,15 @@ function tile(s, i) {
 }
 const chips = list => Object.values(Object.groupBy(inTime(list), n => `${n.kind} ${n.ghost} ${n.name}`)).map(same => `<button type="button" class="chip ${same[0].kind}${same[0].ghost ? ' ghost' : ''}" data-cards="${same.map(n => g.cards.indexOf(n)).join(' ')}">${same[0].ghost ? '??? ' : same[0].kind === 'processor' ? '⚙ ' : ''}${name(same[0].name)}</button>`).join('');      // a card that stands twice in a slice is named once
 const chipCards = el => el.dataset.cards.split(' ').map(i => g.cards[i]);
-function layMap() {                                                             // as few columns as fit into the window's height above the zoom buttons, so that the tiles are wide; where none do, as many as names have room for, and one scrolls down
+function layMap() {                                                             // as few columns as fit into the window's height, so that the tiles are wide; where none do, as many as names have room for, and one scrolls down
   const map = $('#map'); map.classList.remove('long');
-  const room = $('.zoom').offsetTop - 4, most = Math.max(...[...map.querySelectorAll('.tiles')].map(t => t.children.length)), wide = n => (scroll.clientWidth - 32 - 14 * (n - 1)) / n;
+  const at = corner(), room = at ? at.y - 4 : scroll.clientHeight - 16, most = Math.max(...[...map.querySelectorAll('.tiles')].map(t => t.children.length)), wide = n => (scroll.clientWidth - 32 - 14 * (n - 1)) / n;
   for (let n = 1; n === 1 || wide(n) >= 160; n++) {
     if (n > 1 && wide(n - 1) <= 330 && map.offsetHeight <= room || n > most) break;
     map.style.setProperty('--n', n);
   }
-  map.classList.toggle('long', map.offsetHeight > room);                        // its last row can be scrolled clear of the zoom buttons
+  map.classList.toggle('long', map.offsetHeight > room);                        // on a phone, its last row can be scrolled clear of the zoom buttons
+  grip();
 }
 function lightMap(shape, at) {
   for (const el of document.querySelectorAll('#map .chip')) {
@@ -1188,7 +1206,7 @@ const pages = {
 /* ---------- 10. The Contents ----------
    The board as a list, in a column beside it: the workflows with their slices, every journey by who starts it, the specs by slice. A row leads to its place, on whichever domain's timeline that is. */
 const TABS = { workflows: 'Workflows', journeys: 'Journeys', specs: 'Specs' }, MARK = { planned: '○', 'in progress': '◐', done: '●' };
-let list, tab, wanted, inPart = null;                                           // wanted: whether it stands beside the board on a wide window; on a narrow one it lies over the board, until something is picked
+let list, tab, wanted, inPart = null;                                           // wanted: whether it stands beside the board on a wide window; on a narrow one it lies over the panel or the board, until something is picked
 const folds = new Map();                                                        // domain → whether its part is open, once that was said
 const wide = () => innerWidth >= 1280, starts = i => regions[i].starts ??= journeysOf(regions[i].g);
 const entry = (at, text, { status, small, refused, lead } = {}) => `<button type="button" class="row${lead ? ' lead' : ''}" data-at="${at}">${MARK[status] ? `<i title="${status}">${MARK[status]}</i>` : ''}<span>${name(text)}${small ? `<small>${esc(small)}</small>` : ''}${refused ? ' <em class="no">refused</em>' : ''}</span></button>`;
@@ -1223,22 +1241,18 @@ function rowsOf(v) {                                                            
   const run = v.page === 'slice' ? v.run : v.sp?.run || g.slices.find(s => s.cards.includes(v.at));
   return [run ? `${cur}|slice|${g.slices.findIndex(s => s.name === run.name && s.chapter === run.chapter)}` : `${cur}|chapter|${g.chapters.findIndex(c => c.name === v.at?.chapter)}`];
 }
-function mark(fresh) {                                                          // the list follows the board. A domain's part unfolds when its timeline is entered, and is left alone after that
-  if (!list) return;
+function mark(fresh) {                                                          // the list follows the board, and on the Landscape the box that is picked. A domain's part unfolds when its timeline is entered, and is left alone after that
   const i = cur < 0 ? now?.box?.i ?? -1 : cur, part = list.querySelector(`[data-part="${i}"]`), came = i !== inPart, on = rowsOf(now).map(at => list.querySelector(`[data-at="${at}"]`)).filter(Boolean);
   list.querySelectorAll('[aria-current]').forEach(b => b.removeAttribute('aria-current'));
-  on.forEach(b => b.setAttribute('aria-current', 'true'));
+  (cur < 0 && part ? [part.querySelector('summary') || part] : on).forEach(b => b.setAttribute('aria-current', 'true'));
   inPart = i;
   if (came && part && cur >= 0) { unfold(part, true); part.open = true; }
   const to = on.find(b => b.offsetHeight && !b.closest('details:not([open])')) || (came || fresh) && part, box = list.lastChild; if (!to || list.hidden) return;
   const r = to.getBoundingClientRect(), p = box.getBoundingClientRect();
   if (to === part ? r.top > p.top + p.height / 2 || r.bottom < p.top : r.top < p.top + 40 || r.bottom > p.bottom) box.scrollTop += r.top - p.top - (to === part ? 0 : 60);
 }
-function showList(open) {                                                       // the board stays where it is while the column comes and goes
-  const from = scroll.getBoundingClientRect().left;
-  list.hidden = !open; $('#toc').setAttribute('aria-expanded', open);
-  const by = whole ? scroll.getBoundingClientRect().left - from : 0;
-  if (by && cur < 0) fitLand(.6); else scroll.scrollLeft += by;
+function showList(open) {
+  still(() => { list.hidden = !open; $('#toc').setAttribute('aria-expanded', open); });
   if (open) mark(true);
 }
 
@@ -1280,17 +1294,19 @@ function found(text) {                                                          
 let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
 const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'domain']() : '';      // while nothing is pointed at
 function show(next, how = {}) {                                                 // next: one of the views below, a page of the panel that lights nothing, or null. how: the way back, and what reveal() asks
-  settle(); seat = null; notice();
-  if (mapped && (next?.at || next?.sp)) { const held = $('#map').contains(document.activeElement); leaveMap(); if (held) (next.page === 'slice' ? ruler.querySelector(`[data-slice="${g.slices.indexOf(next.run)}"]`) : next.page === 'chapter' ? ruler.querySelector(`[data-chapter="${g.chapters.indexOf(next.chapter)}"]`) : next.at.dom).focus({ preventScroll: true }); }      // the focus goes along
+  settle(); seat = held = null; notice();
+  if (mapped && (next?.at || next?.sp)) { const inside = $('#map').contains(document.activeElement); leaveMap(); if (inside) (next.page === 'slice' ? ruler.querySelector(`[data-slice="${g.slices.indexOf(next.run)}"]`) : next.page === 'chapter' ? ruler.querySelector(`[data-chapter="${g.chapters.indexOf(next.chapter)}"]`) : next.at.dom).focus({ preventScroll: true }); }      // the focus goes along
   past = how.back || [];
   now = next;
-  panel.innerHTML = now ? pages[now.page]() : rest();
-  panel.scrollTop = 0;
+  still(() => { panel.classList.remove('wait'); panel.innerHTML = now ? pages[now.page]() : rest(); });
+  if (entered) scroll.scrollLeft = 0;
+  entered = false; panel.scrollTop = 0;
   light(now?.shape, true);
   if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, how));      // a spec of a slice that has no cards yet: to the spec itself
-  remember(); mark();
+  remember(); mark(); pressed();
 }
-const close = () => { if (!now?.shape) shut = true; show(null); };                // closing a card goes back to what stands there at rest; closing that, or the open points, leaves the panel shut
+const close = () => { if (!now?.shape && !held) shut = true; show(null); };       // closing a card goes back to what stands there at rest; closing that, or the open points, leaves the panel shut
+const pressed = () => $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && (now ? ['land', 'points'].includes(now.page) : cur < 0));      // whether the open points are what the panel shows
 const spot = b => ({ i: cur, was: now, top: panel.scrollTop, row: [...panel.querySelectorAll('button')].indexOf(b) }), onward = b => ({ back: [...past, spot(b)] });      // where one was: which board, what was shown, how far down the panel, and the row that was pressed
 function goBack() {
   const { i, was, top, row } = past.at(-1), back = past.slice(0, -1);
@@ -1320,7 +1336,7 @@ const views = {                                                                 
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
   card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = journey(g, c); return view('card', shape, shape.enters.get(c)); },
   spec: s => view('spec', story(g, T, s), 0, { sp: s, id: s.id }),
-  field: (el, field) => { const shape = fieldPath(g, T, el, field, now?.at); return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
+  field: (el, field) => { const shape = fieldPath(g, T, el, field, (now || held)?.at); return view('field', shape, shape.steps.indexOf(shape.start), { el, field }); },
   slice: s => {
     const shape = together(g.cards.filter(n => n.slice === s.name)), empty = !shape.steps.length;
     for (const n of g.cards) if (n.of === s) shape.lit.set(n, 'core');
@@ -1334,7 +1350,7 @@ function step(i) {
   if (now.page === 'slice' || now.page === 'chapter') { past = [...past, spot(document.activeElement)]; now = { ...now, page: 'card', id: undefined }; }
   now.i = i; now.at = now.shape.steps[i]; notice();
   const away = now.at.region !== m.region, kept = [now, past];
-  if (away) { openRegion(regions.findIndex(r => r.m.region === now.at.region)); [now, past] = kept; }      // the walk goes on in another domain: that timeline comes up, and the walk stays
+  if (away) { openRegion(regions.findIndex(r => r.m.region === now.at.region)); [now, past] = kept; entered = false; }      // the walk goes on in another domain: that timeline comes up, and the walk stays
   const seen = () => { const r = panel.querySelector('.now')?.getBoundingClientRect(), p = panel.getBoundingClientRect(), top = Math.max(p.top, panel.querySelector('.head').getBoundingClientRect().bottom); return r && { top: r.top - top, bottom: r.bottom - p.bottom }; };      // how far the step in the list is from the edges between which one can see it
   const was = seen(), y = panel.scrollTop, list = () => panel.querySelector('.steps,.gwt')?.getBoundingClientRect().top || 0, at = list();
   panel.innerHTML = pages[now.page](); panel.scrollTop = 0;
@@ -1350,19 +1366,33 @@ function pick(what) {                                                           
   now.shape = journey(regions.find(r => r.m.region === start.region).g, start, new Map([...picks, [now.at, what]]));
   step(now.shape.enters.get(into));
 }
-let wait = [], seat = null;
-function peek(next, fill = true) {                                              // pointing at something lights it and, after a moment, describes it; pointing away brings back what is pinned
-  settle();
-  wait = [setTimeout(() => light((next || now)?.shape), next ? 40 : 90), fill && (now || !shut) && setTimeout(() => {
-    const kept = [now, past];
-    if (next) { seat ??= panel.scrollTop; [now, past] = [next, []]; }
-    panel.innerHTML = now ? pages[now.page]() : rest();
-    [now, past] = kept;
-    panel.scrollTop = next ? 0 : seat ?? panel.scrollTop;
-    if (!next) seat = null;
-  }, 140)];
+/* Pointing at something lights it at once. The panel follows once the pointer has come to rest, because on the way to the panel it crosses other cards.
+   While nothing is picked, the panel goes on saying it when the pointer moves on (held), so that one can get to the buttons in there; whoever presses one has picked it. When something is picked, that comes back. */
+const PAUSE = 180;
+let lit, said = 0, aim, seat = null, held = null;                                 // aim: what one points at. seat: how far down the panel was scrolled at what is picked, while it says something else
+const settle = () => { clearTimeout(lit); clearTimeout(said); said = 0; };
+function peek(next) {                                                           // at something on the board, or at nothing there
+  settle(); aim = next;
+  lit = setTimeout(() => light((next || now)?.shape), next ? 40 : 90);
+  if (next ? now || !shut : seat !== null) linger(next ? PAUSE : 140);
 }
-const settle = () => wait.forEach(clearTimeout);
+function linger(ms) {
+  clearTimeout(said);
+  said = setTimeout(() => {
+    const next = aim, kept = [now, past]; said = 0;
+    if (next && now) seat ??= panel.scrollTop; else if (next) held = next;
+    if (next) [now, past] = [next, []];
+    still(() => { panel.innerHTML = pages[now.page](); });
+    [now, past] = kept; panel.scrollTop = next ? 0 : seat;
+    if (!next) seat = null;
+    pressed();
+  }, ms);
+}
+const hint = next => { clearTimeout(lit); lit = setTimeout(() => light((next || now || held)?.shape), next ? 40 : 90); };      // in the panel: at what a row leads to, or else at what the panel is about
+function take() {                                                               // what the panel goes on saying is picked, once somebody uses it there
+  if (now || !held) return;
+  [now, held] = [held, null]; light(now.shape); remember(); mark(); pressed();
+}
 
 const litHere = () => [...now?.shape?.lit || []].filter(([n, k]) => k === 'core' && n.region === m.region).map(([n]) => n);
 /* Brings a card into view, and moves the board no more than that takes: down only for what doesn't fit from its top edge, sideways only for what isn't in view.
@@ -1372,9 +1402,9 @@ function reveal(n, { lead = ['slice', 'chapter'].includes(now?.page), link, jump
   if (mapped) return $('#map .cur')?.scrollIntoView({ block: 'nearest' });
   if (!n?.box) return;
   pin();
-  const z = zoom, w = scroll.clientWidth / z, h = scroll.clientHeight / z, all = lead ? uniq([n, ...litHere()]) : [n], buttons = $('.zoom');
+  const z = zoom, w = scroll.clientWidth / z, h = scroll.clientHeight / z, all = lead ? uniq([n, ...litHere()]) : [n], buttons = corner();
   const right = o => o.box.x + o.box.w + RING, low = o => whole.top + o.box.y + o.box.h + 20 * (now?.shape?.chips?.get(o)?.length || 0) + RING;      // where a card ends, with its ring, and with the values that hang under it
-  const inside = o => o.box.x - RING >= x && right(o) <= x + w, room = o => right(o) > x + buttons.offsetLeft / z ? buttons.offsetTop / z : h;      // whether it is in view sideways; and how far down it can be seen, because the zoom buttons lie over a corner
+  const inside = o => o.box.x - RING >= x && right(o) <= x + w, room = o => buttons && right(o) > x + buttons.x / z ? buttons.y / z : h;      // whether it is in view sideways; and how far down it can be seen, because on a phone the zoom buttons lie over a corner
   const most = o => whole.top - cover / z + o.box.y - TAG;                       // how far down the board can go until the names cover it
   const down = (list, end) => {                                                 // where the board has to stand for these: as it is, if they are in view. When there's no room for them all, the one card counts
     const least = some => Math.max(0, ...some.map(o => low(o) - end(o))), to = least(list);
@@ -1393,15 +1423,15 @@ function setZoom(z, mx = scroll.clientWidth / 2, my = cur < 0 || scroll.scrollTo
   zoom = z; resize();
   scroll.scrollLeft = x * z - mx; scroll.scrollTop = y * z - my;
 }
-let near, fitted;                                                               // the zoom that timelines open with: the last one set by hand. The Landscape always opens as large as fits the window
+let near, fitted;                                                               // near: the zoom that timelines open with, the last one set by hand. fitted: whether what is shown has the zoom that Fit picked, as the Landscape has when it opens
 function zoomTo(z, mx, my) {                                                    // by hand. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before. From the slice map one comes back to where the timeline stood
   if (mapped) return z > zoom ? leaveMap(Math.max(mapped.zoom, READ), mapped.x / mapped.zoom, mapped.y / mapped.zoom) : undefined;
   setZoom(z, mx, my);
-  if (cur >= 0 && (!fitted || zoom >= near)) { near = zoom; fitted = false; marked(false); }
+  if (cur < 0) fitted = false; else if (!fitted || zoom >= near) { near = zoom; fitted = false; marked(false); }
 }
 const marked = on => { if (on !== $('#size').classList.contains('marked')) { $('#size').classList.toggle('marked', on); measure(); } };      // the names say what is open while one looks at a whole timeline
 function fit() {                                                                // everything lit, or the whole board, under the names; and where that can't be read, the slice map. Pressed again there, back to where one was
-  if (cur < 0) return fitLand();
+  if (cur < 0) return fitLand(0);
   if (mapped) return leaveMap(mapped.zoom, mapped.x / mapped.zoom, mapped.y / mapped.zoom);
   const lit = litHere(); marked(!lit.length);
   const b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
@@ -1480,8 +1510,9 @@ function openLink(link, quiet) {                                                
 function notice(text) {                                                         // a line over the board for whoever came by a link; it goes with the next thing they open
   $('#notice').innerHTML = text ? `<p>${esc(text)}<button type="button" class="plain" aria-label="Close">×</button></p>` : '';
 }
+let entered = false;                                                            // a timeline that has just been brought up stands at its start, whatever comes or goes beside it
 function level(i) {                                                             // the Landscape, or a domain's timeline
-  cur = i; zoom = i < 0 ? 1 : near; fitted = false; now = null; past = [];
+  cur = i; zoom = i < 0 ? 1 : near; fitted = false; now = held = null; past = [];
   if (mapped) { mapped = null; mapButtons(); }
   $('#size').classList.remove('marked');
   document.body.classList.toggle('land', i < 0);
@@ -1491,7 +1522,7 @@ function enterLand() {
   level(-1);
   $('#title').textContent = regions.map(r => r.m.project).find(Boolean) || 'Event model';
   $('#points').innerHTML = tally(missing.length + loose.length + regions.reduce((n, r, i) => n + points(i) - openIn(i).filter(o => o.kind === OFF).length, 0));      // each once: an end without a match stands in the list of both domains
-  panel.innerHTML ||= rest(); drawLand(); fitLand(.6);                                        // small enough to see it all, never too small to read
+  panel.innerHTML ||= rest(); drawLand(); fitLand(.6);
   scroll.scrollTo(0, 0);
 }
 const openLand = from => { enterLand(); show(from ? views.box(from) : null); };  // coming out of a timeline, its box is lit
@@ -1499,7 +1530,7 @@ function openRegion(i) {                                                        
   level(i); ({ m, g, T } = regions[i]);
   $('#title').innerHTML = regions.length > 1 ? `<select id="region" aria-label="Domain">${regions.map((r, n) => `<option value="${n}"${n === i ? ' selected' : ''}>${esc(r.m.region)}</option>`).join('')}</select>` : esc(m.region);
   $('#points').innerHTML = tally(points(i));
-  scroll.scrollTo(0, 0); draw();
+  scroll.scrollTo(0, 0); draw(); entered = true;
 }
 
 function wireUp() {
@@ -1509,19 +1540,45 @@ function wireUp() {
     const n = el.matches('.chip') ? chipCards(el)[0] : g.cards.find(n => n.dom === el), s = !n && g.specs.find(s => s.dom === el), sl = g.slices[el.dataset.slice], ch = g.chapters[el.dataset.chapter];
     return { el, next: () => n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
   };
-  let over = null;                                                              // moves only: a board scrolling under a resting pointer lights nothing
-  $('#size').addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const t = target(e); if (t?.el === over) return; over = t?.el; peek(t?.next()); });
+  let over = null, from;                                                        // moves only: a board scrolling under a resting pointer lights nothing. from: where the pause began, and a hand is never quite still
+  const xy = e => ({ x: e.clientX, y: e.clientY }), nearby = (e, p) => Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4;
+  $('#size').addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const t = target(e);
+    if (t?.el !== over) { over = t?.el; from = xy(e); peek(t?.next()); } else if (said && t && !nearby(e, from)) { from = xy(e); linger(PAUSE); }
+  });
+  $('#size').addEventListener('pointerleave', () => { over = null; peek(); });
+  panel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && held) hint(); });
   panel.addEventListener('pointermove', e => {                                  // a row of the panel lights what it leads to, where that is on this timeline
     const r = e.pointerType === 'mouse' ? e.target.closest('[data-at]') : over; if (r === over) return; over = r;
     const [, i, kind, k] = r?.dataset.at.match(/^(-?\d+)\|(\w+)\|(.*)$/s) || [];
-    peek(cur >= 0 && +i === cur && k ? leadsTo(kind, k) : null, false);
+    hint(cur >= 0 && +i === cur && k ? leadsTo(kind, k) : null);
   });
-  $('#size').addEventListener('pointerleave', () => { over = null; peek(); });
-  panel.addEventListener('pointerleave', () => { over = null; peek(null, false); });
-  scroll.addEventListener('click', e => { const t = target(e); if (t) show(t.next()); else if (now) show(null); });
+  panel.addEventListener('pointerleave', () => { over = null; peek(); });
+
+  let drag = null, dragged = false;                                             // the empty board moves along with the mouse. A finger does that by itself
+  scroll.addEventListener('pointerdown', e => {
+    const r = scroll.getBoundingClientRect(), bar = e.clientX - r.left >= scroll.clientWidth || e.clientY - r.top >= scroll.clientHeight;
+    drag = e.pointerType === 'mouse' && !e.button && !bar && !target(e) && scroll.matches('.loose') ? { ...xy(e), left: scroll.scrollLeft, top: scroll.scrollTop } : null;
+  });
+  scroll.addEventListener('pointermove', e => {
+    if (!(e.buttons & 1)) drag = null;                                          // let go outside of the window
+    if (!drag || !dragged && nearby(e, drag)) return;                            // a click, so far
+    if (!dragged) { dragged = true; scroll.setPointerCapture(e.pointerId); scroll.classList.add('drag'); getSelection().removeAllRanges(); peek(); }
+    scroll.scrollTo(drag.left + drag.x - e.clientX, drag.top + drag.y - e.clientY);
+  });
+  for (const end of ['pointerup', 'pointercancel', 'lostpointercapture']) scroll.addEventListener(end, () => { drag = null; scroll.classList.remove('drag'); setTimeout(() => { dragged = false; }); });      // after the click that comes with it, and that picks nothing
+
+  let first = null;                                                             // the box that a click has just picked. A second one opens its timeline, also when the boxes have moved, because the panel came with the first
+  scroll.addEventListener('click', e => {
+    if (dragged) return;
+    if (e.detail === 2 && first) { openRegion(first.i); first = null; return show(null); }
+    const t = target(e); if (t) show(t.next()); else if (now || held) show(null);
+    first = cur < 0 && t?.el.matches('.box') && now.box.i >= 0 ? now.box : null;
+  });
   panel.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    settle();
+    settle(); take();
     const d = b.dataset, copy = async (text, next) => { b.style.minWidth = b.offsetWidth + 'px'; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (next) b.previousElementSibling.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } };      // the button keeps its size, and what to do now stands beside it
     if (d.at) goTo(d.at, onward(b));
     else if (d.do === 'open') { openRegion(now.box.i); show(null); }
@@ -1538,27 +1595,27 @@ function wireUp() {
     }
   });
   panel.addEventListener('scroll', () => panel.classList.toggle('over', panel.scrollTop > 0), { passive: true });
-  $('#points').onclick = () => goTo(`${cur}|${cur < 0 ? 'land' : 'points'}|`);
+  $('#points').onclick = e => e.currentTarget.matches('[aria-expanded=true]') ? close() : goTo(`${cur}|${cur < 0 ? 'land' : 'points'}|`);
   if (land) {
-    $('header').insertAdjacentHTML('afterbegin', '<button id="up" type="button" aria-label="Back to the Landscape">‹<span> Landscape</span></button>');
+    $('#toc').insertAdjacentHTML('afterend', '<button id="up" type="button" aria-label="Back to the Landscape">‹<span> Landscape</span></button>');
     $('#up').onclick = () => openLand(land.boxes.find(b => b.i === cur));
   }
   $('main').insertAdjacentHTML('beforebegin', '<div id="notice" role="status"></div>');
   const setList = open => { if (wide()) wanted = open; showList(open); remember(); };
-  $('header').insertAdjacentHTML('afterbegin', '<button id="toc" type="button" aria-controls="list" aria-label="Contents">☰<span> Contents</span></button>');
-  $('main').insertAdjacentHTML('afterbegin', `<nav id="list" aria-label="Contents" hidden><div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}">${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div></nav>`);
-  list = $('#list');
   $('#toc').onclick = () => setList(list.hidden);
   list.addEventListener('click', e => {
     const b = e.target.closest('button,summary'); if (!b) return;
     if (b.dataset.at) { if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); }
     else if (b.dataset.tab) { tab = b.dataset.tab; drawList(); remember(); }
-    else if (b.matches('summary')) unfold(b.parentNode, !b.parentNode.open);
+    else if (b.matches('summary')) {                                            // of a long list: the first click brings up what is still hidden, the next one folds it
+      const part = b.parentNode, brief = part.open && part.matches('.brief');
+      if (brief) e.preventDefault(); unfold(part, brief || !part.open);
+    }
     else setList(false);
   });
   $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
-  new ResizeObserver(() => { if (mapped) layMap(); else { pin(); stick(); } }).observe(scroll);                  // the window, a phone's panel, or a line over the board
+  new ResizeObserver(follow).observe(scroll);
   let hold = 0;                                                                 // the turn of the wheel that leads out of the slice map ends there, and doesn't go on zooming the timeline
   scroll.addEventListener('wheel', e => {
     if (!e.ctrlKey && !e.metaKey) return; e.preventDefault();
@@ -1592,7 +1649,7 @@ function wireUp() {
   addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; if (!wide() && !e.target.closest('#list,#toc')) showList(false); });
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && !wide() && !list.hidden) return showList(false);
-    if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now) close(); }
+    if (e.key === 'Escape') { hits.hidden = true; box.value = ''; if (now || held) close(); }
     if (e.target.closest?.('.find')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
@@ -1601,7 +1658,7 @@ function wireUp() {
   $('#notice').onclick = e => { if (e.target.closest('button')) notice(); };
   $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(null); });
   let was = wide();
-  addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now) panel.innerHTML = rest(); if (cur < 0) drawLand(); });
+  addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now && !held) still(() => { panel.innerHTML = rest(); }); });
 }
 
 const saved = overview => overview.split(/^(?=## )/m).flatMap(p => {             // what the overview tells of each domain since its last save: its file, none on a board made as one file, its name, its parts, and the fingerprint of its outline
@@ -1625,31 +1682,28 @@ function alarm(board) {                                                         
     changed.length && `${one ? changed[0] : `${changed.slice(0, -1).join(', ')} and ${changed.at(-1)}`} ${one ? 'was' : 'were'} changed without the save that checks it: something may be missing or lead nowhere. Ask Claude to check ${one ? 'it' : 'them'}.`].filter(Boolean).join(' ');
 }
 async function start() {
+  let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  [tab, wanted] = [TABS[old.tab] ? old.tab : 'workflows', old.list ?? true];
+  list = $('#list'); list.hidden = !(wide() && wanted); $('#toc').setAttribute('aria-expanded', !list.hidden);
+  list.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}">${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div>`;
   try {
     const found = await read();
     regions = assemble(found); missing = found.filter(r => r.lost);
     loose = looseEnds(regions.map(r => r.e));
     if (!regions.length) throw new Error(missing.map(r => r.lost).join('. ') || 'the overview in the page names no outline');
     if (alarm(found)) $('main').insertAdjacentHTML('beforebegin', `<p id="alarm" role="alert">${esc(alarm(found))}</p>`);
-  } catch (err) { board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
-  let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+  } catch (err) { list.hidden = $('#toc').hidden = true; panel.classList.remove('wait'); board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
   zoom = near = old.near || (innerWidth > 820 ? .9 : .8);                       // up to 0.51 what Fit picked was kept as well, as `zoom`
   if (innerWidth <= 820) { panel.classList.add('peek'); $('#find').placeholder = 'Find'; }
-  [tab, wanted] = [TABS[old.tab] ? old.tab : 'workflows', old.list ?? true];
   net = landscape(); if (regions.length > 1) { land = net; cur = -1; }
-  wireUp(); drawList(); showList(wide() && wanted);
+  wireUp(); drawList();
   const link = location.hash.slice(1), linked = openLink(link) || !land && openLink(old.link, true);      // only a link goes past the Landscape
   if (!linked && land) openLand();
   else if (!linked) { openRegion(0); show(null); }
   notice(whereTo(link, regions, missing)?.said);
   const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there. That is no new visit
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
-  let size = zoom;
-  const first = now, again = () => {
-    measure();
-    if (cur < 0 && zoom === size && !scroll.scrollLeft && !scroll.scrollTop) { fitLand(.6); scroll.scrollTo(0, 0); size = zoom; }      // the Landscape was fitted in another typeface, and is still as it opened
-    reveal(now?.at || now?.sp, { link: linked && now === first });
-  };
+  const first = now, again = () => { measure(); follow(); reveal(now?.at || now?.sp, { link: linked && now === first }); };      // the Landscape was fitted in another typeface
   document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
   if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(again));      // and until then, on a board of one domain, the browser goes to a linked card by itself
 }

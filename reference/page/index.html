@@ -13,16 +13,19 @@
 </head>
 <body>
 <header>
+  <button id="toc" type="button" aria-controls="list" aria-label="Contents">☰<span> Contents</span></button>
   <h1 id="title">Event model</h1>
   <div class="find"><input id="find" type="search" placeholder="Find anything on the board" autocomplete="off" aria-label="Find anything on the board"><ul id="hits" hidden></ul></div>
-  <button id="points" type="button"></button>
+  <button id="points" type="button" aria-controls="panel"></button>
 </header>
+<!-- The columns beside the board are there from the start, so that it doesn't jump aside when the outlines have come. -->
 <main>
+  <nav id="list" aria-label="Contents"></nav>
   <section class="stage">
     <div id="scroll" tabindex="0" aria-label="Event model timeline"><div id="size"><div id="ruler"></div><div id="board"></div><div id="map"></div></div></div>
     <div class="zoom"><button id="out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button">Fit</button><button id="in" type="button" aria-label="Zoom in">+</button></div>
   </section>
-  <aside id="panel"></aside>
+  <aside id="panel" class="wait"></aside>
 </main>
 <!-- A board in one file holds its outlines here; empty, the page draws the files the overview names. -->
 <script type="text/markdown" id="model"></script>
