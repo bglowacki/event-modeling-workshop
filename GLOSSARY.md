@@ -140,6 +140,10 @@ _Avoid_: edge, link, relationship, dependency
 Whoever has a screen on a domain's timeline, by the name of their swimlane, or is a `caller` there and one of its `people:`, such as an operator with a script. The same name in several domains means the same person.
 _Avoid_: actor, persona, user
 
+**Slice map**:
+What *Fit* shows on a page when a timeline is too long to be read as a whole: its slices in rows, each with the names of its cards, what isn't built and what is open. Ours, like the Landscape: the timeline is the model.
+_Avoid_: overview (that is the text for agents), storyboard, board
+
 **Journey**:
 What led to a card and what follows from it, up to the screens where people see the outcome or decide. A page lights it when someone points at the card, and walks through it with `←` and `→`, on into every domain that an arrow of the Landscape leads to. The Contents name each one once, after the slice it starts with: a person acting on a screen, or something that nothing on the board led to, such as an outside event.
 _Avoid_: flow, path, trace

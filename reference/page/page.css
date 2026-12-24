@@ -36,7 +36,7 @@ main{flex:1;min-height:0;display:flex}
 .stage{flex:1;position:relative;min-height:0}
 #scroll{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;overscroll-behavior:contain}
 .zoom{position:absolute;right:12px;bottom:14px;display:flex;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px #0004;z-index:6}
-.zoom button{width:44px;height:44px;border:0;background:var(--ink);color:var(--ground);font-weight:600}
+.zoom button{width:44px;height:44px;border:0;background:var(--ink);color:var(--ground);font-weight:600}.zoom button:disabled{color:color-mix(in srgb,var(--ground) 45%,var(--ink))}.zoom [aria-pressed=true]{box-shadow:inset 0 -3px 0 var(--ground)}
 
 #size{position:relative;overflow:clip}
 #board,#ruler{transform-origin:0 0;display:grid;column-gap:36px;row-gap:6px;width:max-content;padding:0 60px 40px 24px;font-family:var(--narrow)}
@@ -94,6 +94,26 @@ path.miss{stroke-dasharray:5 5}
 .lit .slice{opacity:.35}.slice.on{opacity:1!important;border-color:var(--ink)}
 .card>i{position:absolute;z-index:3;left:7px;font:600 13px/1 var(--narrow);background:var(--ink);color:var(--ground);border-radius:4px;padding:4px 6px;white-space:nowrap}
 .card>i.tag{top:-15px}.card>i.bad{background:#c2121a;color:#fff}
+
+/* The slice map is ours too: what Fit shows of a timeline too long to be read as a whole. */
+#map{display:none;padding:10px 16px 0;font-family:var(--narrow)}
+#map.long{padding-bottom:64px}.mapped #map{display:block}.mapped #ruler,.mapped #board{display:none}
+#map p{margin:0;font-size:14px;line-height:1.2;color:var(--soft)}
+#map .chapter{padding:6px 0 4px}
+.tiles{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:9px 14px}
+.tile{border-top:3px solid var(--line);padding-top:4px}
+.tile[data-slice]{cursor:pointer}
+.tile.ahead{border-top-style:dashed;border-color:var(--ink)}
+.tile>button{border:0;text-align:start;overflow-wrap:anywhere}
+.tile>button:not(.chip){display:block;width:100%;background:none;padding:0;font:600 16px/1.14 var(--narrow)}
+.marks{display:flex;flex-wrap:wrap;gap:3px 6px;margin-top:3px;font-size:13px;line-height:1.2;color:var(--soft)}
+.marks .late{color:var(--ink)}.open{border-radius:3px;padding:0 5px;background:var(--question);color:var(--on);font:600 13px/1.2 var(--narrow)}
+#ruler .open{display:none;margin-top:3px}.marked #ruler .open{display:block}
+.tile>.chip{display:block;width:fit-content;max-width:100%;margin-top:3px;border-radius:3px;padding:2px 6px 3px;color:var(--on);font:500 13px/1.12 var(--narrow);font-variant-ligatures:none;transition:opacity .14s}
+.chip.ghost{background:var(--ghost)}
+.lit .chip{opacity:.35}.lit .chip.far{opacity:.5}
+.lit .chip.core{opacity:1;box-shadow:0 0 0 2.5px var(--ink)}
+.lit .chip.cur{position:relative;z-index:1;box-shadow:0 0 0 2px var(--ground),0 0 0 5px var(--ink)}
 
 /* The Landscape is ours, not the method's, so it looks like none of it: boxes in as many columns as fit a screen, and arrows in the colour of what they carry. */
 .land #up,.land #ruler{display:none}

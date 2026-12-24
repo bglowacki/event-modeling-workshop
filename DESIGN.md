@@ -76,7 +76,7 @@ The page as it is, with the values of `reference/page/page.css`. What a change l
 
 Event Modeling is done with notes on a wall. This is that wall after the workshop, hung straight: notes in the method's colours on quiet lanes, time from left to right, and everything around them steps back. It is read up close at a desk, and from the other end of a meeting room.
 
-At rest the board is calm. When someone points at a note, its story lights up in ink and the rest fades. What the method doesn't know, above all the Landscape, is drawn differently, so that nobody takes it for a part of the notation.
+At rest the board is calm. When someone points at a note, its story lights up in ink and the rest fades. What the method doesn't know, above all the Landscape and the slice map, is drawn differently, so that nobody takes it for a part of the notation.
 
 **Key Characteristics:**
 
@@ -106,7 +106,7 @@ Strong colour on the notes, and next to none elsewhere. The variables in `:root`
 - **What one reads first:** a card's name and the text in a panel (16px), rows (15px), a slice's name (14px).
 - **What comes second:** a card's further lines, lanes and the lines in boxes (14px), a slice's status (13px).
 
-The board's zoom comes on top: a timeline opens at 90%, or at what the reader has set by hand, and goes from 20 to 160%.
+The board's zoom comes on top: a timeline opens at 90%, or at what the reader has set by hand, and goes from 20 to 160%. *Fit* never makes its text smaller than 11 px: what doesn't fit at that size is shown as a slice map, which has no zoom.
 
 **The No-New-Size Rule.** No change adds a type size or a corner radius: there are 11 and 10, and 6 and 4 would do. It takes one that is there, or brings two together.
 
@@ -117,6 +117,8 @@ A header 58 px high; under it the Contents (292 px), the board, and the panel (3
 A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of workflows and slices stand over the board and stay at the top while it scrolls down. Sideways they slide along until their workflow or slice ends, and the lanes' names all the way. A slice's name is never wider than a column, so all of it can be read up to the slice's last card.
 
 **The Still Board Rule.** The board moves only to bring something into view: sideways when it isn't, and down only for what doesn't fit from the board's top edge. Whoever goes from card to card shouldn't have to look for their place again.
+
+A slice map has as few columns as fit into the window's height, so that names have room, but none wider than 330 px unless there are no more slices, and none under 160. Each workflow starts a new row.
 
 The Landscape stands in columns, about as wide as a screen, and opens as large as fits the window, but not under 60%.
 
@@ -132,7 +134,7 @@ Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only 
 
 Softly cornered: 5 px on cards, notes and rows, 6 px on buttons and fields, 8 px on what floats, 9 px on boxes, and pills for people, actions and counts.
 
-Dashed means *not there yet*: a `???` card, an arrow or a person of whom nothing is built. The one other use is the box of a third party.
+Dashed means *not there yet*: a `???` card, a slice on the slice map that isn't built, an arrow or a person of whom nothing is built. The one other use is the box of a third party.
 
 ## Components
 
@@ -144,13 +146,17 @@ A name on a coloured note. A screen adds its fields and actions, an automation w
 
 A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strips in the notation's colours, with only the values that matter there.
 
+### Slices on the slice map
+
+A line over each, as under its name on the timeline; dashed and in ink where it isn't built yet. Under it the name (16px), then in one line its status in `ink`, how much is open on the yellow of a question, and how many specs it has in `soft`. Then its cards as strips in the notation's colours, each only as wide as its name (13px). **Lit:** the ring of a card. **Faded:** 35%, and 50% for the neighbours. The slices' names and marks never fade.
+
 ### Boxes, people and counts
 
 The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Fit* has a line under it while the slice map is shown. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 
@@ -167,7 +173,7 @@ In the Contents and the panel. What stands second in a row, such as the slice, i
 ### Do:
 
 - **Do** take colours from the variables in `:root`, and give a new one a light and a dark side.
-- **Do** make what is ours look like none of the method, and say that it is an extension, as the Landscape does.
+- **Do** make what is ours look like none of the method, and say that it is an extension, as the Landscape and the slice map do.
 - **Do** aim for 11 px or more for whatever is to be read, with the zoom counted in.
 - **Do** look at a change on the example and the made-up shop, at 1440 × 900 and 1920 × 1080, in light and dark, and run `tests/test_page.py`.
 

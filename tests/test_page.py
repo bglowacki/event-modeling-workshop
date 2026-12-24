@@ -47,7 +47,7 @@ TWO = ("example", "shop")
 
 # What is to get better on the page, as it is today. Today's numbers are limits: a change may make them better, never worse. Whoever makes one better puts the new number here, up to its goal.
 # "none" and "at most" want a number down, "all" and "at least" want it up. Where it depends on the window, there is a limit for each.
-# The steps: 3 names that stay in view, 4 say to people what agents are told, 5 an overview of one timeline, 6 more room for the board, 7 contrast, marks and keyboard, 8 type and wording.
+# The steps: 3 names that stay in view, 4 say to people what agents are told, 5 an overview of one timeline, where Fit shows the slice map of whatever is too long to be read as a whole, 6 more room for the board, 7 contrast, marks and keyboard, 8 type and wording.
 LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, goal)
     "Timelines that open on one picked card or spec, with the rest faded": (3, 0, 0, "none"),
     "Timelines that open with no workflow or slice name in view": (3, 0, 0, "none"),
@@ -60,10 +60,12 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Boxes of the shop that say how many slices aren't built": (4, 6, None, "all"),
     "Slices, workflows, fields and other domains' cards that the search on Order finds": (4, 94, None, "all"),
     "Steps of RestaurantOrderPreparedEvent's journey with the title or the buttons out of view": (4, 0, 0, "none"),
-    "Timelines with card titles under 8 px after Fit": (5, 9, 8, "none"),
-    "The smallest card title after Fit": (5, 3.2, 3.8, "at least 11 px"),
-    "Timelines with any text under 11 px after Fit": (5, 10, 9, "none"),
-    "Timelines that Fit can't fit into the window": (5, 1, 0, "none"),
+    "Timelines with card titles under 8 px after Fit": (5, 0, 0, "none"),
+    "The smallest card title after Fit": (5, 13, 13, "at least 11 px"),
+    "Timelines with any text under 11 px after Fit": (5, 0, 0, "none"),
+    "Timelines that Fit can't fit into the window": (5, 0, 0, "none"),
+    "Slices that aren't built, and say so after Fit": (5, 16, 16, "all"),
+    "Slices with something open that say so after Fit": (5, 23, 23, "all"),
     "The board's share of the window's width, with the Contents and the panel open": (6, 54, 65, "at least 70%"),
     "The smallest text on the shop's Landscape": (6, 8.2, 13, "at least 11 px"),
     "The same once its panel is closed": (6, 8.2, 13, "at least 11 px"),
@@ -157,10 +159,16 @@ JS = r"""window.t = {
     const b = document.querySelector(`#list [data-at="${at}"]`); for (let n = 2; !b.offsetHeight && n--;) b.closest('details').querySelector('summary').click();
     return b;
   },
-  size: e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? parseFloat(getComputedStyle(e).fontSize) * t.zoom() : 99,      // of its text, as drawn
-  title: () => Math.min(...[...document.querySelectorAll('.card:not(.question,.problem,.assumption,.accepted)')].map(t.size)),
+  size: e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? parseFloat(getComputedStyle(e).fontSize) * (e.closest('#map') ? 1 : t.zoom()) : 99,      // of its text, as drawn
+  title: () => Math.min(...[...document.querySelectorAll('.card:not(.question,.problem,.assumption,.accepted),.chip')].map(t.size)),      // of a card's name, on the timeline or on the slice map
   small() { const w = document.createTreeWalker(document.querySelector('#size'), NodeFilter.SHOW_TEXT); let least = 99; while (w.nextNode()) if (w.currentNode.textContent.trim()) least = Math.min(least, t.size(w.currentNode.parentElement)); return least; },
-  fits: () => [...document.querySelectorAll('.card,.spec,.slice,.chapter button')].every(e => t.within(e.getBoundingClientRect(), t.stage())),
+  fits: () => [...document.querySelectorAll('.card,.spec,.slice,.chapter button,.tile,.chip')].filter(e => e.checkVisibility()).every(e => t.within(e.getBoundingClientRect(), t.stage())),
+  marks() {                                                                     // of the slices that aren't built, and of those with something open: how many say so where one looks, and how many there are
+    const { regions, m, g } = t.state(), r = regions.find(r => r.m === m), all = [...eventModel.slicesIn(r)], open = new Set(openIn(regions.indexOf(r)).flatMap(o => o.slices));
+    const says = (name, q, what) => [...document.querySelectorAll('.tile[data-slice],.slice')].filter(e => e.checkVisibility() && g.slices[e.dataset.slice].name === name).every(e => { const s = e.querySelector(q); return s && what.test(s.innerText) && t.within(s.getBoundingClientRect(), t.stage()); });
+    const count = (list, ...how) => [list.filter(n => says(n, ...how)).length, list.length];
+    return [count(all.filter(([, s]) => ['planned', 'in progress'].includes(s.status)).map(([n]) => n), '.late,small', /planned|in progress/), count(all.map(([n]) => n).filter(n => open.has(n)), '.open', /^\d+ open$/)];
+  },
   cut() {                                                                       // what nobody can get to: it sticks out of something that hides the rest and doesn't scroll
     const kinds = new Map(), kind = e => { if (!kinds.has(e)) { const o = getComputedStyle(e).overflow; kinds.set(e, /auto|scroll/.test(o) ? 'scrolls' : /hidden|clip/.test(o) ? 'hides' : ''); } return kinds.get(e); };
     const out = new Set([...document.body.querySelectorAll('*')].filter(e => {
@@ -393,7 +401,7 @@ def timelines(size):
                 p.keyboard.press("Escape")
                 p.click("#fit")
                 p.evaluate("t.still()")
-                x.update(p.evaluate("({ title: t.title(), least: t.small(), fits: t.fits() })"))
+                x.update(p.evaluate("({ title: t.title(), least: t.small(), fits: t.fits(), marks: t.marks() })"))
                 x["cut"]["after Fit"] = p.evaluate("t.cut()")
                 p.click("#up")
                 x["cut"]["back on the Landscape"] = p.evaluate("t.cut()")
@@ -431,6 +439,8 @@ def by_window(size):
     n["The smallest card title after Fit"] = px(min(x["title"] for x in seen))
     n["Timelines with any text under 11 px after Fit"] = count(lambda x: x["least"] < 11)
     n["Timelines that Fit can't fit into the window"] = of(len(tight), len(seen), f" ({', '.join(tight)})" if tight else "")
+    for k, what in enumerate(("Slices that aren't built, and say so after Fit", "Slices with something open that say so after Fit")):
+        n[what] = of(*(sum(x["marks"][k][i] for x in seen) for i in (0, 1)))
 
     with page("example", size, "#order--event-orderpreparedevent") as p:
         while p.evaluate("t.state().now.i"):
@@ -695,7 +705,7 @@ def test_a_zoom_set_by_hand_stays():
     """The other timelines open with it, and so does the next visit. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before."""
     if not browser():
         return
-    with page("example") as p:
+    with page("shop") as p:                                             # which has timelines that Fit shows as they are
         def zoom(*buttons, domain=None):
             for b in buttons:
                 p.click(b)
@@ -703,15 +713,137 @@ def test_a_zoom_set_by_hand_stays():
                 p.select_option("#region", label=domain)
             return round(p.evaluate("t.zoom()"), 3)
 
-        enter(p, "Order")
-        assert (zoom("#in"), zoom(domain="Courier")) == (1.125, 1.125)
+        enter(p, "Catalog")
+        assert (zoom("#in"), zoom(domain="Stock")) == (1.125, 1.125)
         p.evaluate("t.scroll(300, 0)")
         assert zoom("#in") > 1.4 and p.evaluate("document.querySelector('#scroll').scrollTop") == 0, "its first lane goes under the names"
-        assert zoom("#out") == 1.125 and zoom("#fit", "#in", "#in") < .9 and zoom(domain="Order") == 1.125
+        assert zoom("#out") == 1.125 and zoom(domain="Catalog") == 1.125 and zoom("#fit") < 1 and zoom(domain="Support") == 1.125
         p.reload()
         drawn(p)
         assert zoom() == 1.125, "the next visit"
-        assert zoom("#fit", *["#in"] * 9) > 1.125 and zoom(domain="Courier") > 1.125, "as large as before, it counts again"
+        assert 1.125 < zoom("#fit", "#in") == zoom(domain="Stock"), "as large as before, it counts again"
+
+
+def test_the_slice_map_names_every_card():
+    """What Fit shows of a timeline that is too long to be read: every slice in the order of the outline, as often as the story comes to it, with the names of all its cards, its status, and how many specs it has. The same for boards that
+    have no slices yet."""
+    if not browser():
+        return
+    tiles = names = 0
+    for board in (*TWO, *odd()):
+        read, _ = models(board)
+        with page(board) as p:
+            got = p.evaluate("""() => t.state().regions.map((r, i) => { t.enter(i); showMap(); const name = e => e.innerText.replace(/^(\\?\\?\\? |⚙ )/, '').trim();
+              return [[...document.querySelectorAll('#map .tile')].map(e => [e.dataset.slice ? name(e.firstChild) : null, e.querySelector('.late')?.innerText ?? '', +(e.querySelector('.marks')?.innerText.match(/(\\d+) specs?$/)?.[1] ?? 0), [...e.querySelectorAll('.chip')].map(name), e.matches('.ahead')]),
+                [...document.querySelectorAll('#map .chapter')].map(e => e.innerText)]; })""")
+        for m, (shown, chapters) in zip(read, got):
+            assert chapters == [" ".join(w["name"].split()) for w in m["workflows"]], (board, m["region"], chapters)
+            want, left = [], collections.Counter((s.get("workflow"), s["slice"]) for s in m.get("specs", []))
+            for w, sl, status, moments in M.runs_of(m):
+                cards = {M.plain(n) for mo in moments for n in M.names_of(mo)}
+                if sl:
+                    specs = sum(left.pop(k, 0) for k in ((w["name"], sl), (None, sl)))      # they stand under the slice where the story comes to it first
+                    want.append((sl, status if status in ("planned", "in progress") else "", specs, cards))
+                else:
+                    want += [(None, "", 0, {M.plain(n) for n in M.names_of(mo)}) for mo in moments if M.names_of(mo)]
+            have = [(sl, late, specs, set(cards)) for sl, late, specs, cards, _ in shown]
+            for k in range(1, min(len(have), len(want))):               # a screen that two slices in a row use stands once on the timeline, in the first of them
+                want[k][3].difference_update({n for n in want[k][3] - have[k][3] if n in have[k - 1][3] and n not in {mo.get("command") for w in m["workflows"] for mo in w["moments"]}})
+            assert have == want, f"{board}, {m['region']}: " + str(next(((a, b) for a, b in zip(have, want) if a != b), (len(have), len(want))))
+            assert all(len(cards) == len(set(cards)) or board not in TWO for *_, cards, _ in shown) and all(ahead == bool(late) for _, late, _, _, ahead in shown), (board, m["region"])
+            tiles, names = tiles + len(want), names + sum(len(w[3]) for w in want)
+    print(f"     ({tiles} slices, {names} names)")
+    assert tiles > 90
+
+
+def test_a_slice_without_cards_is_on_the_slice_map():
+    """One that is planned by name alone. It says so there, and a click leads to its name on the timeline."""
+    if not browser():
+        return
+    m, page_ = M.parse(EXAMPLE[0].read_text(encoding="utf-8")), {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
+    m["workflows"][0]["moments"].append({"slice": "Give the money back", "status": "planned"})
+    (folder() / "bare").mkdir()
+    for name, text in {**page_, "index.html": M.tell(page_["index.html"], M.overview([m], ["order.md"])), "order.md": M.write(m)}.items():
+        (folder() / "bare" / name).write_text(text, encoding="utf-8")
+    with page("bare") as p:
+        p.click("#fit")
+        assert p.evaluate("[...document.querySelectorAll('.tile')].at(-1).innerText.split('\\n').filter(Boolean)") == ["Give the money back", "planned"]
+        p.evaluate("[...document.querySelectorAll('.tile')].at(-1).click()")
+        p.evaluate("t.still()")
+        assert p.evaluate("[!!document.querySelector('.mapped'), t.state().now.slice, t.open([...document.querySelectorAll('.slice')].at(-1).firstChild)]") == [False, "Give the money back", True]
+
+
+def test_the_slice_map_leads_back_to_the_timeline():
+    """A slice, a card and a workflow on it come up on the timeline, picked, in view and at a size one can read, and so does whatever is picked beside it. Fit again and + lead to where one was. What is lit stays lit there, and can be walked."""
+    if not browser():
+        return
+    for size in SIZES:
+        with page("example", size) as p:
+            at = lambda: p.evaluate("[!!document.querySelector('.mapped'), +t.zoom().toFixed(3), document.querySelector('#scroll').scrollLeft]")
+
+            def fit():
+                p.keyboard.press("Escape")
+                p.click("#fit")
+                p.evaluate("t.still()")
+                assert at()[0] and p.evaluate("document.querySelector('#out').disabled && document.querySelector('#fit').ariaPressed === 'true'")
+
+            enter(p, "Order")
+            fit()
+            assert p.evaluate("document.querySelector('.tile').offsetWidth") > 230, "it has more columns than it needs"
+            p.click("#fit")
+            p.evaluate("t.scroll(700, 0)")
+            for back in ("#fit", "#in"):
+                fit()
+                p.click(back)
+                assert at() == [False, .9, 700] and p.evaluate("document.querySelector('#fit').ariaPressed === 'false'"), (size, back)
+            for q, page_, title in ((".tile:nth-child(10) > button", "slice", "Mark the order as paid"), (".tile:nth-child(10)", "slice", "Mark the order as paid"), (".tile:nth-child(8) .chip.event:last-child", "card", "OrderDeliveredEvent"),
+                                    ("[data-chapter]", "chapter", "Order a meal and have it delivered")):
+                for keys in (False, True) if "button" in q or "chip" in q else (False,):
+                    fit()
+                    if keys:
+                        p.focus(f"#map {q}")
+                        p.keyboard.press("Enter")
+                    else:
+                        p.click(f"#map {q}", position={"x": 60, "y": 5})
+                    p.evaluate("t.still()")
+                    assert at()[:2] == [False, .9] and p.evaluate("[t.state().now.page, document.querySelector('#panel h2').innerText]") == [page_, title], (size, q, at())
+                    assert page_ == "chapter" or p.evaluate("t.free(document.querySelector('.card.cur'))"), (size, q)
+                    assert not keys or p.evaluate("document.querySelector('#size').contains(document.activeElement)"), (size, q, "the focus is lost")
+            fit()
+            p.click("#list [data-at='0|slice|3']")
+            assert not at()[0], "a row of the Contents"
+            for _ in range(7):
+                p.click("#out")
+            fit()
+            p.click("#map .tile:nth-child(4) > button")
+            p.evaluate("t.still()")
+            assert at()[1] == .846 and p.evaluate("t.small()") >= 11, "zoomed out by hand before, it comes back at a size one can read"
+            fit()
+            p.select_option("#region", label="Courier")
+            p.evaluate("t.still()")
+            assert at() == [False, .2, 0] and p.evaluate("!document.querySelector('#out').disabled"), "and what was set by hand still holds, on the next timeline, which opens as one"
+            fit()
+            p.click("#up")
+            assert not at()[0] and not p.evaluate("t.cut()"), "the Landscape"
+        with page("example", size, "#order--event-orderplacedevent") as p:
+            p.click("#fit")
+            lit = lambda q: p.evaluate("q => [...document.querySelectorAll(`#map .chip${q}`)].map(e => e.innerText.replace(/^(\\?\\?\\? |⚙ )/, ''))", q)
+            core = p.evaluate("[...new Set([...t.state().now.shape.lit].filter(([n, k]) => k === 'core' && n.region === 'Order').map(([n]) => n.name))]")
+            assert at()[0] and set(lit(".core")) == set(core) and lit(".cur") == ["OrderPlacedEvent"], (size, lit(".core"), core)
+            p.keyboard.press("ArrowRight")
+            assert at()[0] and lit(".cur") == [p.evaluate("t.state().now.at.name")] == ["OrderModel"]
+            p.keyboard.press("Escape")
+            assert at()[0] and not lit(".core")
+            p.hover("#map .tile:nth-child(4) .chip.command")
+            p.wait_for_timeout(300)
+            assert "AcceptOrderCommand" in lit(".core") and p.evaluate("document.querySelector('#panel h2').innerText") == "AcceptOrderCommand", "pointing at a card"
+            p.mouse.move(700, 500)
+            p.keyboard.down("Control")
+            for _ in range(8):
+                p.mouse.wheel(0, -90)
+            p.keyboard.up("Control")
+            p.evaluate("t.still()")
+            assert at()[:2] == [False, .9], "one turn of the wheel leads back, and doesn't go on to zoom"
 
 
 def test_tab_leaves_no_card_under_the_names():
@@ -790,6 +922,15 @@ def test_a_phone_still_works():
             p.tap("[data-do=close]")
             p.evaluate("t.still()")
             assert p.evaluate("t.under() > t.stage().top + 50"), "without the panel there is room for them"
+            p.tap("#fit")
+            p.evaluate("t.still()")
+            assert p.evaluate("!!document.querySelector('.mapped') && !t.cut().length && t.small() >= 11 && scroll.scrollWidth === scroll.clientWidth"), (size, "its slice map")
+            assert p.evaluate("(t.scroll(0, 1e5), [...document.querySelectorAll('.tile')].at(-1).getBoundingClientRect().bottom <= document.querySelector('.zoom').getBoundingClientRect().top)"), (size, "its last row is under the zoom buttons")
+            assert p.evaluate("document.querySelector('.tile').offsetWidth >= 160"), (size, "its names have no room")
+            name = p.evaluate("document.querySelector('#map .tile:nth-child(5) > button').innerText")
+            p.tap("#map .tile:nth-child(5) > button")
+            p.evaluate("t.still()")
+            assert p.evaluate("!document.querySelector('.mapped') && t.free(document.querySelector('.card.cur')) && t.state().now.slice") == name, size
 
 
 def test_the_page_says_of_slices_and_events_what_agents_are_told():

@@ -24,7 +24,7 @@ Agents ask the same, and read text: the overview in the page, and `reference/mod
 
 ## Product Purpose
 
-An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, and lights what belongs together. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told.
+An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told.
 
 ## Positioning
 
@@ -46,12 +46,12 @@ What a change to the page leaves alone, whatever a design tool's own rules say:
 4. **What readers can do today** (`reference/PAGE.md` → What a reader gets). The Landscape comes first, panels stay closed once closed, the Contents stand beside the board, and every card, spec, slice and workflow has an address that lasts.
 5. **A computer's screen comes first.** Every change is checked at 1440 × 900 and 1920 × 1080, in light and dark. A phone must keep working, but nothing is designed for it.
 
-Not decided yet, each to be settled on pictures of both versions: what a timeline shows when it is zoomed out, where the two side panels stand, and how far cards fade around a lit journey.
+Not decided yet, each to be settled on pictures of both versions: where the two side panels stand, and how far cards fade around a lit journey.
 
 ## Evidence on Hand
 
 - **Two boards to try things on:** `examples/order-demo/`, three real systems, and `tests/made_up_board.py`, a made-up shop of ten domains and 15 boxes. This repository is public, so tests and pictures use only these two, never somebody's real board.
-- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, or when the board moves further than it has to. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. `tests/panels.json` has every text that the panels showed in 0.52, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
+- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, or when the board moves further than it has to. It compares what the slice map names with the outlines. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. `tests/panels.json` has every text that the panels showed in 0.52, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
 
 ## Product Principles
 
