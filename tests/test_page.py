@@ -762,10 +762,15 @@ def as_told(board, m, kind, name):
 
     def other(what, said):                                              # "taken by another domain: Courier, with CreateShipmentCommand"
         how, rest = said.split(": ", 1)
-        to, *by = M.split_list(rest.replace(", with ", ", "))
+        to, *by = M.split_list(re.sub(r", (one|one or more) of ", ", ", rest.replace(", with ", ", ").removesuffix("; no outline says which")))
         whole = functools.partial(places, board, to, ours=M.ends(m)["names"])
         rows = [("", p) for p in whole(("event",), what)] if how.startswith("taken in") else [(f"{'with ' if how.startswith('taken') else ''}{b}, ", p) for b in by for p in whole(("calls",) if how.startswith("called") else ("command", "view"), b)]
+        if rows[1:] and unsure(what, to):
+            how += (", with one of these" if how.startswith("taken") else ", by one or more of these") + "; no outline says which"
         return how, [(to, a + p) for a, p in rows]
+
+    def unsure(what, to):                                               # that domain and this one have an arrow whose calls nobody can tell apart
+        return any(i["either"] for a in M.arrows(models(board)[1]) if a["kind"] == "call" and {a["from"], a["to"]} == {to, m["region"]} for i in a["items"] if what in [M.plain(p[0]) for p in i["from"] + i["to"]])
     if kind == "slice":
         lines_, *parts = re.split(r"\n\n(?=Needs, from|Used by:|On the timeline:)", text)
         lines = {p.split(":")[0]: p.split("\n")[1:] for p in parts}
@@ -1904,6 +1909,74 @@ def test_focus_on_a_phone():
             assert p.evaluate("t.every('#board .card').length") == was and p.evaluate("!!document.querySelector('.lit') && t.free(document.querySelector('.card.cur'))"), size
 
 
+def test_the_keyboard_gets_into_the_panel_and_back():
+    """It comes last in the page, up to 126 presses of Tab behind what opened it. So there is a stop after the open points that leads to its title, and Enter on whatever is picked already does the same, on the board and in the Contents. From the
+    title the keys scroll the panel and Tab goes on to its first row, a walk goes on with → and stays there, and Esc leads back. With the mouse nothing changes."""
+    if not browser():
+        return
+    look = """() => { const e = document.activeElement, r = e.getBoundingClientRect(); return { id: e.id, title: e.matches('#panel h2') ? t.text(e) : null, name: t.text(e), seen: +getComputedStyle(e).opacity === 1 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) }; }"""
+
+    def press(p, *keys):
+        for key in keys:
+            p.keyboard.press(key)
+            p.evaluate("t.still()")
+        return p.evaluate(look)
+    for size in (*SIZES, (1100, 800), (720, 450)):                      # and a window at twice its size, which has a phone's layout
+        for board, link, rest in (("example", "", "Landscape"), ("shop", "", "Landscape"), ("example", "#order", "Order")):
+            with page(board, size, link) as p:
+                p.focus("#points")
+                there = press(p, "Enter", "Tab")
+                assert there["id"] == "into" and there["seen"] and there["name"] == "Skip to the panel", (size, board, link, there)
+                assert press(p, "Enter")["title"] == "Open points" and p.evaluate(look)["seen"], (size, board, link)
+                far = "(P => P.scrollHeight - P.clientHeight - P.scrollTop)(document.querySelector('#panel'))"
+                if p.evaluate(far) > 1:
+                    p.keyboard.press("End")
+                    p.wait_for_function(f"{far} < 2")                   # the keys scroll it
+                    p.keyboard.press("Home")
+                    p.wait_for_function("document.querySelector('#panel').scrollTop === 0")
+                assert press(p, "Tab")["name"] == p.evaluate("t.text(document.querySelector('#panel button.row'))"), (size, board, link, "its first row is the next stop")
+                back = press(p, "Escape")
+                assert back["id"] == "points" and p.evaluate("document.querySelector('#panel h2')?.innerText ?? ''") == (rest if size[0] > 820 else ""), (size, board, link, back)
+                p.evaluate("document.querySelector('#panel [data-do=close]')?.click()")
+                p.focus("#points")
+                assert press(p, "Tab")["id"] != "into", (size, board, link, "there is no panel to go to")
+    for board, link, things in (("example", "", (".box > button", ".who", ".sum")), ("example", "#restaurant", ("#board .card.screen", "#board .card.event", "#board .card.problem", "#board .spec", "#ruler .slice", "#ruler [data-chapter]"))):
+        with page(board, link=link) as p:
+            for alone in (False, True) if link else (False,):
+                for q in things:
+                    p.focus(q)
+                    first = press(p, "Enter")
+                    if alone:
+                        p.evaluate("t.focus(true)")
+                        p.focus(q)
+                        press(p, "Enter")                               # the card is its step now
+                    says = p.evaluate("t.text(document.querySelector('#panel h2'))")
+                    into = press(p, "Enter")
+                    assert first["title"] is None and into["title"] == says, (link, q, alone, first, into)
+                    if p.evaluate("(document.querySelector('[data-do=next]')?.disabled ?? true) === false"):
+                        assert press(p, "ArrowRight")["title"] == p.evaluate("t.text(document.querySelector('#panel h2'))"), (link, q, alone, "a walk goes on, and the focus stays on the title")
+                    for _ in range(2 if alone else 1):                  # Focus is a layer of its own
+                        back = press(p, "Escape")
+                    assert back["title"] is None and p.evaluate("!t.state().now && document.querySelector('#size').contains(document.activeElement)"), (link, q, alone, back)
+            if link:
+                for tab in ("workflows", "journeys", "specs"):          # the same in the Contents
+                    p.click(f"#list [data-tab={tab}]")
+                    p.evaluate("t.row(document.querySelector('#list [data-at^=\"1|\"]').dataset.at).focus()")
+                    assert press(p, "Enter")["title"] is None and press(p, "Enter")["title"] == p.evaluate("t.text(document.querySelector('#panel h2'))"), tab
+                p.keyboard.press("Escape")
+                names = []
+                for q in ("#board .card.command", "#board .card.event", "#ruler .slice", "#board .spec"):      # on something else than what is picked, it picks that
+                    p.focus(q)
+                    assert press(p, "Enter")["title"] is None, q
+                    names.append(p.evaluate("t.text(document.querySelector('#panel h2'))"))
+                assert len(set(names)) == 4, names
+                p.keyboard.press("Escape")
+                for _ in range(2):
+                    p.click("#board .card.command", delay=20)
+                    p.wait_for_timeout(600)                             # two clicks, not a double one
+                assert p.evaluate(look)["title"] is None, "the mouse stays where it is"
+
+
 def test_tab_leaves_no_card_under_the_names():
     """The browser brings into view what gets the focus, but it doesn't know that the names lie over the board there. And for a name, which is always in view, the board needn't move down or up."""
     if not browser():
@@ -2038,7 +2111,9 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = ()
+REWORDED = (                                                       # 0.61: which of several calls goes with which command, no outline says
+    (r".*", r"(Returns: Have the money kept ready), (Refund the customer \(planned\) → Payments: .*)", r"\1 or \2; no outline says which"),
+)
 
 
 def test_the_panels_show_all_they_showed_before():
@@ -2251,6 +2326,22 @@ def test_an_event_says_which_domain_takes_it_in():
     assert marks > 10
 
 
+def test_what_no_outline_says_is_left_open():
+    """In the shop Returns calls Payments twice, and no outline says which ⚙ sends which command. The slices, the arrow and what is copied say so (the tests around this one); and so do the cards at both ends. Where there is only one call, nothing is left open."""
+    if not browser():
+        return
+    with page("shop") as p:
+        def card(region, kind, name):
+            p.evaluate("([r, k, s]) => { const i = regions.findIndex(x => x.m.region === r); goTo(`${i}|card|${regions[i].g.cards.find(n => n.kind === k && n.name === s).id}`); }", [region, kind, name])
+            told = p.evaluate("t.told()")[""]
+            return [r["main"] for r in told if not r["leads"]], [(r["main"], r["small"]) for r in told if r["leads"]]
+        both = [("Comes from Returns", "Have the money kept ready"), ("Comes from Returns", "Refund the customer (planned)")]
+        for name in ("Set money aside", "Request refund"):
+            assert card("Payments", "command", name) == (["Called by one or more of these; no outline says which:"], both), name
+        assert card("Returns", "processor", "Refund the customer")[0] == ["Could lead to any of these. Pick one:"]
+        assert card("Stock", "command", "Reserve items") == ([], [("Comes from Orders", "Reserve the items")])
+
+
 def test_copy_for_claude_takes_what_agents_are_told():
     """A slice comes as `model.py show` prints it, the whole brief for whoever builds it; a card or a spec with its own lines. The button stands under the title."""
     if not browser():
@@ -2319,10 +2410,10 @@ def test_each_of_the_five_questions_is_answered_within_two_clicks():
                 for title, end, other in (("Goes out", "from", "to"), ("Comes in", "to", "from")):
                     want = []
                     for a in [a for a in ways if a[end] == region]:
-                        n, ahead, places_ = len(a["items"]), sum(i["planned"] for i in a["items"]), lambda at: ", ".join(dict.fromkeys(sl + {"○ ": " (planned)", "◐ ": " (in progress)", "": ""}[mark] for _, sl, _, mark in at))
+                        n, ahead, places_ = len(a["items"]), sum(i["planned"] for i in a["items"]), lambda at, glue=", ": glue.join(dict.fromkeys(sl + {"○ ": " (planned)", "◐ ": " (in progress)", "": ""}[mark] for _, sl, _, mark in at))
                         head = f"{a['from']} → {a['to']}" if a["kind"] == "event" else f"{a['from']} calls {a['to']}"
                         head += f" {n} {a['kind']}{'s' * (n > 1)}" + (f", {'' if ahead == n else f'{ahead} '}not built yet" if ahead else "")
-                        want += [(head, ("! " if i["off"] else "") + i["what"], " → ".join(f"{a[k]}: {places_(i[k])}" for k in ("from", "to") if i[k])) for i in a["items"]]
+                        want += [(head, ("! " if i["off"] else "") + i["what"], " → ".join(f"{a[k]}: {places_(i[k], ' or ' if k == i['either'] else ', ')}" for k in ("from", "to") if i[k]) + "; no outline says which" * bool(i["either"])) for i in a["items"]]
                     got = [(r["under"].split(" / ")[0], r["main"], r["small"].split(" / ")[0]) for r in said.get(title, []) if r["small"]]
                     if sorted(got) != sorted(want):
                         bad.append(f"what {title.lower()} of {region}: {sorted(set(got) - set(want))}, not {sorted(set(want) - set(got))}")

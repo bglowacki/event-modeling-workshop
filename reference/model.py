@@ -1095,7 +1095,8 @@ def arrows(board):
     """The arrows of the Landscape, as the page draws them; the tests compare the two. One for each two boxes, kind and direction: {kind, from, to, items}. An item is one
     event, or one call: {what, from, to, planned, off}. `from` and `to` are the places that name it at either end, as (name, slice, workflow, mark), none where no outline
     does; `planned`, whether an end that is known isn't built yet; `off`, its ends without a match, in words. No outline says which \u2699 sends which command of the other
-    domain, so there are as many calls as the end that names more of them has, each with everything the other end names."""
+    domain, so there are as many calls as the end that names more of them has, each with everything the other end names. Where both ends name several, `either` is the end
+    of which nobody knows which it is."""
     home, off, ways, out = homes(board), loose_ends(board), {}, []
     for e in board:
         for kind, other, what, _, *at in e["crosses"]:
@@ -1112,10 +1113,12 @@ def arrows(board):
         if not sent and not taken:                                    # a view read directly is no arrow, but an end without a match
             continue
         taken, items = taken or read, []
+        unsure = kind == "call" and len(uniq(every(sent))) > 1 and len(taken) > 1
         for name in taken if kind == "event" or len(taken) >= len(sent) else sent:
             start, end = uniq(sent.get(name, every(sent) if kind == "call" else [])), uniq(taken.get(name, every(taken)))
             items.append({"what": (end if name in taken else start)[0][0], "from": start, "to": end, "planned": ahead(start) or ahead(end),
-                          "off": [says(x) for x in off if x["rule"] in ARROW_RULES[kind] and (x["from"], x["to"], plain(x["of"])) == (a, b, name)]})
+                          "off": [says(x) for x in off if x["rule"] in ARROW_RULES[kind] and (x["from"], x["to"], plain(x["of"])) == (a, b, name)],
+                          "either": unsure and ("from" if name in taken else "to")})
         out.append({"kind": kind, "from": a, "to": b, "items": items})
     return out
 
@@ -1255,17 +1258,21 @@ def taken(m, board):
 
 
 def other_end(m, names, board):
-    """Where these events, commands and processors of ours meet another domain on the board: [(ours, in words)]."""
+    """Where these events, commands and processors of ours meet another domain on the board: [(ours, in words)]. Where one domain makes several calls and the other has several
+    commands for them, no outline says which goes with which (arrows), and neither does this."""
     me, out = ends(m), [(what, f"taken in by another domain: {to}") for what, to in taken(m, board) if what in names]
+    between = lambda a, b, kind: uniq((x[2], x[4], x[5]) for x in a["crosses"] if x[0] == kind and x[1] in b["names"])      # what one has for the other, each with its place
     for e in board:
-        back = lambda kind: join_list(uniq(x[2] for x in e["crosses"] if x[0] == kind and x[1] in me["names"]))
         for kind, other, what, *_ in me["crosses"]:
-            if e["region"] == me["region"] or other not in e["names"] or what.replace("\u2699 ", "", 1) not in names:
+            if e["region"] == me["region"] or other not in e["names"] or kind not in ("calls", "command") or what.replace("\u2699 ", "", 1) not in names:
                 continue
-            if kind == "calls" and (back("command") or back("view")):
-                out.append((what, f"taken by another domain: {e['region']}, with {back('command') or back('view')}"))
-            elif kind == "command" and back("calls"):
-                out.append((what, f"called by another domain: {e['region']}, {back('calls')}"))
+            ours, (a, b) = kind == "calls", (me, e) if kind == "calls" else (e, me)
+            calls, commands = between(a, b, "calls"), uniq(x[0] for x in between(b, a, "command") or between(b, a, "view"))
+            theirs = commands if ours else uniq(x[0] for x in calls)
+            unsure = len(calls) > 1 and len(commands) > 1 and len(theirs) > 1
+            if theirs:
+                some = ("one of " if ours else "one or more of ") * unsure
+                out.append((what, f"{'taken' if ours else 'called'} by another domain: {e['region']}, {'with ' * ours}{some}{join_list(theirs)}{'; no outline says which' * unsure}"))
     return uniq(out)
 
 

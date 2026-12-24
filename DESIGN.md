@@ -151,7 +151,7 @@ Dashed means *not there yet*: a planned slice's mark, a `???` card, a slice on t
 
 ## Components
 
-**Status marks** are drawn, 10px: a dashed ring for planned, a half disc for in progress, nothing for done. **The keyboard's focus** is 3px of `focus`, drawn inside where what holds it hides what sticks out. **Skip to the board** shows at the header's start only while it has the focus. **A lane's name** has a halo of `band` round its letters, so that no arrow is cut by a box. **In a contrast theme** notes and sheets have a border, and what is lit an outline.
+**Status marks** are drawn, 10px: a dashed ring for planned, a half disc for in progress, nothing for done. **The keyboard's focus** is 3px of `focus`, drawn inside where what holds it hides what sticks out. **Skip to the board** at the header's start and **Skip to the panel** over *Open points* show only while they have the focus. **A lane's name** has a halo of `band` round its letters, so that no arrow is cut by a box. **In a contrast theme** notes and sheets have a border, and what is lit an outline.
 
 ### Cards
 

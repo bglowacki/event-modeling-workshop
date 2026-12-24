@@ -394,7 +394,7 @@ function looseEnds(board) {                                                     
   }
   return [...out.values(), ...[...spelt].filter(([k, by]) => k && by.size > 1 && [...by.keys()].some(n => outside.has(n))).map(([, by]) => ({ rule: 'One system, two names', names: Object.fromEntries(by) }))];
 }
-function arrows(board) {                                                        // one for each two boxes, kind and direction. Its items are the events; or the calls, as many as the end that names more of them has, each with everything the other end names: no outline says which ⚙ sends which command
+function arrows(board) {                                                        // one for each two boxes, kind and direction. Its items are the events; or the calls, as many as the end that names more of them has, each with everything the other end names: no outline says which ⚙ sends which command. `either`: where both ends name several, the end of which nobody knows which it is
   const home = homes(board), off = looseEnds(board), ways = new Map();
   for (const e of board) for (const { kind, other, what, keys, ...at } of e.crosses) {
     const o = home.get(other), there = o ? o.region : other, name = plain(what), way = JSON.stringify([kind === 'event' ? kind : 'call', ...(kind === 'calls' ? [e.region, there] : [there, e.region])]);
@@ -405,10 +405,10 @@ function arrows(board) {                                                        
   }
   const once = places => [...new Map(places.map(p => [JSON.stringify(p), p])).values()], every = end => [...end.values()].flat(), ahead = places => places.length > 0 && places.every(p => p.mark);      // built once is built
   return [...ways].filter(([, [sent, taken]]) => sent.size || taken.size).map(([way, [sent, some, read]]) => {      // a view read directly is no arrow, but an end without a match
-    const [kind, from, to] = JSON.parse(way), taken = some.size ? some : read;
+    const [kind, from, to] = JSON.parse(way), taken = some.size ? some : read, unsure = kind === 'call' && once(every(sent)).length > 1 && taken.size > 1;
     return { kind, from, to, items: [...(kind === 'event' || taken.size >= sent.size ? taken : sent).keys()].map(name => {
       const start = once(sent.get(name) || (kind === 'call' ? every(sent) : [])), end = once(taken.get(name) || every(taken));
-      return { what: (taken.has(name) ? end : start)[0].what, from: start, to: end, planned: ahead(start) || ahead(end), off: off.filter(x => ARROW_RULES[kind].includes(x.rule) && x.from === from && x.to === to && plain(x.of) === name) };
+      return { what: (taken.has(name) ? end : start)[0].what, from: start, to: end, planned: ahead(start) || ahead(end), off: off.filter(x => ARROW_RULES[kind].includes(x.rule) && x.from === from && x.to === to && plain(x.of) === name), either: unsure && (taken.has(name) ? 'from' : 'to') };
     }) };
   });
 }
@@ -590,14 +590,16 @@ function links(m) {                                                             
   }
   return { stored, feeds, reads };
 }
-function otherEnds(e, board, names) {                                           // where these events, commands and ⚙ of a domain meet another one on the board
+const WHICH = 'no outline says which';                                          // of several calls from one domain to several commands of another: arrows()
+function otherEnds(e, board, names) {                                           // where these events, commands and ⚙ of a domain meet another one on the board. `unsure`: it is one of those named
   const out = new Map(), add = x => out.set(JSON.stringify(x), x);
   for (const o of board) if (o.region !== e.region) {
-    const theirs = kind => uniq(o.crosses.filter(x => x.kind === kind && e.names.includes(x.other)).map(x => x.what)), takes = theirs('command').length ? theirs('command') : theirs('view'), calls = theirs('calls');
+    const all = (a, b, kind) => a.crosses.filter(x => x.kind === kind && b.names.includes(x.other)), theirs = kind => uniq(all(o, e, kind).map(x => x.what)), takes = theirs('command').length ? theirs('command') : theirs('view'), calls = theirs('calls');
+    const several = kind => uniq(all(kind === 'calls' ? e : o, kind === 'calls' ? o : e, 'calls').map(x => JSON.stringify([x.what, x.slice, x.wf]))).length > 1 && (kind === 'calls' ? takes : uniq(all(e, o, 'command').map(x => x.what))).length > 1;
     for (const what of theirs('event').map(plain)) if (names.includes(what)) add({ what, said: 'taken in by another domain', to: o.region, by: [] });
     for (const { kind, other, what } of e.crosses) if (o.names.includes(other) && names.includes(what.replace('⚙ ', ''))) {
-      if (kind === 'calls' && takes.length) add({ what, said: 'taken by another domain', to: o.region, by: takes });
-      else if (kind === 'command' && calls.length) add({ what, said: 'called by another domain', to: o.region, by: calls });
+      if (kind === 'calls' && takes.length) add({ what, said: 'taken by another domain', to: o.region, by: takes, unsure: several(kind) });
+      else if (kind === 'command' && calls.length) add({ what, said: 'called by another domain', to: o.region, by: calls, unsure: several(kind) });
     }
   }
   return [...out.values()];
@@ -616,6 +618,7 @@ function contract({ m, T }, n) {                                                
   const all = m.fields?.[n] || [...(T.F[n]?.keys() || [])].map(f => `${f}: ${T.usual(n, f)}`), quote = l => /}|^"|, (?=-?[\w.[\]-]+(?::|, |$)|")/.test(l) ? JSON.stringify(l) : l;
   return all.length ? ` {${all.map(quote).join(', ')}}` : '';
 }
+const someOf = said => said.startsWith('taken') ? 'one of ' : 'one or more of ';      // a ⚙ sends one command, and a command can be sent by several
 function brief(r, board, name) {                                                // a slice as text, as `model.py show` prints it: its part of the outline, then what it needs and who uses it, and where it stands
   const { needs: need, used } = needs(r, board, name), order = r.g.slices.map(s => s.name), i = order.indexOf(name), out = [], list = by => by.map(b => /, |^"/.test(b) ? JSON.stringify(b) : b).join(', '); let wf, on;
   for (const l of r.text.split(/\r?\n/)) {
@@ -623,7 +626,7 @@ function brief(r, board, name) {                                                
     if (on && l.trim()) out.push(l);
   }
   if (need.length) out.push('', 'Needs, from other slices:', ...need.map(({ what, from }) => `- ${what}${contract(r, what)} from slice ${from.join(', ') || '??? (nothing stores it)'}`));
-  if (used.length) out.push('', 'Used by:', ...used.map(({ what, said, to, by }) => `- ${what} is ${said}${to ? `: ${to}${by.length ? `, ${said.startsWith('taken') ? 'with ' : ''}${list(by)}` : ''}` : ` ${by.map(x => `${x.by || 'no command'} (slice ${x.at})`).join('; ')}`}`).sort());
+  if (used.length) out.push('', 'Used by:', ...used.map(({ what, said, to, by, unsure }) => `- ${what} is ${said}${to ? `: ${to}${by.length ? `, ${said.startsWith('taken') ? 'with ' : ''}${unsure && by[1] ? `${someOf(said)}${list(by)}; ${WHICH}` : list(by)}` : ''}` : ` ${by.map(x => `${x.by || 'no command'} (slice ${x.at})`).join('; ')}`}`).sort());
   return [...out, '', `On the timeline: after ${order[i - 1] || 'the start'}, before ${order.slice(i + 1).find(n => n !== name) || 'the end'}.`].join('\n');
 }
 function slicesIn(r) {                                                          // every slice of a domain once, with its status and where it first stands: { status, k, chapter }
@@ -1078,13 +1081,13 @@ const block = (title, rows, lead = '') => rows.length ? `<h3>${title}</h3>${lead
 const atCard = (i, n) => n && `${i}|card|${n.id}`, atField = (i, el, f) => regions[i].g.find(el) && `${i}|field|${JSON.stringify([el, f])}`;      // what only a scenario tells has no card, so no path either
 const fieldRow = (el, f) => row(atField(cur, el, f), `<q>${esc(T.usual(el, f))}</q><b>${esc(f)}</b>`, whence(el, f));
 const turn = () => `<div class="turn">${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back" title="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close" title="Close (Esc)">×</button></div>`;
-const head = (dot, over, title, walk = '') => `<div class="head">${walk}${turn()}<div class="top">${over ? `<small>${dot ? `<i class="dot ${dot}"></i>` : ''}<span>${esc(over)}</span></small>` : ''}<h2>${name(title)}</h2></div></div>`;
+const head = (dot, over, title, walk = '') => `<div class="head">${walk}${turn()}<div class="top">${over ? `<small>${dot ? `<i class="dot ${dot}"></i>` : ''}<span>${esc(over)}</span></small>` : ''}<h2 tabindex="-1">${name(title)}</h2></div></div>`;
 const offWalk = () => !!now.beside && !now.shape.steps.includes(now.at);          // in Focus, a card that is drawn and is no step: a screen over a spec's command, an event that is only checked
 const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk${n > 1 ? '' : ' lone'}">${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step" title="Previous step (←)"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step" title="Next step (→)"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}<span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${offWalk() ? n > 1 ? `Not one of the ${n} steps` : 'Not a step' : n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button></div>`; };
 const act = (text, button = '<button type="button" data-do="copy">Copy for Claude</button>') => `<div class="act"><span>${text}</span>${button}</div>`;
 const more = html => `<div class="more">${html}</div>`;                         // on a phone only behind *Details*
 
-const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in progress)' }, slicesOf = places => uniq(places.map(p => (p.slice || p.what) + (built[p.mark] || ''))).join(', ');
+const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in progress)' }, slicesOf = (places, glue = ', ') => uniq(places.map(p => (p.slice || p.what) + (built[p.mark] || ''))).join(glue);
 const MONTHS = 'January February March April May June July August September October November December'.split(' ');
 function howFar(status) {                                                       // a workflow's line "7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83", as a sentence
   const [step, how, day, commit] = status.split(' · '), no = step.match(/^\d+/)?.[0], [, y, m, d] = day?.match(/^(\d{4})-(\d\d)-(\d\d)$/) || [];
@@ -1142,7 +1145,8 @@ function crossing(w, here) {                                                    
   const flows = {}; for (const x of w.items) (flows[(x.to[0] || x.from[0]).wf] ??= []).push(x);
   const item = x => {
     const ends = [[x.to[0], w.to], [x.from[0], w.from]], go = (here === w.from ? ends.reverse() : ends).map(([p, box]) => p && cardAt(p, box.name)).find(Boolean);
-    return row(go, `${x.off.length ? '<i class="off">!</i> ' : ''}<b>${name(x.what)}</b>`, [[w.from, x.from], [w.to, x.to]].filter(([, p]) => p.length).map(([box, p]) => `${name(box.name)}: ${esc(slicesOf(p))}`).join(' → '), x.off.map(o => `<small class="no">${o.rule}: ${esc(lacks(o))}</small>`).join(''));
+    const says = [['from', w.from], ['to', w.to]].filter(([end]) => x[end].length).map(([end, box]) => `${name(box.name)}: ${esc(slicesOf(x[end], end === x.either ? ' or ' : ', '))}`).join(' → '), open = x.either && slicesOf(x[x.either], '\n').includes('\n');
+    return row(go, `${x.off.length ? '<i class="off">!</i> ' : ''}<b>${name(x.what)}</b>`, says + (open ? `; ${WHICH}` : ''), x.off.map(o => `<small class="no">${o.rule}: ${esc(lacks(o))}</small>`).join(''));
   };
   return Object.entries(flows).map(([wf, list]) => `<p class="flow">${name(list[0].to[0] ? w.to.name : w.from.name)}: ${esc(wf)}</p><ul>${list.map(item).join('')}</ul>`).join('');
 }
@@ -1191,10 +1195,11 @@ function otherEnd(n) {                                                          
     const out = offer.dir === 'out', ends = n.over[offer.dir], slices = what => slicesOf(ends.filter(x => callAt(x) === what).map(x => ({ slice: x.slice, what, mark: AHEAD[x.moment.status] })));
     return `<p>${out ? 'Could lead to any of these' : 'Any of these could have called'}. Pick one:</p><ul>${offer.names.map(what => `<li><button type="button" class="row" data-pick="${esc(what)}" aria-pressed="${what === offer.picked}"><b>${out ? '' : '⚙ '}${name(what)}</b><small>${esc(ends[0].region)} · ${esc(slices(what))}</small></button></li>`).join('')}</ul>`;
   }
-  const rows = net.ways.flatMap(w => [['from', 'to', 'Goes to '], ['to', 'from', 'Comes from ']].filter(([side, other]) => w[side].i === cur && w[other].i >= 0 && (n.kind !== 'event' || mine || regions[w[other].i].e.names.includes(n.lane))).flatMap(([side, other, word]) =>
-    w.items.filter(x => x[side].some(p => plain(p.what) === label)).flatMap(x => [...(mine ? [] : n.kind === 'event' && !x[other].length ? [row('', `<b>${name(w[other].name)}</b>`)] : x[other].map(p => row(cardAt(p, w[other].name), `${n.kind === 'event' ? '' : word}<b>${name(w[other].name)}</b>`, esc(slicesOf([p]))))),      // who takes in an event of ours, fate() says
-      ...x.off.map(o => row('', `<b class="no">${o.rule}</b> ${esc(lacks(o))}`))])));
-  return rows.length ? `<ul>${uniq(rows).join('')}</ul>` : '';
+  const ends = net.ways.flatMap(w => [['from', 'to', 'Goes to '], ['to', 'from', 'Comes from ']].filter(([side, other]) => w[side].i === cur && w[other].i >= 0 && (n.kind !== 'event' || mine || regions[w[other].i].e.names.includes(n.lane))).flatMap(([side, other, word]) =>
+    w.items.filter(x => x[side].some(p => plain(p.what) === label)).map(x => ({ w, x, other, word }))));
+  const rows = uniq(ends.flatMap(({ w, x, other, word }) => [...(mine ? [] : n.kind === 'event' && !x[other].length ? [row('', `<b>${name(w[other].name)}</b>`)] : x[other].map(p => row(cardAt(p, w[other].name), `${n.kind === 'event' ? '' : word}<b>${name(w[other].name)}</b>`, esc(slicesOf([p]))))),      // who takes in an event of ours, fate() says
+      ...x.off.map(o => row('', `<b class="no">${o.rule}</b> ${esc(lacks(o))}`))]));
+  return rows.length ? `${rows[1] && ends.some(({ x }) => x.either) ? `<p>Called by one or more of these; ${WHICH}:</p>` : ''}<ul>${rows.join('')}</ul>` : '';
 }
 
 const pages = {
@@ -1251,7 +1256,7 @@ const pages = {
     return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice, walk()) + more(act([own.length && count(own.length, 'open point'), specs.length ? count(specs.length, 'spec') : 'no specs yet'].filter(Boolean).join(', ')) +
       (own.length ? '<h3>Open</h3>' + own.map(noteBox).join('') : '') + (kept.length ? '<h3>Accepted</h3>' + kept.map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('') : '') +
       (empty ? '' : `<h3>Needs, from other slices</h3>` + (need.length + takes.length ? `<ul>${need.map(({ what, from }) => row(atCard(cur, cardIn('event', what, from[0])), `<b>${name(what)}</b>`, `${from.length ? 'from ' + esc(within(from)) : 'nothing stores it'}${fields(what)}`)).join('')}${takes.map(takesIn).join('')}</ul>` : '<p>Nothing.</p>') +
-        '<h3>Used by</h3>' + (used.length ? used.map(x => `<p class="flow"><b>${name(x.what)}</b> is ${x.said}</p><ul>${(x.to ? across(x) : x.by.map(by => reader(x.what, by))).join('')}</ul>`).join('') : '<p>Nothing uses it.</p>')) +
+        '<h3>Used by</h3>' + (used.length ? used.map(x => { const rows = x.to ? across(x) : x.by.map(by => reader(x.what, by)); return `<p class="flow"><b>${name(x.what)}</b> is ${x.said}${x.unsure && rows[1] ? `, ${x.said.startsWith('taken') ? 'with' : 'by'} ${someOf(x.said)}these; ${WHICH}` : ''}</p><ul>${rows.join('')}</ul>`; }).join('') : '<p>Nothing uses it.</p>')) +
       `<h3>Specs</h3>` + (specs.map(s => `<button type="button" class="row spec-title" data-at="${cur}|spec|${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') || '<p>No specs yet.</p>') + (empty ? '<h3>Cards</h3><p>No cards yet.</p>' : steps('Cards')));
   },
   chapter() {
@@ -1385,9 +1390,12 @@ function firstShown() {
 }
 const onBoard = () => (cur < 0 ? now?.at?.dom?.querySelector('button') : mapped ? $('#map .cur') : now?.sp?.dom || now?.at?.dom) || firstShown();
 const focusOn = el => el.focus({ preventScroll: true }), gone = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.offsetWidth;
-function refocus(d, was) {                                                      // after a button of the panel that was pressed from the keyboard, and isn't there any more: the same one anew, or the card
+const into = () => { const title = panel.querySelector('h2'); if (title) focusOn(title); return !!title; };      // from the keyboard into the panel, to its title: from there the keys scroll it, and Tab goes on to what stands under it
+const ABOUT = { card: 'at', spec: 'sp', slice: 'run', chapter: 'chapter', box: 'box', who: 'who', way: 'way' }, already = v => !!now && !mapped && v.page === now.page && v[ABOUT[v.page]] === now[ABOUT[v.page]];      // whether the panel shows this already
+function refocus(d, was) {                                                      // after a button of the panel that was pressed from the keyboard, and isn't there any more: the same one anew, or the card, or for the open points their button. was: what the panel showed
   const same = d.do === 'next' || d.do === 'prev' || d.do === 'fold' ? `[data-do="${d.do}"]:not(:disabled)` : d.step ? `[data-step="${d.step}"]` : d.pick ? `[data-pick="${CSS.escape(d.pick)}"]` : null;
-  focusOn(same && panel.querySelector(same) || d.do === 'close' && was?.dom?.isConnected && (was.dom.matches('button') ? was.dom : was.dom.querySelector('button')) || onBoard());
+  const at = was?.at?.dom, back = at?.isConnected ? at.matches('button') ? at : at.querySelector('button') : ['land', 'points'].includes(was?.page) && $('#points');
+  focusOn(same && panel.querySelector(same) || d.do === 'close' && back || onBoard());
 }
 function tell() {                                                               // for a screen reader: the card one is at, what it is, and the step
   const n = now?.page === 'card' && now.at, all = now?.shape?.steps.length;
@@ -1448,8 +1456,9 @@ function leadsTo(kind, k) {                                                     
   if (kind === 'who') return views.who(k, land.boxes.find(b => b.people.some(p => p.who === k)));
   return views[kind]?.(g[{ chapter: 'chapters', slice: 'slices', spec: 'specs' }[kind]][k]) || { page: kind };      // the open points, or what a domain does
 }
+const parted = at => at?.match(/^(-?\d+)\|(\w+)\|(.*)$/s) || [];                  // "2|card|event-order-placed"
 function goTo(at, how) {                                                        // where a row of the Contents or the panel leads, or a hit of the search: on whichever domain's timeline that is
-  const [, i, kind, k] = at.match(/^(-?\d+)\|(\w+)\|(.*)$/s), n = alone && kind === 'card' && regions[i].g.cards.find(n => n.id === k);
+  const [, i, kind, k] = parted(at), n = alone && kind === 'card' && regions[i].g.cards.find(n => n.id === k);
   if (along(n)) return goAlong(n, how?.back || []);
   if (+i !== cur) +i < 0 ? enterLand() : openRegion(+i);
   if (['land', 'points', 'domain'].includes(kind)) { shut = false; if (cur >= 0) panel.classList.remove('peek'); }
@@ -1475,7 +1484,7 @@ const views = {                                                                 
 };
 function step(i) {
   if (!now?.shape?.steps[i]) return;
-  const had = $('#size').contains(document.activeElement);
+  const had = $('#size').contains(document.activeElement), title = document.activeElement?.matches('#panel h2');
   if (now.beside) { const { past: way, ...walk } = now.beside; [now, past] = [walk, way]; }      // back into the walk
   if (now.page === 'slice' || now.page === 'chapter') { past = [...past, spot(document.activeElement)]; now = { ...now, page: 'card', id: undefined }; }
   now.i = i; now.at = now.shape.steps[i]; notice();
@@ -1490,7 +1499,7 @@ function step(i) {
     const r = seen(); if (r) panel.scrollTop += r.bottom > 0 ? r.bottom + 14 : r.top < 0 ? r.top - 14 : 0;
   }
   light(now.shape); reveal(now.at, { jump: away }); remember(); mark(); tell();
-  if (had && gone() && now.at.dom) focusOn(now.at.dom);                       // it was on a card, and another domain's timeline has come up
+  if (title) into(); else if (had && gone() && now.at.dom) focusOn(now.at.dom);      // it was on the panel's title; or on a card, and another domain's timeline has come up
 }
 function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
   const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
@@ -1686,7 +1695,7 @@ function wireUp() {
   panel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && held) hint(); });
   panel.addEventListener('pointermove', e => {                                  // a row of the panel lights what it leads to, where that is on this timeline
     const r = e.pointerType === 'mouse' ? e.target.closest('[data-at]') : over; if (r === over) return; over = r;
-    const [, i, kind, k] = r?.dataset.at.match(/^(-?\d+)\|(\w+)\|(.*)$/s) || [];
+    const [, i, kind, k] = parted(r?.dataset.at);
     hint(cur >= 0 && +i === cur && k ? leadsTo(kind, k) : null);
   });
   panel.addEventListener('pointerleave', () => { over = null; peek(); });
@@ -1709,12 +1718,13 @@ function wireUp() {
     if (dragged) return;
     if (e.detail === 2 && first) { openRegion(first.i); first = null; return show(null); }
     const t = target(e);
+    if (!e.detail && t && already(t.next()) && into()) return;                 // from the keyboard, on what is picked already
     if (t?.there) goAlong(t.there); else if (alone && t?.own) step(0); else if (t) show(t.next(), alone ? { back: [...past, spot()] } : {}); else if (!alone && (now || held)) show(null);      // beside the cards nobody falls out of Focus by accident
     first = cur < 0 && t?.el.matches('.box') && now.box.i >= 0 ? now.box : null;
   });
   panel.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    const keys = !e.detail && document.activeElement === b, was = now?.at;      // pressed from the keyboard
+    const keys = !e.detail && document.activeElement === b, was = now;          // pressed from the keyboard
     settle(); take();
     const d = b.dataset, copy = async (text, next) => { const label = b.dataset.label ||= b.textContent, told = next && b.previousElementSibling; if (told) told.dataset.was ??= told.textContent; b.style.minWidth = b.offsetWidth + 'px'; clearTimeout(b.again); try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (told) told.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } b.again = setTimeout(() => { b.textContent = label; if (told) told.textContent = told.dataset.was; }, 2000); };      // the button keeps its size, and what to do now stands beside it
     if (d.at) goTo(d.at, onward(b));
@@ -1743,7 +1753,10 @@ function wireUp() {
   $('#toc').onclick = () => setList(list.hidden);
   list.addEventListener('click', e => {
     const b = e.target.closest('button,summary'); if (!b) return;
-    if (b.dataset.at) { if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard()); }
+    if (b.dataset.at) {
+      const [, i, kind, k] = parted(b.dataset.at); if (!e.detail && +i === cur && already(leadsTo(kind, k)) && into()) return;
+      if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard());
+    }
     else if (b.dataset.tab) { tab = b.dataset.tab; drawList(); remember(); }
     else if (b.matches('summary')) {                                            // of a long list: the first click brings up what is still hidden, the next one folds it
       const part = b.parentNode, brief = part.open && part.matches('.brief');
@@ -1752,7 +1765,7 @@ function wireUp() {
     else setList(false);
   });
   $('#alone').onclick = () => turnAlone(!alone);
-  $('#skip').onclick = () => focusOn(firstShown());
+  $('#skip').onclick = () => focusOn(firstShown()); $('#into').onclick = into;
   $('#only').onclick = e => { if (e.target.closest('button')) { turnAlone(false); $('#alone').focus({ preventScroll: true }); } };
   $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
@@ -1794,7 +1807,7 @@ function wireUp() {
       const told = $('.card[data-ends]:not([data-hush]):is(:hover,:focus-visible)');      // the names behind its stubs are the next layer
       if (told) { told.dataset.hush = 'yes'; for (const gone of ['mouseleave', 'blur']) told.addEventListener(gone, () => delete told.dataset.hush, { once: true }); return; }
       if (!wide() && !list.hidden) { const had = list.contains(there); showList(false); if (had) $('#toc').focus(); return; }
-      if (alone) turnAlone(false); else if (now || held) { const had = panel.contains(there), was = now?.at; show(null); if (had && gone()) refocus({ do: 'close' }, was); }
+      if (alone) turnAlone(false); else if (now || held) { const had = panel.contains(there) || there === $('#into'), was = now; show(null); if (had && gone()) refocus({ do: 'close' }, was); }
     }
     if (e.target.closest?.('.find')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }

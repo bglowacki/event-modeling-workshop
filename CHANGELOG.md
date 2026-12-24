@@ -6,6 +6,8 @@ The key under a timeline explained the page's own marks, but not what an orange 
 
 - **The key begins with the kinds of card,** as the small squares that they have in the panel and the search: *event, what happened*, *command, what is asked for*, *view, what one reads*, *screen or caller*, and *automation* with its ⚙. The page's own marks follow, a little apart. At 1440 × 900 the key is as high as before. In a wider window it takes a second line, and in one under 1280 px a line or two more.
 - **Open points on the Landscape** work as on a timeline: the first press shows the list, headed as what it is and with a line under the button, and the next one hides it. Before, the first press hid it.
+- **Nothing is guessed about calls any more.** Where one domain makes several calls and the other has several commands for them, no outline says which goes with which. The page and `model.py show` named every pair as if it were true, also in what *Copy for Claude* gives to whoever builds the slice. Now they say *one of these; no outline says which*.
+- **A short way into the panel from the keyboard.** From *open points* it was up to 126 presses of `Tab` to the first row of their list. Now *Skip to the panel* comes right after the button, and `Enter` on what is picked already leads into the panel too, on the board and in the Contents. From there the keys scroll it, and `Esc` leads back.
 
 ### On an existing board
 
