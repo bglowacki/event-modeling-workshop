@@ -773,7 +773,7 @@ function draw() {
   ruler.style.gridTemplateColumns = columns;
   ruler.innerHTML =
     g.chapters.map((c, i) => `<div class="chapter" style="grid-area:1/${c.from + 1}/2/${c.to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>`).join('') + edges(3) +
-    g.slices.map((s, i) => `<button type="button" class="slice" data-slice="${i}" style="grid-area:2/${s.from + 1}/3/${s.to + 2}"><span>${name(s.name)}${s.status ? `<small>${{ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || ''}${esc(s.status)}</small>` : ''}</span></button>`).join('');
+    g.slices.map((s, i) => `<button type="button" class="slice" data-slice="${i}" style="grid-area:2/${s.from + 1}/3/${s.to + 2}"><span>${name(s.name)}${s.status ? `<small>${{ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || ''}${esc(s.status)}</small>` : ''}${openOn(s)}</span></button>`).join('');
   board.innerHTML =
     g.lanes.map((l, i) => `<div class="band" style="grid-row:${row(i)}"></div><div class="lane" style="grid-row:${row(i)}">${esc(l)}${away(l, i) ? ' (outside)' : ''}</div>`).join('') + edges(row(g.lanes.length)) +
     Object.values(cells).map(list => `<div class="cell${list[0].row < g.top.length ? ' top' : list[0].lane === NOTES ? '' : ' data'}" style="grid-area:${row(list[0].row)}/${list[0].col + 1}">${list.map(cardHtml).join('')}</div>`).join('') +
@@ -797,6 +797,7 @@ function specHtml(s) {                                                          
 const boxOf = dom => { let x = 0, y = 0, el = dom; while (el && el !== board && el !== ruler) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } const w = dom.offsetWidth, h = dom.offsetHeight; return { x, y, w, h, cx: x + w / 2, cy: y + h / 2 }; };
 function measure() {                                                            // the browser lays the cards out, so nothing in the model says where one sits
   if (cur < 0) return measureLand();
+  if (mapped) return layMap();
   for (const n of [...g.cards, ...g.specs]) if (n.dom) n.box = boxOf(n.dom);
   whole = { w: Math.max(board.offsetWidth, ruler.offsetWidth), h: ruler.offsetHeight + board.offsetHeight, top: ruler.offsetHeight };      // a workflow that is still empty has a name right of all cards
   labels = [...board.querySelectorAll('.lane')].map(el => ({ el, from: 0, room: 1e9 })).concat([...ruler.querySelectorAll('.chapter button,.slice span')].map(el => ({ el, from: el.parentNode.offsetLeft - 14, room: el.parentNode.offsetWidth - el.offsetWidth })));
@@ -873,6 +874,7 @@ function light(shape, run) {
   }
   for (const s of g.specs) s.dom?.classList.toggle('core', !!shape?.specs?.includes(s));
   ruler.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
+  if (mapped) lightMap(shape, pinned && now.at);
   $('#lines').innerHTML = shape ? tip('hl', 'var(--ink)') + shape.lines.filter(e => here(e.a)).map(e => path(e, e.kind, 'hl', place.get(e.b) ?? 0)).join('') : '';
 }
 
@@ -938,6 +940,51 @@ function lightLand(shape) {
   for (const b of land.boxes) { b.dom.classList.toggle('on', !!shape?.boxes.includes(b)); b.dom.classList.toggle('cur', !!shape && shape === now?.shape && now.box === b); }
   for (const w of land.ways) for (const el of [w.sum, w.line]) el.classList.toggle('on', !!shape?.ways.includes(w));
   board.querySelectorAll('[data-who]').forEach(el => el.classList.toggle('on', el.dataset.who === shape?.who));
+}
+
+/* ---------- 8b. The slice map ----------
+   What Fit shows of a timeline that is too long to be read as a whole: its slices in rows, in the order of the timeline, each with the names of its cards, what isn't built, and what is open.
+   Ours, not the method's. It lies in the timeline's place, and whatever one picks there leads back to the timeline. Nothing else in the page needs it: without this part, Fit makes the timeline as small as it takes. */
+const READ = 11 / 13;                                                           // the zoom at which a timeline's smallest text, of 13 px, has 11
+let mapped = null;                                                              // while the map is shown: where the timeline stood before
+function showMap() {
+  mapped ??= { zoom, x: scroll.scrollLeft, y: scroll.scrollTop }; zoom = 1;
+  const own = c => [...g.slices.flatMap((s, i) => s.from >= c.from && s.to <= c.to ? { col: s.from, html: tile(s, i) } : []),
+    ...Object.values(Object.groupBy(g.cards.filter(n => !n.slice && n.lane !== NOTES && n.col >= c.from && n.col <= c.to), n => n.col)).map(list => ({ col: list[0].col, html: `<div class="tile">${chips(list)}</div>` }))]      // cards that are in no slice yet: a tile for each moment
+    .sort((a, b) => a.col - b.col).map(t => t.html).join('');
+  $('#map').innerHTML = `<p>All slices in the order they happen, row by row. Click one to see it on the timeline.</p>` + g.chapters.map((c, i) => `<div class="chapter"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div><div class="tiles">${own(c)}</div>`).join('');
+  mapButtons(); layMap(); scroll.scrollTo(0, 0); light(now?.shape); reveal(now?.at);
+}
+function mapButtons() {
+  $('#size').classList.toggle('mapped', !!mapped); Object.assign($('#size').style, mapped ? { width: '', height: '' } : {});
+  $('#fit').setAttribute('aria-pressed', !!mapped); $('#out').disabled = !!mapped;
+}
+const openOn = s => { const n = openIn(cur).filter(o => o.slices.includes(s.name)).length; return n ? `<span class="open">${n} open</span>` : ''; };      // on the map, and after Fit on a timeline that is short enough to be read as it is
+function tile(s, i) {
+  const specs = g.specs.filter(x => x.run === s).length;
+  const marks = [AHEAD[s.status] && `<span class="late">${s.status}</span>`, openOn(s), specs && `<span>${count(specs, 'spec')}</span>`].filter(Boolean).join('');
+  return `<div class="tile${AHEAD[s.status] ? ' ahead' : ''}" data-slice="${i}"><button type="button">${name(s.name)}</button>${marks && `<div class="marks">${marks}</div>`}${chips(s.cards)}</div>`;
+}
+const chips = list => Object.values(Object.groupBy(inTime(list), n => `${n.kind} ${n.ghost} ${n.name}`)).map(same => `<button type="button" class="chip ${same[0].kind}${same[0].ghost ? ' ghost' : ''}" data-cards="${same.map(n => g.cards.indexOf(n)).join(' ')}">${same[0].ghost ? '??? ' : same[0].kind === 'processor' ? '⚙ ' : ''}${name(same[0].name)}</button>`).join('');      // a card that stands twice in a slice is named once
+const chipCards = el => el.dataset.cards.split(' ').map(i => g.cards[i]);
+function layMap() {                                                             // as few columns as fit into the window's height above the zoom buttons, so that the tiles are wide; where none do, as many as names have room for, and one scrolls down
+  const map = $('#map'); map.classList.remove('long');
+  const room = $('.zoom').offsetTop - 4, most = Math.max(...[...map.querySelectorAll('.tiles')].map(t => t.children.length)), wide = n => (scroll.clientWidth - 32 - 14 * (n - 1)) / n;
+  for (let n = 1; n === 1 || wide(n) >= 160; n++) {
+    if (n > 1 && wide(n - 1) <= 330 && map.offsetHeight <= room || n > most) break;
+    map.style.setProperty('--n', n);
+  }
+  map.classList.toggle('long', map.offsetHeight > room);                        // its last row can be scrolled clear of the zoom buttons
+}
+function lightMap(shape, at) {
+  for (const el of document.querySelectorAll('#map .chip')) {
+    const kinds = chipCards(el).map(n => shape?.lit.get(n));
+    el.classList.toggle('core', kinds.includes('core')); el.classList.toggle('far', !kinds.includes('core') && kinds.includes('far')); el.classList.toggle('cur', !!at && chipCards(el).includes(at));
+  }
+}
+function leaveMap(z = Math.max(near, READ), x = 0, y = 0) {                      // back to the timeline: for something one picked, at a size one can read
+  mapped = null; mapButtons(); zoom = z; fitted = z !== near;
+  measure(); scroll.scrollTo(x * z, y * z);
 }
 
 /* ---------- 9. The panel ----------
@@ -1234,6 +1281,7 @@ let shut = false;                                                               
 const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'domain']() : '';      // while nothing is pointed at
 function show(next, how = {}) {                                                 // next: one of the views below, a page of the panel that lights nothing, or null. how: the way back, and what reveal() asks
   settle(); seat = null; notice();
+  if (mapped && (next?.at || next?.sp)) { const held = $('#map').contains(document.activeElement); leaveMap(); if (held) (next.page === 'slice' ? ruler.querySelector(`[data-slice="${g.slices.indexOf(next.run)}"]`) : next.page === 'chapter' ? ruler.querySelector(`[data-chapter="${g.chapters.indexOf(next.chapter)}"]`) : next.at.dom).focus({ preventScroll: true }); }      // the focus goes along
   past = how.back || [];
   now = next;
   panel.innerHTML = now ? pages[now.page]() : rest();
@@ -1265,7 +1313,7 @@ function goTo(at, how) {                                                        
   show(leadsTo(kind, k), how);
 }
 const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ...more });
-const heading = q => ({ box: { ...boxOf(ruler.querySelector(q)), y: 0, h: 0 } });      // where to go for a slice or a workflow without cards: to its name, at the board's top edge
+const heading = q => ({ get box() { return { ...boxOf(ruler.querySelector(q)), y: 0, h: 0 }; } });      // where to go for a slice or a workflow without cards: to its name, at the board's top edge
 const views = {                                                                 // what the board and the panel show for each thing one can point at
   box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
   who: (who, b) => ({ page: 'who', who, at: b, shape: { ways: [], boxes: land.boxes.filter(o => o.people.some(p => p.who === who)), who, steps: [] } }),
@@ -1321,6 +1369,7 @@ const litHere = () => [...now?.shape?.lit || []].filter(([n, k]) => k === 'core'
    lead: all that is lit is to be in view, as for a slice, a workflow, and whatever was picked from the Contents. Where there is no room for that, it starts at the left: what follows matters more than what came before.
    link: seen from the timeline's start, so that a link always shows the same. On a board of one domain the browser goes to a linked card by itself, and further than it takes. */
 function reveal(n, { lead = ['slice', 'chapter'].includes(now?.page), link, jump } = {}) {
+  if (mapped) return $('#map .cur')?.scrollIntoView({ block: 'nearest' });
   if (!n?.box) return;
   pin();
   const z = zoom, w = scroll.clientWidth / z, h = scroll.clientHeight / z, all = lead ? uniq([n, ...litHere()]) : [n], buttons = $('.zoom');
@@ -1345,15 +1394,21 @@ function setZoom(z, mx = scroll.clientWidth / 2, my = cur < 0 || scroll.scrollTo
   scroll.scrollLeft = x * z - mx; scroll.scrollTop = y * z - my;
 }
 let near, fitted;                                                               // the zoom that timelines open with: the last one set by hand. The Landscape always opens as large as fits the window
-function zoomTo(z, mx, my) {                                                    // by hand. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before
+function zoomTo(z, mx, my) {                                                    // by hand. What Fit picks is for the one timeline, and so is zooming in from there, until it's as large as before. From the slice map one comes back to where the timeline stood
+  if (mapped) return z > zoom ? leaveMap(Math.max(mapped.zoom, READ), mapped.x / mapped.zoom, mapped.y / mapped.zoom) : undefined;
   setZoom(z, mx, my);
-  if (cur >= 0 && (!fitted || zoom >= near)) { near = zoom; fitted = false; }
+  if (cur >= 0 && (!fitted || zoom >= near)) { near = zoom; fitted = false; marked(false); }
 }
-function fit() {                                                                // everything lit, or the whole board, under the names
+const marked = on => { if (on !== $('#size').classList.contains('marked')) { $('#size').classList.toggle('marked', on); measure(); } };      // the names say what is open while one looks at a whole timeline
+function fit() {                                                                // everything lit, or the whole board, under the names; and where that can't be read, the slice map. Pressed again there, back to where one was
   if (cur < 0) return fitLand();
-  const lit = litHere(), b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
+  if (mapped) return leaveMap(mapped.zoom, mapped.x / mapped.zoom, mapped.y / mapped.zoom);
+  const lit = litHere(); marked(!lit.length);
+  const b = (lit.length ? lit : [...g.cards, ...g.specs]).map(n => n.box).filter(Boolean);
   const x1 = Math.min(...b.map(o => o.x)), x2 = Math.max(...b.map(o => o.x + o.w)), y1 = Math.min(...b.map(o => o.y)) - 20, y2 = Math.max(...b.map(o => o.y + o.h)) + 40;
-  setZoom(Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1 + whole.top)));
+  const z = Math.min(1.1, (scroll.clientWidth - 40) / (x2 - x1), (scroll.clientHeight - 40) / (y2 - y1 + whole.top));
+  if (z < READ) { marked(false); return showMap(); }
+  setZoom(z);
   scroll.scrollLeft = (x1 + x2) / 2 * zoom - scroll.clientWidth / 2; scroll.scrollTop = ((y1 + y2) / 2 + whole.top) * zoom - (scroll.clientHeight + cover) / 2;
   fitted = true;
 }
@@ -1427,6 +1482,8 @@ function notice(text) {                                                         
 }
 function level(i) {                                                             // the Landscape, or a domain's timeline
   cur = i; zoom = i < 0 ? 1 : near; fitted = false; now = null; past = [];
+  if (mapped) { mapped = null; mapButtons(); }
+  $('#size').classList.remove('marked');
   document.body.classList.toggle('land', i < 0);
   scroll.setAttribute('aria-label', i < 0 ? 'Landscape of the domains' : 'Event model timeline'); scroll.tabIndex = i < 0 ? -1 : 0;      // on the Landscape Tab comes to everything there is; a timeline is a place to scroll
 }
@@ -1448,8 +1505,8 @@ function openRegion(i) {                                                        
 function wireUp() {
   const target = e => {
     if (cur < 0) { const el = e.target.closest?.('[data-who],.box,.sum'), b = land.boxes[el?.closest('.box')?.dataset.box]; return el && { el, next: () => !b ? views.way(land.ways[el.dataset.way]) : el.dataset.who ? views.who(el.dataset.who, b) : views.box(b) }; }
-    const el = e.target.closest?.('.card,.spec,[data-slice],[data-chapter]'); if (!el) return null;
-    const n = g.cards.find(n => n.dom === el), s = !n && g.specs.find(s => s.dom === el), sl = g.slices[el.dataset.slice], ch = g.chapters[el.dataset.chapter];
+    const el = e.target.closest?.('.card,.spec,.chip,[data-slice],[data-chapter]'); if (!el) return null;
+    const n = el.matches('.chip') ? chipCards(el)[0] : g.cards.find(n => n.dom === el), s = !n && g.specs.find(s => s.dom === el), sl = g.slices[el.dataset.slice], ch = g.chapters[el.dataset.chapter];
     return { el, next: () => n ? views.card(n) : s ? views.spec(s) : sl ? views.slice(sl) : views.chapter(ch) };
   };
   let over = null;                                                              // moves only: a board scrolling under a resting pointer lights nothing
@@ -1501,12 +1558,18 @@ function wireUp() {
   });
   $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
-  new ResizeObserver(() => { pin(); stick(); }).observe(scroll);                  // the window, a phone's panel, or a line over the board
-  scroll.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = scroll.getBoundingClientRect(); zoomTo(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  new ResizeObserver(() => { if (mapped) layMap(); else { pin(); stick(); } }).observe(scroll);                  // the window, a phone's panel, or a line over the board
+  let hold = 0;                                                                 // the turn of the wheel that leads out of the slice map ends there, and doesn't go on zooming the timeline
+  scroll.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return; e.preventDefault();
+    const r = scroll.getBoundingClientRect(), was = !!mapped, rest = e.timeStamp < hold;
+    if (!rest) zoomTo(zoom * Math.exp(-e.deltaY / 300), e.clientX - r.left, e.clientY - r.top);
+    if (rest || was && !mapped) hold = e.timeStamp + 300;
+  }, { passive: false });
   let pinch;                                                                    // two fingers zoom the board, not the page
   const two = e => { const [a, b] = e.touches, r = scroll.getBoundingClientRect(); return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top]; };
   scroll.addEventListener('touchstart', e => { pinch = e.touches.length === 2 ? { d: two(e)[0], z: zoom } : null; }, { passive: true });
-  scroll.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e); zoomTo(pinch.z * d / pinch.d, x, y); }, { passive: false });
+  scroll.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e), was = !!mapped; zoomTo(pinch.z * d / pinch.d, x, y); if (was && !mapped) pinch = null; }, { passive: false });
   scroll.addEventListener('touchend', () => { if (pinch) { pinch = null; remember(); } });
 
   const box = $('#find'), hits = $('#hits');

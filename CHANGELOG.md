@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.54.0: a whole timeline that can be read
+
+*Fit* made a long timeline as small as it took. On the example's Order its card titles were 3 px high, and a quarter of it was still cut off. Of the 13 timelines of the example and the shop, 10 had text that nobody could read.
+
+- **Fit now shows a slice map** where a timeline would get too small to read: all its slices in rows, in the order they happen, by workflow, each with the names of its cards. It is ours and not Event Modeling's, like the Landscape. The timeline itself stays as it is.
+- **It says what isn't built and what is open:** a dashed line with *planned* or *in progress*, *1 open* on yellow, and how many specs a slice has.
+- **A click on a slice, a card or a workflow** brings it up on the timeline, at a size one can read. *Fit* again, or `+`, leads back to where one was.
+- **Journeys light up there too,** and `←` and `→` walk through them.
+- **A timeline that is short enough** stays as it is after *Fit*, with its cards, lanes and arrows. There the names of the slices say what is open.
+
+The zoom stays as it was, from 20 to 160%.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+On all 13 timelines, at 1440 × 900 and 1920 × 1080, everything is in the window after *Fit* and no text is under 11 px. All 16 slices that aren't built say so there, and all 23 with something open. The map is compared with the outlines on 21 boards: 160 slices with 508 names of cards, their status and their specs. The other 26 numbers of `tests/test_page.py` are the same, and there are two new ones. 24 faults put into the page on purpose were all noticed. **Not checked:** Safari, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one. A timeline with many more slices than these scrolls down on its map.
+
 ## 0.53.0: people are told what agents are told
 
 The board drew a model well and answered badly. Its first screen said *2 open points* where the example has 28. A slice kept quiet about the question that somebody had put on it, an event didn't say who reads it, and the search said *Nothing has that name* of whatever stands in another domain. Agents were told all of it, by the page's overview and by `model.py`. Now the page tells people too, in the same words.
