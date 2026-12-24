@@ -109,7 +109,7 @@ Each sticky carries its name and its fields with example values, one per line; t
 Two ways of writing a *then* without events are ours (the method says a scenario can show that a command can't succeed, not how to write it; a named error in *then* is practitioners' habit):
 
 - **refused:** the command can't succeed: *then* reads `refused: <why, in business terms>`, and the *given* holds the event that makes it so;
-- **nothing happens:** the system deliberately does nothing: *then* reads *no events* (command side, automation) or *unchanged* (query side).
+- **nothing happens:** the system deliberately does nothing: *then* reads *no events* (command side, automation) or *unchanged* (query side). A row that an event takes off a view is a change: *then* holds the view, with *none* for its fields (`{only none}`).
 
 ### What stays a modeling choice
 

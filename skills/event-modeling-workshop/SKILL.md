@@ -27,6 +27,7 @@ Some you call with the Skill tool; the user-run ones you announce at the moment 
 | `prototype` (logic branch) | you | State or automation rules still uncertain after discussion |
 | `tdd` | you | GWT specs turned into tests (step 8, Model → code) |
 | `event-model-review` (this plugin) | you | A rule check of the region, report-only, at the end of each session |
+| `event-model-edit` (this plugin) | you | One request that isn't a step of the workshop ("just add this") |
 | `event-model-smells` (this plugin) | you | Signs of design problems, as questions, after the review |
 | `/to-tickets` | user | Slices turned into tickets (after step 7, Elaborate Scenarios) |
 | `/to-questionnaire` | user | Open questions only someone else can answer |
@@ -80,7 +81,7 @@ The glossary and ADRs live wherever `domain-modeling` puts them. The workshop's 
 3. **Critique** against `CHECKLIST.md`: numbered points, each with the rule it breaks and a fix.
 4. **Grill** the business questions it exposes; send factual ones to `research`. A blocking unanswered question goes to "Assumptions"; an answer that contradicts a recorded decision goes to "Reversals".
 5. **Converge** until the user agrees.
-6. **Draw** the agreed result: change the domain's outline, save it and put it on the board (`MODEL.md` → Changing it).
+6. **Draw** the agreed result: change the domain's outline, save it and put it on the board (`MODEL.md` → Changing it). What a slice of each pattern holds, `model.py template` prints; its specs come with Elaborate Scenarios. What the save lists *to look at* goes into the critique.
 7. **Record** settled terms and decisions through `domain-modeling`, the rest in the log. Mark the step in the workflow's `status` (`BOARD.md` → Workflow index and summaries): *reviewed* when it went through an extraction, *agreed* when it was made here. Either opens the gate for extracting the next step. Each finding the user settled becomes a decision, and its note comes off the board. Each settled naming note renames its card to the business name, recorded in the glossary with the code class it corresponds to (`CHECKLIST.md` → Extension → Settling names); reviewed specs stop being drafts.
 
 ## Open questions, assumptions and reversals

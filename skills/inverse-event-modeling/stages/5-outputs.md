@@ -12,7 +12,7 @@ The views that carry stored events back to every screen and every processor, the
 - Every screen reads a view. A screen whose code reads data directly gets the view it implies, and a gap note.
 - Every processor reads a view (its to-do list), in the same slice as the command it sends: the events that add a row, and the outcome that ticks it off (shown in its specs). What the processor sends, and with which fields, must come from views it reads; data it fetches from an outside system comes in through a translation, and a decision the board doesn't show is a gap.
 - Every outside event is read by a view of ours; one nobody here reads doesn't belong on the board.
-- Trace every field: each screen and processor field to a view and an event, each event field to a command. An untraced field is a gap, naming the hidden source when the code has one.
+- Trace every field: each screen and processor field to a view and an event, each event field to a command. An untraced field is a gap: write `← ?` after its example, or the hidden source when the code has one (`← the request's IP address`).
 
 **Draw** by adding each view to the outline after the events that feed it, with a `from` line for each of them, its fields and its reader (`MODEL.md` → The outline). A to-do list goes right before its command, in the same slice. Repeat a view's slice later only when the story returns to it.
 
