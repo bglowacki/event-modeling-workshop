@@ -28,6 +28,7 @@ In a laptop's window of 1440 px, the Contents and the panel took almost half of 
 ### Checked, and not
 
 At 1440 × 900 the smallest text on the shop's Landscape has 11.2 px now, and at 1920 × 1080 still 13. The 9,478 texts of 375 panels of 0.54 are all there, word for word. A click on each of 640 things on the boards, at both sizes, lights and says what it did before. The 29 other numbers of `tests/test_page.py` are the same, and there are two new ones, for what the one column costs. 48 faults put into the page on purpose were all noticed. Where the columns stand, the fitting, pointing, double clicks and dragging were tried in WebKit too, Safari's engine, in its version for Linux. **Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
+
 ## 0.55.0: a slice holds what its pattern needs
 
 A command has somebody who sends it and an event it stores, a processor has its to-do list, a field of a view comes from an event. That stood in the rulebook, for every agent to read and to apply. The script warned of some of it after the save, and kept quiet about the rest. Now the script holds these rules, and whoever only has one thing to add reads one short skill.
