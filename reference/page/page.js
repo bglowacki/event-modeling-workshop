@@ -1129,7 +1129,8 @@ function openIn(i) {
   }
   return r.open = all;
 }
-const points = i => openIn(i).length + !!regions[i].unsaved, tally = n => `${n} open<span> point${n === 1 ? '' : 's'}</span>`;
+const points = i => openIn(i).length + !!regions[i].unsaved, allPoints = () => missing.length + loose.length + regions.reduce((n, r, i) => n + points(i) - openIn(i).filter(o => o.kind === OFF).length, 0);      // of a domain; and of the whole board, each once: an end without a match stands in the list of both domains
+const tally = n => `${n} open<span> point${n === 1 ? '' : 's'}</span>`;
 const openRows = (i, kind) => openIn(i).filter(o => o.kind === kind).map(o => row(o.at, o.note ? wire(o.text) : `<b>${name(o.lead)}</b> ${esc(o.text)}`, [o.why && esc(o.why), o.slices.length ? esc(o.slices.join(', ')) + (o.on ? ' · ' + name(o.on) : '') : o.note ? 'The whole model' : ''].filter(Boolean).join('<br>')));
 const noteBox = ({ kind, note, lead, text, why, on, at }) => {                  // the same on its slice, as the note that the board shows
   const say = note ? wire(note) : `! ${esc(lead)}${kind === OFF ? ': ' : ' '}${esc(text)}${why ? ': ' + esc(why) : ''}`, k = Object.keys(OPEN).find(k => OPEN[k] === kind) || 'problem', own = say + (on ? `<small>on ${name(on)}</small>` : '');
@@ -1209,11 +1210,11 @@ const pages = {
     return head('', 'Person', now.who) + (boxes.length > 1 ? `<p>One name in ${boxes.length} domains, taken for the same person.</p>` : '') + boxes.map(({ name: domain, i }) => { const rows = screensOf(regions[i], now.who); return `<h3 class="in">${name(domain)}</h3>` + uniq(rows.map(r => r.wf)).map(wf => `<p class="flow">${esc(wf)}</p><ul>${rows.filter(r => r.wf === wf).map(r => screen(r, i)).join('')}</ul>`).join(''); }).join('');
   },
   way() { return head(now.way.kind === 'call' ? 'command' : 'event', amount(now.way), wayTitle(now.way)) + crossing(now.way); },
-  land() {
+  land() {                                                                      // at rest, and headed as the open points once the button has asked for them
     const all = regions.map((r, i) => ({ i, region: r.m.region, n: points(i) })), quiet = all.filter(o => !o.n).map(o => o.region), list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-    return head('', '', 'Landscape') +
-      block('Not checked', [...missing.map(r => row('', `<b>${name(r.region || r.file)}</b> ${UNREAD}`)), ...regions.flatMap((r, i) => r.unsaved ? [row(`${i}|points|`, `<b>${name(r.m.region)}</b> changed without the save that checks it`)] : [])]) +
-      '<h3>Open points</h3>' + (quiet.length < all.length ? `<ul>${all.filter(o => o.n).map(o => row(`${o.i}|points|`, `<q>${o.n}</q><b>${name(o.region)}</b>`)).join('')}</ul>` : '') + (quiet.length ? `<p>Nothing is open in ${esc(list(quiet))}.</p>` : '') +
+    const doubt = block('Not checked', [...missing.map(r => row('', `<b>${name(r.region || r.file)}</b> ${UNREAD}`)), ...regions.flatMap((r, i) => r.unsaved ? [row(`${i}|points|`, `<b>${name(r.m.region)}</b> changed without the save that checks it`)] : [])]);
+    return (now ? head('', 'Landscape', 'Open points') + act(count(allPoints(), 'open point'), '') : head('', '', 'Landscape')) +
+      doubt + (now && !doubt ? '' : '<h3>Open points</h3>') + (quiet.length < all.length ? `<ul>${all.filter(o => o.n).map(o => row(`${o.i}|points|`, `<q>${o.n}</q><b>${name(o.region)}</b>`)).join('')}</ul>` : '') + (quiet.length ? `<p>Nothing is open in ${esc(list(quiet))}.</p>` : '') +
       block(LOST, regions.flatMap((r, i) => r.g.broken.map(b => row(`${i}|points|`, `<b>${name(r.m.region)}</b> ${esc(`${b.who} ${b.text}`)}`)))) +
       (block(OFF, loose.map(x => { const [rule, text] = says(x).split(/: (.*)/s); return row(!x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to), `<b>${rule}</b> ${esc(text)}`); }), '<p class="flow">Counted with both domains above.</p>') || `<p>Every end ${missing.length ? 'that can be checked ' : ''}matches.</p>`) +
       '<p class="aside">How the domains of this board talk to each other and to systems without an outline here, and who works in each, worked out from their outlines. An extension of Event Modeling: the timelines are the model.</p>';
@@ -1393,8 +1394,8 @@ function tell() {                                                               
   $('#said').textContent = n ? `${LABEL[n.kind] || n.kind}: ${plain(n.name)}${all > 1 && !offWalk() ? `, step ${now.i + 1} of ${all}` : ''}` : now?.sp ? `Spec: ${now.sp.title}` : '';
 }
 const close = () => { if (!now?.shape && !held) shut = true; show(null); };       // closing a card goes back to what stands there at rest; closing that, or the open points, leaves the panel shut
-function pressed() {                                                            // what the buttons say: whether the open points are what the panel shows; whether Focus is on, and whether there is something that it could draw
-  $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && (now ? ['land', 'points'].includes(now.page) : cur < 0));
+function pressed() {                                                            // what the buttons say: whether the open points were asked for, and are what the panel shows; whether Focus is on, and whether there is something that it could draw
+  $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && ['land', 'points'].includes(now?.page));
   $('#alone').setAttribute('aria-pressed', !!alone); $('#alone').disabled = !drawable(now || held);
 }
 /* Focus. A switch that draws only what is picked, and then whatever is picked next, until it is switched off or nothing is picked any more. It is never on by itself. */
@@ -1654,7 +1655,7 @@ function level(i) {                                                             
 function enterLand() {
   level(-1);
   $('#title').textContent = regions.map(r => r.m.project).find(Boolean) || 'Event model';
-  $('#points').innerHTML = tally(missing.length + loose.length + regions.reduce((n, r, i) => n + points(i) - openIn(i).filter(o => o.kind === OFF).length, 0));      // each once: an end without a match stands in the list of both domains
+  $('#points').innerHTML = tally(allPoints());
   panel.innerHTML ||= rest(); drawLand(); fitLand(.6);
   scroll.scrollTo(0, 0);
 }

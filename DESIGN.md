@@ -159,7 +159,7 @@ A name on a coloured note. A screen adds its fields and actions, an automation w
 
 ### Key
 
-A strip under a timeline, on `ground` over a line of `rule`: each of the page's own marks as it looks on the board, with its name in `soft` (14px), and the keys at its end. It is no part of the board, so it neither scrolls nor zooms. The Landscape has a key of its own; a phone and a window under 600 px high have none.
+A strip under a timeline, on `ground` over a line of `rule`. First the kinds of card, each as the square that stands before it in the panel and the search, and the three colours with what they mean; then, a little apart, each of the page's own marks as it looks on the board; and the keys at the end. All names are in `soft` (14px). From 1280 px on it has two lines at the most. It is no part of the board, so it neither scrolls nor zooms. The Landscape has a key of its own; a phone and a window under 600 px high have none.
 
 ### Specs
 
@@ -186,7 +186,7 @@ The Landscape's own. Around what is lit, a box loses its fill and outline and ke
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Hover:** the grey of `band`, and a lighter grey in the header. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. No button has opened the panel at rest, so *Open points* has no line then, not even on the Landscape, where that panel lists them. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Hover:** the grey of `band`, and a lighter grey in the header. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 

@@ -327,7 +327,7 @@ JS = r"""window.t = {
   panels() {                                                                    // what every panel says: { "box Order": its texts, … }, each opened with the click that a reader opens it with; the rows in them that don't look like what they are; and the steps that can't be told apart
     const $ = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)], out = {}, odd = [], twins = [], press = (key, e) => { e.click(); out[key] = t.pieces($('#panel')); odd.push(...t.looks().map(r => `${key}: “${r}”`)); if ($('#panel .step')) twins.push(...t.alike().map(r => `${key}: “${r}”`)); };
     if ($('.land')) {
-      $('#board').click(); out['the Landscape'] = t.pieces($('#panel'));
+      $('#board').click(); out['the Landscape'] = t.pieces($('#panel')); press('the Landscape: open points', $('#points'));
       for (const b of all('.box')) press(`box ${land.boxes[b.dataset.box].name}`, b.firstChild);
       for (const b of all('.who')) press(`person ${b.dataset.who}`, b);
       for (const b of all('.sum')) press(`arrow ${b.getAttribute('aria-label').split(': ')[0]}`, b);
@@ -1122,7 +1122,7 @@ def test_what_one_points_at_stays_until_one_points_at_something_else():
             go(f"={near}")
             assert says() == near, "until one points at something else"
             p.keyboard.press("Escape")
-            assert says() == "Landscape" and p.get_attribute("#points", "aria-expanded") == "true"
+            assert says() == "Landscape" and p.get_attribute("#points", "aria-expanded") == "false", "the panel at rest, and nobody has asked for the open points"
             beside()
             go(f"={far}")
             p.evaluate("document.querySelector('#board').click()")      # beside the boxes
@@ -1187,13 +1187,9 @@ def test_a_button_shows_what_it_has_opened_and_closes_it():
             for where in ("Landscape", "Order"):
                 if where == "Order":
                     p.evaluate("t.enter(0)")
-                rest = where == "Landscape" and size[0] > 820           # there the panel says it at rest
-                assert state("#points")[:2] == [rest] * 2, (size, where)
-                if rest:
-                    p.click("#points")
-                    assert state("#points") == [False] * 3, (size, where, "it doesn't close")
+                assert state("#points") == [False] * 2 + [where == "Landscape" and size[0] > 820], (size, where)      # on a computer the panel is there at rest and says something else; before Order it has been closed
                 p.click("#points")
-                assert state("#points") == [True] * 3 and p.inner_text("#panel h2") == ("Landscape" if where == "Landscape" else "Open points"), (size, where)
+                assert state("#points") == [True] * 3 and p.inner_text("#panel h2") == "Open points", (size, where)
                 p.click("#points")
                 assert state("#points") == [False] * 3, (size, where)
                 p.click("#points")
@@ -1212,6 +1208,67 @@ def test_a_button_shows_what_it_has_opened_and_closes_it():
                 p.reload()
                 drawn(p)
                 assert state("#toc") == [there] * 3, (size, there)
+
+
+def test_the_first_press_shows_the_open_points_and_the_next_one_hides_them():
+    """On the Landscape the panel lists them from the start. The first press leaves that list where it is, says what it is, and marks the button; the next one closes it, and another brings it back. The board doesn't move, and the keyboard's focus stays on
+    the button. `Esc` leads back to the panel at rest, and from what a row leads to one comes back to the list."""
+    if not browser():
+        return
+    look = """() => { const P = document.querySelector('#panel'), b = document.querySelector('#points'), r = document.querySelector('#size').getBoundingClientRect(), all = q => [...P.querySelectorAll(q)].map(t.text);
+      return { title: all('.top'), line: all('.act'), rows: all('.row,p'), heads: all('h3'), asked: b.ariaExpanded === 'true' && getComputedStyle(b).boxShadow !== 'none', board: [r.left, r.top, r.width].map(Math.round), focus: document.activeElement === b }; }"""
+    for size in SIZES:
+        for board, says in (("example", "28 open points"), ("shop", "4 open points"), ("unchecked", "9 open points")):
+            with page(board, size) as p:
+                def press(key="Enter"):
+                    p.keyboard.press(key)
+                    p.evaluate("t.still()")
+                    return p.evaluate(look)
+                rest = p.evaluate(look)
+                assert rest["title"] == ["Landscape"] and not rest["asked"] and "Open points" in rest["heads"], (size, board, rest)
+                p.focus("#points")
+                for turn in (1, 2):
+                    there = press()
+                    assert (there["title"], there["line"], there["asked"], there["focus"]) == (["Landscape Open points"], [says], True, True), (size, board, turn, there)
+                    assert there["rows"] == rest["rows"] and there["board"] == rest["board"], (size, board, turn, "the list or the board has changed")
+                    assert there["heads"] == rest["heads"][board != "unchecked":], (size, board, "the title says it already, unless what isn't checked stands above the domains")
+                    gone = press()
+                    assert not gone["title"] and not gone["asked"] and gone["focus"], (size, board, turn, "the next press doesn't close it")
+                press()
+                p.evaluate("document.querySelector('#panel button.row').click()")
+                p.evaluate("document.querySelector('#panel [data-do=back]').click()")
+                assert p.evaluate(look)["title"] == ["Landscape Open points"], (size, board, "back from a domain's list")
+                assert press("Escape")["title"] == ["Landscape"] and not p.evaluate(look)["asked"], (size, board)
+
+
+def test_the_key_says_what_the_colours_stand_for():
+    """Under a timeline, and under its slice map: first the kinds of card, each square in the colour that its cards have, in light and dark, and with the word that the panel has for them. All of the key can be read, on two lines at the most from 1280 px on.
+    The Landscape has a key of its own, and a phone has none."""
+    if not browser():
+        return
+    for dark in (False, True):
+        with page("example", dark=dark) as p:
+            assert not p.is_visible("#key"), "the Landscape's own key is enough there"
+            seen = {}
+            for i in range(3):                                          # Order has no outside caller, and only Order has an automation
+                p.evaluate("i => t.enter(i)", i)
+                assert p.is_visible("#key")
+                seen |= p.evaluate("""() => Object.fromEntries(['event', 'command', 'view', 'screen', 'caller', 'processor'].flatMap(kind => {
+                  const card = document.querySelector(`#board .card.${kind}:not(.ghost)`), dot = document.querySelector(`#key .dot.${kind === 'caller' ? 'screen' : kind}`); if (!card) return [];
+                  const fill = e => t.rgb(getComputedStyle(e).backgroundColor).join(), gear = e => getComputedStyle(e, '::before').content.includes('⚙'), own = fill(card); card.click(); const said = document.querySelector('#panel .top');
+                  const out = [kind, { same: !!dot && own === fill(dot) && own === fill(said.querySelector('.dot')), gear: !!dot && gear(dot), word: t.text(said).split(' · ')[0], key: dot ? t.text(dot.parentElement) : '' }]; document.querySelector('#panel [data-do=close]').click(); return [out]; }))""")
+            assert set(seen) == {"event", "command", "view", "screen", "caller", "processor"}, seen
+            for kind, s in seen.items():
+                assert s["same"] and s["gear"] == (kind == "processor") and s["word"].lower().split()[-1] in re.findall(r"\w+", s["key"]), (dark, kind, s)
+            assert p.evaluate("[...document.querySelectorAll('#key > span')].findIndex(e => !e.querySelector('.dot'))") == 5, "they come first"
+            p.click("#fit")
+            assert p.is_visible(".mapped") and p.is_visible("#key"), "the slice map has the same colours"
+    for w, h in (*SIZES, (1280, 720), (1366, 768), (1536, 864), (1000, 800), (821, 800)):
+        with page("example", (w, h), "#order") as p:
+            high, out = p.evaluate("(() => { const k = document.querySelector('#key'), r = k.getBoundingClientRect(); return [r.height, [...k.querySelectorAll('span')].filter(e => { const q = e.getBoundingClientRect(); return q.left < r.left || q.right > r.right || q.top < r.top || q.bottom > r.bottom || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'; }).map(t.text)]; })()")
+            assert not out and (high <= 55 or w < 1280), (w, high, out)
+    with page("example", (390, 844), "#order", is_mobile=True, has_touch=True) as p:
+        assert not p.is_visible("#key"), "a phone has no room for it"
 
 
 def test_the_contents_unfold_with_one_click_and_mark_the_picked_box():
@@ -1979,12 +2036,7 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = (                                                       # 0.60: the smell's own name, no format of a file in a workflow's panel, and journeys that say which way they go on
-    (r".*", r"! Gap: (.* straight from .*)", r"! Direct read: \1"),
-    (r".*", r"to (.+)", r"goes on in \1"),
-    (r".*", r"from (.+)", r"comes from \1"),
-    (r".*", r"(\d+) [^·]+ · extracted · 2023-10-04 · (\w+)", r"Extracted up to step \1, on 4 October 2023, from commit \2"),
-)
+REWORDED = ()
 
 
 def test_the_panels_show_all_they_showed_before():
@@ -2073,6 +2125,8 @@ def test_an_open_point_of_every_kind_is_counted_and_listed_and_told_on_its_slice
         assert rows(land, "Not checked") == [("Support outline can’t be read", "", False), ("Orders changed without the save that checks it", "", True)]
         assert rows(land, "Open points") == [(x, "", True) for x in ("1 Messages", "6 Orders", "1 Payments", "1 Reports", "1 Shipping")] + [("Nothing is open in Catalog, Customers, Returns and Stock.", "", False)]
         assert len(rows(land, "Without a match in the other domain")) == 2 + 1 and p.inner_text("#points") == "9 open points", "six in Orders, two that stand in the lists of two domains each, and the outline that is lost"
+        asked = said("document.querySelector('#points').click()")
+        assert (asked.pop("title"), asked.pop("line")) == ("Open points", "9 open points") and asked == {k: v for k, v in land.items() if k not in ("title", "line")}, "the same list, once it is asked for"
         assert p.evaluate("[...document.querySelectorAll('.box')].filter(b => b.querySelector('em')).map(b => [b.querySelector('button').firstChild.data, [...b.querySelectorAll('em')].map(e => e.innerText)])") == [["Orders", ["! Unchecked", "! Doesn’t add up"]]]
         orders = said("[...document.querySelectorAll('.box > button')].find(b => b.innerText.startsWith('Orders')).click()")
         assert [r["main"].split(":")[0] for r in orders[""]] == ["! Unchecked", "! Doesn’t add up"] and rows(orders, "Open") == [("6 open points", "unchecked, 1 line that doesn’t add up, 1 field with no source, 1 problem, 1 question, 1 assumption", True)], orders
@@ -2108,7 +2162,7 @@ def test_one_keeps_ones_place_in_a_list():
                   if (Math.abs(P.scrollTop - top) > 1) why.push(`the list stands at ${P.scrollTop}, not at ${top}`);
                   if (!now?.classList.contains('now') || document.activeElement !== now) why.push('nothing says where one was');
                   if (why.length) wrong.push(`${where}, “${text}”: ${why.join(', ')}`); } };
-              await list('the Landscape');
+              await list('the Landscape'); document.querySelector('#points').click(); await list('what is open on the board');
               for (let i = 0; i < t.state().regions.length; i++) { const name = t.state().regions[i].m.region; t.enter(i); await list(`what ${name} does`); document.querySelector('#points').click(); await list(`what is open in ${name}`); }
               return [tried, wrong]; }""")
             tried, bad = tried + n, bad + [f"{board}, {w}" for w in wrong]

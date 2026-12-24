@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.61.0: the key names the colours
+
+The key under a timeline explained the page's own marks, but not what an orange or a blue card is. And on the Landscape, whoever pressed *open points* to see what is open lost the list that stood there already.
+
+- **The key begins with the kinds of card,** as the small squares that they have in the panel and the search: *event, what happened*, *command, what is asked for*, *view, what one reads*, *screen or caller*, and *automation* with its ⚙. The page's own marks follow, a little apart. At 1440 × 900 the key is as high as before. In a wider window it takes a second line, and in one under 1280 px a line or two more.
+- **Open points on the Landscape** work as on a timeline: the first press shows the list, headed as what it is and with a line under the button, and the next one hides it. Before, the first press hid it.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
 ## 0.60.0: a key, plainer words, fewer sizes
 
 The timeline had marks of its own that nothing explained, the keys were written nowhere, and some words came from the outline's format rather than from the reader's.

@@ -73,7 +73,7 @@ The fixed look of every mark on the board, defined once in `reference/BOARD.md`:
 _Avoid_: color scheme, style
 
 **Legend**:
-On a Whiteboard, the one key under its title showing every mark in the notation, method marks and extension marks under separate headings. A page needs none.
+On a Whiteboard, the one key under its title showing every mark in the notation, method marks and extension marks under separate headings. A page draws a key of its own under each timeline (`reference/PAGE.md` → What a reader gets).
 _Avoid_: key, caption
 
 **Problem**:
