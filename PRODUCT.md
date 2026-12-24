@@ -46,7 +46,7 @@ What a change to the page leaves alone, whatever a design tool's own rules say:
 4. **What readers can do today** (`reference/PAGE.md` → What a reader gets). The Landscape comes first, panels stay closed once closed, the Contents stand beside the board, and every card, spec, slice and workflow has an address that lasts.
 5. **A computer's screen comes first.** Every change is checked at 1440 × 900 and 1920 × 1080, in light and dark. A phone must keep working, but nothing is designed for it.
 
-Not decided yet, and to be settled on pictures of both versions: how far cards fade around a lit journey. Where the Contents and the panel stand was settled like that (`DESIGN.md` → Layout).
+How far cards fade around a lit journey (only their fill, never a name) and where the Contents and the panel stand were settled on pictures of both versions (`DESIGN.md` → Components, Layout).
 
 ## Evidence on Hand
 
@@ -62,4 +62,4 @@ Not decided yet, and to be settled on pictures of both versions: how far cards f
 
 ## Accessibility & Inclusion
 
-The goals follow WCAG 2: 4.5:1 for text, and 3:1 for arrows, marks and the names of cards that fade. Everything can be done from the keyboard, and one always sees where the focus is. Light and dark follow the reader's system, and whoever asks for less motion gets none. The page isn't there yet: `tests/test_page.py` says how far it is.
+The goals follow WCAG 2: 4.5:1 for text, and 3:1 for arrows, marks and the names of cards that fade. Everything can be done from the keyboard, and one always sees where the focus is. Light and dark follow the reader's system, and whoever asks for less motion gets none. `tests/test_page.py` measures the contrasts and the keyboard, and lets none get worse.

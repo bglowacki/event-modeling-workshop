@@ -808,7 +808,7 @@ function draw() {
   ruler.innerHTML =
     d.chapters.map(({ c, i, from, to }) => `<div class="chapter" style="grid-area:1/${from + 1}/2/${to + 2}"><button type="button" data-chapter="${i}">${esc(c.name)}</button></div>`).join('') + edges(names + 1) + cuts(x => `2/${x}`, c => `<span>${c.text}</span>`) +
     d.slices.map(({ s, i, from, to, shown }) => {
-      const says = [s.status && ({ planned: '○ ', 'in progress': '◐ ', done: '● ' }[s.status] || '') + esc(s.status), shownOf(s, shown)].filter(Boolean).join(', ');
+      const says = [s.status && icon(s.status) + esc(s.status), shownOf(s, shown)].filter(Boolean).join(', ');
       return `<button type="button" class="slice" data-slice="${i}" style="grid-area:${names}/${from + 1}/${names + 1}/${to + 2}"><span>${name(s.name)}${says && `<small>${says}</small>`}${openOn(s)}</span></button>`;
     }).join('');
   board.innerHTML =
@@ -819,11 +819,13 @@ function draw() {
   for (const n of [...g.cards, ...g.specs]) n.dom = document.getElementById(n.id);
   measure();
 }
+const ICON = { planned: 'p', 'in progress': 'i' }, icon = status => ICON[status] ? `<i class="st ${ICON[status]}" aria-hidden="true"></i>` : '';      // done has none
 const shownOf = (s, shown) => shown.length < s.cards.length ? `<b>${shown.length} of ${count(s.cards.length, 'card')}</b>` : '';      // in Focus, of a slice that is drawn in part
 function cardHtml(n) {
-  const mark = T.gaps.some(x => x.el === n.name) ? '!' : g.cards.some(q => q.about === n && q.kind === 'question') ? '?' : '';
+  const open = kind => g.cards.some(q => q.about === n && q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
+  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, n.ghost && 'no name in the code', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
   const text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
-  return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${n.id}"${mark && ` data-mark="${mark}"`}>${text}${(n.lines || []).map(l => `<span>${wire(l)}</span>`).join('')}${(n.actions || []).map(a => `<em>${esc(a)}</em>`).join('')}</button>`;
+  return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${n.id}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${(n.lines || []).map(l => `<span>${wire(l)}</span>`).join('')}${(n.actions || []).map(a => `<em>${esc(a)}</em>`).join('')}</button>`;
 }
 const swatch = x => x.kind === 'placeholder' || g.cards.some(n => n.name === x.name && n.ghost) ? 'ghost' : x.kind || 'event';
 const outcome = s => s.refused ? 'refused: ' + esc(s.refused) : 'nothing happens';
@@ -845,8 +847,14 @@ function measure() {                                                            
   const stub = (n, x, under, inward, count) => { const y = under ? n.box.y + n.box.h + hang(n) : n.box.y, end = y + (under ? 21 : -21), near = y + (under ? 5 : -5); return `<path d="M${x},${inward ? end : y} V${inward ? near : end}" marker-end="url(#h)"/>${count > 1 ? `<text x="${x + 8}" y="${under ? end : end + 9}">${count}</text>` : ''}`; };
   $('#base').innerHTML = tip('h', 'var(--line)') + real.filter(e => !far(e) && !inked.has(pair(e))).map(e => path(e, '', 'h')).join('') + d.cards.map(n => {   // an arrow over more than two columns shows only when lit; until then a stub at each end says it's there. In Focus one stands for every arrow to a card that isn't drawn
     const i = n.in.filter(e => !e.rule && far(e)), o = n.out.filter(e => !e.rule && far(e));
-    return (i.length ? stub(n, n.box.x + (tagged(n) && !below(n, i[0].a) ? n.box.w - 33 : 13), below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - 13, below(n, o[0].b), false, 0) : '');
+    return (i.length ? stub(n, n.box.x + (tagged(n) && !below(n, i[0].a) ? n.box.w - 33 : 13), below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - 13, below(n, o[0].b), false, o.length) : '');
   }).join('');
+  for (const n of d.cards) {                                                    // and behind each stub the names at its other end, for whoever points at the card. Drawn by the stylesheet: they are no part of the card
+    const said = [[n.out, 'b', 'to'], [n.in, 'a', 'from']].map(([list, end, word]) => { const ends = list.filter(e => !e.rule && far(e)).map(e => e[end]); return { under: ends.length && below(n, ends[0]), lines: uniq(ends.map(c => `${word} ${c.kind === 'processor' ? '⚙ ' : ''}${plain(c.name)}`)) }; });
+    const lines = said.flatMap(x => x.lines); if (!lines.length) continue;
+    Object.assign(n.dom.dataset, { ends: lines.join('\n'), side: said.some(x => x.under) ? 'under' : 'over', first: n.x ? '' : 'yes' });
+    n.dom.style.setProperty('--hang', hang(n) + 'px');
+  }
   if (now?.shape) light(now.shape);
 }
 const tip = (id, colour) => `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0,.8 L9.5,5 L0,9.2 z" style="fill:${colour};stroke:none"/></marker></defs>`;
@@ -925,7 +933,7 @@ function light(shape, run) {
     if (tags) n.dom.insertAdjacentHTML('beforeend', `<i class="tag${tags.some(t => t.bad) ? ' bad' : ''}">${tags.map(t => t.no).join(', ')} ${esc(uniq(tags.map(t => t.word)).join(', '))}</i>`);
     shape?.chips?.get(n)?.forEach((c, i) => n.dom.insertAdjacentHTML('beforeend', `<i${c.bad ? ' class="bad"' : ''} style="top:calc(100% + ${i * 20 - 7}px)">${esc(c.text)}</i>`));
   }
-  for (const s of g.specs) s.dom?.classList.toggle('core', !!shape?.specs?.includes(s));
+  for (const s of g.specs) { s.dom?.classList.toggle('core', !!shape?.specs?.includes(s)); s.dom?.classList.toggle('own', !!shape?.sheets?.includes(s)); }      // own: of the slice or workflow that is picked
   ruler.querySelectorAll('.slice').forEach(s => s.classList.toggle('on', !!pinned && now.slice === g.slices[s.dataset.slice].name));
   if (mapped) lightMap(shape, pinned && now.at);
   if (alone?.chips) roomFor([...board.querySelectorAll('.card>i')].map(boxOf));
@@ -969,10 +977,10 @@ function drawLand() {
     (b.people.length ? `<div class="folk" role="group" aria-label="People">${b.people.map(p => `<button type="button" class="who${p.late ? ' late' : ''}" data-who="${esc(p.who)}">${name(p.who)}</button>`).join('')}</div>` : '') + '</div>';
   const sumHtml = (w, i) => {                                                   // how many, where the arrow starts
     const n = w.items.length;
-    return `<button type="button" class="sum ${w.kind}${w.late === n ? ' late' : ''}${w.off ? ' off' : ''}" data-way="${i}" aria-label="${esc(wayTitle(w))}: ${amount(w)}${w.off ? `, ${w.off} without a match` : ''}"><span>${n}${w.late && w.late < n ? ` (${w.late} ○)` : ''}</span>${w.off ? '<i>!</i>' : ''}</button>`;
+    return `<button type="button" class="sum ${w.kind}${w.late === n ? ' late' : ''}${w.off ? ' off' : ''}" data-way="${i}" aria-label="${esc(wayTitle(w))}: ${amount(w)}${w.off ? `, ${w.off} without a match` : ''}"><span>${n}${w.late && w.late < n ? ` (${w.late} ${icon('planned')})` : ''}</span>${w.off ? '<i>!</i>' : ''}</button>`;
   };
   board.style.gridTemplateColumns = '';
-  board.innerHTML = '<p class="key"><b>Landscape</b>, an extension of Event Modeling<br><span>events taken in</span><span class="call">calls</span><span class="late">○ not built yet</span><span class="off"><i>!</i> no match</span></p>' +
+  board.innerHTML = '<p class="key"><b>Landscape</b>, an extension of Event Modeling<br><span>events taken in</span><span class="call">calls</span><span class="late">' + icon('planned') + 'not built yet</span><span class="off"><i>!</i> no match</span></p>' +
     land.boxes.map(boxHtml).join('') + land.ways.map(sumHtml).join('') + '<svg id="ways"></svg>';
   board.querySelectorAll('.box').forEach((el, r) => { land.boxes[r].dom = el; });
   board.querySelectorAll('.sum').forEach((el, i) => { land.ways[i].sum = el; });
@@ -1252,11 +1260,11 @@ const pages = {
 
 /* ---------- 10. The Contents ----------
    The board as a list, in a column beside it: the workflows with their slices, every journey by who starts it, the specs by slice. A row leads to its place, on whichever domain's timeline that is. */
-const TABS = { workflows: 'Workflows', journeys: 'Journeys', specs: 'Specs' }, MARK = { planned: '○', 'in progress': '◐', done: '●' };
+const TABS = { workflows: 'Workflows', journeys: 'Journeys', specs: 'Specs' };
 let list, tab, wanted, inPart = null;                                           // wanted: whether it stands beside the board on a wide window; on a narrow one it lies over the panel or the board, until something is picked
 const folds = new Map();                                                        // domain → whether its part is open, once that was said
 const wide = () => innerWidth >= 1280, starts = i => regions[i].starts ??= journeysOf(regions[i].g);
-const entry = (at, text, { status, small, refused, lead } = {}) => `<button type="button" class="row${lead ? ' lead' : ''}" data-at="${at}">${MARK[status] ? `<i title="${status}">${MARK[status]}</i>` : ''}<span>${name(text)}${small ? `<small>${esc(small)}</small>` : ''}${refused ? ' <em class="no">refused</em>' : ''}</span></button>`;
+const entry = (at, text, { status, small, refused, lead } = {}) => `<button type="button" class="row${lead ? ' lead' : ''}" data-at="${at}">${status ? `<i class="st${ICON[status] ? ' ' + ICON[status] : ''}" role="img" aria-label="${status}" title="${status}"></i>` : ''}<span>${name(text)}${small ? `<small>${esc(small)}</small>` : ''}${refused ? ' <em class="no">refused</em>' : ''}</span></button>`;
 const under = (lead, rows) => `<li>${lead}${rows.length ? `<ul>${rows.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}</li>`;
 function tale({ start, first }, g) {                                            // where a journey goes: the other domains it runs through, and the screens it ends on
   const { legs, steps } = journey(g, first), others = uniq(legs.map(l => l.steps[0].region)).filter(r => r !== start.region), seen = uniq(steps.filter(n => n.kind === 'screen' && !n.calls && n !== start).map(n => n.name)), last = steps.at(-1);
@@ -1353,11 +1361,27 @@ function show(next, how = {}) {                                                 
     light(now?.shape, true);
     if (now?.at || now?.sp) requestAnimationFrame(() => reveal(now?.at || now?.sp, how));      // a spec of a slice that has no cards yet: to the spec itself
   }
-  keep(); remember(); mark(); pressed();
+  keep(); remember(); mark(); pressed(); tell();
 }
 function keepFocus() {                                                          // for when the board is drawn anew or its slice map goes: what the keyboard's focus was on has it again afterwards, or else the card one is at
   const e = document.activeElement, on = $('#size').contains(e), at = on && e.closest('[data-slice],[data-chapter]')?.dataset, id = on && (e.dataset.cards ? chipCards(e)[0].id : e.id);
   return () => { if (on && !e.offsetWidth) (document.getElementById(id) || at && ruler.querySelector(at.slice ? `[data-slice="${at.slice}"]` : `[data-chapter="${at.chapter}"]`) || now?.at?.dom || scroll).focus({ preventScroll: true }); };
+}
+/* Where the keyboard goes when what it was on is gone: to the card one is at, or else to the first one in view. */
+function firstShown() {
+  const all = [...$('#size').querySelectorAll(cur < 0 ? '.box>button' : mapped ? '.chip' : '.card')].filter(e => e.offsetWidth), s = scroll.getBoundingClientRect(), r = e => e.getBoundingClientRect();
+  const seen = all.filter(e => r(e).left >= s.left - 1 && r(e).right <= s.right + 1 && r(e).top >= s.top - 1 && r(e).bottom <= s.bottom + 1).sort((a, b) => r(a).left - r(b).left || r(a).top - r(b).top);
+  return seen[0] || all[0] || scroll;
+}
+const onBoard = () => (cur < 0 ? now?.at?.dom?.querySelector('button') : mapped ? $('#map .cur') : now?.sp?.dom || now?.at?.dom) || firstShown();
+const focusOn = el => el.focus({ preventScroll: true }), gone = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.offsetWidth;
+function refocus(d, was) {                                                      // after a button of the panel that was pressed from the keyboard, and isn't there any more: the same one anew, or the card
+  const same = d.do === 'next' || d.do === 'prev' || d.do === 'fold' ? `[data-do="${d.do}"]:not(:disabled)` : d.step ? `[data-step="${d.step}"]` : d.pick ? `[data-pick="${CSS.escape(d.pick)}"]` : null;
+  focusOn(same && panel.querySelector(same) || d.do === 'close' && was?.dom?.isConnected && (was.dom.matches('button') ? was.dom : was.dom.querySelector('button')) || onBoard());
+}
+function tell() {                                                               // for a screen reader: the card one is at, what it is, and the step
+  const n = now?.page === 'card' && now.at, all = now?.shape?.steps.length;
+  $('#said').textContent = n ? `${LABEL[n.kind] || n.kind}: ${plain(n.name)}${all > 1 && !offWalk() ? `, step ${now.i + 1} of ${all}` : ''}` : now?.sp ? `Spec: ${now.sp.title}` : '';
 }
 const close = () => { if (!now?.shape && !held) shut = true; show(null); };       // closing a card goes back to what stands there at rest; closing that, or the open points, leaves the panel shut
 function pressed() {                                                            // what the buttons say: whether the open points are what the panel shows; whether Focus is on, and whether there is something that it could draw
@@ -1441,6 +1465,7 @@ const views = {                                                                 
 };
 function step(i) {
   if (!now?.shape?.steps[i]) return;
+  const had = $('#size').contains(document.activeElement);
   if (now.beside) { const { past: way, ...walk } = now.beside; [now, past] = [walk, way]; }      // back into the walk
   if (now.page === 'slice' || now.page === 'chapter') { past = [...past, spot(document.activeElement)]; now = { ...now, page: 'card', id: undefined }; }
   now.i = i; now.at = now.shape.steps[i]; notice();
@@ -1454,7 +1479,8 @@ function step(i) {
     panel.scrollTop = y; panel.scrollTop += list() - at;
     const r = seen(); if (r) panel.scrollTop += r.bottom > 0 ? r.bottom + 14 : r.top < 0 ? r.top - 14 : 0;
   }
-  light(now.shape); reveal(now.at, { jump: away }); remember(); mark();
+  light(now.shape); reveal(now.at, { jump: away }); remember(); mark(); tell();
+  if (had && gone() && now.at.dom) focusOn(now.at.dom);                       // it was on a card, and another domain's timeline has come up
 }
 function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
   const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
@@ -1677,6 +1703,7 @@ function wireUp() {
   });
   panel.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
+    const keys = !e.detail && document.activeElement === b, was = now?.at;      // pressed from the keyboard
     settle(); take();
     const d = b.dataset, copy = async (text, next) => { b.style.minWidth = b.offsetWidth + 'px'; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (next) b.previousElementSibling.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } };      // the button keeps its size, and what to do now stands beside it
     if (d.at) goTo(d.at, onward(b));
@@ -1692,6 +1719,7 @@ function wireUp() {
       const n = now.at, s = now.sp, whole = now.page === 'slice', slice = whole ? now.slice : (s || n).slice, { text, file } = regions[cur], [a, b] = whole ? [] : source.get(s ? m.specs[s.i] : n.moment);
       copy(`Event model “${m.region}”${file ? ` (${file})` : ''}${slice ? `, slice “${slice}”` : ''}:\n${whole ? brief(regions[cur], regions.map(r => r.e), slice) : text.split('\n').slice(a, b + 1).join('\n')}\n\n${whole ? 'Build or change' : 'Change'}: `, whole ? 'Paste it in a chat, and say what to do' : 'Paste it in a chat, and add the change');
     }
+    if (keys && gone()) refocus(d, was);
   });
   panel.addEventListener('scroll', () => panel.classList.toggle('over', panel.scrollTop > 0), { passive: true });
   $('#points').onclick = e => e.currentTarget.matches('[aria-expanded=true]') ? close() : goTo(`${cur}|${cur < 0 ? 'land' : 'points'}|`);
@@ -1704,7 +1732,7 @@ function wireUp() {
   $('#toc').onclick = () => setList(list.hidden);
   list.addEventListener('click', e => {
     const b = e.target.closest('button,summary'); if (!b) return;
-    if (b.dataset.at) { if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); }
+    if (b.dataset.at) { if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard()); }
     else if (b.dataset.tab) { tab = b.dataset.tab; drawList(); remember(); }
     else if (b.matches('summary')) {                                            // of a long list: the first click brings up what is still hidden, the next one folds it
       const part = b.parentNode, brief = part.open && part.matches('.brief');
@@ -1713,6 +1741,7 @@ function wireUp() {
     else setList(false);
   });
   $('#alone').onclick = () => turnAlone(!alone);
+  $('#skip').onclick = () => focusOn(firstShown());
   $('#only').onclick = e => { if (e.target.closest('button')) { turnAlone(false); $('#alone').focus({ preventScroll: true }); } };
   $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
@@ -1738,26 +1767,31 @@ function wireUp() {
     hits.hidden = !box.value.trim(); hits.scrollTop = 0;
     return list;
   };
-  const go = at => { document.activeElement.blur(); hits.hidden = true; box.value = ''; goTo(at); };
+  const go = (at, keys) => { document.activeElement.blur(); hits.hidden = true; box.value = ''; goTo(at); if (keys) focusOn(onBoard()); };      // keys: it was chosen from the keyboard, which goes on there
   box.addEventListener('input', search);
   $('.find').addEventListener('keydown', e => {                                 // ↓ goes into the hits, and through them; ↑ back up to the field
-    if (e.key === 'Enter' && e.target === box) { const [h] = search(); if (h) go(h.at); }
+    if (e.key === 'Enter' && e.target === box) { const [h] = search(); if (h) { e.preventDefault(); go(h.at, true); } }      // or the same Enter would press the card
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || hits.hidden) return;
     const all = [...hits.querySelectorAll('button')], k = all.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
     e.preventDefault(); if (all[k]) all[k].focus(); else if (k < 0) box.focus();
   });
-  hits.addEventListener('click', e => { const at = e.target.closest('button')?.dataset.at; if (at) go(at); });
+  hits.addEventListener('click', e => { const at = e.target.closest('button')?.dataset.at; if (at) go(at, !e.detail); });
   addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; if (!wide() && !e.target.closest('#list,#toc')) showList(false); });
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !wide() && !list.hidden) return showList(false);
-    if (e.key === 'Escape') { const open = !hits.hidden; hits.hidden = true; box.value = ''; if (alone) { if (!open) turnAlone(false); } else if (now || held) close(); }      // out of Focus first, and what is picked stays lit
+    if (e.key === 'Escape') {                                                   // each takes away one layer: the search's hits, the Contents where they lie over the board, Focus, then what is picked. The panel at rest stays: only its × shuts it
+      const open = !hits.hidden, there = document.activeElement; hits.hidden = true; box.value = ''; if (open) return;
+      const told = $('.card[data-ends]:not([data-hush]):is(:hover,:focus-visible)');      // the names behind its stubs are the next layer
+      if (told) { told.dataset.hush = 'yes'; for (const gone of ['mouseleave', 'blur']) told.addEventListener(gone, () => delete told.dataset.hush, { once: true }); return; }
+      if (!wide() && !list.hidden) { const had = list.contains(there); showList(false); if (had) $('#toc').focus(); return; }
+      if (alone) turnAlone(false); else if (now || held) { const had = panel.contains(there), was = now?.at; show(null); if (had && gone()) refocus({ do: 'close' }, was); }
+    }
     if (e.target.closest?.('.find')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
   });
   addEventListener('hashchange', () => { if (location.hash.slice(1) !== here()) openLink(location.hash.slice(1)); });
   $('#notice').onclick = e => { if (e.target.closest('button')) notice(); };
-  $('#title').addEventListener('change', e => { openRegion(+e.target.value); show(null); });
+  $('#title').addEventListener('change', e => { const had = document.activeElement === e.target; openRegion(+e.target.value); show(null); if (had) $('#region').focus(); });
   let was = wide();
   addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now && !held) still(() => { panel.innerHTML = rest(); }); });
 }

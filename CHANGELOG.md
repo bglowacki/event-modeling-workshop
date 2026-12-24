@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.59.0: contrast, marks and keyboard
+
+While a card was lit, the other cards faded to 13% and their names couldn't be read. Arrows were the faintest thing on the board, and it took 65 presses of `Tab` to get to the first card.
+
+- **Only the fill fades** around what is lit, on two levels, on the timeline and on the slice map. Every name of a card and a slice stays readable: 4.9:1 at the least, from 1.2:1. A picked slice's specs don't fade.
+- **Arrows and outlines** are a darker grey, 3:1 in light and dark.
+- **Marks** stand only at what isn't built, drawn: a dashed ring for planned, a half disc for in progress. Done has none. A card with a problem has a pink `!`.
+- **A short arrow at a card's edge** has its number at both ends, and pointing at the card names what is at the other end.
+- **Keyboard:** *Skip to the board* is the first `Tab` stop. The focus is seen on every card while something is lit, and isn't lost after *Next step*, *Open timeline*, *Close*, a search hit or a walk into another domain.
+- **`Esc`** takes away one layer each time: the search's hits, the names behind a short arrow, the Contents where they lie over the board, Focus, then what is picked. It no longer shuts the panel at rest.
+- **A screen reader** hears what kind a card is and what is wrong with it, and the step one is at. **A contrast theme** shows the cards' edges and what is lit.
+- Lane names no longer cut arrows, and the step one is at in a list has a bar.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
 ## 0.58.0: Focus draws only what is picked
 
 A journey often runs over several workflows, with a lot in between that has nothing to do with it. All of that only faded, so one had to scroll past it, or zoom out until nothing could be read. At 1440 × 900, 25 of the example's 40 journeys and specs were wider than the board.

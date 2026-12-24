@@ -28,8 +28,8 @@ colors:
   ink-dark: "#f6f5f1"
   soft: "#5b5f66"
   soft-dark: "#a6aab0"
-  line: "#a9adb2"
-  line-dark: "#5d626a"
+  line: "#868b91"
+  line-dark: "#666b73"
   rule: "#dcdcd9"
   rule-dark: "#33363c"
   header: "#15171a"
@@ -77,7 +77,7 @@ The page as it is, with the values of `reference/page/page.css`. What a change l
 
 Event Modeling is done with notes on a wall. This is that wall after the workshop, hung straight: notes in the method's colours on quiet lanes, time from left to right, and everything around them steps back. It is read up close at a desk, and from the other end of a meeting room.
 
-At rest the board is calm. When someone points at a note, its story lights up in ink and the rest fades; in *Focus* the rest isn't there at all. What the method doesn't know, above all the Landscape and the slice map, is drawn differently, so that nobody takes it for a part of the notation.
+At rest the board is calm. When someone points at a note, its story lights up in ink and the colours of the rest fade; in *Focus* the rest isn't there at all. What the method doesn't know, above all the Landscape and the slice map, is drawn differently, so that nobody takes it for a part of the notation.
 
 **Key Characteristics:**
 
@@ -148,13 +148,15 @@ Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only 
 
 Softly cornered: 5 px on cards, notes and rows, 6 px on buttons and fields, 8 px on what floats, 9 px on boxes, and pills for people, actions and counts.
 
-Dashed means *not there yet*: a `???` card, a slice on the slice map that isn't built, an arrow or a person of whom nothing is built. The one other use is the box of a third party.
+Dashed means *not there yet*: a planned slice's mark, a `???` card, a slice on the slice map that isn't built, an arrow or a person of whom nothing is built. The one other use is the box of a third party.
 
 ## Components
 
+**Status marks** are drawn, 10px: a dashed ring for planned, a half disc for in progress, nothing for done. **The keyboard's focus** is 3px of `focus`, drawn inside where what holds it hides what sticks out. **Skip to the board** shows at the header's start only while it has the focus. **A lane's name** has a halo of `band` round its letters, so that no arrow is cut by a box. **In a contrast theme** notes and sheets have a border, and what is lit an outline.
+
 ### Cards
 
-A name on a coloured note. A screen adds its fields and actions, an automation whom it calls, an event which domain takes it in (`→ Order`). **Lit:** a ring. **Faded:** 13%, and 50% for the neighbours of what is lit. **Badge** at the corner: `?` for a question, `!` for a field without a source.
+A name on a coloured note. A screen adds its fields and actions, an automation whom it calls, an event which domain takes it in (`→ Order`). **Lit:** a ring. **Faded:** only the fill, to 16% of its colour with the text in `soft`, and to 45% with the text in `ink` for the neighbours of what is lit; a screen, which has no colour, keeps a fainter outline. No text is made see-through. **Badge** at the corner: red `!` for a field without a source, pink `!` for a problem, `?` for a question, the first of these that holds. **Behind a stub:** the names at its other end, in white on ink, while one points at the card or it has the focus.
 
 ### Specs
 
@@ -162,7 +164,7 @@ A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strip
 
 ### Slices on the slice map
 
-A line over each, as under its name on the timeline; dashed and in ink where it isn't built yet. Under it the name (16px), then in one line its status in `ink`, how much is open on the yellow of a question, and how many specs it has in `soft`. Then its cards as strips in the notation's colours, each only as wide as its name (13px). **Lit:** the ring of a card. **Faded:** 35%, and 50% for the neighbours. The slices' names and marks never fade.
+A line over each, as under its name on the timeline; dashed and in ink where it isn't built yet. Under it the name (16px), then in one line its status in `ink`, how much is open on the yellow of a question, and how many specs it has in `soft`. Then its cards as strips in the notation's colours, each only as wide as its name (13px). **Lit:** the ring of a card. **Faded:** as a card. The slices' names and marks never fade.
 
 ### Focus
 
