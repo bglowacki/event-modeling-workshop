@@ -24,7 +24,7 @@ Agents ask the same, and read text: the overview in the page, and `reference/mod
 
 ## Product Purpose
 
-An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told.
+An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together, or draws only that. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told.
 
 ## Positioning
 
@@ -51,7 +51,7 @@ Not decided yet, and to be settled on pictures of both versions: how far cards f
 ## Evidence on Hand
 
 - **Two boards to try things on:** `examples/order-demo/`, three real systems, and `tests/made_up_board.py`, a made-up shop of ten domains and 15 boxes. This repository is public, so tests and pictures use only these two, never somebody's real board.
-- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, or when the Landscape and the slice map don't follow their room. It compares what the slice map names with the outlines. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. `tests/panels.json` has every text that the panels showed in the release before the last change to them, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
+- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, or when the Landscape and the slice map don't follow their room. It compares what the slice map names with the outlines, and what Focus draws of everything one can pick with what is lit without it. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. `tests/panels.json` has every text that the panels showed in the release before the last change to them, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
 
 ## Product Principles
 

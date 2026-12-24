@@ -7,7 +7,7 @@ A rule is broken by **what the model shows**. A sign that needs looking into fir
 Two parts, never mixed:
 
 - **The method:** rules that follow from [`PATTERNS.md`](PATTERNS.md); each cites its source there.
-- **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map, the reports), with four exceptions that sit in the blueprint and are drawn so they can't be mistaken for the method's elements: `???` placeholders, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They never change how the method's elements connect.
+- **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map and its Focus, the reports), with four exceptions that sit in the blueprint and are drawn so they can't be mistaken for the method's elements: `???` placeholders, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They never change how the method's elements connect.
 
 ### What the script holds
 

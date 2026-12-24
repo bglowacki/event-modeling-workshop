@@ -22,8 +22,9 @@
 <main>
   <nav id="list" aria-label="Contents"></nav>
   <section class="stage">
+    <div id="only" role="status"></div>
     <div id="scroll" tabindex="0" aria-label="Event model timeline"><div id="size"><div id="ruler"></div><div id="board"></div><div id="map"></div></div></div>
-    <div class="zoom"><button id="out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button">Fit</button><button id="in" type="button" aria-label="Zoom in">+</button></div>
+    <div class="zoom"><button id="alone" type="button" aria-pressed="false" title="Draws only the journey, spec, slice or workflow that is picked" disabled>Focus</button><div><button id="out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button">Fit</button><button id="in" type="button" aria-label="Zoom in">+</button></div></div>
   </section>
   <aside id="panel" class="wait"></aside>
 </main>
