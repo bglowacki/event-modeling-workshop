@@ -117,6 +117,8 @@ def test_fields_are_written_once_and_specs_say_what_differs():
         assert bare["specs"][1]["when"][0]["fields"] == [] and f"- when Pay {back}\n" in M.write(bare) and M.parse(M.write(bare)) == bare
         assert M.changes(M.parse(text), bare) == ["~ spec S: Other: when Pay {only}"], M.changes(M.parse(text), bare)
     text = "# R\n- events: E\n## W\n### S\n- command Pay {order: o-1}\n  - event Paid\n- spec No order\n  - when Pay {-order}\n  - then refused: which order?\n"
+    empty = text + "### T\n- view Orders {order: o-1}\n  - from Paid\n- spec Paid ones go\n  - given Paid\n  - then Orders {only none}\n"
+    assert "- then Orders {only none}\n" in M.write(M.parse(empty)) and M.parse(M.write(M.parse(empty))) == M.parse(empty)      # a view with one field alone is empty in the same words
     assert "- when Pay {-order}\n" in M.write(M.parse(text)) and M.changes(M.parse(text), M.parse(text.replace(" {-order}", ""))) != []
 
 
@@ -147,6 +149,11 @@ def test_where_fields_come_from():
     d = folder() / "r.md"
     d.write_text(M.write(m))
     assert cli("fields", d, "order").splitlines() == ["- Pay.order: o-1 \u2190 not traced \u2192 Paid.order", "- Paid.order: o-1 \u2190 Pay.order"], cli("fields", d, "order")
+    d.write_text("# R\n- people: A\n- events: E\n## W\n### S\n- command Pay {order: o-1}\n  - screen Till (A): order [Pay]\n  - event Paid {order: o-1}\n### V\n- view Sums {order: o-1, sum: 7}\n  - from Paid\n  - screen Sums (A): order, sum\n")
+    said = cli("fields", d)
+    assert "Only guessed (1): no example shows where the view has it from. Write it down, as `field: value \u2190 source`:\n- Sums.sum: worked out from Paid\n" in said and "Every field" not in said, said
+    d.write_text(d.read_text().replace("sum: 7", "sum: 7 \u2190 all that was paid"))
+    assert "Every field has a source.\n" in cli("fields", d), cli("fields", d)
     assert t.of("Paid", "order") == "Pay.order" and t.of("Paid", "at").startswith("? Pay doesn") and t.of("Paid", "who").startswith("? Nobody") and "Payed.bank" in t.of("Paid", "bank")
 
 
@@ -157,6 +164,9 @@ def test_rename_reaches_every_place_and_no_other_name():
     d = folder() / "o.md"
     d.write_text(ORDER)
     assert "already a name" in cli("rename", d, "OrderPreparedEvent", "OrderPlacedEvent", ok=False) and d.read_text() == ORDER
+    title = next(s["title"] for s in M.parse(ORDER)["specs"])
+    cli("rename", d, title, "It goes well")                           # a scenario's title too
+    assert f"- spec {title}\n" not in d.read_text() and "- spec It goes well\n" in d.read_text() and f"- formerly {title} \u2192 It goes well\n" in d.read_text()
 
 
 def test_rename_reaches_a_field_wherever_it_is_told():
@@ -769,6 +779,47 @@ def test_mistakes_are_named_with_their_line():
     d.write_text("# R\n- people: A\n## W\n### S [done]\n- comand Foo\n- view V\n  - event E\nloose text\n- spec T\n  - wen Foo\n")
     err = cli("brief", d, ok=False)
     assert all(f"line {n}:" in err for n in (5, 7, 8, 10)) and "Traceback" not in err
+
+
+def test_a_wrong_word_is_told_the_right_one():
+    """People and agents bring words from elsewhere: other tools, other languages of modeling. The page says what is wrong; the script says what to write as well."""
+    d = folder() / "bad.md"
+    for line, said in (("- comand Pay", "did you mean 'command'?"), ("- Command Pay", "write it as `command`"), ("- event: Paid", "write it as `event`"), ("- readmodel Orders", "that is a `view`"),
+                       ("- automation Pay", "an automation is `processor <name> reads <to-do list>`, under the command it sends"), ("- button Pay", "that is `screen <name> (<person>): <field>, <field> [<button>]`"),
+                       ("- arrow Pay to Paid", "an arrow isn't written: it follows from what stands under what, and from `from <event>` and `reads <view>`"), ("- journey Buy", "a journey isn't written: the page follows the arrows"),
+                       ("- slice Pay", "a slice is a heading: `### <name> [planned]`"), ("- hotspot Who pays?", "a note starts with `? `, `! Gap: `, `Assumed: ` or `Accepted: `, and stands under what it is about"),
+                       ("- given Paid", "that is `spec <title>` at the margin, with `given`, `when` and `then` under it"), ("- webhook Paid", "what another system tells is `event <name> (<system>)`, with the system in `outside:` or `third parties:`"),
+                       ("- command Pay\n  - actor Clerk", None), ("- command Pay\n  - reads Orders", None), ("- spec Paid\n  - whn Pay", "did you mean 'when'?"), ("- spec Paid\n  - Given Paid", "write it as `given`"),
+                       ("- view Orders\n  - fed by Paid", None), ("#### Scenario: paid", "a heading has one to three #: `##` a workflow, `###` a slice. A spec is a line under its slice: `- spec <title>`"),
+                       ("- command Pay\n  ? Who pays?", "a note is a list line too: `- ? <question>`, `- Assumed: <what>`"), ("Assumed: they pay at once.", "a note is a list line too: `- ? <question>`, `- Assumed: <what>`")):
+        d.write_text(f"# R\n## W\n### S\n{line}\n")
+        err = cli("check", d, ok=False).splitlines()
+        assert err[0] == "The outline can't be read:" and err[1].startswith(f"line {4 + line.count(chr(10))}: ") and (said is None or err[2] == "    " + said), (line, err)
+        try:
+            M.parse(d.read_text())
+        except M.Bad as bad:
+            assert "\n    " not in str(bad) and str(bad) in "\n".join(l for l in err if not l.startswith("    ")), line      # the reader itself says what the page's says
+
+
+def test_every_command_says_how_it_goes():
+    """An agent that asks for help gets it, and so does one that only guesses a command."""
+    listed = [l.split()[2] for l in M.__doc__.splitlines() if l.startswith("    python3 model.py ")]
+    assert len(M.uniq(listed)) == 12, listed
+    for c in M.uniq(listed):
+        for ask in ((c, "--help"), (c, "-h"), ("help", c)):
+            said = cli(*ask)
+            assert said.startswith(f"    python3 model.py {c}") and all(f" {o} " not in said for o in {f"model.py {x}" for x in listed} - {f"model.py {c}"}), (ask, said)
+        assert "Traceback" not in subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), c], capture_output=True, text=True).stderr, c
+    assert cli("--help") == cli("help") == cli("-h") == M.__doc__.strip() + "\n"
+    assert "There is no `add`. Slices, cards and specs are lines of the outline: `template` prints what one holds, and `save` checks it." in cli("add", "slice", ok=False)
+    assert "There is no `chek`; did you mean 'check'?" in cli("chek", "x.md", ok=False)
+
+
+def test_the_first_board_is_made_with_page():
+    """`save` is for a board that is there. On a new one it says what makes it."""
+    d = folder()
+    (d / "p.md").write_text(PAYMENTS)
+    assert "a new domain needs the board's index.html beside it, and a new board is made with `page` (PAGE.md -> Making it)" in cli("save", d / "p.md", ok=False)
 
 
 def test_check_names_what_the_model_does_not_have():

@@ -227,12 +227,15 @@ def at_step(text, n):
     return M.write({**m, "findings": [], "log": [], "specs": m.get("specs", []) if n == 7 else [], "fields": {e: l for e, l in m.get("fields", {}).items() if e in M.kinds_in(m)} if n > 3 else {}})
 
 
+UNSAID = {"restaurant.md": ("MenuModel.menuVersion", "MenuModel.active", "RestaurantOrderModel.state"), "courier.md": ("ShipmentModel.state", "CourierProjection.numberOfActiveOrders")}      # the example is as old as the code: nobody wrote down how these are worked out
+
+
 def test_a_model_grows_step_by_step():
     """Each step of the workshop puts something in the place of what stood there: a screen above its events, a command between them. That is no loss."""
     for name, text in {**SAMPLE, **MADE_UP, **SHOP}.items():
         steps = [at_step(text, n) for n in range(1, 8)]
         for n, (before, after) in enumerate(zip(steps, steps[1:]), 1):
-            stop = stops({name: before}, name, after)
+            stop = stops({name: before}, name, after, leave=UNSAID.get(name, ()) if n == 4 else ())
             assert before != after and not stop, f"{name}, from step {n} to {n + 1}: {stop}"
 
 
@@ -274,6 +277,8 @@ def test_a_line_that_would_not_come_through_is_named():
             ("- spec One sale\n", "- spec One sale\n  - ? And two?\n", "a note stands under a slice or an element"),
             ("  - screen Sales (Manager): bag, amount\n", "  - screen Sales (Manager): bag, amount\n\n# Log\n- formerly Cash taken\n", "a former name says what it is called now"),
             ("  - from Money counted\n", "  - from Money counted\n  - from Money counted\n", "'Money counted' feeds this view already"),
+            ("### Bring the money to the bank [planned]\n", "### Bring the money to the bank [planned]\n- ? <<What is open>>\n", "a blank of the template is still there: <<What is open>>"),
+            (", bag: b-7}\n- spec A full", ", bag: b-7, fee: 3 \u2190 amount, bag}\n- spec A full", "a comma ends a source, so 'bag' would be a field of 'Money brought'. When it belongs to the source, leave the comma out: `\u2190 amount and bag`"),
             ("{-amount}", "{-amuont}", "'Take money' has no field 'amuont' to leave out; did you mean 'amount'?")):
         said_ = till((a, b))
         assert "wouldn't come through:" in said_ and any(said in l for l in told(said_)), f"{b!r}: {said_}"
@@ -310,6 +315,9 @@ def test_a_name_means_one_thing():
             ("- spec Nothing was paid", "- spec The clerk takes the money", "Two under one name: two specs of slice 'Take the money' are called 'The clerk takes the money'"),
             ("\n### Bring the money", "\n## Sell something\n\n### Bring the money", "Two under one name: two workflows are called 'Sell something'"),
             ("\n### Hear from", again % "Money to Bring" + "\n### Hear from", "One thing, two names: the view 'Money to Bring' in slice 'Tell the clerk' is new; did you mean 'Money to bring'?"),
+            ("### Hear from the bank [planned]", "### Journey: from the till to the bank [planned]", "Unclear name: 'Journey: from the till to the bank': a journey isn't written: the page follows the arrows. This makes a slice"),
+            ("## Sell something\n", "## Workflow: Sell something\n", "Unclear name: 'Workflow: Sell something': `##` makes a workflow, without the word"),
+            ("\n### Hear from", again % "Counter -> Bank" + "\n### Hear from", "Unclear name: 'Counter -> Bank': an arrow isn't written. It follows from what stands under what, and from `from <event>` and `reads <view>`"),
             ("\n### Hear from", "\n### See the sale of a day [done]\n- view Sales of the day\n  - from Money brought\n\n### Hear from", "One thing, two names: the slice 'See the sale of a day' is new; did you mean 'See the sales of a day'?")):
         stop = till((a, b))
         assert "1 name not clear:" in stop and told(stop)[0] == said, f"{b!r}: {stop}"
@@ -318,6 +326,206 @@ def test_a_name_means_one_thing():
     assert till(("### See the sales of a day", "### See the sale of a day")) == ""      # nor is a name put right a second one
     ours = "- command Count money\n  - processor Hear from the bank reads Counted money\n  - event Money Counted\n"      # what we make of another system's event may well sound like it
     assert till(("  - screen Sales (Manager): bag, amount\n", ours)) == ""
+
+
+# ---- what a slice holds --------------------------------------------------
+REFUND = """### Refund a sale [planned]
+- command Refund sale {sale: s-1}
+  - screen Refunds (Clerk): sale [Refund]
+  - event Sale refunded {sale: s-1}
+- spec The money goes back
+  - given Money taken
+  - when Refund sale
+  - then Sale refunded
+"""
+LACKS = (                                                             # what was swapped in that slice; the step from which it counts; what the gate says; a name `--open` takes
+    ((("  - screen Refunds (Clerk): sale [Refund]\n", ""),), 4, "No trigger: command 'Refund sale' in slice 'Refund a sale'", "Refund sale"),
+    ((("  - event Sale refunded {sale: s-1}\n", ""), ("then Sale refunded", "then nothing")), 4, "Broken chain: command 'Refund sale' in slice 'Refund a sale' has no event", "Refund sale"),
+    (((REFUND, "### Open the drawer [planned]\n- event Drawer opened\n"),), 4, "Broken chain: Drawer opened in slice 'Open the drawer': our events, but no command stores them", "Drawer opened"),
+    ((("- spec The", "- command Void sale {sale: s-1}\n  - screen Refunds (Clerk): sale [Void]\n  - event Sale voided {sale: s-1}\n- spec The"),), 4,
+     "Several state changes in one slice: 'Refund a sale' has the commands Refund sale, Void sale", "Refund a sale"),
+    ((("screen Refunds (Clerk): sale [Refund]", "processor Refund a sale"),), 5, "No to-do list: processor 'Refund a sale' in slice 'Refund a sale' reads no view", "Refund a sale"),
+    (((REFUND, "### See the refunds [planned]\n- view Refunds of the day\n  - screen Refunds (Clerk)\n"),), 5, "No source: view 'Refunds of the day' in slice 'See the refunds' has no feeding event", "Refunds of the day"),
+    (((REFUND, "### See the tips [planned]\n- view Tips {sale: s-1, tip: 3}\n  - from Money taken\n  - screen Tips (Clerk): sale, tip\n"),), 5,
+     "Untraced field: nothing that feeds the view 'Tips' has the value of 'tip'. Write where it comes from: `tip: 3 \u2190 <event>.<field>`, `\u2190 <how it is worked out>`, or `\u2190 ?` with a question", "Tips.tip"),
+    (((REFUND, "### Look around [planned]\n- screen Shop window (Clerk): opening hours\n"),), 5, "Screen without view: 'Shop window' in slice 'Look around' shows data no view provides", "Shop window"),
+    (((REFUND, "### Greet [planned]\n- view People to greet\n  - from Money taken\n  - processor Greet\n"),), 5,
+     "Broken chain: processor 'Greet' in slice 'Greet' sends no command; name the outside system it calls (`calls`), or draw the command it sends as the next moment", "Greet"),
+    (((REFUND, "### Look for refunds [planned]\n- view Sales to refund\n  - from Money taken\n\n" + REFUND.replace("screen Refunds (Clerk): sale [Refund]", "processor Refund a sale reads Sales to refund")),), 5,
+     "Split step: the to-do list 'Sales to refund' and the command 'Refund sale' are one automation; give both the slice name 'Refund a sale'", "Sales to refund"),
+    ((("  - given Money taken\n", "  - given Money counted\n"),), 1, "Missing translation: the spec 'The money goes back' in slice 'Refund a sale' has 'Money counted' of Bank as a given; a rule of ours rests on an event of ours, so take theirs in "
+     "first: their event, a to-do list, a processor, a command, our event", "Money counted"),
+    ((("  - then Sale refunded\n", "  - then Sales of the day\n"),), 1, "Wrong spec form: the spec 'The money goes back' in slice 'Refund a sale' ends with 'Sales of the day', a view; a command's scenario ends with the events it stores", "Sales of the day"),
+    ((("  - given Money taken\n", "  - given Refunds\n"),), 1, "Wrong spec form: the spec 'The money goes back' in slice 'Refund a sale' is given 'Refunds', a screen; a scenario is given what happened before, as events, and an automation's its to-do list", "Refunds"),
+    (((REFUND, "### See the refunds [planned]\n- view Refunds of the day {sale: s-1}\n  - from Money taken\n  - screen Refunds (Clerk): sale\n- spec One\n  - given Sales of the day\n  - then Refunds of the day\n"),), 1,
+     "Wrong spec form: the spec 'One' in slice 'See the refunds' is given 'Sales of the day', a view; a scenario is given what happened before, as events", "One"),
+    (((REFUND, "### Hear from the tax office [planned]\n- event Tax set (Tax office) {sale: s-1}\n\n### See what they say [planned]\n- view What they say\n  - from Tax set\n  - from Money counted\n  - screen Post (Clerk)\n"),), 1,
+     "Two sources in one translation: the view 'What they say' takes in events of Bank and Tax office; the view of a translation reads one outside system", "What they say"),
+    (((REFUND, REFUND.replace("  - event Sale refunded", "  - event Sale refunded (Events)")),), 1, "Lane by card type: the lane 'Events' is called after a kind of card; name the people, the system or the part it holds", "Events"),
+)
+
+
+def with_slice(*swaps, step=7):
+    """A shop whose till knows a tax office too; and the till with one workflow more, which has come to this step and holds that slice, after these texts were swapped in it."""
+    text, top = REFUND, "- events: Till\n- outside: Bank"
+    for a, b in swaps:
+        assert a in text, a
+        text = text.replace(a, b, 1)
+    was = SHOP["till.md"].replace(top, top + ", Tax office")
+    now = was.replace("- events: Till\n", "- events: Till, Events\n") if "(Events)" in text else was
+    return {**SHOP, "till.md": was}, now.rstrip("\n") + f"\n\n## Give it back\n\n- status: {step} {STEPS[step - 1]}\n\n{text}"
+
+
+def test_a_slice_lacks_nothing_its_pattern_needs():
+    """Each used to be a warning at most, after the save. Now nothing is saved until it is put right, or somebody says that it stays open."""
+    files, sound = with_slice()
+    assert stops(files, "till.md", sound) == ""
+    for swaps, step, said, name in LACKS:
+        files, new = with_slice(*swaps)
+        stop = stops(files, "till.md", new)
+        assert "that a slice lacks or can't hold:" in stop and said in told(stop), (said, stop)
+        assert "A part that nobody can name yet stands there as `??? <what is missing>`, with a question." in stop and "`--open \"<name>\"` for a name that is to stay so for now" in stop, stop
+        assert stops(files, "till.md", new, leave=[name]) == "", stops(files, "till.md", new, leave=[name])
+        for n in range(1, 8):                                         # a model in the making breaks these on its way
+            files, new = with_slice(*swaps, step=n)
+            stop = stops(files, "till.md", new)
+            assert (said in told(stop)) == (n >= step), (n, said, stop)
+        files["till.md"] = new                                        # and where it stood already, it stops nobody
+        assert stops(files, "till.md", new.replace("### Take the money [done]", "### Take the money [planned]")) == "", said
+
+
+def without(text, i):
+    """An outline before the slice whose heading stands in line i came: without it, and without what stands elsewhere because of it, a view's `from` or a scenario with its event."""
+    lines = text.split("\n# Log")[0].split("\n")
+    rest = lines[:i] + lines[next((j for j in range(i + 1, len(lines)) if re.match("#{1,3} ", lines[j])), len(lines)):]
+    gone = set(M.kinds_in(M.parse(text))) - set(M.kinds_in(M.parse("\n".join(rest))))
+    parts = re.split(r"\n(?=- |#)", "\n".join(rest))                  # a card or a scenario, with what stands under it
+    of = lambda l: re.sub(r" \{.*", "", re.sub(r"^\s*- (from|given|when|then) (\?\?\? )?", "", l))
+    parts = [part for part in parts if not (part.startswith("- spec ") and gone & set(map(of, part.split("\n"))))]
+    return "\n".join(l for l in "\n".join(parts).split("\n") if not (l.startswith("  - from ") and of(l) in gone))
+
+
+def test_a_sound_slice_goes_in_anywhere():
+    """Each slice of 15 outlines, put in as if it were new. What stops it is only what the outline really lacks: an end without a match, or the source of a field that nobody wrote down."""
+    tried, known = collections.Counter(), collections.Counter()
+    for files in (SAMPLE, MADE_UP, SHOP):
+        ends = {M.says(x) for x in M.loose_ends([ends_of(t) for t in files.values()])}
+        for name, text in files.items():
+            for i in [i for i, l in enumerate(text.split("\n")) if l.startswith("### ")]:
+                tried["slices"] += 1
+                for l in told(stops({**files, name: without(text, i)}, name, text)):
+                    lacks = next((f for f in UNSAID.get(name, ()) if l.startswith("Untraced field: nothing that feeds the view '{}' has the value of '{}'.".format(*f.split(".")))), None)
+                    assert lacks or any(l.startswith(e) for e in ends), f"{name}, {text.splitlines()[i]}: {l}"
+                    known["field" if lacks else "end"] += 1
+    assert tried["slices"] == 100 and known["field"] >= 5 and known["end"] >= 5, (tried, known)
+
+
+def test_a_step_that_is_done_holds_what_it_needs():
+    """The save that moves a workflow's status on asks for all that the step needs."""
+    files, before = with_slice(("  - screen Refunds (Clerk): sale [Refund]\n", ""), step=3)
+    files["till.md"], after = before, before.replace("- status: 3 The Story Board", "- status: 4 Identify Inputs")
+    assert before != after and told(stops(files, "till.md", after)) == ["No trigger: command 'Refund sale' in slice 'Refund a sale'"]
+
+
+def test_a_part_nobody_can_name_yet_is_a_placeholder():
+    """What is missing stands on the board, for everybody to see, and holds up nobody."""
+    for swaps in ((("  - screen Refunds (Clerk): sale [Refund]\n", "  - screen ??? Who gives it back? (Clerk)\n    - ? Who may give money back?\n"),),
+                  (("  - event Sale refunded {sale: s-1}\n", "  - event ??? What is recorded? {sale: s-1}\n    - ? Do the books need it?\n"), ("then Sale refunded", "then ??? What is recorded?")),
+                  (("  - screen Refunds (Clerk): sale [Refund]\n", "  - processor Refund a sale reads Sales to refund\n"), ("- command", "- view ??? Sales to refund\n  - from Money taken\n- command")),
+                  ((REFUND, "### See the refunds [planned]\n- view Refunds of the day {sale: s-1, reason: broken \u2190 ?}\n  - ? Who knows the reason?\n  - from Money taken\n  - screen Refunds (Clerk): sale, reason\n"),)):
+        files, new = with_slice(*swaps)
+        assert stops(files, "till.md", new) == "", swaps
+
+
+def test_what_a_wrong_name_hid_stops_nobody():
+    """A view that is fed by a name that leads nowhere has that to put right. Once it is, what the view lacked all along shows, and the edit didn't bring it."""
+    files, new = with_slice((REFUND, "### See the tips [planned]\n- view Tips {sale: s-1, tip: 3}\n  - from Money taken\n  - screen Tips (Clerk): sale, tip\n"))
+    files["till.md"] = new.replace("- view Tips {sale: s-1, tip: 3}\n  - from Money taken", "- view Tips {sale: s-1, tip: 3}\n  - from Money takn")
+    assert files["till.md"] != new and stops(files, "till.md", new) == "" and len(told(stops(with_slice()[0], "till.md", new))) == 1
+
+
+def test_a_rule_broken_before_may_change_its_name():
+    """What stood there stops nobody, not even when it is called something else now."""
+    files, new = with_slice(("  - screen Refunds (Clerk): sale [Refund]\n", ""))
+    files["till.md"] = new
+    for old, name in (("Refund sale", "Give money back"), ("Refund a sale", "Give it back to them")):
+        assert stops(files, "till.md", M.write(M.rename(M.parse(new), old, name)[0])) == "", name
+    assert told(stops(files, "till.md", new + REFUND.replace("Refund", "Double").replace("refunded", "doubled").replace("The money goes back", "Twice").replace("  - screen Doubles (Clerk): sale [Double]\n", ""))) == [
+        "No trigger: command 'Double sale' in slice 'Double a sale'"]      # but a second one of its kind does, and so does the same one in a second place
+    assert told(stops(files, "till.md", new + "\n### Refund a sale [planned]\n- command Refund sale\n  - event Sale refunded\n")) == ["No trigger: command 'Refund sale' in slice 'Refund a sale'"]
+
+
+def test_each_template_makes_a_slice_that_passes():
+    """Filled in, it goes through. With a blank left, or one of its parts gone, it doesn't."""
+    fill = {"<<field>>": "sale", "<<example>>": "s-1", "<<the same example>>": "s-1", "<<Person>>": "Clerk", "<<Button>>": "Do it", "<<System>>": "Bank"}
+    first = {"<<Event that comes first>>": "Money taken", "<<Event that stands in its way>>": "Money brought", "<<Event that puts something there>>": "Money taken", "<<Event that puts a row on the list>>": "Money taken", "<<Event that takes it away>>": "Money brought"}
+    for pattern, parts in (("state change", ("  - screen", "  - event")), ("state view", ("  - from",)), ("automation", ("  - processor", "  - event", "  - from")), ("translation", ("  - processor", "  - event", "  - from"))):
+        blank = cli("template", *pattern.split()).split("```")[1].partition("\n")[2]
+        text = blank
+        for b in M.uniq(re.findall("<<[^<>]*>>", blank)):
+            text = text.replace(b, {**fill, **first}.get(b) or b[2:-2])
+        text = text.replace("): sale, sale [", "): sale [")
+        files, _ = with_slice()
+        whole = lambda t: SHOP["till.md"].rstrip("\n") + "\n\n" + t
+        assert "<<" in blank and "<<" not in text and stops(files, "till.md", whole(text)) == "", (pattern, stops(files, "till.md", whole(text)))
+        assert "a blank of the template is still there: <<example>>" in stops(files, "till.md", whole(text.replace("s-1", "<<example>>", 1))), pattern
+        for part in parts:
+            lines = text.splitlines(True)
+            lines.remove(next(l for l in lines if l.startswith(part)))
+            assert stops(files, "till.md", whole("".join(lines))), (pattern, part)
+        left = G.to_settle(M.parse(SHOP["till.md"]), M.parse(whole(text)))
+        assert left == (["Nothing reads it yet, no view, no scenario's `given` and no other domain: Something done"] if pattern == "state change" else []), (pattern, left)
+    assert "| somebody does something, and something is different afterwards | state change |" in cli("template")
+    assert "There is no template 'journey'. There are: state change, state view, automation, translation" in cli("template", "journey", ok=False)
+
+
+def test_what_a_change_leaves_to_look_at():
+    """What may be right and may be not is said once, after the save, and holds up nobody."""
+    was = M.parse(SHOP["till.md"])
+
+    def asks(*swaps, more=""):
+        text = SHOP["till.md"]
+        for a, b in swaps:
+            assert a in text, a
+            text = text.replace(a, b, 1)
+        m = M.parse(text.rstrip("\n") + "\n" + more)
+        return G.to_settle(was, m, [M.ends(m), ends_of(SHOP["books.md"])])
+    assert asks() == [] and asks(("  - ? Does a tip count?\n", "  - ? Does a tip count? And change?\n")) == []
+    assert asks(("### Take the money [done]", "### Take the money [planned]")) == []
+    still = "Does something else now, and still done: {}. Where the code doesn't have that yet, `[planned]` is right, at every place of the slice".format
+    for a, b, sl in (("  - then refused: an amount is needed\n", "  - then refused: an amount is needed\n- spec The till is closed\n  - given Money brought\n  - when Take money\n  - then refused: closed\n", "Take the money"),
+                     ("event Money taken {sale: s-1, amount: 12}", "event Money taken {sale: s-1, amount: 12, by: Clerk \u2190 signed-in user}", "Take the money"), ("sale, amount\n- spec One sale", "sale\n- spec One sale", "See the sales of a day"),
+                     ("amount [Paid]", "amount [Paid] [Print]", "Take the money")):
+        assert asks((a, b))[0] == still(sl), (b, asks((a, b)))
+    for a, b in (("an amount is needed", "no amount"), ("screen Counter (Clerk): amount [Paid]", "screen Till (Clerk): sum [Money is in]"), ("- spec One sale", "- spec A sale"), ("  - given Money taken {amount: 20}\n  - then Sales of the day {amount: 20}", "  - given Money taken {amount: 30}\n  - then Sales of the day {amount: 30}")):
+        assert asks((a, b)) == [], (b, asks((a, b)))                  # other words for the same step
+    one = M.write(M.rename(M.rename(M.parse(SHOP["till.md"]), "Money taken", "Cash received")[0], "Take the money", "Take the cash")[0])
+    assert G.to_settle(was, M.parse(one)) == []
+    assert asks(more="\n### Take the money [planned]\n- command Take money\n  - screen Counter (Clerk): amount [Paid]\n  - event Money taken\n") == [
+        still("Take the money"), "Two states for one slice: Take the money. Give it the same at every place"]
+    assert asks(more="\n" + REFUND) == ["Nothing reads it yet, no view, no scenario's `given` and no other domain: Sale refunded"]
+    assert asks(more="\n" + REFUND.split("- spec")[0]) == ["No spec yet: Refund sale", "Nothing reads it yet, no view, no scenario's `given` and no other domain: Sale refunded"]
+    assert asks(more="\n### See what the bank has [planned]\n- view Money at the bank\n  - from Money counted\n  - screen Bank (Manager): amount\n") == []      # what another system says, only shown, needs no scenario
+    assert asks(more="\n### See the bags [planned]\n- view Bags on their way\n  - from Money brought\n- spec A bag\n  - given Money brought\n  - then Bags on their way\n") == [
+        "Nobody reads the view: Bags on their way. Add the screen, the caller or the processor under it"]
+    assert asks(("  - from Money taken\n  - screen Sales", "  - from Money taken\n  - from Money brought\n  - screen Sales"), ("### See the sales of a day [done]", "### See the sales of a day [planned]")) == [
+        "No spec says what an event does to the view it feeds: 'Money brought' to 'Sales of the day'"]
+    assert asks(("sale, amount\n- spec One sale", "sale, amount [Print]\n- spec One sale")) == [
+        still("See the sales of a day"), "A button that sends no command: [Print] on Sales. Right when it only opens, shows or prints something"]
+    assert asks(("### Take the money [done]", "### Take the money [planned]"), ("event Money taken {sale: s-1, amount: 12}", "event Money taken {sale: s-1, amount: 12, taken_at: 10:15}")) == [
+        "Starts inside the system: Money taken.taken_at. Right for an id or a time; anything else comes from the command, or needs its source"]
+    note = "? Does a tip count, and if it does, who gets it: the clerk who took the money, or all?"
+    assert asks(("? Does a tip count?", note)) == [f"A note of {len(note.split()) - 1} words, and it has at most 15: '? Does a tip count, and\u2026'"] and asks(("? Does a tip count?", " ".join(note.split()[:16]))) == []
+    assert asks(("? Does a tip count?", "! Gap: " + " ".join(["word"] * 15))) == []
+    bags = "\n### See the bags [planned]\n- view %s\n  - ? Since when?\n  - from Money brought\n  - screen Bags (Manager): bag\n- spec A bag\n  - given Money brought\n  - then %s\n"
+    assert asks(more=bags % ("Bags", "Bags")) == ["A note on 'Bags' stands where that name comes first, and both a view and a screen have it: call one of them something else"] and asks(more=bags % ("All bags", "All bags")) == []
+    b, d = board(SHOP)                                                # `check` says so beforehand, `save` afterwards
+    (b / "till.md").write_text((b / "till.md").read_text().replace("amount [Paid]", "amount [Paid] [Open]"))
+    said = "\nTo look at, though nothing here stops a save:\n- Does something else now, and still done: Take the money."
+    assert said in cli("check", b / "till.md", "--was", d / "till.md") and said in cli("save", b / "till.md", "--was", d / "till.md")
+    shutil.copy(b / "till.md", d / "till.md")
+    (b / "till.md").write_text((b / "till.md").read_text().replace("Does a tip count?", "Does a tip count too?"))
+    assert "\nNothing more to look at.\n" in cli("save", b / "till.md", "--was", d / "till.md")
 
 
 def test_a_name_changed_in_one_place_is_missed_in_the_others():
@@ -338,7 +546,6 @@ def test_what_is_gone_has_to_be_named():
     for cut, said, name in ((bring, "slice 'Bring the money to the bank' in 'Sell something', with 1 command, 2 views", None),
                             (spec, "spec 'Nothing was paid' in 'Take the money'", "nothing was paid"),
                             (note, "note '? Does a tip count?' on 'Money taken'", "a tip count"),
-                            ("  - screen Counter (Clerk): amount [Paid]\n", "screen 'Counter' in 'Take the money'", "Counter"),
                             ("- status: 7 Elaborate Scenarios\n\n", "the status of Sell something", "status of Sell something")):
         stop = till((cut, ""))
         if name:
@@ -346,11 +553,31 @@ def test_what_is_gone_has_to_be_named():
             assert till((cut, ""), remove=[name]) == "", name
         else:
             assert len(told(stop)) == 1 and told(stop)[0].startswith("slice 'Bring the money to the bank' in 'Sell something', with "), stop
+    counter = ("  - screen Counter (Clerk): amount [Paid]\n", "")
+    stop = till(counter)
+    assert told(stop) == ["No trigger: command 'Take money' in slice 'Take the money'", "screen 'Counter' in 'Take the money'"], stop      # two things to say here: that it is to go, and that nobody sends the command now
+    assert till(counter, remove=["Counter"], leave=["Take money"]) == ""
     assert till((bring, ""), remove=["Bring the money to the bank"]) == ""      # and with it everything that stood in it
     assert "Named for nothing:\n- --remove \"Bring money\": it went with something else; name that" in till((bring, ""), remove=["Bring money"])
     rest = t[:t.index("### See the sales")]                            # a write that stopped half way
     assert [l.split(",")[0] for l in told(stops(SHOP, "till.md", rest))] == ["slice 'See the sales of a day' in 'Sell something'", "slice 'Bring the money to the bank' in 'Sell something'", "slice 'Hear from the bank' in 'Sell something'"]
-    assert told(stops(SHOP, "books.md", SHOP["books.md"].replace("  - from Money taken\n", ""))) == ["arrow 'Money taken \u21d2 Income'"]      # nothing reads that event any more
+    assert told(stops(SHOP, "books.md", SHOP["books.md"].replace("  - from Money taken\n", ""))) == ["No source: view 'Income' in slice 'See what was sold' has no feeding event", "arrow 'Money taken \u21d2 Income'"]      # nothing reads that event any more
+
+
+def test_a_field_with_another_name_and_example_is_asked_about():
+    """Nothing says any more that the two are one. So it counts as gone, and the answer names what came."""
+    stop = till(("event Money brought {amount: 12, bag: b-7}", "event Money brought {amount: 12, sack: s-9}"))
+    assert told(stop) == ["field 'Money brought.bag'"], stop
+    assert "When sack is one of these fields under another name, `rename` it first, with its old example, and change that afterwards." in stop, stop
+    assert till(("event Money brought {amount: 12, bag: b-7}", "event Money brought {amount: 12, sack: b-7}")) == ""      # with its old example it is known again
+
+
+def test_a_scenario_that_became_two_goes_on_as_the_one_it_was():
+    """Its words tell, not its title: that may well be nearer to the other's."""
+    old = SHOP["till.md"].replace("- spec A full bag", "- spec The money is brought to the bank")
+    new = old.replace("- spec The money is brought to the bank\n  - given Money taken\n  - when Bring money\n  - then Money brought\n",
+                      "- spec The money is brought to the bank late\n  - given Money taken\n  - when Bring money {bag: b-8}\n  - then Money brought {bag: b-8}\n- spec In time\n  - given Money taken\n  - when Bring money\n  - then Money brought\n")
+    assert old != new and G.other_names(M.parse(old), M.parse(new))[0] == [("spec", "The money is brought to the bank", "In time")]
 
 
 def test_what_comes_does_not_hide_what_goes():
@@ -486,7 +713,7 @@ def test_a_former_name_stays_and_follows():
     none, out, _ = logged(files=files, remove=["money BROUGHT"])
     assert none == {"Cash carried": ["Bag handed over"]} and out.startswith("- formerly Money brought\n"), out
     t = files["till.md"]
-    went, _, _ = logged((t[t.index("- spec A full bag"):t.index("### Hear")], "\n"), ("  - event Bag handed over {amount: 12, bag: b-7}\n", ""), files=files, remove=["Bag handed over", "A full bag"])
+    went, _, _ = logged((t[t.index("- spec A full bag"):t.index("### Hear")], "\n"), ("  - event Bag handed over {amount: 12, bag: b-7}\n", ""), files=files, remove=["Bag handed over", "A full bag"], leave=["Bring money"])
     assert went == {}                                                  # what is gone has no former names either
     assert "by the Log, 'Sums' is called 'Sales of the dya' now, and nothing here is; did you mean 'Sales of the day'?" in stops(files, "till.md", t + "- formerly Sums \u2192 Sales of the dya\n")
     assert logged(files=files, more="- formerly Sums \u2192 Sales of the day\n")[0] == {"Sums": ["Sales of the day"], **on}      # one from before anybody wrote them down
@@ -617,7 +844,7 @@ def test_every_change_past_the_gate_shows():
         assert mine == M.fingerprint(text.replace("\n", "\r\n")) == M.fingerprint(text.replace("\n\n", "\n \n\n") + "\n\n") and re.fullmatch("[0-9a-f]{8}", mine)
     b, was = board(SHOP)
     assert M.unsaved(b / "till.md") == [] and "last save" not in cli("check", b / "till.md", b / "books.md") + cli("brief", b / "index.html") + cli("show", b / "till.md", "Money taken")
-    changed = (b / "till.md").read_text().replace("  - given Money taken {amount: 20}\n", "  - given Money taken {amount: 30}\n")
+    changed = (b / "till.md").read_text().replace("{amount: 20}", "{amount: 30}")
     (b / "till.md").write_text(changed)                               # nothing is broken by it, and yet nobody has looked
     line = "till.md isn't as its last save left it."
     for args in (("check", b / "till.md", b / "books.md"), ("brief", b / "index.html"), ("brief", b / "till.md"), ("show", b / "till.md", "Money taken"), ("notes", b / "till.md"), ("find", b / "till.md", b / "books.md", "Money")):
@@ -650,13 +877,16 @@ def test_an_outline_that_nobody_has_as_it_was():
     assert "2 of 4 specs" in cli("check", f, "--was", "unknown")
     f.write_text(f.read_text().replace("  - then Sales of a day", "  - then Sales of the day"))
     out = cli("save", f, "--was", "unknown", "--remove", "Bring the money to the bank", "--remove", "a tip count", "--remove", "2 of 4 specs")
-    assert out.startswith("checked after a change that was made without a save\n- slice 'Bring the money to the bank', with 3 steps\n") and "Tell the user." in out
+    assert out.startswith("checked after a change that was made without a save\n- slice 'Bring the money to the bank', with 3 steps\n") and "Tell the user." in out and "to look at" not in out.lower()      # nobody knows what else changed
     assert "checked after a change that was made without a save; - slice 'Bring" in f.read_text().split("# Log")[1] and M.unsaved(f) == []
     story = "# Till\n- project: Shop\n- people: Clerk\n- events: Till\n\n## Sell something\n\n- status: 3 The Story Board\n\n- screen Counter (Clerk) [Paid]\n  - event Money taken\n- event Receipt printed\n- screen Counter (Clerk): the change\n"
     cli("page", b / "early", (b / "early.md", (b / "early.md").write_text(story))[0])      # before there are slices, the steps are all there is
     g = b / "early" / "early.md"
     g.write_text(g.read_text().replace("- event Receipt printed\n", ""))
     assert told(cli("save", g, "--was", "unknown", ok=False)) == ["step 'Receipt printed'"] and "- step 'Receipt printed'" in cli("save", g, "--was", "unknown", "--remove", "Receipt printed")
+    b2, _ = board({**SHOP, "till.md": SHOP["till.md"].replace("  - screen Counter (Clerk): amount [Paid]\n", "")})      # nor does anybody know which rules it broke already: those only warn
+    (b2 / "till.md").write_text((b2 / "till.md").read_text().replace("Does a tip count?", "Does a tip count too?"))
+    assert "- No trigger: command 'Take money' in slice 'Take the money'" in cli("save", b2 / "till.md", "--was", "unknown", "--remove", "a tip count?")
     (b / "new.md").write_text(BOOKS.replace("Books", "Archive"))
     assert "save a new one without `--was`" in cli("save", b / "new.md", "--was", "unknown", ok=False)
 

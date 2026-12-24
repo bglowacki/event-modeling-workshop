@@ -9,6 +9,15 @@ Two parts, never mixed:
 - **The method:** rules that follow from [`PATTERNS.md`](PATTERNS.md); each cites its source there.
 - **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map, the reports), with four exceptions that sit in the blueprint and are drawn so they can't be mistaken for the method's elements: `???` placeholders, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They never change how the method's elements connect.
 
+### What the script holds
+
+`model.py` knows these rules, so nobody has to go through a change for them:
+
+- **Stopped:** a change that breaks one of these doesn't get through the save gate (`MODEL.md`), once its workflow has come to that step: No trigger, Broken chain, No to-do list, Bypassed to-do list, No source, Screen without view, Untraced field (of a view), Implausible order, Several state changes in one slice, More than one command per processor, Split step, Missing translation, Two sources in one translation, Lane by card type, Spec not tied to one element, Wrong spec form. Branching can't be written at all.
+- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, and an event's field that no command brings (Untraced field).
+
+These take a reader: Not a state change, Not business language, Read as command, Events not split by ownership. So does whatever stood there before a change, because that stops nobody: `model.py check` warns of it, and `model.py fields` names each field without a source.
+
 ## The method
 
 ### Events
@@ -62,13 +71,14 @@ Not Event Modeling. Used by the skills, kept outside the model.
 
 ### The outline (all skills)
 
-What a line names has to stand somewhere, and mean one thing. `model.py check` warns of these, and a change that adds one doesn't get through the save gate (`MODEL.md`); nor does one that adds a **No source**, **No to-do list**, **Implausible order** or **Spec not tied to one element**, since there a name leads nowhere too.
+What a line names has to stand somewhere, and mean one thing. `model.py check` warns of these, and a change that adds one doesn't get through the save gate (`MODEL.md`).
 
 - **Unknown name:** a view's `from`, a scenario's *given* or *when*, or a written source names something the model doesn't have. Also a scenario's *then* and a system after `calls`, when the name is nearly that of something there: else it is an outcome that only its scenario tells, or a system nobody has named yet.
 - **Unknown field:** a scenario or a written source gives an element a field it doesn't have. A field that is nothing like the element's own ones is taken for one that this scenario alone tells.
 - **Unlisted lane,** or **Unknown status:** a person or a part that no line at the top lists; a status other than *planned*, *in progress* and *done*.
 - **Two under one name:** an event and a view called the same, two workflows, or two scenarios of one slice.
 - **One thing, two names:** a new command, view, event or slice whose name is almost one that stands there already. A step that comes again keeps its name. Only the save gate names it, because only a change shows which of the two is new; when they really are two things, say `--open`.
+- **Unclear name:** a heading that says what kind of thing it is (`Journey: …`, `Slice: …`), or a name with an arrow in it (`Order -> Shipment`). Arrows and journeys aren't written: they follow from the lines (`MODEL.md` → The outline).
 
 ### Extraction (`inverse-event-modeling`)
 

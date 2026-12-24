@@ -1,6 +1,6 @@
 # event-modeling-workshop
 
-Five Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
+Six Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
 
 | Skill | What it does |
 |---|---|
@@ -8,6 +8,7 @@ Five Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmod
 | `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
 | `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. `migrate` brings a board up to date: the page of a newer version, a Whiteboard moved onto a page, domains merged or taken off. |
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
+| `event-model-edit <what to add, change or take off>` | Claude brings one request onto the board: a feature, a rule, a field, a new name, or what is built by now. It reads one short skill and a template, and the script stops what breaks the method's rules. |
 | `event-model-board-query [domain] [slice \| element \| workflow] [question]` | Any agent asks the board without loading it: what is on it and what is going on, one slice with its specs and contracts (enough to build it), who stores or reads an event, where a field comes from, what is open, what changed. Read-only. |
 
 They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
@@ -112,7 +113,7 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 
 **Both ends of what crosses are checked.** One board can hold the models of many systems, from many repositories. Where one takes in another's event or calls it, two outlines have to agree, so `model.py check` with all of them names each event nobody sends, each field its sender doesn't have, each call nobody takes, and each view read directly from another system. On the example's three systems it finds two, and both are really in the code: Order waits for an event that Courier declares and never raises, and Order's page reads Restaurant's menus directly.
 
-**A careless change doesn't get through a save.** A model is a web of names: a view's events, a scenario's command, the event another system takes in. `model.py save` compares that web before and after a change, and writes nothing when a name leads nowhere since, when a line would get lost, or when a slice, a scenario or a note is gone and the agent didn't say so. It names each case. What is meant has to be said: `--remove` for what goes, `--open` for a name that stays open for now. In Claude Code and Cowork the plugin also looks at every publish before it happens, and stops one whose outline hasn't been through a save. Nobody can keep everyone from changing an outline on the board directly, past this gate. But then the board says so: a line over it names the domain, and its box is marked *Unchecked*, until a save has looked at the change.
+**A careless change doesn't get through a save.** A model is a web of names: a view's events, a scenario's command, the event another system takes in. `model.py save` compares that web before and after a change, and writes nothing when a name leads nowhere since, when a line would get lost, when a new slice lacks a part of its pattern, or when a slice, a scenario or a note is gone and the agent didn't say so. It names each case. What is meant has to be said: `--remove` for what goes, `--open` for a name that stays open for now. In Claude Code and Cowork the plugin also looks at every publish before it happens, and stops one whose outline hasn't been through a save. Nobody can keep everyone from changing an outline on the board directly, past this gate. But then the board says so: a line over it names the domain, and its box is marked *Unchecked*, until a save has looked at the change.
 
 **Zoomed out, a board of several systems shows how they talk to each other.** It opens on its Landscape: a box for each domain, an empty one for each part of your system that isn't modeled here yet, a dashed one for each third party, orange arrows for events and blue ones for calls, dashed until both ends are built, with a red `!` where the two ends don't match. A box says how many of its slices aren't built yet. Tap it to read what the domain does, what is open and what crosses, with the slice at either end, then open its timeline. Each domain's box also names the people who work there: tap one to see every system they work in, and what they do on which screen. The picture is worked out from the outlines and laid out for a wide screen. A card's journey runs through all of them: in the example, from the kitchen that has prepared an order, through Order, to the screen where a manager gives the shipment to a courier.
 
@@ -131,9 +132,10 @@ skills/inverse-event-modeling/stages/   one file per Event Modeling step
 skills/event-model-review/SKILL.md
 skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
+skills/event-model-edit/SKILL.md
 agents/event-model-reviewer.md         the independent reviewer; none of its tools reaches a board
 hooks/          looks at a publish before it happens (Claude Code and Cowork)
-reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline) and gate.py (what stops a save), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
+reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline), TEMPLATES (what a slice of each pattern holds) and gate.py (what stops a save), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
 examples/       a complete model of a demo project and its board
 tests/          tests of the outline, the save gate, the hook, the page's reader, the page in a browser and the layout script
 scripts/        packages single skills for claude.ai

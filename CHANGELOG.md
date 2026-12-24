@@ -28,6 +28,39 @@ In a laptop's window of 1440 px, the Contents and the panel took almost half of 
 ### Checked, and not
 
 At 1440 × 900 the smallest text on the shop's Landscape has 11.2 px now, and at 1920 × 1080 still 13. The 9,478 texts of 375 panels of 0.54 are all there, word for word. A click on each of 640 things on the boards, at both sizes, lights and says what it did before. The 29 other numbers of `tests/test_page.py` are the same, and there are two new ones, for what the one column costs. 48 faults put into the page on purpose were all noticed. Where the columns stand, the fitting, pointing, double clicks and dragging were tried in WebKit too, Safari's engine, in its version for Linux. **Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
+## 0.55.0: a slice holds what its pattern needs
+
+A command has somebody who sends it and an event it stores, a processor has its to-do list, a field of a view comes from an event. That stood in the rulebook, for every agent to read and to apply. The script warned of some of it after the save, and kept quiet about the rest. Now the script holds these rules, and whoever only has one thing to add reads one short skill.
+
+- **A change that brings a slice without one of its parts isn't saved.** Sixteen rules of the method stop it now, where it was four (`CHECKLIST.md` → What the script holds). Four of them the script had never mentioned: a rule of ours that rests on another system's event, a view that takes in two outside systems, a field whose source was only guessed, a lane called after a kind of card. Each case is named, with what to do about it. A part that nobody can name yet stands there as `???`, with a question.
+- **A rule counts from the step on that its workflow has come to.** So a model in the making isn't held up, and what was there before the change stops nobody.
+- **What a slice holds can be printed.** `model.py template` says which pattern to take, and `model.py template automation` gives its lines to fill in (`TEMPLATES.md`). A blank that is left stops the save.
+- **New: `event-model-edit`,** for *add this to the board*, *it's called X now* or *this is built*. No skill was meant for that, so agents put a way together from the workshop's texts. This is one page: the change, what follows from it in the rest of the model, the save, the publish.
+- **What may be right and may be not is pointed out after the save,** and only where the change brought it: a slice that does something else now and still says *done*, a command or a view with no scenario, an event that nobody reads, a button that sends no command, a note of more than 15 words.
+- **Arrows and journeys aren't written,** and `MODEL.md` says so now: they follow from the lines. A heading such as `Journey: …`, or a name with `->` in it, stops the save.
+- **The script helps along:** `--help` works, for each command too. A word that the outline doesn't have gets the right one (`readmodel`: *that is a `view`*). A first `save` with no board there says what makes one.
+
+### Fixed
+
+- **`rename` reaches a scenario's title.** It took the title for a name that doesn't exist.
+- **A comma in a written source** (`fee: 24 ← due_day, daily_price`) made a field of its own out of the rest, without a word.
+- **`fields` said *Every field has a source*** when it had only guessed some. It lists them now.
+- **When one scenario became two,** the Log could say that it goes on as the wrong one.
+- **`{only none}`,** for a view that is empty, turned into `{none, -ref}` where the view has a single field.
+
+### On an existing board
+
+Nothing has to be done, and the page stays as it is. What a model already lacks, `check` and `fields` name. As after every release of this kind, an older copy of the plugin can't write to a board any more once this one has.
+
+### Checked, and not
+
+**Ten requests on the board of a made-up tool shop,** each given to one fresh agent (Sonnet) with 0.53.0 and to another with this version. They wrote or changed 37 slices before and 39 after, and none of them was wrong, by a list of rules set down beforehand and by reading each change. So the new stops had nothing to stop there: they are a guard, and these runs don't show that Sonnet needs it. What changed is the reading. An agent went through about half as much of the plugin's texts, some 16,000 tokens where it was 30,000, and used 17% fewer tokens in all and 17% less time. The agents also wrote fewer scenarios, 46 where it was 56; half of that is one request, where the later one left open what happens when an e-mail bounces.
+
+The runs also showed what the short skill lacked. Two agents were stopped over the form of a note, and 17 of 48 notes were longer than the 15 words that `BOARD.md` allows, where before it was none. Both are put right. Two of the requests were given out once more after that: neither fault came back, 10 more slices were right, and the agents read some 4,000 tokens of the plugin's texts.
+
+**In the tests:** each rule stops a slice that breaks it, from its step on and not before. Each of the 100 slices of the example and the made-up boards goes in as if it were new, but for 11, and those really lack something: the other end in another domain, or the source of a field. Each template goes in once it is filled in, and not with a blank or without one of its parts. 179 everyday changes on copies of a real board's outlines all pass. 37 faults put into the script on purpose are noticed; three slipped through at first and have a test now.
+
+**Not checked:** smaller models, a big board, a model read out of code, and a Whiteboard, each with a real agent.
 
 ## 0.54.0: a whole timeline that can be read
 

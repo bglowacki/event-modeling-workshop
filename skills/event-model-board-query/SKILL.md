@@ -30,4 +30,4 @@ Answer a question about an event model board from as little of it as possible. R
 
 **When another agent needs it** (a subagent that builds a slice, a reviewer, a planning session), hand over the outline's path and the command, or the output of `show` for its slice; never a pasted model.
 
-What a note means, or what to do about one, belongs to the other skills: `event-model-smells` raises and settles smells, `event-model-review` checks the model against the rules, and a workshop session settles open questions.
+To bring something onto the board, or change what is there, use `event-model-edit`. What a note means, or what to do about one, belongs to the other skills: `event-model-smells` raises and settles smells, `event-model-review` checks the model against the rules, and a workshop session settles open questions.

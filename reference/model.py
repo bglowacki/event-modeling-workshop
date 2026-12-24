@@ -6,6 +6,7 @@
     python3 model.py show FILE NAME...                one slice, workflow, element or spec, with what it needs from others; by its name, one it had before, or its address on the page
     python3 model.py notes FILE [problem|question|assumption|accepted|placeholder]
     python3 model.py fields FILE [NAME]               where each field comes from, and which have no source; NAME is an element or a field
+    python3 model.py template [PATTERN]               what a slice holds, to fill in: state change, state view, automation or translation; without a pattern, which one to take
     python3 model.py check FILE [--was OLD] [--observe]   warnings against the method's rules; what changed, and what would stop a save; what to look into
     python3 model.py check FILE...                    the same for all of a board's domains, and the ends without a match between them
     python3 model.py save FILE --was OLD [--by WHO]   let the change through, tidy the file, add the change to its Log and to the overview in the page beside it
@@ -23,6 +24,7 @@ FILE is a domain's outline (.md), a model as JSON, `event-models` as a Whiteboar
 `brief index.html` prints the overview a page carries for agents: every domain at once.
 With one file, `check` and `save` also compare it with the outlines beside it that the page's index.html names.
 """
+import itertools
 import json
 import pathlib
 import re
@@ -127,7 +129,7 @@ def differ(base, lines):
     keys = {key_of(l) for l in lines}
     less = [f"-{k}" for k in by_key if k not in keys]
     parts = [l for l in lines if l not in base] + less
-    if merge(base, parts) != lines or len(less) > (len(lines) or 2):
+    if merge(base, parts) != lines or len(less) > (len(lines) or 2) or less and lines == ["none"]:      # `{only none}`: there is nothing, however few fields that has
         parts = lines
         head = "only "
     else:
@@ -166,6 +168,43 @@ class Bad(Exception):
     pass
 
 
+NOT_A_WORD = {                                                        # what people and agents call things that the outline has another word for, or none
+    "automation policy saga reactor worker job gear \u2699 service scheduler": "an automation is `processor <name> reads <to-do list>`, under the command it sends",
+    "wireframe page ui mockup form dialog button": "that is `screen <name> (<person>): <field>, <field> [<button>]`",
+    "readmodel read projection query list report todo to-do": "that is a `view`",
+    "actor user person role trigger api": "who sends a command stands under it: `screen <name> (<person>)`, `caller <name>` or `processor <name> reads <view>`",
+    "note question hotspot todo: comment decision": "a note starts with `? `, `! Gap: `, `Assumed: ` or `Accepted: `, and stands under what it is about",
+    "scenario gwt test example given when then": "that is `spec <title>` at the margin, with `given`, `when` and `then` under it",
+    "arrow link connection flow edge": "an arrow isn't written: it follows from what stands under what, and from `from <event>` and `reads <view>`",
+    "journey storyline story": "a journey isn't written: the page follows the arrows",
+    "slice step feature": "a slice is a heading: `### <name> [planned]`", "workflow chapter process": "a workflow is a heading: `## <name>`",
+    "spec command view": "it stands at the margin, and what belongs to it stands under it",
+    "external webhook translation": "what another system tells is `event <name> (<system>)`, with the system in `outside:` or `third parties:`",
+}
+
+
+MISREAD = {                                                           # a reading error -> the words that can stand there
+    r"'(.+?)' is not one of command, view": ("command", "view", "event", "screen", "caller", "processor", "spec"),
+    r"a spec has given, when and then, not '(.+?)'": ("given", "when", "then"),
+    r"'(.+?)' can't stand here": ("from", "event", "screen", "caller", "processor"),
+}
+
+
+def advised(said):
+    """A reading error with what to write instead under its lines. The page complains in the same words as `parse` (page.js), and only the script adds this."""
+    def instead(line):
+        if re.search(r"expected a heading.*: #{4,} ", line):
+            return "a heading has one to three #: `##` a workflow, `###` a slice. A spec is a line under its slice: `- spec <title>`"
+        if re.search(r"expected a heading.*: (\?|!|Assumed:|Accepted:) ", line):
+            return "a note is a list line too: `- ? <question>`, `- Assumed: <what>`"
+        word, words = next(((found[1], words) for sign, words in MISREAD.items() for found in [re.search(sign, line)] if found), ("", ()))
+        low = word.lower().strip(":*_`")
+        if low in words:
+            return f"write it as `{low}`"
+        return next((why for many, why in NOT_A_WORD.items() if low in many.split()), "") or meant(word, words)[2:] if word else ""
+    return "\n".join(l for line in said.splitlines() for l in (line, "    " + instead(line)) if l.strip())
+
+
 def parse(text, slips=None):
     """The model as layout.py takes it: workflows of moments, specs with their fields in full, findings; and `fields`, each element's usual ones, and `log`. Into `slips` goes, as
     (line, what), whatever the text says and the model can't hold or takes for something else: written back, the outline would have lost or changed it."""
@@ -185,6 +224,11 @@ def parse(text, slips=None):
         keys = [k for k in map(key_of, fields) if k]
         for k in uniq(k for k in keys if keys.count(k) > 1):
             slip(f"'{name}' has the field '{k}' twice here, and one stays", line)
+        source = ""
+        for f in fields:                                              # `fee: 24 \u2190 due_day, daily_price`: the second would become a field of its own
+            if source and re.fullmatch(KEY, f):
+                slip(f"a comma ends a source, so '{f}' would be a field of '{name}'. When it belongs to the source, leave the comma out: `\u2190 {source} and {f}`", line)
+            source = f.split(" \u2190 ", 1)[1] if " \u2190 " in f else source if re.fullmatch(KEY, f) else ""
 
     def declare(name, inner):
         if inner is not None:
@@ -262,6 +306,8 @@ def parse(text, slips=None):
                 if not in_log:
                     m["region"] = line[2:].strip()
                 continue
+            if not in_log and re.search(r"<<[^<>]*>>", line):
+                slip(f"a blank of the template is still there: {re.search(r'<<[^<>]*>>', line).group()}")
             if in_log:
                 was, now = former_in(line[11:]) if line.startswith("- formerly ") else ("", "")
                 if now:
@@ -1424,6 +1470,7 @@ class Trail:
 
 
 def fields(m, wanted=None):
+    from gate import untraced
     t = Trail(m)
     row = lambda el, k, called: f"- {called}: {t.usual[el][k]} \u2190 {t.of(el, k)}" + (f" \u2192 {', '.join(t.goes(el, k))}" if t.goes(el, k) else "")
     if wanted:
@@ -1436,8 +1483,10 @@ def fields(m, wanted=None):
     every = [(el, k) for el, by in t.usual.items() for k in by]
     none = [f"- {el}.{k}: {t.of(el, k)[2:]}" for el, k in every if t.of(el, k).startswith("? ")]
     loose = [f"- {el}.{k}" for el, k in every if t.of(el, k) == "not traced"]
+    guessed = [f"- {el}.{k}: {t.of(el, k)}" for el, k, _ in untraced(m)]
     out = [f"{count(len(every), 'field')} on {count(len(t.usual), 'element')}."]
-    out += [f"Untraced field ({len(none)}):"] + none if none else ["Every field has a source."] if not loose else []
+    out += [f"Untraced field ({len(none)}):"] + none if none else ["Every field has a source."] if not loose + guessed else []
+    out += [f"Only guessed ({len(guessed)}): no example shows where the view has it from. Write it down, as `field: value \u2190 source`:"] + guessed if guessed else []
     out += [f"Not shown by the examples ({len(loose)}); write where they come from as `field: value \u2190 source`:"] + loose if loose else []
     out += [f"Values that start inside the system ({len(t.born)}): fine for an id or a time, otherwise a source is missing"] + [f"- {el}.{k}" + (f" by {by}" if by else "") for (el, k), by in t.born.items()] if t.born else []
     return "\n".join(out)
@@ -1632,16 +1681,16 @@ def before(path, new, seen, was):
 def save(path, was=None, who=None, remove=(), leave=()):
     """The outline let through the gate, tidied and logged, and its own part of the page's overview brought up to date with the Landscape: no other domain's file is touched. Those
     beside it are read, to check both ends of what crosses. When something stands in the way, nothing is written. Last in the answer: the names this domain or a part of it went by
-    until now, each with the domains that still call it so; and what may only have another name now (gate.other_names)."""
-    from gate import called, gate, left_behind, other_names
+    until now, each with the domains that still call it so; what the change leaves to look at (gate.to_settle); and what may only have another name now (gate.other_names)."""
+    from gate import called, gate, left_behind, other_names, to_settle
     path, slips = changeable(path), []
     guard(path.parent / "index.html")
     if was and pathlib.Path(was).resolve() == path.resolve():
         sys.exit(f"--was is the outline as you got it, in a copy made before the change; this is {path.name} itself")
     new, seen = load(path, slips), overview_beside(path)
     if not was and (seen is None or told_of(seen, new["region"], path.name)):
-        sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if seen else "; a new domain needs the board's index.html beside it"))
-    (old, missed, stop), (board, away) = before(path, new, seen, was) if was else (None, [], ""), beside(path, new, seen)
+        sys.exit(f"What was it before? save {path} --was <the outline as you got it>" + ("" if seen else "; a new domain needs the board's index.html beside it, and a new board is made with `page` (PAGE.md -> Making it)"))
+    (old, missed, stop), (board, away) = before(path, new, seen, was) if was else (None, None, ""), beside(path, new, seen)
     stop = stop or gate(new, slips, board, old, remove, leave, missed)
     if stop:
         sys.exit(f"Nothing was saved: {path.name} and the board stay as they are.\n\n{stop}" + (f"\n\n{FROM_MEMORY}" if missed else ""))
@@ -1656,7 +1705,7 @@ def save(path, was=None, who=None, remove=(), leave=()):
     if seen is not None:
         html = path.parent / "index.html"
         html.write_text(tell(html.read_text(encoding="utf-8"), overview_with(seen, new, path.name, board, away, ends(old) if old else None)), encoding="utf-8")
-    return said, new, board, away, seen is not None, left_behind(old, new, board), unsure
+    return said, new, board, away, seen is not None, left_behind(old, new, board), to_settle(old, new, board, remove) if old or not was else None, unsure
 
 
 def all_names(m):
@@ -1725,10 +1774,13 @@ def perhaps(unsure):
 
 
 def rename(m, old, new):
-    """A name, everywhere it is used: elements, slices, workflows, lanes, specs, notes and sources. Or a field's: `Order placed.address` on that element, `address` on all that have it."""
-    names = all_names(m)
+    """A name, everywhere it is used: elements, slices, workflows, lanes, specs, notes and sources. Or a spec's title, or a field's: `Order placed.address` on that element, `address` on all that have it."""
+    names, titles = all_names(m), {s["title"] for s in m.get("specs", [])}
+    if old not in names and old in titles:
+        m, done = with_name(m, old, new, "spec")
+        return {**m, "formerly": former(m, [(old, new)])}, done
     if old not in names:
-        return rename_field(m, old, new) or sys.exit(f"Nothing is called '{old}'" + "".join(f"; did you mean '{n}'?" for n in sorted(names) if old.lower() in n.lower())[:300])
+        return rename_field(m, old, new) or sys.exit(f"Nothing is called '{old}'" + "".join(f"; did you mean '{n}'?" for n in sorted(names | titles) if old.lower() in n.lower())[:300])
     if new in names:
         sys.exit(f"'{new}' is already a name in this model; two things under one name would become one")
     linked, (m, done) = old in addressed(m), with_name(m, old, new)
@@ -1931,7 +1983,33 @@ def matched(board, away, m=None):
     return "\n".join(["", *out, ""]) if out else ""
 
 
+def template(wanted):
+    """One pattern's template from TEMPLATES.md, or which one to take."""
+    head, *parts = (HERE / "TEMPLATES.md").read_text(encoding="utf-8").split("\n## ")
+    parts, low = {p.split("\n", 1)[0]: p.split("\n", 1)[1].strip() for p in parts}, " ".join(wanted).lower().replace("-", " ").strip()
+    found = [n for n in parts if low and (low == n.lower() or low in n.lower().split())]
+    if low and len(found) != 1:
+        sys.exit(f"There is no template '{low}'. There are: {join_list(n.lower() for n in parts)}")
+    return parts[found[0]] if found else head[head.index("| What"):].strip() + "\n\nTake one with: model.py template " + " | ".join(n.lower() for n in parts)
+
+
+def usage(what):
+    """The lines of the help that are about one command, and what FILE is."""
+    lines = __doc__.strip().splitlines()
+    mine = [i for i, l in enumerate(lines) if l.startswith(f"    python3 model.py {what} ")]
+    return "\n".join([l for i in mine for l in [lines[i], *itertools.takewhile(lambda l: l.startswith("     "), lines[i + 1:])]] + ["", *itertools.dropwhile(lambda l: not l.startswith("FILE "), lines)]) if mine else __doc__.strip()
+
+
+def asked(lines):
+    """What a change leaves to look at, as `check` and `save` tell it. None: nobody knows what changed."""
+    return "" if lines is None else "\nTo look at, though nothing here stops a save:\n" + "\n".join(f"- {l}" for l in lines) + "\n" if lines else "\nNothing more to look at.\n"
+
+
 def main(argv):
+    if len(argv) > 1 and (argv[1] in ("help", "--help", "-h") or any(a in ("--help", "-h") for a in argv[2:])):
+        return print(usage(argv[2] if argv[1] == "help" and len(argv) > 2 else argv[1]))
+    if len(argv) > 1 and argv[1] == "template":
+        return print(template(argv[2:]))
     def flag(name):
         if name in argv:
             i = argv.index(name)
@@ -1960,7 +2038,7 @@ def main(argv):
     elif what == "fields":
         print(fields(load(path), rest[0] if rest else None))
     elif what == "check":
-        from gate import gate, other_names
+        from gate import gate, other_names, to_settle
         slips = {p: [] for p in argv[2:]}
         models = together([m for p in argv[2:] for m in load_all(p, slips[p])])
         if was and len(models) > 1:
@@ -1975,15 +2053,15 @@ def main(argv):
             said = (changes(old, m, remove=remove) or ["Nothing changed."]) + [""] + [l + "\n" for l in perhaps(unsure)] if old else []
             one = warned(warnings) if len(models) == 1 else f"{m['region']}: {warned(warnings)[0].lower()}{warned(warnings)[1:]}"
             print("\n".join(said + [one] + (["", "To look into, not errors:"] + [f"- {f}" for f in facts] + [""] * (m is not models[-1]) if observe and facts else [])))
-        print(matched(board, away, models[0] if len(models) == 1 else None), end="")
+        print(matched(board, away, models[0] if len(models) == 1 else None) + asked(to_settle(old, models[0], board, remove) if old else None), end="")
         stop = stop or (gate(models[0], slips[path], board, old, remove, leave, missed) if was and not done else "\n".join(f"- {x}" for p in slips for x in as_read(slips[p], f"{pathlib.Path(p).name}, " if len(slips) > 1 else "")))
         if stop:
             print("\nA save would stop here:\n" + stop)
         if was == UNKNOWN:
             print("\n" + FROM_MEMORY)
     elif what == "save":
-        said, m, board, away, indexed, left, unsure = save(path, was, who, remove, leave)
-        print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(check(m, board)[0]) + "\n" + matched(board, away, m), end="")
+        said, m, board, away, indexed, left, asks, unsure = save(path, was, who, remove, leave)
+        print("\n".join(said or ["Nothing changed."]) + "\n\n" + warned(check(m, board)[0]) + "\n" + matched(board, away, m) + asked(asks), end="")
         if was == UNKNOWN:
             print(f"\n{FROM_MEMORY} Tell the user.")
         if not indexed:
@@ -2036,7 +2114,8 @@ def main(argv):
             print(f"\nNot modeled here: {join_list(bare)}. That is all the Landscape says of a name no outline explains: name the ones somebody else runs in `third parties:`, "
                   "and a person who calls without a screen in `people:` (CHECKLIST.md -> Unexplained name).")
     else:
-        sys.exit(__doc__)
+        known = [l.split()[2] for l in __doc__.splitlines() if l.startswith("    python3 model.py ")]
+        sys.exit(f"`{what}` needs more than that:\n\n{usage(what)}" if what in known else f"There is no `{what}`" + (meant(what, known) or ". Slices, cards and specs are lines of the outline: `template` prints what one holds, and `save` checks it.") + " `--help` lists all there is.")
     read = {"brief": argv[2:], "find": argv[2:-1], "show": [path], "notes": [path], "fields": [path], "check": [] if was else argv[2:]}.get(what, [])
     for line in past_the_gate([f for p in read for f in (drawn_by(p) if p.endswith(".html") else [p])]):      # whoever reads an outline that no save has checked should know that
         print("\n" + line)
@@ -2048,4 +2127,4 @@ if __name__ == "__main__":
     try:
         main(sys.argv)
     except Bad as err:
-        sys.exit(f"The outline can't be read:\n{err}")
+        sys.exit(f"The outline can't be read:\n{advised(str(err))}")

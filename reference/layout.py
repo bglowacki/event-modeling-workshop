@@ -111,6 +111,9 @@ def names_in(mo):
             {x.get(k) for x in t for k in ("screen", "processor", "caller")}) - {None}
 
 
+CARD_KIND = re.compile(r"(commands?|events?|views?|read[ -]?models?|quer(y|ies)|screens?|ui|wireframes?|processors?|automations?|to-?do[ -]?lists?)", re.I)      # what no lane is called after
+
+
 def one_event_each(moments):
     """Events with nothing else to them (brainstormed, or arriving from outside) each get a moment of their own."""
     out = []
@@ -127,6 +130,7 @@ class Region:
         self.group = group_id(model["region"])
         self.els = []          # (key, element) in back-to-front order
         self.warnings, self.observations = [], []
+        self.breaks = []                                              # those of the warnings that the save gate goes by: (rule, the names in it, in words)
         self.taken = set(taken)                                       # events of ours that another domain takes in: they are read, though not here
         self.cards = {}        # key -> element, for arrows
         names = [n for wf in model["workflows"] for mo in wf["moments"] for n in names_in(mo) - {mo.get("slice")}]
@@ -134,6 +138,13 @@ class Region:
         self.card_w = next((w for w in CARD_WIDTHS if w >= need), CARD_WIDTHS[-1])
         self.card_h = max([card_h("??? " + n, self.card_w * 0.88, CARD_H) for n in names] or [CARD_H])
         self.col = self.card_w + GAP
+
+    def warn(self, rule, names, said, ready=True):
+        """A rule of the method that the model breaks. `ready`: whether its workflow has come to the step from which the rule counts; until then it is a model in the making, and no
+        change is held up for it (gate.py). A name that leads nowhere is only a warning here: gate.adrift has those, name by name."""
+        self.warnings.append(f"{rule}: {said}")
+        if ready:
+            self.breaks.append((rule, [n for n in names if n], said))
 
     # ---- element helpers -------------------------------------------------
     def add(self, key, el):
@@ -199,8 +210,8 @@ class Region:
                 if not (kind == "command" and t.get("processor") and t.get("reads") == last["view"]):
                     join = False
                     if report:
-                        self.warnings.append(f"Two slices under one name: '{name}' has the view '{mo.get('view') or last['view']}' and the command "
-                                             f"'{mo.get('command') or last['command']}', and no processor joins them; name each for what it does")
+                        self.warn("Two slices under one name", [name], f"'{name}' has the view '{mo.get('view') or last['view']}' and the command "
+                                  f"'{mo.get('command') or last['command']}', and no processor joins them; name each for what it does", step_of(wf) >= 4)
             if not join:
                 last = {"slice": name, "wf": mo.get("_wf", wf["name"]), "moments": [], "status": None}
                 out.append(last)
@@ -233,17 +244,71 @@ class Region:
                 if step_of(wf) >= 5 and len(readers) == 1 and None not in readers:
                     (other, cmd), = readers
                     if other != slc:
-                        self.warnings.append(f"Split step: the to-do list '{view}' and the command '{cmd}' are one automation; give both the slice name '{other}'")
+                        self.warn("Split step", [view], f"the to-do list '{view}' and the command '{cmd}' are one automation; give both the slice name '{other}'")
+        steps = {wf["name"]: step_of(wf) for wf in self.m["workflows"]}
         for (w, slc, kind), els in sorted(seen.items()):
             if len(els) > 1:
-                self.warnings.append(f"Several state changes in one slice: '{slc}' has the {kind}s {', '.join(sorted(els))}")
+                self.warn("Several state changes in one slice", [slc], f"'{slc}' has the {kind}s {', '.join(sorted(els))}", steps[w] >= 4)
         for cmd, slices in sorted(cmd_slices.items()):
             if len(slices - {None}) > 1:
-                self.warnings.append(f"Split step: command '{cmd}' is drawn as the slices {', '.join(sorted(slices - {None}))}; a later use is the same slice repeated")
+                self.warn("Split step", [cmd], f"command '{cmd}' is drawn as the slices {', '.join(sorted(slices - {None}))}; a later use is the same slice repeated")
+        self.check_outside()
+        self.check_specs()
         for kind in ("specs", "findings"):                            # nothing the model says may vanish from the board
             for item in self.m.get(kind, []):
                 if (item.get("slice") or item.get("on") or kind == "specs") and not any(self.holds(item, mo, wf["name"]) for wf in self.m["workflows"] for mo in wf["moments"]):
                     self.warnings.append(f"Not drawn: a {kind[:-1]} names '{item.get('slice') or item.get('on')}', which the model doesn't have: \"{item.get('title') or item.get('text')}\"")
+
+    def check_outside(self):
+        """What comes from outside: through a translation, one system at a time; and lanes that are called after who or what is in them."""
+        lanes, plain, home = self.m["lanes"], lambda n: n.replace("??? ", "", 1), {}
+        for wf in self.m["workflows"]:
+            for mo in wf["moments"]:
+                for e in mo.get("events", []):
+                    home.setdefault(e["name"], set()).add(e["lane"])
+        external = set(lanes.get("external", []))
+        theirs = {n: sorted(at)[0] for n, at in home.items() if at <= external}      # an event of ours may well be called like theirs
+        for sp in self.m.get("specs", []):
+            if side_of(sp) == "command":
+                for x in sp.get("given", []):
+                    n = plain(x["name"])
+                    if x.get("kind", "event") == "event" and n in theirs:
+                        self.warn("Missing translation", [n, sp["title"]], f"the spec '{sp['title']}' in slice '{sp['slice']}' has '{n}' of {theirs[n]} as a given; a rule of ours rests on an event of ours, so take theirs in "
+                                  "first: their event, a to-do list, a processor, a command, our event")
+        feeds, listed = {}, set()
+        for wf in self.m["workflows"]:
+            for mo in wf["moments"]:
+                if mo.get("view"):
+                    feeds.setdefault(mo["view"], []).extend(plain(e) for e in mo.get("fed_by", []))
+                listed |= {t.get("reads") for t in [mo.get("trigger") or {}]} | ({mo.get("view")} if (mo.get("reader") or {}).get("processor") else set())
+        for view, fed in feeds.items():
+            systems = sorted({theirs[e] for e in fed if e in theirs})
+            if len(systems) > 1 and (view in listed or all(e in theirs for e in fed)):
+                self.warn("Two sources in one translation", [view], f"the view '{view}' takes in events of {' and '.join(systems)}; the view of a translation reads one outside system")
+        for lane in lanes.get("roles", []) + lanes.get("events", []) + lanes.get("external", []):
+            if CARD_KIND.fullmatch(lane) and lane != self.m["region"]:
+                self.warn("Lane by card type", [lane], f"the lane '{lane}' is called after a kind of card; name the people, the system or the part it holds")
+
+    def check_specs(self):
+        """The form of a scenario. A command's is given events, or the to-do list its processor reads, and ends with events; a view's is given events. That each is about the one command or view
+        of its slice, gate.apart sees to."""
+        kinds, plain = {}, lambda n: n.replace("??? ", "", 1)
+        for wf in self.m["workflows"]:
+            for mo in wf["moments"]:
+                for t in (mo.get("trigger") or {}, mo.get("reader") or {}, mo):
+                    for k in ("screen", "caller", "processor", "command", "view"):
+                        if t.get(k):
+                            kinds.setdefault(plain(t[k]), []).append(k)
+                for e in mo.get("events", []):
+                    kinds.setdefault(plain(e["name"]), []).append("event")
+        for sp in self.m.get("specs", []):
+            command = side_of(sp) == "command"
+            for part, fits, why in (("given", ("event", "view") if command else ("event",), "a scenario is given what happened before, as events" + (", and an automation's its to-do list" if command else "")),
+                                    ("then", ("event",), "a command's scenario ends with the events it stores")):
+                for x in sp.get(part, []) if command or part == "given" else []:
+                    n = plain(x["name"])
+                    if kinds.get(n) and not set(fits) & set(kinds[n]):
+                        self.warn("Wrong spec form", [n, sp["title"]], f"the spec '{sp['title']}' in slice '{sp['slice']}' {'is given' if part == 'given' else 'ends with'} '{n}', a {kinds[n][0]}; {why}")
 
     @staticmethod
     def holds(item, mo, wf_name):
@@ -469,11 +534,11 @@ class Region:
                     else:
                         self.warnings.append(f"No to-do list: '{t.get('processor')}' {where} reads view '{t['reads']}', which no earlier moment of the workflow draws")
                 elif t.get("processor") and c["step"] >= 5:
-                    self.warnings.append(f"No to-do list: processor '{t['processor']}' {where} reads no view")
+                    self.warn("No to-do list", [t["processor"], mo["command"]], f"processor '{t['processor']}' {where} reads no view")
             else:
-                self.warnings.append(f"No trigger: command '{mo['command']}' {where}")
+                self.warn("No trigger", [mo["command"]], f"command '{mo['command']}' {where}", c["step"] >= 4)
             if not events:
-                self.warnings.append(f"Broken chain: command '{mo['command']}' {where} has no event")
+                self.warn("Broken chain", [mo["command"]], f"command '{mo['command']}' {where} has no event", c["step"] >= 4)
         elif mo.get("view"):
             vph = mo.get("placeholder")
             view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
@@ -515,22 +580,22 @@ class Region:
                 self.line(K("feed", tag, "rail"), min([vx] + [t[1] for t in taps]), rail_y, max([vx] + [t[1] for t in taps]), rail_y)
                 self.drop(K("feed", tag, "in"), vx, rail_y, view, "bottom")
             if not fed and prev < 0:
-                self.warnings.append(f"No source: view '{mo['view']}' {where} has no feeding event")
+                self.warn("No source", [mo["view"]], f"view '{mo['view']}' {where} has no feeding event", c["step"] >= 5 and not mo.get("fed_by"))
             last_view[mo["view"]] = (col, view)
             t = mo.get("reader")
             if t and (t.get("processor"), mo["view"]) not in self.senders:       # a processor is drawn once, over the command it sends
                 self.arrow(view, trigger_card(t, "reader"), "top", "bottom")
                 if t.get("processor") and not t.get("calls") and c["step"] >= 5:
-                    self.warnings.append(f"Broken chain: processor '{t['processor']}' {where} sends no command; name the outside system it calls (`calls`), "
-                                         "or draw the command it sends as the next moment")
+                    self.warn("Broken chain", [t["processor"], mo["view"]], f"processor '{t['processor']}' {where} sends no command; name the outside system it calls (`calls`), "
+                              "or draw the command it sends as the next moment")
         else:                                                         # before inputs and outputs are identified, or events from outside
             for role_key in ("trigger", "reader"):
                 if mo.get(role_key):
                     trigger_card(mo[role_key], role_key)
             if c["step"] >= 5 and (mo.get("reader") or {}).get("screen"):
-                self.warnings.append(f"Screen without view: '{mo['reader']['screen']}' {where} shows data no view provides")
+                self.warn("Screen without view", [mo["reader"]["screen"]], f"'{mo['reader']['screen']}' {where} shows data no view provides")
             if c["step"] >= 4 and not all(e["lane"] in c["external"] for e in events):
-                self.warnings.append(f"Broken chain: {', '.join(e['name'] for e in events)} {where}: our events, but no command stores them")
+                self.warn("Broken chain", [e["name"] for e in events], f"{', '.join(e['name'] for e in events)} {where}: our events, but no command stores them")
 
         for i, e in enumerate(events):                                # each event at its own moment
             ph = e.get("placeholder")

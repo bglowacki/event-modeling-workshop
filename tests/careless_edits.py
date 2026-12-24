@@ -143,12 +143,29 @@ def backwards(text):
     return {(word, x, sl) for word, x, sl, i in pointers(text) if word in ("from", "reads") and x in where and all(at > i for _, at, _ in where[x])}
 
 
+def unsound(text):
+    """What no slice can be: one with two commands or two views under its name, in all its places of a workflow, and a command that stores nothing."""
+    out, held, wf, sl, lines = set(), {}, None, None, text.split("\n")
+    for i in range(*model_lines(lines)):
+        if lines[i].startswith("## "):
+            wf = lines[i]
+        if lines[i].startswith("### "):
+            sl = re.sub(r" \[[^\]]*\]$", "", lines[i])
+        g = STANDS.match(lines[i])
+        if g and g["kind"] != "event" and not indent(lines[i]):
+            held.setdefault((wf, sl, g["kind"]), set()).add(named(g))
+            below = next((j for j in range(i + 1, len(lines)) if not lines[j].strip() or not indent(lines[j])), len(lines))
+            if g["kind"] == "command" and not any(l.lstrip().startswith("- event ") for l in lines[i:below]):
+                out.add(("stores nothing", named(g)))
+    return out | {(sl, kind) for (_, sl, kind), names in held.items() if len(names) > 1}
+
+
 def harmful(files, name, what, to, new):
     """Whether an edit of one of a board's files left something that points at nothing, says what it can't mean, or is gone. The others are sound: nobody needs what they changed."""
     old, after = files[name], {**files, name: new}
     lines = old.split("\n")
     at = next(i for i, (a, b) in enumerate(zip(lines, new.split("\n") + [""] * len(lines))) if a != b)
-    broken = bool(dangling(after) - dangling(files) or backwards(new) - backwards(old))
+    broken = bool(dangling(after) - dangling(files) or backwards(new) - backwards(old) or unsound(new) - unsound(old))
     if what == "slice swapped with the next" or what.endswith("renamed where it stands"):
         return broken
     if what == "event deleted" and not broken:                        # its slice's scenarios may still tell it: then it became an alternative outcome
