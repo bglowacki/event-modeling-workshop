@@ -477,6 +477,37 @@ def test_only_an_outline_makes_a_third_party():
     assert land(PAYMENTS.replace("- outside: Bank", "- third parties: Bank, Post office")) == "1 domain: Payments. 1 third party: Bank."      # nothing crosses to the other one
 
 
+def test_a_field_keeps_no_old_name_in_a_scenario():
+    """Put together from two edits, a card can have a field's new name and a scenario of it still the old one."""
+    text = """# Shop
+
+- events: Shop
+
+## Sell something
+
+- status: 7 Elaborate Scenarios
+
+### Sell it [planned]
+- command Sell {sale_id: s-1}
+  - screen Till: sale [Sell]
+  - event Sold {sale_id: s-1}
+- spec Twice
+  - given Sold {sale: s-2}
+  - when Sell
+  - then Sold
+"""
+    m, n = M.rename(M.parse(text), "sale", "sale_id")
+    assert n == 1 and "given Sold {sale_id: s-2}" in M.write(m)
+    m, n = M.rename(M.parse(text), "Sold.sale", "sale_id")
+    assert n == 1 and "given Sold {sale_id: s-2}" in M.write(m)
+    both = M.parse(text.replace("command Sell {sale_id: s-1}", "command Sell {sale_id: s-1, sale: s-1}"))
+    try:
+        M.rename(both, "sale", "sale_id")
+        raise AssertionError("two fields became one")
+    except SystemExit as stop:
+        assert "'Sell' has a field 'sale_id' already" in str(stop)
+
+
 def test_a_third_party_is_named_once_and_has_a_lane():
     m = M.parse(THEIRS)
     assert m["lanes"]["external"] == ["Bank"] == m["lanes"]["third"] and M.check(m)[0] == []
@@ -485,7 +516,11 @@ def test_a_third_party_is_named_once_and_has_a_lane():
     assert twice["lanes"]["external"] == ["Till", "Bank", "Post"] and "- outside: Till\n- third parties: Bank, Post\n" in M.write(twice) and M.parse(M.write(twice)) == twice
     renamed = M.write(M.rename(m, "Bank", "Giro bank")[0])
     assert "- third parties: Giro bank\n" in renamed and "- event Transfer arrived (Giro bank)" in renamed
-    assert M.changes(M.parse(PAYMENTS), m) == ["~ lanes"]
+    assert M.changes(M.parse(PAYMENTS), m) == ["~ outside: - Bank", "~ third parties: + Bank"]
+    now = SHOP.replace("(Clerk): ref", "(Clerk): number, total [Hand over]")
+    assert M.changes(M.parse(SHOP), M.parse(now)) == ["~ slice See paid orders: Counter: - ref, + number, + total, + [Hand over]"]
+    more = M.parse(PAYMENTS.replace("- events: ", "- people: Auditor\n- events: ", 1))
+    assert M.changes(M.parse(PAYMENTS), more) == ["~ people: + Auditor"]
     assert M.brief(m).splitlines()[1] == "Third parties: Bank" and "Third parties" not in M.brief(M.parse(PAYMENTS))
 
 
@@ -501,7 +536,7 @@ def test_a_save_keeps_what_the_others_say_of_a_system():
     assert "\n2 domains: Payments, Shop floor. 1 third party: Bank.\n" in land() and "\n- third parties: Bank\n" in M.overview_beside(d / "b" / "x")
     (d / "b" / "payments.md").write_text(PAYMENTS)
     cli("save", d / "b" / "payments.md", "--was", d / "payments.md")
-    assert "\n2 domains: Payments, Shop floor. 1 not modeled here: Bank.\n" in land() and "third part" not in M.overview_beside(d / "b" / "x")      # and goes when nobody says it any more
+    assert "\n2 domains: Payments, Shop floor. 1 not modeled here: Bank.\n" in land() and "- third parties:" not in M.overview_beside(d / "b" / "x")      # and goes when nobody says it any more
 
 
 def test_making_a_page_lists_what_nobody_has_explained():
@@ -804,7 +839,7 @@ def test_a_wrong_word_is_told_the_right_one():
 def test_every_command_says_how_it_goes():
     """An agent that asks for help gets it, and so does one that only guesses a command."""
     listed = [l.split()[2] for l in M.__doc__.splitlines() if l.startswith("    python3 model.py ")]
-    assert len(M.uniq(listed)) == 12, listed
+    assert len(M.uniq(listed)) == 13, listed
     for c in M.uniq(listed):
         for ask in ((c, "--help"), (c, "-h"), ("help", c)):
             said = cli(*ask)
@@ -813,6 +848,11 @@ def test_every_command_says_how_it_goes():
     assert cli("--help") == cli("help") == cli("-h") == M.__doc__.strip() + "\n"
     assert "There is no `add`. Slices, cards and specs are lines of the outline: `template` prints what one holds, and `save` checks it." in cli("add", "slice", ok=False)
     assert "There is no `chek`; did you mean 'check'?" in cli("chek", "x.md", ok=False)
+    here, there = folder(), ROOT / "examples" / "order-demo" / "order.md"
+    for ask, said in ((("open", here / "new", here / "blob.md"), f"There is no {here / 'blob.md'}"), (("open", here / "new", here), f"{here} is a folder: name the files in it"), (("save", here / "x"), f"There is no {here / 'x'}")):
+        assert cli(*ask, ok=False).strip() == said, ask
+    cut = subprocess.run(f'"{sys.executable}" "{ROOT / "reference" / "model.py"}" find "{there}" e | head -1', shell=True, capture_output=True, text=True)
+    assert cut.stdout.count("\n") == 1 and cut.stderr == ""           # `| head` reads no more than that, and nobody minds
 
 
 def test_the_first_board_is_made_with_page():

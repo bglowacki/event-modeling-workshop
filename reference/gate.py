@@ -22,6 +22,7 @@ from model import ACTORS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, ba
 UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name")      # the rules about a name that leads somewhere, only not to one thing
 keys = lambda lines: [k for k in map(key_of, lines) if k]
 items = lambda spec: [x for part in ("given", "when", "then") for x in spec.get(part, [])]
+in_quotes = lambda names: ", ".join(f"'{n}'" for n in names)
 elements = lambda mo: [(k, mo[k]) for k in ("command", "view") if mo.get(k)] + [("event", plain(e["name"])) for e in mo.get("events", [])]
 actors = lambda mo: [(k, t[k], t) for t in (mo.get("trigger"), mo.get("reader")) if t for k in ACTORS if t.get(k)]
 
@@ -374,6 +375,58 @@ def does(m):
     return {sl: sorted(map(repr, held)) for sl, held in out.items()}
 
 
+def at_odds(m):
+    """Scenarios that say otherwise than the arrows, each as (what kind, its title, in words): given an event that never reaches the view they are about, or ending with one that only
+    another command stores. The names are all right, so no other rule sees it."""
+    moments, feeds, stores, off, first, last, out = [mo for w in m["workflows"] for mo in w["moments"]], {}, {}, {}, {}, {}, []
+    for i, mo in enumerate(moments):
+        events = {plain(e["name"]) for e in mo.get("events", [])}
+        first.update((e, i) for e in events if e not in first)
+        if mo.get("view"):
+            feeds.setdefault(mo["view"], set()).update(map(plain, mo.get("fed_by", [])))
+            last[mo["view"]] = i
+        if mo.get("command"):
+            stores.setdefault(mo["command"], set()).update(events)
+            off.setdefault((mo.get("trigger") or {}).get("reads"), set()).update(events)      # what a to-do list's own command stores takes the row off again
+    for s in m.get("specs", []):
+        given, when, then = ([plain(x["name"]) for x in s[part]] for part in ("given", "when", "then"))
+        for v in [] if when else [v for v in then if v in feeds] or uniq(mo["view"] for mo in moments if not then and mo.get("view") and mo.get("slice") == s["slice"]):
+            out += [("given", s["title"], f"'{s['title']}' is given '{e}', and no arrow leads from there to '{v}'") for e in given
+                    if e in first and e not in feeds[v] and not (v in off and (e in off[v] or first[e] > last[v]))]
+        for e in then if when and when[0] in stores else []:
+            others = [c for c, es in stores.items() if e in es]
+            out += [("then", s["title"], f"'{s['title']}' ends with '{e}', and on the timeline only {in_quotes(others)} stores that")] if others and when[0] not in others else []
+    return out
+
+
+def taken_out(before, new):
+    """What an edit took out of things that are still there, or put something else for, in words. `before` has the names of now; what is gone altogether, the edit has named."""
+    here, out, less = all_names(new), [], lambda a, b: list((Counter(a) - Counter(b)).elements())
+    def lost(what, how, gone, came):
+        return [f"{what} {how} {', '.join(gone)}" + (f", but {', '.join(came)}" if came else "")] if gone else []
+    specs = [{(s["slice"], s["title"]): s for s in m.get("specs", [])} for m in (before, new)]
+    end = lambda s: "a refusal" if s.get("refused") else "nothing" if not s["then"] else in_quotes(plain(x["name"]) for x in s["then"])
+    for k, s in specs[1].items():
+        was = specs[0].get(k, s)
+        for part, how in (("given", "is no longer given"), ("when", "no longer tries")):
+            a, b = ([plain(x["name"]) for x in x_[part]] for x_ in (was, s))
+            out += lost(f"'{k[1]}'", how, [in_quotes([n]) for n in less(a, b) if n in here], [in_quotes([n]) for n in less(b, a)])
+        if end(was) != end(s) and (not was["then"] or less([plain(x["name"]) for x in was["then"]], [plain(x["name"]) for x in s["then"]])):
+            out.append(f"'{k[1]}' ends with {end(s)}, and did with {end(was)}")
+    seen = [{}, {}]                                                   # {(slice, element, screen): the places it stands in}: a slice can come several times
+    for m, places in zip((before, new), seen):
+        for w, mo, t in ((w, mo, t) for w in m["workflows"] for mo in w["moments"] for k, _, t in actors(mo) if k == "screen"):
+            places.setdefault((mo.get("slice") or w["name"], mo.get("command") or mo.get("view"), t["screen"]), []).append(t)
+    on = lambda t: [*t.get("fields", []), *(f"[{a}]" for a in t.get("actions", []))]
+    for (at, el, name), places in seen[1].items():
+        for was, t in zip(seen[0].get((at, el, name), []), places) if len(seen[0].get((at, el, name), [])) == len(places) else []:
+            out += lost(f"the screen '{name}' in '{at}'", "no longer has", less(on(was), on(t)), less(on(t), on(was)))
+            out += [f"the screen '{name}' in '{at}' is for {t.get('role') or 'nobody'}, and was for {was['role']}"] if was.get("role") and was["role"] != t.get("role") else []
+    fed = [uniq((mo["view"], mo.get("slice") or w["name"], plain(e)) for w in m["workflows"] for mo in w["moments"] if mo.get("view") for e in mo.get("fed_by", [])) for m in (before, new)]
+    stands = {(mo["view"], mo.get("slice") or w["name"]) for w in new["workflows"] for mo in w["moments"] if mo.get("view")}
+    return uniq(out) + [f"'{v}' in '{at}' no longer takes in '{e}'" for v, at, e in fed[0] if (v, at, e) not in fed[1] and (v, at) in stands and e in here]
+
+
 def to_settle(old, new, board=(), remove=()):
     """What an edit leaves to look at, in words: nothing that has to be wrong, so it stops nobody. `old` is the model before the edit, none for a new domain."""
     before = renamed(old, new, remove)[1] if old else {"workflows": [], "lanes": {}}
@@ -409,6 +462,11 @@ def to_settle(old, new, board=(), remove=()):
     sends = {a for _, mo in moments if mo.get("command") for a in (mo.get("trigger") or {}).get("actions", [])}
     loose = sorted((s, a) for s, a in acts(new) - acts(before) if a not in sends)
     out += ["A button that sends no command: " + ", ".join(f"[{a}] on {s}" for s, a in loose) + ". Right when it only opens, shows or prints something"] if loose else []
+    odd, stood = at_odds(new), Counter(t[2] for t in at_odds(before))
+    odd = [said for _, _, said in odd if not stood[said]]
+    out += [f"The scenarios and the arrows differ: {'; '.join(odd)}. One of the two is wrong, or an outcome is missing under its command"] if odd else []
+    changed = taken_out(before, new) if old else []
+    out += [f"Taken out of what stood there: {'; '.join(changed[:6])}" + (f"; and {len(changed) - 6} more" if len(changed) > 6 else "") + ". Right when that was asked for. Otherwise put it back"] if changed else []
     born = Trail(new).born
     fresh = [f"{n}.{k}" for n, k in born if n in ours and f"{n}.{k}" not in {f for f, *_ in own_fields(before)}]
     out += [f"Starts inside the system: {join_list(fresh)}. Right for an id or a time; anything else comes from the command, or needs its source"] if fresh else []
@@ -455,10 +513,10 @@ def called(t):
     return said + (", with " + ", ".join(count(n, k) for k, n in Counter(x[0] for x in inside).items()) if inside else "")
 
 
-def gate(new, slips, board, old=None, remove=(), leave=(), missed=None):
+def gate(new, slips, board, old=None, remove=(), leave=(), missed=None, spare=None):
     """What stands in the way of a save, in words; empty when nothing does. `old` is the model before the edit, none for a new domain. `remove` names what is meant to go, `leave`
     what is to stay so for now. `missed`: what is known to be gone though nobody has the model from before (model.gone_since). Then nobody knows either which of the rules it broke
-    already, so those only show as warnings."""
+    already, so those only show as warnings. `spare` takes the flags that name nothing here, in place of a complaint: with several outlines in one edit, each flag is meant for one."""
     if [e["region"] for e in board].count(new["region"]) > 1:
         return f"The board has a domain '{new['region']}' already, in another file. Is this the outline that belongs here?"
     around, taken, now_called = {n for e in board if e["model"] is not new for n in e["names"]}, taken_back(old or {}, new, remove), new.get("formerly", {})
@@ -495,6 +553,9 @@ def gate(new, slips, board, old=None, remove=(), leave=(), missed=None):
             idle.append(f'--remove "{r}": ' + (f"{len(hit)} things have that in them; name each" if hit else "it went with something else; name that" if any(same(r, x[1]) for t in lost for x in t[3]) else "nothing of that name is gone"))
     idle += [f'--open "{o}": nothing is open under that name' for o in leave if not any(same(o, n) for ns, _ in loose + broken for n in ns)]
     loose, broken = ([x for x in xs if not any(same(o, n) for o in leave for n in x[0])] for xs in (loose, broken))
+    if spare is not None:
+        spare += idle
+        idle = []
     lost = [t for t in lost if t not in going]
     vague, out = [said for _, said in loose if said.startswith(UNCLEAR)], []
     for title, lines in ((f"{count(len(slips), 'line')} of the file wouldn't come through:", [f"line {n}: {why}" for n, why in sorted(slips)]),

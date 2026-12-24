@@ -27,6 +27,43 @@ Everything one can pick on the example, the shop and 23 small odd boards was dra
 
 Outside of Focus nothing changed: in 2,266 states of the two boards, at both sizes, the timeline, the panel, the slice map and the address are the same as in 0.56. So are the other numbers of `tests/test_page.py`. 76 faults put into the page on purpose were all noticed. It was tried in WebKit too, Safari's engine, in its version for Linux. **Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one.
 
+## 0.57.0: two edits at the same time both stay
+
+claude.ai refuses files that say an older version than the board has. But it compares only the number. An agent that is refused can look up the newest one and send the same files again: they go through, what somebody else changed meanwhile is gone, and the board looks whole. On a private board it went just like that, and `check` found nothing wrong afterwards. And when one change touched two outlines, each was saved by itself, so one could go in without the other.
+
+- **An edit has a folder of its own.** `model.py open board <the files> --version <the version they came with>` gives each file its name, whatever the tool called its copy, and keeps how it came. The agent makes no copies any more, and the script says when a file didn't come through whole.
+- **One save takes all of an edit, or nothing.** `model.py save board` goes through every outline that changed there. When one of them doesn't hold together, none is saved. Saving again is free: until it is published, an edit is one entry in the Log.
+- **The save says what to publish:** the files, the version they go over, and what to do when it is refused.
+- **When somebody else was first, the edit is put on the newer board.** The agent opens the newer files into the same folder, and reads what came meanwhile. The two are put together part by part, not line by line: a scenario stays in its slice, whatever the other one put after it. What either renamed is renamed in what the other wrote.
+- **Where both changed the same line,** the board's words stand, and the edit's are under them, as `- ? <<yours: …>>`. Which of the two holds, the user decides, and no save gets past it before.
+- **A newer number is no newer board.** `open` doesn't take one without the files that belong to it, nor one from before the last save as that save's own. In Claude Code and Cowork, the look at each publish now stops files that would go over another version than the one they came with, and an edit that goes up only in part.
+- **Two more things are pointed out after a save,** where the change brought them. A scenario that tells another story than the arrows: it is given an event that never reaches its view, or ends with one that only another command stores. And what the change took out of something that is still there: a scenario's step, a screen's field, button or person, an arrow into a view.
+
+### Fixed
+
+- **The template of a view led to a mistake.** It had a scenario for what is no longer there, and no arrow for the event that takes it away. It shows the slice's second place now, with that arrow.
+- **The list of changes said `~ lanes`** when people or systems came or went, and *screen or lane* when a button changed. Now it says who and what: `~ people: + Auditor`, `~ slice Sell it: Till: - [Sell], + [Pay]`.
+- **`rename` of a field** missed a scenario that still had the old name when its card had the new one already.
+- **A path that isn't there,** or output that goes through `| head`, ended in a Python error.
+
+### On an existing board
+
+Nothing has to be done, and the page stays as it is. `save <outline> --was <copy>` goes on working: for a Whiteboard, which has no `index.html` to open, and for an outline by itself. As after every release of this kind, an older copy of the plugin can't write to a board any more once this one has.
+
+### Checked, and not
+
+**On a real board.** Seven agents (Sonnet), each with a request of its own, changed one private, made-up board on claude.ai, three at the same time and then four. claude.ai refused 7 of their 14 publishes, because another one had been faster. Each agent opened the newer files and got through, one of them after three refusals in a row. Then the board was compared line by line with how it had been: all seven changes are there, and every line that reads otherwise is one that a request had to change. One agent made *booking* out of *reservation* everywhere while another added a way to cancel a reservation. Two wanted different words on the same button. The second was shown the three places, put in its own words, left a question on the board and told its user. Since then the script says that this is for the user to decide.
+
+**Two edits at a time, in the tests:** 840 pairs of everyday edits on seven outlines. 795 are put together, and each holds what either side did and nothing else. In the other 45 the two contradict each other, and that is said.
+
+**Slips in meaning:** of 2,183 on 19 outlines, such as the name of another event that does exist, 903 are stopped, as before, and 999 are pointed out, where it was 503. 281 stand only in the list of changes; 255 of those are changed example values.
+
+**87 faults put into the new code on purpose:** 86 are noticed. 14 of these slipped through at first and have a test now. The last is in a safeguard for a case that nobody could bring about.
+
+**Not checked:** a board that several people edit, whose files some tools give as text only; a big board; smaller models; the look at each publish in Cowork; and a Whiteboard.
+
+**A correction to 0.55.0.** Its notes said that none of the 39 slices written with it was wrong. One was: a scenario said that a tool that came back is no longer listed, and no arrow led from the event to the view. Neither the list of rules nor the reading noticed. The first of the two new notices finds it, and it came from the template above. In the 86 slices of all the runs it is the only one.
+
 ## 0.56.0: more room for the board
 
 In a laptop's window of 1440 px, the Contents and the panel took almost half of the width. The shop's Landscape was drawn at 63%, with text of 8 px, and stayed that small when one closed the panel. And what the panel said of a box was gone before one got to its button.
@@ -82,7 +119,7 @@ Nothing has to be done, and the page stays as it is. What a model already lacks,
 
 ### Checked, and not
 
-**Ten requests on the board of a made-up tool shop,** each given to one fresh agent (Sonnet) with 0.53.0 and to another with this version. They wrote or changed 37 slices before and 39 after, and none of them was wrong, by a list of rules set down beforehand and by reading each change. So the new stops had nothing to stop there: they are a guard, and these runs don't show that Sonnet needs it. What changed is the reading. An agent went through about half as much of the plugin's texts, some 16,000 tokens where it was 30,000, and used 17% fewer tokens in all and 17% less time. The agents also wrote fewer scenarios, 46 where it was 56; half of that is one request, where the later one left open what happens when an e-mail bounces.
+**Ten requests on the board of a made-up tool shop,** each given to one fresh agent (Sonnet) with 0.53.0 and to another with this version. They wrote or changed 37 slices before and 39 after. By a list of rules set down beforehand and by reading each change, none of them was wrong; one of the 39 was after all, as a rule of 0.57.0 shows (see there). So the new stops had nothing to stop there: they are a guard, and these runs don't show that Sonnet needs it. What changed is the reading. An agent went through about half as much of the plugin's texts, some 16,000 tokens where it was 30,000, and used 17% fewer tokens in all and 17% less time. The agents also wrote fewer scenarios, 46 where it was 56; half of that is one request, where the later one left open what happens when an e-mail bounces.
 
 The runs also showed what the short skill lacked. Two agents were stopped over the form of a note, and 17 of 48 notes were longer than the 15 words that `BOARD.md` allows, where before it was none. Both are put right. Two of the requests were given out once more after that: neither fault came back, 10 more slices were right, and the agents read some 4,000 tokens of the plugin's texts.
 

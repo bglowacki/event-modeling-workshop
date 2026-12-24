@@ -108,6 +108,10 @@ _Avoid_: checkpoint, approval
 What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, every slice it brings holds what its pattern needs, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts. In Claude Code and Cowork a hook asks before every publish whether an outline has been through it.
 _Avoid_: validation, lint, gate alone (the review gate is another one)
 
+**Opened folder**:
+Where one edit of a board is made: its files as they came from the artifact, under their own names, with a copy of how they were and the version they came with. `model.py open` makes it, `model.py save <folder>` takes all that changed there or nothing, and when the board has changed meanwhile, opening its newer files into the same folder puts the edit on them (`reference/MODEL.md` → Changing it).
+_Avoid_: workspace, checkout, working copy, transaction
+
 **Template**:
 What a slice of one pattern holds, with a `<<blank>>` for each thing to fill in (`reference/TEMPLATES.md`). `model.py template <pattern>` prints it, and the save gate stops for a blank that is left.
 _Avoid_: contract (what a slice shares with its neighbours), schema, form

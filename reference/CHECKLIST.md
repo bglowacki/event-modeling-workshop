@@ -14,7 +14,7 @@ Two parts, never mixed:
 `model.py` knows these rules, so nobody has to go through a change for them:
 
 - **Stopped:** a change that breaks one of these doesn't get through the save gate (`MODEL.md`), once its workflow has come to that step: No trigger, Broken chain, No to-do list, Bypassed to-do list, No source, Screen without view, Untraced field (of a view), Implausible order, Several state changes in one slice, More than one command per processor, Split step, Missing translation, Two sources in one translation, Lane by card type, Spec not tied to one element, Wrong spec form. Branching can't be written at all.
-- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, and an event's field that no command brings (Untraced field).
+- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, an event's field that no command brings (Untraced field), a scenario that tells another story than the arrows, and what the change took out of something that is still there.
 
 These take a reader: Not a state change, Not business language, Read as command, Events not split by ownership. So does whatever stood there before a change, because that stops nobody: `model.py check` warns of it, and `model.py fields` names each field without a source.
 

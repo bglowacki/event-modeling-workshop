@@ -30,7 +30,7 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
 
 **Pass cap: 5.** This is the only place the number is set. At the cap, the loop asks the user before going on (step 4); it never runs past it silently.
 
-**Live board only.** Every pass starts from the board as it is then. Save its files from the artifact into a fresh, empty directory made for that pass: of a page, `index.html` and every domain's outline; of a Whiteboard, what its database holds, with the outlines `convert` makes of it (`WHITEBOARD.md` → Drawing it, steps 1 and 2). The reviewer gets a copy of that directory, the fixes start from the directory itself, and both are deleted when the pass ends. Never reuse one from an earlier pass, nor a shared scratch directory.
+**Live board only.** Every pass starts from the board as it is then. Get its files into a fresh, empty directory made for that pass: of a page, `index.html` and every domain's outline, with `model.py open` (`PAGE.md` → Changing it, step 1); of a Whiteboard, what its database holds, with the outlines `convert` makes of it (`WHITEBOARD.md` → Drawing it, steps 1 and 2). The reviewer gets a copy of that directory, the fixes start from the directory itself, and both are deleted when the pass ends. Never reuse one from an earlier pass, nor a shared scratch directory.
 
 **What a fix may do.** It puts right how the model is drawn or connected, and never changes what the model says. It goes through the save gate like any other change, and its save takes `--remove` only for what the broken rule itself says is one too many (the other half of a split step, a workflow merged into another, a wireframe that was an endpoint), and never `--open`: a fix that leaves a name leading nowhere is none. What would need a flag for any other reason is a *decision*, not a fix. An **Unchecked change** comes before all fixes, and what it took out only the user can settle (`MODEL.md` → A change past the gate).
 
@@ -42,10 +42,10 @@ The reviewer checks against the shared reference: [`PATTERNS.md`](../../referenc
    - A report without its **Checked** line, or with a zero count where the region has such elements, is incomplete: send it back to the same reviewer to finish.
    *Done when:* the reviewer's complete report is in.
 3. **Fix.** Unless the run is *report-only*:
-   - change the outline for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch, and save it with the outline from this pass's start as `--was` (`MODEL.md` → Changing it). The loop runs the fixes, never the reviewer. Only what a Whiteboard has placed by hand (legend, Landscape) is moved directly;
+   - change the outline for every *fixable* violation, as its fix says and as `BOARD.md` requires, in one batch, and save the directory (`MODEL.md` → Changing it). The loop runs the fixes, never the reviewer. Only what a Whiteboard has placed by hand (legend, Landscape) is moved directly;
    - add a problem note for every *as-is* violation and an open-question note for every *decision* violation (`BOARD.md` → Findings), each one sentence in domain language; a pass that only needs the notes already there, to avoid a duplicate or to report them, reads them with `model.py notes`;
    - update the workflow's status;
-   - publish the pass as one version, with the version it started from as the base.
+   - publish what the save lists, as one version. When it is refused, somebody has changed the board since: open its files into the same directory again, and the fixes are put on them (`MODEL.md` → When the board has changed meanwhile).
    *Done when:* every violation of the pass is fixed or noted, on the board.
 4. **Repeat** steps 2 and 3 until a pass reports no *fixable* violation. From the second pass on, the reviewer is told the elements the previous fixes touched and checks those and their neighbours first, then the rest. Stop early, and list what's left as **stuck**, when:
    - a pass reports a *fixable* violation that an earlier pass already reported (the fix didn't hold), or one that would undo an earlier pass's fix: that choice is settled and the violation is dropped;
