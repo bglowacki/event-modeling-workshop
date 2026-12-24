@@ -256,13 +256,12 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
     missing = [n for n in PIECE.findall(seen) if n not in outlines]
     if missing:
         out += ["", f"Not here: {join_list(missing)}. Get those too that your change touches, or that take in what it changes: `open {folder} FILE...` puts them beside the others."]
-    if not version:
-        out += ["", "No --version was given, so nothing here can tell whether the board changes before you publish."]
-    return out + ["", f"Change the outlines in {folder}. Then `save {folder} --by <skill>` checks and writes all that changed, and says what to publish."]
+    first = "" if version else f" `open {folder} --version <theirs>` first, so that no publish goes over a newer board, then"
+    return out + ["", f"Ask it: `show`, `find`, `notes`. Or change its outlines:{first} `save {folder} --by <skill>` " + ("checks that and " if version else "") + "says what to publish."]
 
 
 # ---- saving it -----------------------------------------------------------
-unchanged = lambda where: [f"Nothing in {where} has changed since its files came."]
+unchanged = lambda where: [f"Nothing in {where} has changed since {'its files' if pathlib.Path(where).is_dir() else 'it'} came."]
 
 
 def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False):
