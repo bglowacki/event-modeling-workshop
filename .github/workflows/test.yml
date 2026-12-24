@@ -14,6 +14,7 @@ jobs:
       - run: python3 tests/test_layout.py
       - run: python3 tests/test_model.py
       - run: python3 tests/test_gate.py
+      - run: python3 tests/test_edit.py
       - run: python3 tests/test_publish.py
       - run: python3 tests/test_links.py
   page:                                                               # in a browser. The limits in test_page.py were measured with these versions; with others, some numbers differ a little

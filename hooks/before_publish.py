@@ -5,8 +5,9 @@ Claude Code and Cowork run this before every call of a tool that publishes (hook
 answer stops it, and tells Claude why and how to go on. Of anything that isn't an event model board it says nothing.
 
 It judges no model: that is the save gate's work. It asks for the trace that every save leaves, the outline's fingerprint in the page's overview (reference/MODEL.md -> A change past
-the gate). For that it reads the files the call names, the index.html beside them and, when something is changed on the artifact itself, what this conversation has shown of it. What
-is on the board right now it can't see. It writes nothing.
+the gate), and for what the folder knows that was opened for the edit: the version its files came with, and all that the save changed (reference/edit.py). For that it reads the files
+the call names, what lies beside them and, when something is changed on the artifact itself, what this conversation has shown of it. What is on the board right now it can't see. It
+writes nothing.
 """
 import json
 import pathlib
@@ -16,15 +17,14 @@ import sys
 
 REFERENCE = pathlib.Path(__file__).resolve().parent.parent / "reference"
 sys.path.insert(0, str(REFERENCE))
-from model import OURS, PIECE, as_saved, domain_of, held, join_list, outlines_in, overview_beside, told_of, uniq, wrote  # noqa: E402
+from model import OURS, PIECE, as_saved, domain_of, held, is_outline, join_list, outlines_in, overview_beside, told_of, uniq, wrote  # noqa: E402
 
 DRAWS = ["page.css", "page.js"]                                       # what draws the board, beside index.html
-FRAME = re.compile(r"^(?:- (?:project|language|people|events|outside|third parties|system): \S.*|- status: \d.*|### .+ \[(?:planned|in progress|done)\])$", re.M)
-STEPS = re.compile(r"^(?:- (?:command|view|event|screen|spec)|  - (?:screen|caller|processor|event|from)) \S", re.M)
-is_outline = lambda text: bool(domain_of(text) and FRAME.search(text)) and len(STEPS.findall(text)) > 1      # by its form: a damaged one doesn't parse, and is what to look for
 is_board = lambda html: held(html, "overview").startswith("# Event model")
 script = lambda *args: "`" + " ".join(["python3", shlex.quote(str(REFERENCE / "model.py")), *args]) + "`"
-save = lambda file: script("save", shlex.quote(str(file)), "--was", "<the outline as the board still has it>")
+opened = lambda file: bool(file) and (file.parent / ".before" / "index.html").is_file()
+save = lambda file: script("save", shlex.quote(str(file.parent))) if opened(file) else script("save", shlex.quote(str(file)), "--was", "<the outline as the board still has it>")
+OPEN = f"Get the outline and index.html from the artifact as files, and open them in a folder: {script('open', 'DIR', 'FILE...', '--version', '<the version they came with>')}. "
 newer = lambda seen: (wrote(seen) or OURS) > OURS                      # by a later version of the plugin, which may leave other traces than this one knows
 ELSE = "If this artifact is no event model board, send its own index.html along."
 OFF = "Make the page again from the outlines that stay, and publish its index.html in the same call (PAGE.md -> Taking a domain off)."
@@ -37,6 +37,7 @@ class Call:
         self.put, self.off, self.edited = {}, [], []                  # {a path on the artifact: (the file here, its text)}, the paths it takes off, and those it changes there
         self.target, self.roots = given.get("slug") or given.get("url") or "", [cwd / (given.get("root") or ""), cwd]
         self.new, self.whole = False, False                           # it makes a new artifact; nothing stays there but what it names
+        self.over = str(given.get("base_version") or "")              # the version it would replace
         if tool == "Artifact" and given.get("action", "publish") == "publish" and not (given.get("asset") or given.get("type") or given.get("type_url")):
             files = given.get("files") or {}
             self.take("index.html", given.get("file_path"))
@@ -107,7 +108,7 @@ def page_stays(call, transcript):
         yield f"This takes {join_list(touched)} off the board and leaves its index.html, which goes on naming what is gone.", OFF
     elif outlines:
         yield (f"This changes {join_list(touched)} on the board itself, where nothing checks it.",
-               f"Get the outline and index.html from the artifact as files, and keep a copy of the outline. Change it, save it with {script('save', '<the outline>', '--was', '<the copy>')}, and publish both in one call.")
+               f"{OPEN}Change it there, save it with {script('save', 'DIR')}, and publish what that names in one call.")
     else:
         yield ("This changes the board's page by hand. `model.py save` writes what agents read there and `model.py page` all the rest, so the next one would undo it.",
                "Change the outline and save it. If the page itself is wrong, tell the user.")
@@ -140,6 +141,7 @@ def page_changes(call, html):
     if not call.put["index.html"][0]:
         yield "This sends the board's page as text, without the outline it was saved with.", "Publish the files as the save left them, the outline and index.html, in one call of `publish_files`."
         return
+    yield from one_edit(call, call.put["index.html"][0])
     missing = [f for f in (*DRAWS, *named) if f not in call.put] if call.whole else [f for f in DRAWS if f not in drawn] if drawn else []
     if missing and call.new:
         yield f"This makes a new artifact without {join_list(missing)}.", "To change the board there is, give its `slug`. For a new one, publish every file that `model.py page` wrote."
@@ -151,6 +153,19 @@ def page_changes(call, html):
         yield f"The overview in index.html still names {join_list([f for f in call.off if f in named])}, which this takes off.", OFF
     if not drawn and not call.off and not call.whole and not any(f.endswith(".md") for f in call.put):
         yield "index.html goes up alone. The save changed the outline too, and the board would call the old one unchecked.", "Publish the outline you saved in the same call."
+
+
+def one_edit(call, html):
+    """What the folder says that these files were opened in: they belong together, and over one version of the board only."""
+    before, dir_ = html.parent / ".before", shlex.quote(str(html.parent))
+    came = (before / "version").read_text(encoding="utf-8").strip() if (before / "version").is_file() else ""
+    if came and call.over and call.over != came:
+        yield (f"These files came with version {came} of the board, and this would put them over {call.over}. Whatever changed in between would be gone.",
+               f"If {call.over} is what your own last publish from this folder gave, say so first: {script('open', dir_, '--published', call.over)}. Otherwise somebody else changed the board: get its files again, "
+               f"and {script('open', dir_, 'FILE...', '--version', call.over)} puts your edit on them. Then save, and publish.")
+    left = [f.name for f in sorted((before / "edit").glob("*.md")) if f.name not in call.put]
+    if left and any(f.endswith(".md") for f in call.put):
+        yield f"The save changed {join_list(left)} too, and this leaves it out: the board would call the old one unchecked.", "Publish all the files that the save named, in one call."
 
 
 def known_board(target, transcript, by_title=True):

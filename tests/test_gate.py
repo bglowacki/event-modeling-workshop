@@ -528,6 +528,72 @@ def test_what_a_change_leaves_to_look_at():
     assert "\nNothing more to look at.\n" in cli("save", b / "till.md", "--was", d / "till.md")
 
 
+def after(*swaps, files=SHOP, name="till.md", more=""):
+    """What there is to look at after an edit, without the notice that a slice does something else now."""
+    text = files[name].rstrip("\n") + "\n" + more
+    for a, b in swaps:
+        assert a in text, a
+        text = text.replace(a, b, 1)
+    return [l for l in G.to_settle(ends_of(files[name])["model"], M.parse(text), [ends_of(t) for t in {**files, name: text}.values()]) if not l.startswith("Does something else now")]
+
+
+DIFFER = "The scenarios and the arrows differ: {}. One of the two is wrong, or an outcome is missing under its command".format
+TAKEN = "Taken out of what stood there: {}. Right when that was asked for. Otherwise put it back".format
+
+
+def test_a_scenario_and_the_arrows_say_the_same():
+    """Every name in these scenarios is right by itself, so nothing else sees that they tell another story than the timeline."""
+    gone = "\n### See the sales of a day [done]\n- spec A sale that went to the bank\n  - given Money taken\n  - given Money brought\n  - then nothing\n"
+    assert after(more=gone.replace("[done]\n", "[done]\n- view Sales of the day\n  - from Money taken\n  - screen Sales (Manager): sale, amount\n")) == [
+        DIFFER("'A sale that went to the bank' is given 'Money brought', and no arrow leads from there to 'Sales of the day'")]
+    assert after(more=gone.replace("[done]\n", "[done]\n- view Sales of the day\n  - from Money brought\n  - screen Sales (Manager): sale, amount\n")) == []
+    assert DIFFER("'The clerk takes the money' ends with 'Money brought', and on the timeline only 'Bring money' stores that") in after(("  - when Take money\n  - then Money taken", "  - when Take money\n  - then Money brought"))
+    other = after(("  - when Take money {-amount}\n  - then refused: an amount is needed", "  - when Take money {-amount}\n  - then Money missing"))      # an outcome that only scenarios tell of
+    assert not [l for l in other if l.startswith("The scenarios")]
+    off = "\n- spec It is at the bank already\n  - given Money taken\n  - given Money brought\n  - then nothing\n"      # its own command stores that, and so takes the row off the to-do list
+    assert "processor" in SHOP["till.md"].split("- view Money to bring")[1].split("###")[0] and after(("\n\n### Hear from the bank", off + "\n### Hear from the bank")) == []
+    for files in (SAMPLE, SHOP, MADE_UP):
+        for name, text in files.items():
+            assert G.at_odds(ends_of(text)["model"]) == [], name
+    odd = SHOP["till.md"].replace("  - when Take money\n  - then Money taken", "  - when Take money\n  - then Money brought")      # what was so before isn't held against an edit
+    assert odd != SHOP["till.md"] and G.at_odds(M.parse(odd)) and after(("- ? Does a tip count?", "- ? Does a tip count, too?"), files={**SHOP, "till.md": odd}) == []
+
+
+def test_what_an_edit_took_out_of_the_rest():
+    """One request changes a scenario, and by mistake something beside it. It is said by name, not only somewhere in the list of what changed."""
+    for swaps, said in (([("  - given Money taken {amount: 20}\n", "  - given Money brought\n")], "'One sale' is no longer given 'Money taken', but 'Money brought'"),
+                        ([("  - given Money taken {amount: 20}\n", "")], "'One sale' is no longer given 'Money taken'"),
+                        ([("  - then refused: an amount is needed", "  - then Money taken")], "'Nothing was paid' ends with 'Money taken', and did with a refusal"),
+                        ([("  - when Take money\n  - then Money taken", "  - when Take money\n  - then refused: closed")], "'The clerk takes the money' ends with a refusal, and did with 'Money taken'"),
+                        ([("(Clerk): amount [Paid]", "(Manager): amount [Paid]")], "the screen 'Counter' in 'Take the money' is for Manager, and was for Clerk"),
+                        ([("(Clerk): amount [Paid]", "(Clerk): amount")], "the screen 'Counter' in 'Take the money' no longer has [Paid]"),
+                        ([("(Manager): sale, amount\n- spec", "(Manager): sale, total\n- spec")], "the screen 'Sales' in 'See the sales of a day' no longer has amount, but total")):
+        assert TAKEN(said) in after(*swaps), (said, after(*swaps))
+    two = after(more="\n### See the sales of a day [done]\n- view Sales of the day\n  - from Money brought\n  - screen Sales (Manager): sale, amount\n")
+    assert not [l for l in two if l.startswith("Taken out")]         # only added
+    for name, text in SAMPLE.items():                                 # an arrow, and a slice that stands in several places
+        for g in list(re.finditer(r"^  - from (.*)\n", text, re.M))[:12]:
+            left = [l for l in after((text[max(0, g.start() - 90):g.end()], text[max(0, g.start() - 90):g.start()]), files=SAMPLE, name=name) if l.startswith("Taken out")]
+            assert left and f"no longer takes in '{g[1]}'" in left[0], (name, g[0], left)
+        for g in list(re.finditer(r"^(  - screen .*?\): )[^,\n\[]+, (.*)$", text, re.M)):
+            left = after((text[max(0, g.start() - 90):g.end()], text[max(0, g.start() - 90):g.start()] + g[1] + g[2]), files=SAMPLE, name=name)
+            assert any("no longer has" in l for l in left), (name, g[0], left)
+    slices = re.split(r"^(?=### )", SAMPLE["order.md"], flags=re.M)
+    rest = [i for i, s in enumerate(slices) if "\n  - from " in s and "\n- command " not in s and slices.count(s) == 1 and "\n## " not in s]
+    assert rest
+    for i in rest:                                                    # a whole slice that is gone, the edit has named: nothing is said of its arrows and screens
+        text = "".join(slices[:i] + slices[i + 1:])
+        name = re.match(r"### (.*?)(?: \[|\n)", slices[i])[1]
+        left = G.to_settle(ends_of(SAMPLE["order.md"])["model"], M.parse(text), [])
+        assert not [l for l in left if l.startswith("Taken out") and f"in '{name}'" in l and f"### {name}" not in text], (name, left)
+    events = SHOP["till.md"].replace("- spec One sale\n", "- spec One sale\n  - given Something odd\n")
+    assert not [l for l in after(("  - given Something odd\n", ""), files={**SHOP, "till.md": events}) if l.startswith("Taken out")]      # what stands nowhere any more, the edit has named too
+    twice = [l for l in after(("[Paid]", "[Pay]"), files={**SHOP, "till.md": SHOP["till.md"].rstrip("\n") + "\n\n### Take the money [done]\n- command Take money\n  - screen Counter (Clerk): amount [Paid]\n  - event Money taken\n"}) if "[Paid]" in l]
+    assert len(twice) == 1 and twice[0].count("[Paid]") == 1
+    many = after(*[(a, a.replace("Money taken", "Money brought")) for a in ("  - then Money taken", "  - given Money taken {amount: 20}")], ("amount [Paid]", "sum [Pay]"), ("sale, amount\n- spec", "id, sum\n- spec"))
+    assert len([l for l in many if l.startswith("Taken out")]) == 1   # in one line, however many
+
+
 def test_a_name_changed_in_one_place_is_missed_in_the_others():
     """The old name is no typo of the new one, so only what stood there before gives it away."""
     stop = till(("  - event Money taken {", "  - event Cash received {"))
