@@ -215,7 +215,8 @@ function build(m, home = new Map()) {
       } else last = null;
       for (const n of here) { n.moment = mo; n.slice = mo.slice; if (last) n.run = last; }
     }
-    chapters.push({ ...wf, from: start, to: Math.max(start, col) });
+    col = Math.max(col, start);                                                 // a workflow that is still empty has a column of its own, or its name would lie over the next one's
+    chapters.push({ ...wf, from: start, to: col });
   }
   here = null;
   for (const s of slices) { const all = slices.filter(o => o.name === s.name); s.no = all.indexOf(s) + 1; s.times = all.length; }      // a slice that the story comes back to stands there several times
@@ -667,7 +668,7 @@ function journey(g, start, picks = new Map()) {                                 
     const into = new Map();
     for (const n of inTime(cards)) for (const x of exits(n, dir)) if (!entered.has(x)) { entered.add(x); into.set(x.region, [...(into.get(x.region) || []), x]); }
     return [...into.values()].flatMap(from => {
-      const own = follow(from, dir), leg = { from, via: (dir === 'in' ? 'to ' : 'from ') + cards[0].region, steps: inTime(own) }, more = onward(own, dir);
+      const own = follow(from, dir), leg = { from, via: (dir === 'in' ? 'goes on in ' : 'comes from ') + cards[0].region, steps: inTime(own) }, more = onward(own, dir);
       return dir === 'in' ? [...more, leg] : [leg, ...more];
     });
   };
@@ -778,7 +779,7 @@ function drawn() {                                                              
   const cards = g.cards.filter(n => lit(n) || lit(n.about)), stands = s => cards.some(n => n.col >= s.from && n.col <= s.to);      // the findings about a card go along
   const specs = g.specs.filter(s => s.run && (sheets.includes(s) || alone.specs?.includes(s) && stands(s.run)));      // its own; and those that mention it, where their slice is drawn
   const cols = sorted([...cards.map(n => n.col), ...specs.filter(s => !stands(s.run)).map(s => s.run.from)]), rows = sorted([...cards.map(n => n.row), ...(specs.length ? [g.lanes.lastIndexOf(SPECS)] : [])]);
-  const bare = !cols.length; if (bare) cols.push(own.from);                     // planned by name alone: just the name. An empty workflow has no column of its own, and shares that of the next one
+  const bare = !cols.length; if (bare) cols.push(own.from);                     // planned by name alone: just the name. An empty workflow has a column and no cards
   for (const n of cards) [n.x, n.y] = [cols.indexOf(n.col), rows.indexOf(n.row)];
   const part = list => list.flatMap(o => { const from = cols.findIndex(c => c >= o.from), to = cols.findLastIndex(c => c <= o.to); return from >= 0 && from <= to ? [{ ...o, from, to }] : []; });
   const cuts = cols.flatMap((b, x) => {
@@ -825,7 +826,7 @@ function cardHtml(n) {
   const open = kind => g.cards.some(q => q.about === n && q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
   const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, n.ghost && 'no name in the code', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
   const text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
-  return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${n.id}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${(n.lines || []).map(l => `<span>${wire(l)}</span>`).join('')}${(n.actions || []).map(a => `<em>${esc(a)}</em>`).join('')}</button>`;
+  return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${n.id}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${(n.lines || []).map(l => `<span>${wire(l)}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
 }
 const swatch = x => x.kind === 'placeholder' || g.cards.some(n => n.name === x.name && n.ghost) ? 'ghost' : x.kind || 'event';
 const outcome = s => s.refused ? 'refused: ' + esc(s.refused) : 'nothing happens';
@@ -847,11 +848,13 @@ function measure() {                                                            
   const stub = (n, x, under, inward, count) => { const y = under ? n.box.y + n.box.h + hang(n) : n.box.y, end = y + (under ? 21 : -21), near = y + (under ? 5 : -5); return `<path d="M${x},${inward ? end : y} V${inward ? near : end}" marker-end="url(#h)"/>${count > 1 ? `<text x="${x + 8}" y="${under ? end : end + 9}">${count}</text>` : ''}`; };
   $('#base').innerHTML = tip('h', 'var(--line)') + real.filter(e => !far(e) && !inked.has(pair(e))).map(e => path(e, '', 'h')).join('') + d.cards.map(n => {   // an arrow over more than two columns shows only when lit; until then a stub at each end says it's there. In Focus one stands for every arrow to a card that isn't drawn
     const i = n.in.filter(e => !e.rule && far(e)), o = n.out.filter(e => !e.rule && far(e));
-    return (i.length ? stub(n, n.box.x + (tagged(n) && !below(n, i[0].a) ? n.box.w - 33 : 13), below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - 13, below(n, o[0].b), false, o.length) : '');
+    return (i.length ? stub(n, n.box.x + (tagged(n) && !below(n, i[0].a) ? n.box.w - 33 : 13), below(n, i[0].a), true, i.length) : '') + (o.length ? stub(n, n.box.x + n.box.w - (below(n, o[0].b) || !n.dom.dataset.mark ? 13 : tagged(n) && i.length && !below(n, i[0].a) ? 57 : 33), below(n, o[0].b), false, o.length) : '');      // beside the badge at the corner, not under it
   }).join('');
   for (const n of d.cards) {                                                    // and behind each stub the names at its other end, for whoever points at the card. Drawn by the stylesheet: they are no part of the card
     const said = [[n.out, 'b', 'to'], [n.in, 'a', 'from']].map(([list, end, word]) => { const ends = list.filter(e => !e.rule && far(e)).map(e => e[end]); return { under: ends.length && below(n, ends[0]), lines: uniq(ends.map(c => `${word} ${c.kind === 'processor' ? '⚙ ' : ''}${plain(c.name)}`)) }; });
     const lines = said.flatMap(x => x.lines); if (!lines.length) continue;
+    n.dom.dataset.heard ??= n.dom.getAttribute('aria-label');
+    n.dom.setAttribute('aria-label', [n.dom.dataset.heard, ...lines].join(', '));
     Object.assign(n.dom.dataset, { ends: lines.join('\n'), side: said.some(x => x.under) ? 'under' : 'over', first: n.x ? '' : 'yes' });
     n.dom.style.setProperty('--hang', hang(n) + 'px');
   }
@@ -959,7 +962,7 @@ function landscape() {
     if (r.g.broken.length) note(r.m.region, LOST, `${count(r.g.broken.length, 'line')} of its outline ${r.g.broken.length === 1 ? 'names' : 'name'} what isn’t there`, `${i}|points|`);
   }
   for (const x of loose) {                                                      // and so is what doesn't fit and no arrow can carry
-    if (x.rule === 'Direct read') note(x.from, 'Gap', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
+    if (x.rule === 'Direct read') note(x.from, 'Direct read', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
     for (const n in x.names) note(n, 'Naming', says(x));
   }
   return { boxes, plan, ways: all.map(w => ({ ...w, from: boxes.find(b => b.name === w.from), to: boxes.find(b => b.name === w.to), late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })) };
@@ -1074,20 +1077,26 @@ const row = (at, text, small = '', more = '') => { const all = text + (small && 
 const block = (title, rows, lead = '') => rows.length ? `<h3>${title}</h3>${lead}<ul>${rows.join('')}</ul>` : '';
 const atCard = (i, n) => n && `${i}|card|${n.id}`, atField = (i, el, f) => regions[i].g.find(el) && `${i}|field|${JSON.stringify([el, f])}`;      // what only a scenario tells has no card, so no path either
 const fieldRow = (el, f) => row(atField(cur, el, f), `<q>${esc(T.usual(el, f))}</q><b>${esc(f)}</b>`, whence(el, f));
-const turn = () => `<div class="turn">${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close">×</button></div>`;
+const turn = () => `<div class="turn">${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back" title="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close" title="Close (Esc)">×</button></div>`;
 const head = (dot, over, title, walk = '') => `<div class="head">${walk}${turn()}<div class="top">${over ? `<small>${dot ? `<i class="dot ${dot}"></i>` : ''}<span>${esc(over)}</span></small>` : ''}<h2>${name(title)}</h2></div></div>`;
 const offWalk = () => !!now.beside && !now.shape.steps.includes(now.at);          // in Focus, a card that is drawn and is no step: a screen over a spec's command, an event that is only checked
-const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk${n > 1 ? '' : ' lone'}">${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}<span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${offWalk() ? n > 1 ? `Not one of the ${n} steps` : 'Not a step' : n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button></div>`; };
+const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk${n > 1 ? '' : ' lone'}">${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step" title="Previous step (←)"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step" title="Next step (→)"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}<span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${offWalk() ? n > 1 ? `Not one of the ${n} steps` : 'Not a step' : n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button></div>`; };
 const act = (text, button = '<button type="button" data-do="copy">Copy for Claude</button>') => `<div class="act"><span>${text}</span>${button}</div>`;
 const more = html => `<div class="more">${html}</div>`;                         // on a phone only behind *Details*
 
 const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in progress)' }, slicesOf = places => uniq(places.map(p => (p.slice || p.what) + (built[p.mark] || ''))).join(', ');
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+function howFar(status) {                                                       // a workflow's line "7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83", as a sentence
+  const [step, how, day, commit] = status.split(' · '), no = step.match(/^\d+/)?.[0], [, y, m, d] = day?.match(/^(\d{4})-(\d\d)-(\d\d)$/) || [];
+  if (!no) return `Status: ${status}`;
+  return [`${capital(how || 'modeled')} up to step ${no}`, day && `on ${y && MONTHS[m - 1] ? `${+d} ${MONTHS[m - 1]} ${y}` : day}`, commit && `from commit ${commit}`].filter(Boolean).join(', ');
+}
 const within = (at, r = regions[cur]) => { const all = [at].flat(), s = slicesIn(r); return all.length ? `${s.has(all[0]) ? 'slice' : 'workflow'} ${all.map(n => n + (built[AHEAD[s.get(n)?.status]] || '')).join(', ')}` : ''; };      // "slice See all orders (in progress)"; one or several, or the workflow until there are slices
 const standsIn = n => (n.slice || n.chapter || '') + (['', '', ' again', ' a 3rd time'][n.run?.no ?? 0] ?? ` a ${n.run.no}th time`);      // the story can come back to a slice: "See my orders again", as model.py says it
 const steps = title => {                                                        // a walk through several domains says which one each stretch is in, and where it came from; a name that comes more than once, which slice each stands in
   const { steps: all, legs = [now.shape] } = now.shape, twice = n => all.filter(o => o.name === n.name).length > 1, at = offWalk() ? -1 : now.i; let i = 0;
   const step = n => `<li><button type="button" class="row step${i === at ? ' now' : ''}" data-step="${i++}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}${twice(n) || n.calls ? `<small>${esc([twice(n) && standsIn(n), n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))}</small>` : ''}</span></button></li>`;
-  return `<div class="steps"><h3>${title}</h3>` + legs.map(l => (legs.length > 1 ? `<p class="flow"><b>${name(l.steps[0].region)}</b> ${esc(l.via)}</p>` : '') + `<ol>${l.steps.map(step).join('')}</ol>`).join('') + '</div>';
+  return `<div class="steps"><h3>${title}</h3>` + legs.map(l => (legs.length > 1 ? `<p class="flow"><b>${name(l.steps[0].region)}</b>${l.via ? `, ${esc(l.via)}` : ''}</p>` : '') + `<ol>${l.steps.map(step).join('')}</ol>`).join('') + '</div>';
 };
 
 const capital = w => w[0].toUpperCase() + w.slice(1);
@@ -1246,8 +1255,8 @@ const pages = {
   },
   chapter() {
     const c = now.chapter, own = uniq(g.slices.filter(s => s.chapter === c.name).map(s => s.name));
-    return head('', 'Workflow', c.name, walk()) + more([c.purpose, ...(c.summary || '').split('\n'), c.status].filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('') +
-      block('Slices', own.map(s => row(`${cur}|slice|${g.slices.findIndex(x => x.name === s && x.chapter === c.name)}`, esc(s), esc(g.slices.find(x => x.name === s && x.status)?.status)))));
+    return head('', 'Workflow', c.name, walk()) + more([c.purpose, ...(c.summary || '').split('\n')].filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('') +
+      block('Slices', own.map(s => row(`${cur}|slice|${g.slices.findIndex(x => x.name === s && x.chapter === c.name)}`, esc(s), esc(g.slices.find(x => x.name === s && x.status)?.status)))) + (c.status ? `<p class="aside">${esc(howFar(c.status))}</p>` : ''));
   },
   points() {                                                                    // only what is open, and each with its slice. What a domain does and what crosses its edge is on its own page
     const r = regions[cur], late = unbuiltRows(cur), n = points(cur);
@@ -1525,12 +1534,13 @@ function reveal(n, { lead = ['slice', 'chapter'].includes(now?.page), link, jump
   if (!n?.box) return;
   pin();
   const z = zoom, w = scroll.clientWidth / z, h = scroll.clientHeight / z, all = lead ? uniq([n, ...litHere()]) : [n], buttons = corner();
-  const right = o => o.box.x + o.box.w + RING, low = o => whole.top + o.box.y + o.box.h + 20 * (now?.shape?.chips?.get(o)?.length || 0) + RING;      // where a card ends, with its ring, and with the values that hang under it
+  const right = o => o.box.x + o.box.w + RING, low = o => whole.top + o.box.y + o.box.h + Math.max(0, 20 * (now?.shape?.chips?.get(o)?.length || 0) - 6) + RING;      // where a card ends, with its ring, and with the values that hang under it
   const inside = o => o.box.x - RING >= x && right(o) <= x + w, room = o => buttons && right(o) > x + buttons.x / z ? buttons.y / z : h;      // whether it is in view sideways; and how far down it can be seen, because on a phone the zoom buttons lie over a corner
   const most = o => whole.top - cover / z + o.box.y - TAG;                       // how far down the board can go until the names cover it
   const down = (list, end) => {                                                 // where the board has to stand for these: as it is, if they are in view. When there's no room for them all, the one card counts
     const least = some => Math.max(0, ...some.map(o => low(o) - end(o))), to = least(list);
-    return list.every(o => y >= low(o) - end(o) && y <= most(o)) ? y : list.every(o => to <= most(o)) ? to : Math.max(0, Math.min(least([n]), most(n)));
+    // The ring itself is a pixel less than RING: where only that pixel would be under the edge, the board stays.
+    return list.every(o => y >= low(o) - end(o) - 1 && y <= most(o)) ? y : list.every(o => to <= most(o)) ? to : Math.max(0, Math.min(least([n]), most(n)));
   };
   const y = link ? 0 : scroll.scrollTop / z; let x = link ? 0 : scroll.scrollLeft / z, top = down(all, () => h);
   if (!all.every(o => inside(o) && low(o) <= top + room(o))) {
@@ -1705,7 +1715,7 @@ function wireUp() {
     const b = e.target.closest('button'); if (!b) return;
     const keys = !e.detail && document.activeElement === b, was = now?.at;      // pressed from the keyboard
     settle(); take();
-    const d = b.dataset, copy = async (text, next) => { b.style.minWidth = b.offsetWidth + 'px'; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (next) b.previousElementSibling.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } };      // the button keeps its size, and what to do now stands beside it
+    const d = b.dataset, copy = async (text, next) => { const label = b.dataset.label ||= b.textContent, told = next && b.previousElementSibling; if (told) told.dataset.was ??= told.textContent; b.style.minWidth = b.offsetWidth + 'px'; clearTimeout(b.again); try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (told) told.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } b.again = setTimeout(() => { b.textContent = label; if (told) told.textContent = told.dataset.was; }, 2000); };      // the button keeps its size, and what to do now stands beside it
     if (d.at) goTo(d.at, onward(b));
     else if (d.do === 'open') { openRegion(now.box.i); show(null); }
     else if (d.step) step(+d.step);
@@ -1827,7 +1837,7 @@ async function start() {
     loose = looseEnds(regions.map(r => r.e));
     if (!regions.length) throw new Error(missing.map(r => r.lost).join('. ') || 'the overview in the page names no outline');
     if (alarm(found)) $('main').insertAdjacentHTML('beforebegin', `<p id="alarm" role="alert">${esc(alarm(found))}</p>`);
-  } catch (err) { list.hidden = $('#toc').hidden = true; panel.classList.remove('wait'); board.innerHTML = `<p style="padding:24px;font-size:17px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
+  } catch (err) { list.hidden = $('#toc').hidden = true; panel.classList.remove('wait'); board.innerHTML = `<p style="padding:24px;font-size:16px;max-width:70ch;white-space:pre-wrap">The board can’t be drawn. ${esc(err.message)}</p>`; board.style.position = 'static'; throw err; }
   zoom = near = old.near || (innerWidth > 820 ? .9 : .8);                       // up to 0.51 what Fit picked was kept as well, as `zoom`
   if (innerWidth <= 820) { panel.classList.add('peek'); $('#find').placeholder = 'Find'; }
   net = landscape(); if (regions.length > 1) { land = net; cur = -1; }

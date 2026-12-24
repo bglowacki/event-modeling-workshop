@@ -36,9 +36,9 @@ colors:
   header-field: "#33363c"
   focus: "#2f7de1"
 typography:
-  panel-title: { fontFamily: "Barlow Semi Condensed", fontSize: "24px", fontWeight: 700, lineHeight: 1.12 }
+  panel-title: { fontFamily: "Barlow Semi Condensed", fontSize: "22px", fontWeight: 700, lineHeight: 1.07 }
   workflow: { fontFamily: "Barlow Semi Condensed", fontSize: "22px", fontWeight: 700, lineHeight: 1.1 }
-  box: { fontFamily: "Barlow Semi Condensed", fontSize: "19px", fontWeight: 700, lineHeight: 1.12 }
+  box: { fontFamily: "Barlow Semi Condensed", fontSize: "18px", fontWeight: 700, lineHeight: 1.12 }
   domain: { fontFamily: "Barlow Semi Condensed", fontSize: "18px", fontWeight: 700, lineHeight: 1.15 }
   card: { fontFamily: "Barlow Semi Condensed", fontSize: "16px", fontWeight: 600, lineHeight: 1.14 }
   slice: { fontFamily: "Barlow Semi Condensed", fontSize: "14px", fontWeight: 600, lineHeight: 1.2 }
@@ -46,10 +46,9 @@ typography:
   body: { fontFamily: "Barlow", fontSize: "16px", fontWeight: 400, lineHeight: 1.45 }
   row: { fontFamily: "Barlow", fontSize: "15px", fontWeight: 400, lineHeight: 1.25 }
 rounded:
-  mark: "3px"
-  card: "5px"
+  mark: "4px"
+  card: "6px"
   control: "6px"
-  overlay: "8px"
   box: "9px"
   pill: "15px"
 spacing:
@@ -103,13 +102,13 @@ Strong colour on the notes, and next to none elsewhere. The variables in `:root`
 
 **Names and headings:** Barlow Semi Condensed. **Lists, panels and buttons:** Barlow. A name such as `MarkRestaurantOrderAsPreparedCommand` needs the narrow one, and breaks between its words.
 
-- **Headings:** the panel's title (24px), a workflow (22px), the board (21px), a box of the Landscape (19px), a domain in the lists (18px), all in 700.
+- **Headings:** the panel's title, a workflow and the board (22px), a box of the Landscape and a domain in the lists (18px), all in 700.
 - **What one reads first:** a card's name and the text in a panel (16px), rows (15px), a slice's name (14px).
 - **What comes second:** a card's further lines, lanes and the lines in boxes (14px), a slice's status (13px).
 
 The board's zoom comes on top: a timeline opens at 90%, or at what the reader has set by hand, and goes from 20 to 160%. *Fit* never makes its text smaller than 11 px: what doesn't fit at that size is shown as a slice map, which has no zoom.
 
-**The No-New-Size Rule.** No change adds a type size or a corner radius: there are 11 and 10, and 6 and 4 would do. It takes one that is there, or brings two together.
+**The No-New-Size Rule.** There are six type sizes, 13, 14, 15, 16, 18 and 22 px, and four corner radii, 4, 6, 9 and 15 px. No change adds one: it takes one that is there.
 
 ## Layout
 
@@ -146,7 +145,7 @@ Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only 
 
 ## Shapes
 
-Softly cornered: 5 px on cards, notes and rows, 6 px on buttons and fields, 8 px on what floats, 9 px on boxes, and pills for people, actions and counts.
+Softly cornered: 4 px on marks, 6 px on cards, notes, rows, buttons and fields, 9 px on boxes and on what floats, and 15 px for what is round: pills for people, actions and counts, and the badges.
 
 Dashed means *not there yet*: a planned slice's mark, a `???` card, a slice on the slice map that isn't built, an arrow or a person of whom nothing is built. The one other use is the box of a third party.
 
@@ -157,6 +156,10 @@ Dashed means *not there yet*: a planned slice's mark, a `???` card, a slice on t
 ### Cards
 
 A name on a coloured note. A screen adds its fields and actions, an automation whom it calls, an event which domain takes it in (`→ Order`). **Lit:** a ring. **Faded:** only the fill, to 16% of its colour with the text in `soft`, and to 45% with the text in `ink` for the neighbours of what is lit; a screen, which has no colour, keeps a fainter outline. No text is made see-through. **Badge** at the corner: red `!` for a field without a source, pink `!` for a problem, `?` for a question, the first of these that holds. **Behind a stub:** the names at its other end, in white on ink, while one points at the card or it has the focus.
+
+### Key
+
+A strip under a timeline, on `ground` over a line of `rule`: each of the page's own marks as it looks on the board, with its name in `soft` (14px), and the keys at its end. It is no part of the board, so it neither scrolls nor zooms. The Landscape has a key of its own; a phone and a window under 600 px high have none.
 
 ### Specs
 
@@ -179,11 +182,11 @@ What is left out has four marks, so that nobody takes a part for the whole. None
 
 ### Boxes, people and counts
 
-The Landscape's own. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
+The Landscape's own. Around what is lit, a box loses its fill and outline and keeps its text in `soft`. A domain is a grey box, a system that isn't modeled here an empty one, a third party a dashed one. What a domain holds stands under its name in `soft`, and how much of it isn't built yet in `ink`. People are pills on their domain's box. A count stands where its arrow starts, with a red `!` when the two ends don't match.
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Hover:** the grey of `band`, and a lighter grey in the header. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 
