@@ -154,7 +154,8 @@ def test_show_says_where_it_stands_in_the_file():
     """So that an agent reads and changes just those lines. Whoever takes them out of the file has all of the slice, the workflow or the spec, and nothing else, also when somebody has edited it by hand."""
     d, tried, several_ = folder(), 0, 0
     between = re.sub(r"^- spec .*\n(?:  .*\n)+", r"\g<0>- ? Is that always so?\n", ORDER, flags=re.M)      # a note at the margin is the slice's, and ends the spec before it
-    for text in (*(f.read_text() for f in SAMPLE), PLANS, AGAIN, ONCE, grown(ORDER, "Late"), between):
+    young = re.sub(r"^(## .*\n)(?:(?!###).*\n)*", r"\1", ORDER, flags=re.M)                                 # its workflows have a name, and nothing else yet
+    for text in (*(f.read_text() for f in SAMPLE), PLANS, AGAIN, ONCE, grown(ORDER, "Late"), between, young):
         for i, now in enumerate((text, untidy(text))):
             f = d / f"{i}.md"
             f.write_bytes(now.encode())
@@ -220,6 +221,8 @@ def test_show_leads_to_what_stands_elsewhere():
     assert more(d / "p.md", "Record a payment") == ["What its workflow says of itself: lines 17 to 18."]      # the other one has only its name
     (d / "p.md").write_text((d / "p.md").read_text().replace("  - screen Desk\n", "  - screen Order paid\n").replace("  - screen Desk", "").replace("- event Order paid\n", "", 1))
     assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]      # a screen may well have an event's name
+    (d / "p.md").write_text("# Till\n## Sell\n### Take money\n- command Take money\n")      # a workflow that says nothing of itself yet
+    assert more(d / "p.md", "Take money") == [] and "\nIn the file: p.md, lines 3 to 4.\n" in cli("show", d / "p.md", "Take money")
 
 
 def test_where_fields_come_from():

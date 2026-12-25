@@ -1681,7 +1681,7 @@ def for_an_edit(path, m, wanted, kind, name):
         more += [f"The fields of {n} stand once, in line {line}:{differ([], usual[n])}." for rank, n, line, _ in places if rank == RANKS["fields"] and n in own and not here(line)]
         around = [line for rank, _, line, last in places if rank == RANKS["workflow"] and any(line < first <= last for *_, first, _ in mine)]
         heads = [p for p in places if p[0] == RANKS["head"] and p[2] in around and p[3] > p[2]]
-        more += [f"What its workflow says of itself: {lines_said(heads)}."] * bool(heads)
+        more += [f"What its workflow says of itself: {lines_said(heads)}."] if heads else []
     return "\n" * (1 + (kind != "slice")) + "\n".join([*more, f"In the file: {pathlib.Path(path).name}, {lines_said(mine)}."])
 
 
