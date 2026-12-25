@@ -153,7 +153,8 @@ def untidy(text):
 def test_show_says_where_it_stands_in_the_file():
     """So that an agent reads and changes just those lines. Whoever takes them out of the file has all of the slice, the workflow or the spec, and nothing else, also when somebody has edited it by hand."""
     d, tried, several_ = folder(), 0, 0
-    for text in (*(f.read_text() for f in SAMPLE), PLANS, AGAIN, ONCE, grown(ORDER, "Late")):
+    between = re.sub(r"^- spec .*\n(?:  .*\n)+", r"\g<0>- ? Is that always so?\n", ORDER, flags=re.M)      # a note at the margin is the slice's, and ends the spec before it
+    for text in (*(f.read_text() for f in SAMPLE), PLANS, AGAIN, ONCE, grown(ORDER, "Late"), between):
         for i, now in enumerate((text, untidy(text))):
             f = d / f"{i}.md"
             f.write_bytes(now.encode())
@@ -174,7 +175,7 @@ def test_show_says_where_it_stands_in_the_file():
                     several_ += len(places) > 1
                 else:
                     held = lambda own: [(s["title"], [x["name"] for part in ("given", "when", "then") for x in s[part]], s.get("refused")) for s in own["specs"] if s["title"] == name]
-                    assert held(alone) == held(m) and len(alone["specs"]) == len(places), where
+                    assert held(alone) == held(m) and len(alone["specs"]) == len(places) and all(l[:1].isspace() for t in taken for l in t[1:] if l), where
                 tried += 1
     assert tried > 200 and several_ > 20, (tried, several_)
 

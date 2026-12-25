@@ -2560,7 +2560,7 @@ def mark(path, words):
         parse("".join(lines), at=at)
         for i, name in ((i - 1, name) for i, rank, name in at if rank == RANKS["slice"] and name in names):
             was[name].append(SLICE.match(lines[i].strip())[2] or "no state")
-            lines[i] = f"### {name} [{state}]" + lines[i][len(lines[i].rstrip("\r\n")):]
+            lines[i] = f"### {name} [{state}]\n"
         for name, had in was.items():
             how = f"{state} already" if uniq(had) == [state] else f"{' and '.join(uniq(had))} \u2192 {state}"
             out += [*names[name], f"{name}: {how}, {count(len(had), 'place')} in {pathlib.Path(file).name}."]
