@@ -2285,7 +2285,8 @@ def rename_all(folder, old, new):
     for r, (m, _) in changed.items():
         put(files[r], m)
     said = f"{name} \u2192 {new}: " + ", ".join(f"{count(n, 'place')} in {files[r].name}" for r, (_, n) in changed.items()) + "."
-    too = [x["is"] for x in every if x is not thing and x["at"].keys() & thing["at"].keys()] if thing["kind"] != "field" else []
+    whose = lambda x: x["is"].replace(f" in {name}", f" in {new}") if thing["of"] == name else x["is"]      # the domain that the others are in has the new name as well
+    too = [whose(x) for x in every if x is not thing and x["at"].keys() & thing["at"].keys()] if thing["kind"] != "field" else []
     if too:
         return f"{said} '{name}' goes on being {listed(too, 'and')}, so sentences there that say it are as they were: they may mean either."
     rest = [(changed.get(r) or [m])[0] for r, m in models.items() if thing["kind"] != "field" and not any(r in x["at"] for x in every if x is not thing)]

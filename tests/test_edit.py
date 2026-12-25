@@ -610,7 +610,8 @@ def test_a_name_that_several_things_have():
     assert text.startswith("# Courier\n") and f"- people: {NEW}, Manager\n" in text and f"screen Courier shipments ({NEW})" in text and "- events: Courier (from code)\n" in text
     assert "- ? Does Courier wait for a meal, and" in text and list(renamed(d, "Manager", "Boss")[1]) == ["courier.md", "order.md", "restaurant.md"] and "- ? Does Courier wait for a meal, and does a Boss know?" in on_board(d)["courier.md"]      # only one thing is called so
     d = start(SAMPLE)[1]
-    assert list(renamed(d, "#courier")[1]) == ["courier.md", "order.md"]
+    out, changed = renamed(d, "#courier")
+    assert list(changed) == ["courier.md", "order.md"] and f"'Courier' goes on being a person in {NEW}, so sentences there" in out, out
     text, order = on_board(d)["courier.md"], on_board(d)["order.md"]
     assert text.startswith(f"# {NEW}\n") and "- people: Courier, Manager\n" in text and "screen Courier shipments (Courier)" in text and f"- outside: Restaurant, {NEW}\n" in order and f"calls {NEW}\n" in order and f"- event ShipmentAssignedEvent ({NEW})" in order
 
