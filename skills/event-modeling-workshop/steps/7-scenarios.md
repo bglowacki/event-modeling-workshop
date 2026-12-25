@@ -1,0 +1,5 @@
+# Step 7: Elaborate Scenarios
+
+Given/When/Then specs, each tied to exactly one command or one view, in the forms `PATTERNS.md` → Given/When/Then gives, written under their slice as `OUTLINE.md` shows, with each one's fields and example values. For each command, ask how it can succeed and how it can't: each alternative outcome is its own scenario, and comes off the timeline unless something reads it (`BOARD.md` → Scenarios); a refusal says why. For each to-do list, ask what puts a row on it and what takes the row off, failures included.
+
+**Done when:** every command and view has its specs, and every event in a *then* has something that reads it, or a recorded decision to keep it. Every slice designed here starts as *planned*. Then suggest `/to-tickets`, with each *planned* slice as a ticket and its specs as acceptance criteria. The contracts between slices are settled on the board, so they can be built in any order [WEM: Strong Contracts, Flat Cost Curve]: a ticket gets a blocking edge only for groundwork the model doesn't show (a message bus to set up, say), never because another slice comes earlier in the story.

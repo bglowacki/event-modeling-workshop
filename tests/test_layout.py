@@ -187,7 +187,7 @@ def test_a_view_that_has_a_scenario_is_not_said_to_have_none():
         m = tiny(specs=[{"slice": "See cart", "side": word, "title": "An empty cart", "given": [{"name": "ItemAdded"}], "then": []}])
         assert none_yet(m) == "No scenario yet in 'Buy': AddItem", none_yet(m)
         texts = [e.get("text") for e in apply(run(m)["ops"]).values()]
-        assert "*query side*\n**An empty cart**" in texts and "unchanged" in texts      # and it is drawn as BOARD.md says
+        assert "*query side*\n**An empty cart**" in texts and "unchanged" in texts      # and it is drawn as PICTURE.md says
 
 
 def test_wide_frames_are_cut_into_segments():

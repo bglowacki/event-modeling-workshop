@@ -261,7 +261,7 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
     past = [n for n, t in outlines.items() if as_saved(seen, n, t) is False]
     if past:
         out += ["", f"{join_list(past)} {'is not' if len(past) == 1 else 'are not'} as the last save left {'it' if len(past) == 1 else 'them'}. Did you write the file out by hand, or change it already? Then get it from the board "
-                "again. Otherwise somebody changed it there without a save, and that comes before your own change (MODEL.md -> A change past the gate)."]
+                "again. Otherwise somebody changed it there without a save, and that comes before your own change (GATE.md -> A change past the gate)."]
     missing = [n for n in PIECE.findall(seen) if n not in outlines]
     if missing:
         out += ["", f"Not here: {join_list(missing)}. Get those too that your change touches, or that take in what it changes: `open {folder} FILE...` puts them beside the others."]
@@ -299,7 +299,7 @@ def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False)
     past = [n for n in base if as_saved(seen, n, base[n]) is False]
     todo = [n for n in uniq(named + sorted(now)) if n in now and (not same(now[n], base.get(n, "")) or n in past and was == UNKNOWN)]
     if [n for n in todo if n in past] and was != UNKNOWN:
-        stop(f"{join_list([n for n in todo if n in past])} came otherwise than its last save left it, so somebody changed it on the board without a save. See to that first (MODEL.md -> A change past the gate).")
+        stop(f"{join_list([n for n in todo if n in past])} came otherwise than its last save left it, so somebody changed it on the board without a save. See to that first (GATE.md -> A change past the gate).")
     if not todo:
         return unchanged(folder)
     done, stops, spare = [], [], []

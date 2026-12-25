@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read and change an event model without loading all of it. The model is a Markdown outline (MODEL.md).
+"""Read and change an event model without loading all of it. The model is a Markdown outline (OUTLINE.md).
 
     python3 model.py brief BOARD [DOMAIN]...          what is on the board and what is going on, in every domain or in those: about a page each
     python3 model.py find BOARD TEXT                  every line that holds a text, and the slice it stands in
@@ -46,7 +46,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.61.1"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.61.2"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -924,7 +924,7 @@ def convert(paths):
     people, known = words("note"), {n for m, _ in found for n in kinds_in(m)}
     apart = [w for w in words("command", "event", "view", "placeholder", "problem", "question", "assumption", "accepted", "text", "shape") if plain(w) not in known and not in_legend(w)]
     if elements and not drawn:
-        sys.exit("Nothing on this board was drawn by layout.py, nor placed in its notation: write its outline by hand (MODEL.md)")
+        sys.exit("Nothing on this board was drawn by layout.py, nor placed in its notation: write its outline by hand (OUTLINE.md)")
     if not found:
         sys.exit("No model in " + ", ".join(map(str, paths)))
     notes += [f"Elsewhere on the board, so in no outline: {join_list(apart)}"] if apart else []
@@ -1151,7 +1151,7 @@ def strangers(board):
 
 
 def loose_ends(board):
-    """Every end that has no match in the other domain (CHECKLIST.md -> Between domains), each once: {rule, from, to, what, slice, of}, `of` being the event or call it is
+    """Every end that has no match in the other domain (GATE.md -> Between domains), each once: {rule, from, to, what, slice, of}, `of` being the event or call it is
     about, or {rule, names} for one system under two names. A name is the same on both ends or it doesn't match: nothing is guessed. A domain with no events, no fields or
     no commands yet isn't asked for them."""
     home, out, spelt = homes(board), {}, {}
@@ -2043,7 +2043,7 @@ def drawn_by(page):
 def past_the_gate(paths):
     """The same for several files, in words."""
     return [f"{pathlib.Path(p).name}{f' ({r})' if str(p).endswith('.html') else ''} isn't as its last save left it. Unless that is your own change, somebody made it without a save, and nothing has "
-            "checked it (MODEL.md -> A change past the gate)." for p in paths for r in unsaved(p)]
+            "checked it (GATE.md -> A change past the gate)." for p in paths for r in unsaved(p)]
 
 
 def steps_in(text):
@@ -2089,7 +2089,7 @@ def before(path, new, seen, was):
         return old, [], ""
     return old, [], f"{pathlib.Path(was).name} isn't the outline from before this change: by the fingerprint on the board, the last save left {path.name} otherwise.\n" \
                     "- Either the copy was made after the change. Make it again from the board's own file.\n" \
-                    f"- Or somebody changed {path.name} on the board without a save. See to that first (MODEL.md -> A change past the gate)."
+                    f"- Or somebody changed {path.name} on the board without a save. See to that first (GATE.md -> A change past the gate)."
 
 
 def save(path, was=None, who=None, remove=(), leave=(), idle=None, came=None):

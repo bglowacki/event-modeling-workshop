@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.61.2: each skill reads what it needs
+
+An agent reads the files that a skill names, and it reads them whole. So a workshop session began with 28,900 tokens of this plugin's texts, and every pass of the reviewer with 19,600. Among them was how the page works with a mouse, how each mark of a Whiteboard looks, and what to do when a save is stopped, whether one was or not. That much isn't needed: since 0.55.0 an agent that only adds something to a board reads one short page, some 4,000 tokens where it was 30,000, and what it writes is as good.
+
+- **The texts are cut by who needs them.** What moved kept its words. `MODEL.md` has how a model is read, changed and checked. How one is written is in `OUTLINE.md` now, and what to do when something is stopped in `GATE.md`. How a board is drawn went from `BOARD.md` to `PICTURE.md`, what people can do on a page from `PAGE.md` to `READER.md`, and the rules for a model from code from `CHECKLIST.md` to `EXTRACTION.md`. What an ordinary change to a page takes, from getting the files to what comes after the publish, stands in `MODEL.md` alone; it was in two files.
+- **Each skill says at its start what to read first,** and what only when it is needed, with the occasion. The workshop has a file for each of its steps, and extraction one each for the survey and for a drift run.
+- **The reviewer starts from the script.** `model.py check` names what breaks most of the method's rules. The reviewer sorts that, and looks itself only for what takes a reader: whether something really happened or was only looked at, names, a field on a screen that no view shows, one person under two names. Its report now also says what each workflow alone produces, and which part owns each event lane. One that leaves this out goes back.
+- **A workflow that only tells how another one fails, is cancelled or doesn't happen** is part of that one, also when it has commands of its own. Until now the rule named only failures.
+- **`check --observe` leaves out what a rule excepts:** a view without a scenario that only shows what another system says, an event that a note keeps on purpose (`Accepted: <event> · nothing reads it · <why>`), and a second outcome of a command that something reads. And an outcome that only a scenario tells, and nothing reads, is named as soon as its own workflow is that far. Until now that waited for all workflows of the domain.
+- **A full extraction is reviewed three times** instead of seven. `inverse-event-modeling … all` runs the review and the smells after The Story Board, Identify Outputs and Elaborate Scenarios, and after its last step. Each step still ends with the script's check. A run of one step is reviewed as before.
+- **Step 5 of an extraction writes no scenarios.** A sentence there read as if it did, and they are step 7's work.
+
+| What an agent reads of these texts for | Before | Now |
+|---|---|---|
+| a workshop session | 28,900 | 15,700 |
+| one step of an extraction | 29,500 | 17,900 |
+| a review, the agent that runs it | 26,100 | 9,500 |
+| a review, each pass of the reviewer | 19,600 | 9,100, or 10,000 for a model from code |
+| a look for smells | 26,000 | 13,700 |
+
+### On an existing board
+
+Nothing has to be done. The page stays as it is, and so does what a board holds. A review may now propose to merge a workflow that only tells how another one is cancelled.
+
+### Checked, and not
+
+**Sentence by sentence.** When texts were shortened for 0.55.0, a rule got lost, and agents broke it in 17 of 48 notes. So this time a script looked for each sentence, row and heading of the old texts in the new ones. Of 2,860, all but 88 stand there word for word, 532 of them in another file. The 88 are the old lists of what to read, the reviewer's list, the steps of a change that two files told, extraction's table of steps, the places that now name a board's folder where they listed its outlines, and a few headings and single sentences.
+
+**New: `tests/test_texts.py`.** It follows every pointer in the texts, the hook and the scripts' messages, 181 of them. It adds up what each job reads, and fails when that is more than the job's limit. It sees that each of the 67 rules stands in one file, and that every rule a message names is there. 46 faults put into the texts on purpose are all noticed, and so are 17 in what is new in the scripts. Five slipped through at first, and each showed a hole in a test.
+
+**With agents.** Sonnet agents did three jobs on made-up boards, some with the texts of 0.61.0 and some with these. Others graded the results and weren't told which was which.
+
+| | 0.61.0 | Now |
+|---|---|---|
+| a review: how many of 15 violations it found | 15, 14, 15 | 15 in each of six |
+| one step of an extraction, of 28 points | 25, 26 | 27, 27 |
+| a workshop session brought onto the board, of 41 points | 38, 38 | 38, 38 |
+
+The first draft of these texts was worse in one thing. In four of six reviews nobody said that one workflow was only the failures of another, which all three with the old texts had found. Putting the rule's words back into the reviewer's instructions wasn't enough. What helped is that its report has to say of each workflow what it alone produces.
+
+A reviewer opens `PATTERNS.md` too, so a pass takes 11,200 tokens of these texts and not 9,100. Its whole session took 115,500, before 128,800. The wording changed a little after the grading: three of the six reviews were only counted, and two more workshop sessions only measured by a script, at 27 and 26 of the 27 points that a script can give, where all others have 27.
+
+**Not checked:** a Whiteboard with a real agent, and smaller models.
+
 ## 0.61.1: answers one can trust
 
 Once a board held several domains, an agent that asked it could get nothing, or something wrong, without a word of warning. `find` said *Nothing on the board holds …* of an event that stood in the file next door. `notes` with two files printed nothing at all. `check` said *No warnings* and kept to itself that a button sends no command. Whoever asks now gets an answer for all that was asked about, or is told what wasn't looked into.

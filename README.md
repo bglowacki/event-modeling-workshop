@@ -6,7 +6,7 @@ Six Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmode
 |---|---|
 | `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
 | `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
-| `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after every extraction step, and report-only at the end of each workshop session. `migrate` brings a board up to date: the page of a newer version, a Whiteboard moved onto a page, domains merged or taken off. |
+| `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after an extraction step (with `all`, after the third, the fifth and the seventh), and report-only at the end of each workshop session. `migrate` brings a board up to date: the page of a newer version, a Whiteboard moved onto a page, domains merged or taken off. |
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
 | `event-model-edit <what to add, change or take off>` | Claude brings one request onto the board: a feature, a rule, a field, a new name, or what is built by now. It reads one short skill and a template, and the script stops what breaks the method's rules. |
 | `event-model-board-query [domain] [slice \| element \| workflow] [question]` | Any agent asks the board without loading it: what is on it and what is going on, one slice with its specs and contracts (enough to build it), who stores or reads an event, where a field comes from, what is open, what changed. Read-only. |
@@ -55,7 +55,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page ([`board.html`](examples/order-demo/board.html), download it and open it in a browser). `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
 
 ## Install (Claude Code)
 
@@ -98,7 +98,7 @@ All skills share **one project board** per project (`Event model: <project>`), f
 
 The picture is Event Modeling's: time left to right on **one timeline**, wireframes and processors at the top, commands and views in the middle, events at the bottom, swimlanes for people and for the parts teams own, vertical slices, Given/When/Then per command or view. The region's workflows follow each other along the timeline; a separate block per workflow is drawn only when you ask for it. Cards carry names; the fields are in the specs, with example values.
 
-**The model is a text file; the board is its picture.** Each domain's model is one Markdown outline ([`reference/MODEL.md`](reference/MODEL.md)): workflows as headings, slices with their status, under each its command or view, its events and its Given/When/Then. Fields are written once, with example values, and a spec says only what differs. You can read it, diff it and edit it; nothing on the board is placed by hand.
+**The model is a text file; the board is its picture.** Each domain's model is one Markdown outline ([`reference/OUTLINE.md`](reference/OUTLINE.md)): workflows as headings, slices with their status, under each its command or view, its events and its Given/When/Then. Fields are written once, with example values, and a spec says only what differs. You can read it, diff it and edit it; nothing on the board is placed by hand.
 
 **Agents read it cheaply.** `reference/model.py` answers from the outline, so no agent has to load a board to know what is on it. For a domain of 3 workflows, 9 slices and 32 specs:
 
@@ -129,17 +129,27 @@ The kind of board is picked when it is created:
 
 ```
 skills/event-modeling-workshop/SKILL.md
+skills/event-modeling-workshop/steps/   one file per step of the workshop
 skills/inverse-event-modeling/SKILL.md
-skills/inverse-event-modeling/stages/   one file per Event Modeling step
+skills/inverse-event-modeling/stages/   one file per Event Modeling step, and one each for the survey and a drift run
 skills/event-model-review/SKILL.md
 skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
 skills/event-model-edit/SKILL.md
 agents/event-model-reviewer.md         the independent reviewer; none of its tools reaches a board
 hooks/          looks at a publish before it happens (Claude Code and Cowork)
-reference/      shared by all skills: PATTERNS (the method), CHECKLIST (the rulebook), SMELLS, BOARD, MODEL + model.py (the outline), TEMPLATES (what a slice of each pattern holds) and gate.py (what stops a save), edit.py and merge.py (one edit in a folder of its own, and put on a board that has changed), PAGE + page/ and WHITEBOARD + layout.py (the two kinds of board), read_back.py (a model out of a Whiteboard's drawing)
+reference/      shared by all skills, and cut by who needs what: each skill says at its start which of these to read first, and which only when they are needed
+  PATTERNS      the method, each rule with its source
+  OUTLINE       how a model is written; TEMPLATES has what a slice of each pattern holds
+  MODEL         how a model is read, changed and checked, with model.py; edit.py and merge.py keep one edit in a folder of its own, and put it on a board that has changed
+  GATE          what to do when something is stopped, with gate.py, which stops it
+  BOARD         how a board is found, and what it has to say
+  CHECKLIST     the rulebook; EXTRACTION has the rules for a model from code, SMELLS the signs of a design problem
+  PAGE          the board as a page: making it and bringing it up to date, with page/, which draws it; READER has what people can do on it
+  WHITEBOARD    the board as a Whiteboard, with layout.py, which draws it, and read_back.py, which gets a model out of a drawing
+  PICTURE       how a board is drawn, and what each mark means
 examples/       a complete model of a demo project and its board
-tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser and the layout script
+tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script and the texts
 scripts/        packages single skills for claude.ai
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 PRODUCT.md      the page that draws a board: who reads it, what they come to ask, and what a change leaves alone

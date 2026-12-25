@@ -12,67 +12,52 @@ Reverse-engineer the **as-is** event model of one domain from two primary source
 
 Every element you draw rests on **evidence**; every disagreement between the sources is **drift**, reported as a finding for the user to settle. The board shows only the model, in domain language: evidence goes in the run's report, never onto the board (`BOARD.md`). You make no business decisions here: where the sources conflict, are silent, or look wrong, you write a finding.
 
+**Read first:** [`PATTERNS.md`](../../reference/PATTERNS.md) (the method), [`CHECKLIST.md`](../../reference/CHECKLIST.md) (the rules), [`EXTRACTION.md`](../../reference/EXTRACTION.md) (the rules for a model from code), [`BOARD.md`](../../reference/BOARD.md) (how a board is found, and what it has to say), [`OUTLINE.md`](../../reference/OUTLINE.md) (how a model is written), [`MODEL.md`](../../reference/MODEL.md) (how it is read, changed and checked), and the file of the step you are running (Steps).
+
+**Only when needed:**
+
+- [`GATE.md`](../../reference/GATE.md): an outline was changed without a save, or a message that stops a save or a publish isn't clear from its own words.
+- [`PAGE.md`](../../reference/PAGE.md): a board or a new domain has to be made, or a page brought up to date.
+- [`WHITEBOARD.md`](../../reference/WHITEBOARD.md), with [`PICTURE.md`](../../reference/PICTURE.md): the board is a Whiteboard.
+
 ## Input
 
 `$ARGUMENTS` is `<domain> [workflow] [step | all | drift] [hints]`:
 
 - **domain**: the domain or module name.
-- **workflow**: one of the domain's workflows, as listed in its status strip. Without one: when the domain has no workflow list yet, run the **survey** (below); otherwise continue the first workflow that has a step left.
-- **step**: one of the step names below. Without one, run the next step not yet extracted for the workflow. `all` runs every remaining step of the workflow in order, unattended. `drift` runs a **drift run** (below) for the workflow, or for every workflow when none is named.
+- **workflow**: one of the domain's workflows, as listed in its status strip. Without one: when the domain has no workflow list yet, run the **survey** (`stages/survey.md`); otherwise continue the first workflow that has a step left.
+- **step**: one of the step names below. Without one, run the next step not yet extracted for the workflow. `all` runs every remaining step of the workflow in order, unattended. `drift` runs a **drift run** (`stages/drift.md`) for the workflow, or for every workflow when none is named.
 - **hints**: anything else the user adds (paths, a URL of a running instance, code layout, naming conventions). Use them, and check each against the repo; where a hint and the repo disagree, follow the repo and say so in the findings. Everything else, discover.
 
 ## Workflows
 
 A domain holds several workflows (in the canon's sense: the stories the system supports), and a whole domain at once is too much to verify. So:
 
-- **Survey,** the first run in a domain: find the domain's high-level workflows from the code and the specs, each named in business terms (**Register owner and pets**, **Sync connectors from registry**). Cut them as `BOARD.md` → What a workflow is says, and:
-  - triggers from several source systems that converge on one command each come in through their own translation view, all leading to that same command;
-  - **merge check:** list each candidate's slices and apply the merging rule there before showing the list, and show its result.
-
-  Show the list to the user with a line on what each covers and which candidates were merged, and agree it. In an unattended run, don't accept the list silently: merge conservatively (when in doubt, one workflow), draw only the status strip, and stop for the user to confirm the list before any workflow is extracted. Draw nothing but the region, its status strip as the workflow index (`BOARD.md` → What the board must answer), and, on a Whiteboard, the domain's lane and workflow frames in the **Landscape**.
-- **Code boundaries,** also part of the survey: record the parts the code splits the domain into (packages, modules, ownership files such as CODEOWNERS, message topics), each named in business terms where the code allows. They are a hypothesis until Apply Conway's Law, shown from step 1 as event lanes titled `<part> (from code)`.
-- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Each workflow is a stretch of the region's timeline (`BOARD.md` → The picture), in the order a newcomer would meet them. An event belongs to the workflow whose command stores it; a view in another workflow that is fed by it names it (`from <event>`), and the board connects them. A workflow never redraws another's slices.
+- **Survey,** the first run in a domain (`stages/survey.md`): find the domain's workflows, and agree their list with the user.
+- **Each later run works on one workflow:** its events, screens, commands, views and specs only. Each workflow is a stretch of the region's timeline, in the order a newcomer would meet them. An event belongs to the workflow whose command stores it; a view in another workflow that is fed by it names it (`from <event>`), and the board connects them. A workflow never redraws another's slices.
 - A workflow found later is added to the list with the user's agreement.
 
 ## Steps
 
 Each step has its own file in [`stages/`](stages/). Read only the file of the step you are running.
 
-| # | Step | Argument | File |
-|---|---|---|---|
-| 1 | Brainstorming | `brainstorming` | `stages/1-brainstorming.md` |
-| 2 | The Plot | `plot` | `stages/2-plot.md` |
-| 3 | The Story Board | `storyboard` | `stages/3-storyboard.md` |
-| 4 | Identify Inputs | `inputs` | `stages/4-inputs.md` |
-| 5 | Identify Outputs | `outputs` | `stages/5-outputs.md` |
-| 6 | Apply Conway's Law | `conway` | `stages/6-conway.md` |
-| 7 | Elaborate Scenarios | `scenarios` | `stages/7-scenarios.md` |
+| # | Step | Argument | File | `all` reviews after it |
+|---|---|---|---|---|
+| | Survey | none: the first run in a domain | `stages/survey.md` | |
+| 1 | Brainstorming | `brainstorming` | `stages/1-brainstorming.md` | |
+| 2 | The Plot | `plot` | `stages/2-plot.md` | |
+| 3 | The Story Board | `storyboard` | `stages/3-storyboard.md` | yes |
+| 4 | Identify Inputs | `inputs` | `stages/4-inputs.md` | |
+| 5 | Identify Outputs | `outputs` | `stages/5-outputs.md` | yes |
+| 6 | Apply Conway's Law | `conway` | `stages/6-conway.md` | |
+| 7 | Elaborate Scenarios | `scenarios` | `stages/7-scenarios.md` | yes |
+| | Drift run | `drift` | `stages/drift.md` | |
 
 A step builds on the ones before it, so it passes a **review gate** first: the step before it, in the same workflow, must be *reviewed* or *agreed* (in the region's status strip), meaning the user went through it, or made it, in the matching `event-modeling-workshop` step.
 
 - When the previous step is only *extracted*, say so, and offer two ways on: review it in the workshop first, or skip the gate for this run. Run only once the user picks one.
 - `all` skips the gates by design: its steps end *extracted*, each waiting for review.
 - When earlier steps are missing altogether, list them and ask whether to run them first.
-
-## Drift runs
-
-`drift` keeps an extracted model current with the code, as a pick-and-choose review, never a silent rewrite.
-
-1. **Baseline:** read the watermark of each extracted step of the workflow from the status strip. Without one, there is nothing to compare: run the extraction instead.
-2. **Changes:** list what changed between the oldest watermark and `HEAD` in the workflow's scope: `git log` and `git diff` over its code paths, specs and active OpenSpec changes. Uncommitted changes are left out and mentioned in the report.
-3. **Proposals:** map each change to the model, in business terms: an element to add, change or remove, a field gained or lost, a spec that no longer holds, a drift between spec and code. A change to a slice is a new version of it [WEM: Change Management]: name the slice, and what its *given*, its event or its view now holds. Where a step was *reviewed* or *agreed* in the workshop, the model is the agreed process: a change that departs from it is proposed both ways, *update the model* or *flag the code*, because the code may be the one that's wrong.
-4. **Choose:** show the proposals as one numbered list, each one line, and let the user pick which to apply (AskUserQuestion with multiple choice when available, otherwise in plain text). Apply nothing unasked. In an unattended run, apply nothing: draw each proposal as a `! Drift:` note in the findings and list them in the report.
-5. **Apply** the picked ones in one batch, run the connectivity check, and move the watermark of every step touched to `HEAD`. Proposals not picked stay as drift notes.
-6. **Review:** run `event-model-review` for the domain, as after any extraction.
-
-## Shared reference
-
-They define the model you build; every run reads them first (Locate):
-
-- [`PATTERNS.md`](../../reference/PATTERNS.md): the 4 patterns, slices, GWT forms, information completeness, existing systems.
-- [`CHECKLIST.md`](../../reference/CHECKLIST.md): the critique checklist.
-- [`BOARD.md`](../../reference/BOARD.md): finding the project board, its own state, regions, notation, hygiene.
-- [`MODEL.md`](../../reference/MODEL.md) and `model.py` beside it: the outline a domain's model is kept in, and how to read it cheaply, change it and check it.
 
 ## Knowledge sources
 
@@ -94,7 +79,7 @@ A code location (`path:line`, symbol name), an OpenSpec location (`openspec/spec
 
 ### Drift status
 
-One per element, kept in the report (`CHECKLIST.md` → Extension), never marked on the card. An element that deviates (anything but *both*) also gets a drift note in the findings, saying what differs in business terms.
+One per element, kept in the report (`EXTRACTION.md` → Drift), never marked on the card. An element that deviates (anything but *both*) also gets a drift note in the findings, saying what differs in business terms.
 
 - **both**: in a spec and in the code;
 - **spec-only**: specified, not found in the code;
@@ -125,7 +110,7 @@ What makes a finding:
 
 A run produces exactly two things: edits to the project board, and the report in chat. It writes nothing to the repository or anywhere else: harvest results, evidence and drafts stay in the conversation.
 
-1. **Locate.** Fix the run's **date** (today, once) and read `HEAD` once: every step this run records uses that date, and its own watermark from `HEAD` at its Record. Note the plugin version (from its `plugin.json`); the run keeps the rules it started with. If the plugin is updated while the run is going, finish the run by the rules already read, report both versions, and leave the new rules to the next run. Read the shared reference. Find the project board as `BOARD.md` describes, and read its overview and, where that is short, this domain's brief (`MODEL.md` → Reading it cheaply); each workflow's status gives the step states.
+1. **Locate.** Fix the run's **date** (today, once) and read `HEAD` once: every step this run records uses that date, and its own watermark from `HEAD` at its Record. Note the plugin version (from its `plugin.json`); the run keeps the rules it started with. If the plugin is updated while the run is going, finish the run by the rules already read, report both versions, and leave the new rules to the next run. Find the project board as `BOARD.md` → Finding it describes, and read its overview and, where that is short, this domain's brief (`MODEL.md` → Reading it cheaply); each workflow's status gives the step states.
    *Done when:* you know the board, the region (or that it's new), the step to run, and that its review gate is passed or the user chose to skip it.
 2. **Scope check**, on every run (the scope isn't stored, so each run resolves it again):
    - Resolve the domain to its OpenSpec capability folders under `openspec/specs/`, the active changes under `openspec/changes/` that touch it, and its code paths (application code, handlers, projections, subscribers, UI, tests). Use the `openspec` CLI if it is installed (check `openspec --help`); otherwise read the files. When the domain matches several candidates or none, list what you found and ask which one.
@@ -147,9 +132,9 @@ A run produces exactly two things: edits to the project board, and the report in
    Then run the `event-model-smells` skill for this domain and workflow: it looks for signs of design problems in what the step drew, investigates each before raising it, and adds what stands as questions.
    *Done when:* the review's loop has ended, clean or with its stuck violations listed, and the smells run has reported.
 
-For `all`, repeat Extract, Record and Review for each remaining step in order, each meeting its own criterion before the next begins. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
+For `all`, repeat Extract and Record for each remaining step in order, each meeting its own criterion before the next begins. The review and the smells run (Review, above) come only after The Story Board (3), Identify Outputs (5) and Elaborate Scenarios (7), and after the last step that the run takes, whichever that is. Identify Inputs re-checks The Plot (its *Re-plot*), and the review after it covers The Plot again.
 
-Every step ends with the **connectivity check** before Record: `model.py check --observe` gives no warnings (it knows from the workflow's status which connections the step should already have), and its observations have been looked at: each is explained by the evidence, closed by drawing what was missed, or filed. A break the evidence can close is drawn now, not filed. On a board with other domains, `check` with their outlines beside this one also gives no **end without a match** (`CHECKLIST.md` → Between domains) that comes from a mistake in this outline; one that the code of both really has is filed as a `! Gap:` at the end where it shows.
+Every step ends with the **connectivity check** before Record: `model.py check --observe` gives no warnings (it knows from the workflow's status which connections the step should already have), and its observations have been looked at: each is explained by the evidence, closed by drawing what was missed, or filed. A break the evidence can close is drawn now, not filed. On a board with other domains, `check` on the folder also gives no **end without a match** (`MODEL.md` → Checks) that comes from a mistake in this outline; one that the code of both really has is filed as a `! Gap:` at the end where it shows.
 
 ## Report
 
@@ -158,7 +143,5 @@ End each run with, in this order:
 1. the link to the project board, the workflow, the watermark, and the plugin version the run used (from its `plugin.json`), as the report's header;
 2. what the step added: its elements, with counts per drift status, and the elements that deviate with their status; the slices per status (planned, in progress, done); by name, what a save took out (`--remove`) or left open (`--open`);
 3. findings: every new one, problems first (gap, drift, smell, naming), then questions, each as its one line from the board plus its evidence on each side; the unchanged ones as a count; the resolved ones by their line. When there are no new findings, say so in one line;
-4. the review: passes run, fixes applied per rule, and anything stuck; then the smells: what stands and what was cleared;
+4. the review: passes run, fixes applied per rule, and anything stuck; then the smells: what stands and what was cleared (with `all`, for each step that they came after);
 5. what's next: review this step in the matching `event-modeling-workshop` step, which opens the gate for extracting the next one; after a survey, the workflow to start with.
-
-A drift run reports instead: the baseline and `HEAD`, the proposals with which were applied, which became drift notes, and the review.

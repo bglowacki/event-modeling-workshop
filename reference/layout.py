@@ -12,7 +12,7 @@ views in the middle, events at the bottom, in swimlanes) the same way each time.
     python3 layout.py --group "<region name>"      print the region's group id (WHITEBOARD.md -> Reading it cheaply)
     python3 layout.py --merge MODEL MODEL [--region NAME]        print one model (as JSON) made of several regions' models
 
-MODEL         a region's outline, `<domain>.md` (MODEL.md), or the same model as JSON (`model.py json` prints it).
+MODEL         a region's outline, `<domain>.md` (OUTLINE.md), or the same model as JSON (`model.py json` prints it).
 --live FILE.. the live board, as the artifact server saves it to a file (one JSON object per line:
               id, data, version): all of `elements`, `board/meta`, and the saved model if there is one.
               A folder with one JSON file a document, or {"<id>": {element}, ...}, works too, without the
@@ -94,7 +94,7 @@ def card_h(text, room, minimum=0):
 
 
 def side_of(sp):
-    """Which side a spec is about, in the words the board uses (BOARD.md). A view's is `view` in an outline, and `query` in a model saved before there were outlines."""
+    """Which side a spec is about, in the words the board uses (PICTURE.md -> Specs). A view's is `view` in an outline, and `query` in a model saved before there were outlines."""
     return "command" if sp.get("side", "command") == "command" else "query"
 
 
@@ -109,6 +109,26 @@ def names_in(mo):
     t = [mo.get("trigger") or {}, mo.get("reader") or {}]
     return ({mo.get("slice"), mo.get("command"), mo.get("view")} | {e["name"] for e in mo.get("events", [])} |
             {x.get(k) for x in t for k in ("screen", "processor", "caller")}) - {None}
+
+
+plain = lambda name: name.replace("??? ", "", 1)                      # without the mark of a placeholder
+
+
+def only_shown(m):
+    """The views that only show what another system says, and so need no scenario (CHECKLIST.md -> Missing spec). One that a processor works through is its to-do list, and needs one."""
+    moments, shown = [mo for wf in m["workflows"] for mo in wf["moments"]], {}
+    recorded = lambda outside: {plain(e["name"]) for mo in moments for e in mo.get("events", []) if (e["lane"] in m["lanes"].get("external", [])) == outside}
+    lists = {(mo.get("trigger") or {}).get("reads") for mo in moments} | {mo.get("view") for mo in moments if (mo.get("reader") or {}).get("processor")}
+    theirs = recorded(True) - recorded(False)
+    for mo in moments:
+        shown.setdefault(mo.get("view"), set()).update(map(plain, mo.get("fed_by", [])))
+    return {v for v, events in shown.items() if v and events and events <= theirs and v not in lists}
+
+
+def kept(m):
+    """The events that are to stay though nothing reads them: an `Accepted:` note stands under such a one, or begins with its name, as it has to for an outcome that only a scenario tells."""
+    notes = [f for f in m.get("findings", []) if f.get("kind") == "accepted"]
+    return {plain(n) for f in notes for n in (f.get("on"), re.sub(r"^Accepted:\s*", "", f["text"]).split(" \u00b7 ")[0]) if n}
 
 
 CARD_KIND = re.compile(r"(commands?|events?|views?|read[ -]?models?|quer(y|ies)|screens?|ui|wireframes?|processors?|automations?|to-?do[ -]?lists?)", re.I)      # what no lane is called after
@@ -701,17 +721,16 @@ class Region:
         return self
 
     def observe(self):
-        """Facts for event-model-smells and the reviewer to look into: never errors by themselves."""
-        out, made_by, read, external = [], {}, set(), set(self.m["lanes"].get("external", []))
+        """Facts for event-model-smells and the reviewer to look into: never errors by themselves. What a rule excepts isn't put forward."""
+        out, made_by, due, external = [], {}, set(), set(self.m["lanes"].get("external", []))
         specs = self.m.get("specs", [])
-        plain = lambda n: n.replace("??? ", "")
+        read = {plain(e) for wf in self.m["workflows"] for mo in wf["moments"] for e in mo.get("fed_by", [])} | self.taken
         element = lambda mo: mo.get("command") or mo.get("view")
         specs_of = lambda mo, wf: [sp for sp in specs if self.holds(sp, mo, wf["name"]) and side_of(sp) == ("command" if mo.get("command") else "query")]
-        told = {element(mo) for wf in self.m["workflows"] for mo in wf["moments"] if element(mo) and specs_of(mo, wf)}
+        told = {element(mo) for wf in self.m["workflows"] for mo in wf["moments"] if element(mo) and specs_of(mo, wf)} | only_shown(self.m)
         for wf in self.m["workflows"]:
             bare = []
             for mo in wf["moments"]:
-                read |= {plain(e) for e in mo.get("fed_by", [])}
                 own = specs_of(mo, wf)
                 if element(mo) and element(mo) not in told and element(mo) not in bare:
                     bare.append(element(mo))
@@ -721,7 +740,8 @@ class Region:
                 thens = [{plain(i["name"]) for i in sp.get("then", []) if i.get("kind", "event") != "view"} for sp in own]
                 for e in set(names).union(*thens):                    # the outcomes only its scenarios show count too
                     made_by.setdefault(e, set()).add(mo["command"])
-                apart = [n for n in names[1:] if any(n in t for t in thens) and any(names[0] in t for t in thens) and not any(n in t and names[0] in t for t in thens)]
+                    due |= {e} if step_of(wf) >= 5 else set()
+                apart = [n for n in names[1:] if n not in read and any(n in t for t in thens) and any(names[0] in t for t in thens) and not any(n in t and names[0] in t for t in thens)]
                 if apart:
                     out.append(f"Command '{mo['command']}': {', '.join(apart)} never appear in a scenario together with {names[0]}. "
                                "Alternative outcomes belong in the specs; the timeline shows one path")
@@ -735,11 +755,11 @@ class Region:
             out.append(f"Scenarios are given events nothing in the region records: {', '.join(lost)}")
         out += [f"Event '{e}' is stored by several commands: {', '.join(sorted(c))}" for e, c in sorted(made_by.items()) if len(c) > 1]
         out += [f"View '{v}' is read in several slices: {', '.join(sorted(str(s) for _, s in r))}" for v, r in sorted(self.readers.items()) if len({s for _, s in r}) > 1]
-        if all(step_of(wf) >= 5 for wf in self.m["workflows"]):
-            idle = sorted(e for e in made_by if e not in read | given | self.taken and self.home.get(e, ("", ""))[1] not in external)
-            if idle:
-                self.told.update(idle)
-                out.append(f"No view and no scenario's given reads: {', '.join(idle)}")
+        read |= given | kept(self.m)
+        idle = sorted(e for e in due if e not in read and self.home.get(e, ("", ""))[1] not in external)
+        if idle:
+            self.told.update(idle)
+            out.append(f"No view and no scenario's given reads: {', '.join(idle)}")
         return out
 
 

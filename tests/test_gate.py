@@ -595,12 +595,13 @@ def test_a_whole_outline_says_each_thing_once():
         board_ = [ends_of(text), *map(ends_of, others)]
         return M.check(board_[0]["model"], board_)[1]
     till, books = SHOP["till.md"], SHOP["books.md"]
-    bare, idle, never = "No scenario yet in 'Sell something': Money to bring, Counted money", "No view and no scenario's given reads: Money brought", "Nothing reads it yet, no view, no scenario's `given` and no other domain: "
+    bare, idle, never = "No scenario yet in 'Sell something': Money to bring", "No view and no scenario's given reads: Money brought", "Nothing reads it yet, no view, no scenario's `given` and no other domain: "
     assert seen(till, books) == [bare, idle] and seen(books) == []      # and not once more as "No spec yet" and "Nothing reads it yet"
     two = till.rstrip("\n") + "\n\n" + REFUND + "\n### Refund a sale [done]\n- command Refund sale\n  - screen Refunds (Clerk) [Refund]\n  - event Sale refunded\n"
     twice = "Two states for one slice: Refund a sale. Give it the same at every place"
     assert seen(two, books) == [bare, idle + ", Sale refunded", twice]
-    assert seen(two + "\n## Something later\n\n- status: 1 Brainstorming\n\n- event Shop closed\n", books) == [bare, twice, never + "Money brought, Sale refunded"]      # layout.py waits until every workflow is that far, and step 1 isn't asked
+    assert seen(two + "\n## Something later\n\n- status: 1 Brainstorming\n\n- event Shop closed\n", books) == [bare, idle + ", Sale refunded", twice]      # each workflow is asked as far as it is, and step 1 for nothing
+    assert seen(till + "\n### Open the drawer [planned]\n- event Drawer opened\n", books) == [bare, idle, never + "Drawer opened"]      # one that no command stores, which layout.py leaves out
     slip = till.replace("  - when Take money\n  - then Money taken", "  - when Take money\n  - then Money brought", 1)
     assert seen(slip, books) == [bare, idle, DIFFER("'The clerk takes the money' ends with 'Money brought', and on the timeline only 'Bring money' stores that")]      # not as "stored by several commands" too, which only that scenario says
     rest = "\n### Take the rest [planned]\n- command Take the rest\n  - screen Counter (Clerk) [Rest]\n  - event Money taken\n"
@@ -626,6 +627,38 @@ def test_a_long_board_is_not_gone_through_for_each_thing_on_it():
                 setattr(mod, name, f)
         return seen
     assert asked(3) == asked(12), (asked(3), asked(12))
+
+
+def test_what_a_rule_excepts_is_not_put_forward():
+    """A view that only shows what another system says needs no scenario, an event that a note keeps on purpose needs no reader, and an outcome that something reads may have its column."""
+    seen = lambda text, *others: M.check(ends_of(text)["model"], [ends_of(text), *map(ends_of, others)])[1]
+    till, later = SHOP["till.md"], "\n## Something later\n\n- status: 1 Brainstorming\n\n- event Shop closed\n"
+    bare, idle = "No scenario yet in 'Sell something': Money to bring", "No view and no scenario's given reads: "
+    assert "- view Counted money" in till and seen(till) == [bare, idle + "Money brought"] and seen(till.replace("7 Elaborate Scenarios", "4 Identify Inputs")) == []
+    lists = "\n### Answer the bank [planned]\n- view Counts to answer\n  - from Money counted\n- command Answer the bank\n  - processor Answer the bank reads Counts to answer\n  - event Bank answered\n"
+    both = "\n### See the bags [planned]\n- view Bags\n  - from Money brought\n  - from Money counted\n  - screen Bags (Manager): bag\n"
+    assert seen(till + lists)[0] == bare + ", Counts to answer, Answer the bank" and seen(till + both) == [bare + ", Bags"]      # a to-do list needs one, and so does a view that an event of ours feeds too
+    none = "\n### See the tills [planned]\n- view Tills\n  - screen Tills (Manager)\n"
+    ours = "\n### Count it here too [planned]\n- command Count the money\n  - screen Counter (Clerk) [Count]\n  - event Money counted\n"
+    assert seen(till + none)[0] == bare + ", Tills" and seen(till + ours)[0] == bare + ", Counted money, Count the money"      # and one that nothing feeds yet, or an event that both of us record
+
+    note = "Accepted: {} \u00b7 nothing reads it \u00b7 the auditor asks for it".format
+    brought = "  - event Money brought {amount: 12, bag: b-7}\n"
+    under = lambda said: till.replace(brought, f"{brought}    - {said}\n")
+    assert seen(under(note("Money brought"))) == [bare] == seen(under("Accepted: the auditor asks for it")) and seen(under("? Who reads it?")) == [bare, idle + "Money brought"]
+    missing = till.replace("  - then refused: an amount is needed", "  - then Money missing")      # an outcome that only a scenario tells: no line of its own, so the note stands over it
+    assert seen(missing) == [bare, idle + "Money brought, Money missing"] == seen(missing + later)      # also while another workflow has only begun
+    assert seen(missing.replace("- spec Nothing was paid\n", f"- {note('Money missing')}\n- spec Nothing was paid\n")) == [bare, idle + "Money brought"]
+    refund = "\n" + REFUND.replace("  - event Sale refunded {sale: s-1}\n", f"  - event Sale refunded {{sale: s-1}}\n    - {note('Sale refunded')}\n")
+    assert "Accepted" in refund and after(more=refund) == [] and seen(till + refund) == [bare, idle + "Money brought"]      # nor after a save
+
+    two = till.replace("  - event Money taken {sale: s-1, amount: 12}\n    - ? Does a tip count?\n", "  - event Money taken {sale: s-1, amount: 12}\n  - event Money missing {sale: s-1}\n") \
+        .replace("  - then refused: an amount is needed", "  - then Money missing")
+    apart = "Command 'Take money': Money missing never appear in a scenario together with Money taken. Alternative outcomes belong in the specs; the timeline shows one path"
+    assert seen(two, SHOP["books.md"]) == [apart, bare, idle + "Money brought, Money missing"]
+    assert not any("Money missing never" in x for x in seen(two.replace("  - from Money taken\n  - screen Sales", "  - from Money taken\n  - from Money missing\n  - screen Sales")))
+    takes = SHOP["books.md"].rstrip("\n") + "\n\n### See what is missing [planned]\n- event Money missing (Till) {sale: s-1}\n- view Losses {sale: s-1}\n  - from Money missing\n  - screen Ledger (Accountant): sale\n"
+    assert seen(two, takes) == [bare, idle + "Money brought"]         # another domain goes on from it
 
 
 def test_what_an_edit_took_out_of_the_rest():

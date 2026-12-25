@@ -868,7 +868,7 @@ def test_check_of_a_folder():
     assert cli("check", d) == f"Nothing in {d} has changed since its files came.\n\n{whole_}"
     assert cli("check", d / "books.md") == f"Nothing in {d / 'books.md'} has changed since it came.\n\nNo warnings.\n\nEvery end matches.\n"
     out = cli("check", d, "--observe")
-    facts = "\n\nTo look into, not errors:\n- No scenario yet in 'Sell something': Money to bring, Counted money\n- No view and no scenario's given reads: Money brought\n"
+    facts = "\n\nTo look into, not errors:\n- No scenario yet in 'Sell something': Money to bring\n- No view and no scenario's given reads: Money brought\n"
     assert out.startswith("Nothing in ") and f"\nTill: no warnings.{facts}\nBooks: no warnings.\n" in out and "More to know: 1 field without a known source (`fields`: Till 1)." in out, out
     change(d, "till.md", ("- ? Does a tip count?", "- ? Does a tip count? And who gets it?"))
     out = cli("check", d)

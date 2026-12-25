@@ -4,7 +4,7 @@
 Claude Code and Cowork run this before every call of a tool that publishes (hooks.json); chat runs no hooks. The call comes as JSON on the standard input. When it would do that, the
 answer stops it, and tells Claude why and how to go on. Of anything that isn't an event model board it says nothing.
 
-It judges no model: that is the save gate's work. It asks for the trace that every save leaves, the outline's fingerprint in the page's overview (reference/MODEL.md -> A change past
+It judges no model: that is the save gate's work. It asks for the trace that every save leaves, the outline's fingerprint in the page's overview (reference/GATE.md -> A change past
 the gate), and for what the folder knows that was opened for the edit: the version its files came with, and all that the save changed (reference/edit.py). For that it reads the files
 the call names, what lies beside them and, when something is changed on the artifact itself, what this conversation has shown of it. What is on the board right now it can't see. It
 writes nothing.
