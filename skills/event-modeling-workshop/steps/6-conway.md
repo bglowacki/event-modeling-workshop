@@ -4,4 +4,4 @@ Split the events into swimlanes, one per autonomous part a team can own, plus on
 
 **Coverage:** every part's events, every outside system, every inbound event type, and what we send out (a processor calling an outside system, and the reply we keep).
 
-**Done when:** every event sits in its part's lane, every outside event is read by a translation, no scenario or command of ours leans on an outside event directly, the events passing between parts are listed, and with other domains on the board `model.py check` with their outlines gives no end without a match, or each is an open question.
+**Done when:** every event sits in its part's lane, every outside event is read by a translation, no scenario or command of ours leans on an outside event directly, the events passing between parts are listed, and with other domains on the board `model.py check` on the folder gives no end without a match, or each is an open question.

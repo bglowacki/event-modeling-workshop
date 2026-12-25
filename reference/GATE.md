@@ -33,6 +33,7 @@ A flag is a statement that the change is meant, never a way past the gate. When 
 - what the change took out of something that is still there, or put something else for: a scenario's step, a screen's field, button or person, an arrow into a view. It is right when the request says so, and a slip when it doesn't;
 - a command or a view with no spec, or an event that feeds a view while no spec says what it does there;
 - an event that nothing reads, a view that nobody reads, a button that sends no command, a value that starts inside the system;
+- a field on a screen that is like none of what the screen shows or sends: it is missing in the view or the command, or only has another name here;
 - a note of more than 15 words.
 
 ## At the publish

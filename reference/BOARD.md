@@ -45,7 +45,7 @@ A **distinct process with its own outcome**, named in business terms; not an ent
 
 - triggers that converge on the same command are inputs of one slice in one workflow;
 - the success and failure outcomes of one process belong to its workflow; a failure path that continues is told after the main story, in the same workflow;
-- two candidates that share more than half their slices, or where one starts from the other's command or holds only its failures, are one workflow.
+- a candidate that is no process of its own beside another (`CHECKLIST.md` → Split workflow) is part of that one.
 
 The method speaks of workflows and adds an alternative one when it matters [WEM: 3.1]; naming each stretch of the timeline is ours, and the same thing as practitioners' *chapters*.
 

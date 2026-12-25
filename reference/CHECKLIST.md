@@ -16,9 +16,9 @@ Some rules of the extension stand where they are needed: those that only the scr
 `model.py` knows these rules, so nobody has to go through a change for them:
 
 - **Stopped:** a change that breaks one of these doesn't get through the save gate (`GATE.md`), once its workflow has come to that step: No trigger, Broken chain, No to-do list, Bypassed to-do list, No source, Screen without view, Untraced field (of a view), Implausible order, Several state changes in one slice, More than one command per processor, Split step, Missing translation, Two sources in one translation, Lane by card type, Spec not tied to one element, Wrong spec form. Branching can't be written at all.
-- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, an event's field that no command brings (Untraced field), a scenario that tells another story than the arrows, and what the change took out of something that is still there.
+- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, a view that nobody reads (Broken chain), an event's field that no command brings and a screen's that is like nothing there (Untraced field), a scenario that tells another story than the arrows, and what the change took out of something that is still there.
 
-These take a reader: Not a state change, Not business language, Read as command, Events not split by ownership. So does whatever stood there before a change, because that stops nobody: `model.py check` warns of it, and `model.py fields` names each field without a source.
+These take a reader: Not a state change, Not business language, Read as command, Events not split by ownership. So does whatever stood there before a change, because that stops nobody: `model.py check` warns of it, its `--observe` points it out, and `model.py fields` names each field without a source.
 
 ## The method
 
@@ -26,7 +26,7 @@ These take a reader: Not a state change, Not business language, Read as command,
 
 - **Not a state change:** a read, lookup, view or telemetry (logs, metrics, alerts) drawn as an event. [WEM: 1] Having seen something is an event only where someone must be able to prove it (who opened a medical record).
 - **Not business language:** an event, command or view named in technical terms (`WebhookReceived`, `RowInserted`) rather than for the business. [CS]
-- **No destination:** an event whose information goes nowhere: no view reads it, and no scenario has it as a *given*. An outcome that appears only in a scenario's *then* counts too, and another domain on the board that takes the event in is a destination. [WEM: Completeness Check] Keeping one for audit is a decision, recorded as such.
+- **No destination:** an event whose information goes nowhere: no view reads it, and no scenario has it as a *given*. An outcome that appears only in a scenario's *then* counts too, and another domain on the board that takes the event in is a destination. [WEM: Completeness Check] Keeping one for audit is a decision, recorded as such: `Accepted: <event> · nothing reads it · <why>`.
 
 ### Commands
 
@@ -76,7 +76,7 @@ Not Event Modeling. Used by the skills, kept outside the model.
 - **Slice status:** every slice says whether it is planned, in progress or done. A slice marked *done* that the code doesn't have, or one the code has that is marked *planned*, is a drift. Changing a *done* slice makes it *planned* again: a changed step is a new version, so new work [WEM: Change Management].
 - **Unchecked change:** an outline on the board that isn't as its last save left it: `model.py check` says so, and so does the page. Nobody knows yet what it broke or lost, so it is *fixable* before anything else in that domain (`GATE.md` → A change past the gate).
 - **Workflow index, summaries and Landscape:** kept in step with the model (`BOARD.md` → What the board must answer). Missing or stale is *fixable*.
-- **Split workflow:** a workflow that starts from another's command, holds only another's failure outcomes, or shares more than half its slices with another; merge them.
+- **Split workflow:** a workflow that only tells how another one fails, is cancelled or doesn't happen, even when it has commands of its own; or one that starts from another's command, or shares more than half its slices with one. Merge the two.
 - **Variant as a moment:** a step drawn again on the timeline for a variant (a different *given*) instead of a spec.
 - **Alternative outcome as a column:** in a slice that has specs, an event a command stores only under a condition drawn in the timeline though nothing reads it; it belongs in the *then* of its own scenario (`BOARD.md` → Scenarios).
 

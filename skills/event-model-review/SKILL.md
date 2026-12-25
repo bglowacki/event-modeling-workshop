@@ -29,7 +29,7 @@ Review one domain's region on the project board against Event Modeling's rules, 
   - **domains to merge,** or one to take off the board: `PAGE.md` → Merging domains, Taking a domain off;
   - **a region in an older notation:** check its outline, fix the warnings that only regroup or rename slices, and put it on the board (`MODEL.md` → Changing it).
 
-  Then run the loop below for each region whose outline changed, unless all that changed is which names are third parties or people. That says what a name is and leaves the model as it was: `model.py check` with all the outlines is enough, and the review waits until the user asks for it.
+  Then run the loop below for each region whose outline changed, unless all that changed is which names are third parties or people. That says what a name is and leaves the model as it was: `model.py check` on the folder is enough, and the review waits until the user asks for it.
 
 ## The loop
 

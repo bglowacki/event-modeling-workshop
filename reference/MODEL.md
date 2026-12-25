@@ -22,7 +22,7 @@ The numbers are for a domain of 3 workflows, 9 slices and 32 specs. The same dom
 
 **Files first, then questions.** Save what you need to disk (a read with `paths`, `out_dir` or `as_file`), so that nothing passes through the conversation: from a page, `index.html` and the domain's file; from a Whiteboard, the saved model ([`WHITEBOARD.md`](WHITEBOARD.md)), which `model.py` reads as it is. Without Python, open the page for its overview and then read the outline itself: its headings are its index.
 
-**Handing work on:** a subagent, a reviewer or a coding session gets the outline's path and the command to run, not a pasted model. For building a slice, `show` on that slice is the whole brief.
+**Handing work on:** a subagent, a reviewer or a coding session gets the folder's path and the command to run, not a pasted model. For building a slice, `show` on that slice is the whole brief.
 
 ## Changing it
 
@@ -46,7 +46,7 @@ A session without Python can edit the outline in the artifact directly (a text e
 
 **Between domains,** `check` takes all of a board's outlines at once (their folder, or the board as one `.html` file) and lists the **ends without a match**: **Event nobody sends**, **Field nobody sends**, **Call nobody takes** or **makes**, **Direct read**, **One system, two names**, each with a sentence that says what is wrong (the rules behind them: `GATE.md` → Between domains). Given one outline, `check` and `save` compare it with those beside it that the page's `index.html` names, and say so when there is none. An end without a match is a mistake in one of the two outlines, or how the systems really are; only the first is fixed in the model.
 
-`--observe` adds **observations**: facts for the reviewer and `event-model-smells` to look into, never errors: an event stored by several commands and one that nothing reads, here or in another domain it was checked with (outcomes that only scenarios show included), a view read in several slices, alternative outcomes drawn as columns, commands and views with no scenario yet, and what a save would leave *to look at* if the whole outline had just come (The save gate). Without it, `check` says in a line how many there are.
+`--observe` adds **observations**: facts for the reviewer and `event-model-smells` to look into, never errors: an event stored by several commands and one that nothing reads, here or in another domain it was checked with (outcomes that only scenarios show included), a view read in several slices, alternative outcomes drawn as columns, commands and views with no scenario yet, and what a save would leave *to look at* if the whole outline had just come (`GATE.md` → What is left to look at). Without it, `check` says in a line how many there are.
 
 `model.py fields` is the completeness check on fields: each **Untraced field**, and the values that start inside the system (right for an id or a time, otherwise a source is missing). It also lists the fields of views that are *only guessed*: no example shows where they come from, so the script takes them for worked out from what feeds the view, until somebody writes the source down. And, by their words, the fields on a screen that are like none of what it shows or sends, and those of a command that neither its screen nor its to-do list has: some only have another name; one that is missing belongs in the view or the command.
 

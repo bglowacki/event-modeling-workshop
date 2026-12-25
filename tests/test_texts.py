@@ -15,7 +15,7 @@ SCRIPTS = [*sorted(REFERENCE.glob("*.py")), *sorted((ROOT / "hooks").glob("*.py"
 
 # What a job may make an agent read of these texts, in tokens (characters / 4). Agents read whole files, so whole files count: the skill, its longest step, and all that it says to read
 # first. The last one is for each skill by itself: after a conversation was compacted, Claude Code brings back only the first 5,000 tokens of a skill. The reviewer's two were 9,000 and
-# 10,000, until it was told the exceptions to three rules where it needs them, and to show in its report what it found for each workflow and each lane.
+# 10,000, until its report had to show what it found for each workflow and each lane.
 LIMITS = {"event-modeling-workshop": 16000, "inverse-event-modeling": 19000, "event-model-review": 10000, "event-model-smells": 14000,
           "event-model-reviewer": 9300, "event-model-reviewer, for a model from code": 10300, "a SKILL.md": 4700}
 
