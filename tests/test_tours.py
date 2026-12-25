@@ -133,8 +133,13 @@ def test_the_board_keeps_its_tours():
         assert M.held(f.read_text(encoding="utf-8"), "tours") == MEAL.strip(), f
     assert "tours.md: 'How a meal gets to the customer', 3 stops" in script("convert", d / "one.html", "--out", d / "out") and (d / "out" / "tours.md").read_text(encoding="utf-8") == MEAL
     assert "tour" not in script("check", d / "one.html")
-    script("page", d / "bare", *(shutil.copy(f, d / f.name) for f in DEMO))
+    plain = [shutil.copy(f, d / f.name) for f in DEMO]
+    script("page", d / "bare", *plain)
     assert M.held((d / "bare" / "index.html").read_text(encoding="utf-8"), "tours") == "" and "tour" not in script("check", d / "bare")
+    (d / "elsewhere").mkdir()
+    (d / "elsewhere" / "tours.md").write_text(NIGHT + "- order--slice-nothing: Gone.\n", encoding="utf-8")
+    assert "stop 3: `order--slice-nothing`" in script("check", *plain, d / "elsewhere" / "tours.md")
+    assert "In the page too: the tour 'What happens at night', 3 stops" in script("page", d / "named", *plain, d / "elsewhere" / "tours.md")      # one that is named counts, wherever it lies
     for ask in (("brief", edit), ("notes", *sorted(edit.glob("*.md"))), ("find", edit, "OrderPlacedEvent"), ("show", edit, "order--screen-orders--place-an-order")):
         script(*ask)                                                  # a folder with tours is asked like any other
     assert "is no file of the board" in script("open", d / "fresh", there / "index.html", *(there / f.name for f in DEMO), edit / "tours.md", ok=False)

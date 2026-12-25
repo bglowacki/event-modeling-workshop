@@ -2770,14 +2770,15 @@ def tell(html, text):
     return HOLDS["overview"].sub(lambda g: f"{g[1]}\n{shut(text.strip())}\n{g[3]}", html, count=1)
 
 
-def page(target, paths):
-    """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it. Its files, and what to know about the outlines they came from."""
+def page(target, paths, tours=()):
+    """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it. Its files, and what to know about the outlines they came from. `tours`: files of tours
+    that were named, beside those that lie with the outlines."""
     import tours as T
     target, found, past = pathlib.Path(target), whole(paths), past_the_gate(paths)
     if past:
         sys.exit("\n".join(["Nothing was written: a new page would hide that."] + past))
     guard(target if target.suffix == ".html" else target / "index.html", *(pathlib.Path(p).parent / "index.html" for p in paths))
-    models, tours = [m for _, m in found], T.beside(paths)
+    models, tours = [m for _, m in found], T.beside([*paths, *tours])
     names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in found]     # an outline keeps its file's name
     if len(set(names)) < len(names):
         sys.exit("Every domain needs a file name of its own: " + ", ".join(names))
@@ -2896,7 +2897,7 @@ def answer(what, args):
     return "\n\n".join(said + [around.unread()] * bool(said and around.folder and around.unread())), files, lost
 
 
-def checked(paths, was=None, remove=(), leave=(), observe=False, only=()):
+def checked(paths, was=None, remove=(), leave=(), observe=False, only=(), tours=()):
     """What `check` says of these outlines (`only` of these domains, when a file holds more) as they are or, with `was`, of what changed in one since then; their files; and those that can't be read."""
     from gate import gate, other_names, to_settle
     import tours as T
@@ -2919,7 +2920,7 @@ def checked(paths, was=None, remove=(), leave=(), observe=False, only=()):
     more = more_to_know(around, {} if was else facts, observe)
     out += ([""] if observe and out[-1].startswith("- ") else []) + [more] if more else []
     text = "\n".join(out) + "\n" + matched(board, around.away, models, around.unread("checked") if around.folder else None) + asked(to_settle(old, models[0], board, remove) if old else None)
-    tours = "" if was or only else T.wrong(T.beside(paths), [m for _, m in (*around.mine, *around.rest)], around.away)
+    tours = "" if was or only else T.wrong(T.beside([*paths, *tours]), [m for _, m in (*around.mine, *around.rest)], around.away)
     text += f"\n{tours}\n" * bool(tours)
     slipped = [f"- {x}" for f in slips for x in as_read(slips[f], f"{pathlib.Path(f).name}, " * (len(slips) > 1))]
     stop = stop or (gate(models[0], slips[first], board, old, remove, leave, missed) if was and not done else "\n".join(slipped))
@@ -2964,7 +2965,7 @@ def main(argv):
     if argv[1] == "open":
         from edit import open_
         return print("\n".join(open_(argv[2], argv[3:], version, published)))
-    tours = [a for a in argv[2:] if pathlib.Path(a).name == "tours.md"]      # `board/*.md` names the board's tours too. They are no outline, and are found beside those
+    tours = [a for a in argv[2:] if pathlib.Path(a).name == "tours.md"]      # `board/*.md` names the board's tours too, and they are no outline
     argv = [str(pathlib.Path(a).parent) if a in tours and i == 2 else a for i, a in enumerate(argv) if i == 2 or a not in tours]
     what, path, rest = argv[1], argv[2], argv[3:]
     edited, opened_ = in_edit(path), os.path.isdir(path) and (pathlib.Path(path) / ".before" / "index.html").is_file()
@@ -2993,7 +2994,7 @@ def main(argv):
                 print(*unchanged(path), end="\n\n")
             else:
                 was = str(came)
-        said, read, problems = checked(paths, was, remove, leave, observe, only)
+        said, read, problems = checked(paths, was, remove, leave, observe, only, tours)
         print(said, end="", flush=True)
     elif what == "save":
         print(said_of(path, save(path, was, who, remove, leave), "", was))
@@ -3034,7 +3035,7 @@ def main(argv):
     elif what == "json":
         print(json.dumps(load(path), indent=1, ensure_ascii=False))
     elif what == "page" and rest:
-        files, told_too = page(path, rest)
+        files, told_too = page(path, rest, tours)
         print("\n".join(files + [f"\n{x}" for x in told_too]))
         from gate import adrift
         board = [ends(m) for p in rest for m in load_all(p)]
