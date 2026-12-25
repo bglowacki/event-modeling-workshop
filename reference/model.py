@@ -839,6 +839,14 @@ def written(m):
     return text, "; ".join(" \u00b7 ".join(str(x) for x in f if x) for f in lost[:8]) + (f"; and {len(lost) - 8} more" if len(lost) > 8 else "")
 
 
+def holds(m):
+    """Whether an outline can say all that this model does. An event called `nothing` would read as none."""
+    try:
+        return not written(m)[1]
+    except Bad:
+        return False
+
+
 def words(text):
     """Every word an outline says, without its Log and the words that are only its form."""
     text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda g: chr(int(g[1], 16)), re.split(r"^# Log\s*$", text, flags=re.M)[0])
@@ -2230,6 +2238,8 @@ def rename_all(folder, old, new):
     files, models, home = {m["region"]: pathlib.Path(f) for f, m in around.mine}, {m["region"]: m for _, m in around.mine}, homes(around.board)
     if not all(f.suffix == ".md" for f in files.values()):
         sys.exit(no_outline(folder))
+    if not new.strip() or new.startswith("???"):
+        stop(f"'{new}' can't be a name" + ": `???` marks what has none yet" * bool(new.strip()) + ".")
     if around.lost:
         stop(f"{join_list(pathlib.Path(f).name for f in around.lost)} can't be read, so nobody knows whether '{old}' stands there too. `check {folder}` says why.")
     try:
@@ -2261,8 +2271,10 @@ def rename_all(folder, old, new):
             changed[r] = (rename_one if len({x["at"][r] for x in here}) > 1 else lambda m, a, b, _: rename(m, a, b))(m, lane, new + CODE * (lane != name), as_)
         except SystemExit as err:
             stop(f"{files[r].name}: {err}")
-        if slips[str(files[r])] or written(changed[r][0])[1]:
+        if slips[str(files[r])]:
             stop(f"{files[r].name} has lines that wouldn't come through. `check {folder}` says which.")
+        if not holds(changed[r][0]):
+            stop(f"'{new}' can't be a name: in an outline it would read as something else.")
     for r, (m, _) in changed.items():
         put(files[r], m)
     said = f"{name} \u2192 {new}: " + ", ".join(f"{count(n, 'place')} in {files[r].name}" for r, (_, n) in changed.items()) + "."

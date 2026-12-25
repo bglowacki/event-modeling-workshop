@@ -637,6 +637,9 @@ def test_a_rename_is_all_or_nothing():
     out, changed = renamed(d, "ShipmentAssignedEvent", "OrderAcceptedEvent")      # free in Courier, and taken in Order
     assert out == "STOP Nothing was changed. order.md: 'OrderAcceptedEvent' is already a name in this model; two things under one name would become one" and not changed, out
     assert renamed(d, "Order", "Courier") == ("STOP Nothing was changed. 'Courier' is a name of the domain Courier already.", {})
+    assert renamed(d, "ShipmentAssignedEvent", " ") == ("STOP Nothing was changed. ' ' can't be a name.", {}) and renamed(d, "ShipmentAssignedEvent", "??? given") == ("STOP Nothing was changed. '??? given' can't be a name: `???` marks what has none yet.", {})
+    for name in ("nothing", "refused: no", '"'):                       # words and marks that mean something else there
+        assert renamed(d, "ShipmentAssignedEvent", name) == (f"STOP Nothing was changed. '{name}' can't be a name: in an outline it would read as something else.", {}), name
     assert renamed(d, "zebra") == ("STOP Nothing was changed. Nothing in Order, Restaurant or Courier is called 'zebra'.", {})
     assert "is called 'OrderPlacdEvent'; did you mean 'OrderPlacedEvent'?" in renamed(d, "OrderPlacdEvent")[0]
     text = (d / "restaurant.md").read_text()
