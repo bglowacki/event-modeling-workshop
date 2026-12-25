@@ -1053,6 +1053,29 @@ def test_the_landscape_fades_no_name():
     assert set(seen) == {"1"}, sorted(set(seen))
 
 
+def test_no_name_breaks_inside_a_word_on_the_landscape():
+    """Beside a wide count, such as 3 (2 not built), a box has less room for its names. Where a word has too little, all boxes get wider, by up to half; where every word has room, they are as wide as ever. One that is longer still breaks, and stays in its box."""
+    if not browser():
+        return
+    look = """() => { const boxes = t.every('.box'), broken = [], out = boxes.flatMap(b => [...b.querySelectorAll('button')].filter(e => { const r = e.getBoundingClientRect(), s = b.getBoundingClientRect(); return r.left < s.left || r.right > s.right; }));
+      for (const b of boxes) { const all = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); for (let n; n = all.nextNode();) for (const w of n.data.matchAll(/\\S+/g)) { const r = document.createRange(); r.setStart(n, w.index); r.setEnd(n, w.index + w[0].length); if (new Set([...r.getClientRects()].map(q => Math.round(q.top))).size > 1) broken.push(w[0]); } }
+      return { broken, out: out.length, wide: [...new Set(boxes.map(b => b.offsetWidth))] }; }"""
+    order, restaurant, courier = (f.read_text(encoding="utf-8") for f in EXAMPLE)
+    for slice_ in ("Accept the order", "Reject the order"):             # so of Restaurant's three events two are taken in by what isn't built
+        assert order.count(f"### {slice_} [done]") == 1
+        order = order.replace(f"### {slice_} [done]", f"### {slice_} [planned]")
+    boards = {**dict.fromkeys(TWO, "as ever"), "ahead": "as ever", "keeper": "wider", "captain": "broken"}
+    for board, who in (("ahead", "Customer"), ("keeper", "Warehousekeeper"), ("captain", "Donaudampfschifffahrtskapitaensgehilfe")):
+        written(board, *(M.parse(text) for text in (order, restaurant.replace("Customer", who), courier)))
+    for board, want in boards.items():
+        with page(board) as p:
+            now = p.evaluate(look)
+            wide = now["wide"][0]
+            assert len(now["wide"]) == 1 and not now["out"], (board, now)
+            assert {"as ever": wide == 220 and not now["broken"], "wider": 220 < wide < 330 and not now["broken"], "broken": wide == 330 and now["broken"]}[want], (board, now)
+            assert p.evaluate("t.every('.sum').every(e => !/ $/.test(e.innerText)) && !t.cut().length"), board
+
+
 def test_the_landscape_is_fitted_in_its_own_typeface():
     """It is drawn before the typefaces are there, in one that the computer has, and that may be wider. Then its size mustn't stay the one for that: here it would be a hundredth smaller, and on GitHub it was."""
     if not browser():

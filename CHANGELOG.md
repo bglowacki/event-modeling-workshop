@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.65.0: a demo of the skills, in a chat
+
+What one can do on a board, the board shows itself since 0.64.0. What the skills do, one could only read about, or see once there was a board of one's own.
+
+- **New: `/event-modeling-workshop:demo`.** Claude makes a private board from the example and hands over its link. Then it offers five requests, one at a time, does each for real, with the skill that does it on any other board, and says where to look:
+  1. *What doesn't match between Order and the others?* Two ends without a match, both really in the code of these systems.
+  2. *A customer can cancel an order until the restaurant accepts it.* One sentence becomes a step of the story with its rules, and what was taken for granted and what is open stands on it.
+  3. *Take OrderAcceptedEvent off.* A careless deletion, tried on a copy: the save stops it, and says why.
+  4. *Does Order smell?* Signs of a design problem, each looked into first; what is left goes onto the board as a question.
+  5. *What do I need to build the cancelling?* All that whoever builds it needs, in some 400 tokens.
+
+  At the end it says how to begin with one's own system, and asks whether the board can go. The whole takes about a quarter of an hour.
+- **It touches nothing else.** Its board is always a new one and stays private; no other is looked for or changed. Where nothing can be published, it is a file to open in the browser.
+- **Only you can start it.** Claude doesn't find it in its list of skills, so it takes no room in other sessions.
+
+The board's own list needs no new row: nothing on the page is new.
+
+### Fixed
+
+- **On the Landscape no name breaks inside a word any more.** A wide count beside a box, such as *3 (2 not built)*, takes room from the names in it, and *Customer* lost its last letter to the next line. Where a word has too little room all boxes get wider now, by up to half. The first try of the demo showed it: its second request leads there.
+- **`OUTLINE.md` says where a note under a card belongs:** to that card in every slice where it stands, so `save` keeps it at the first. What is true of one slice alone stands under that slice's heading.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+A fresh agent that had only the skill's texts led through all five requests, twice: in Polish, with the board as a file, and in English on a private artifact, where it had to answer another question in between. Both times two ends without a match were named, the new slice got its two rules, the careless save was stopped, two questions were left of the look at the design, and nothing but the demo's own board was changed. What the first round found is put right here.
+
+`tests/test_demo.py` makes the board as the skill does and goes through the five requests with the script, so that what the skill promises does happen: which ends have no match, that the save stops and writes nothing, before the second request and after it, and how long the brief is. On the 26 boards of the tests that have a Landscape everything stands where it stood, to the pixel, at both sizes.
+
+**Not checked:** the demo in the claude.ai app. When a single skill is uploaded there, the app refuses the line that makes it the user's alone, so the package leaves that out, and whether Claude then starts the demo by itself isn't known.
+
 ## 0.64.0: the board shows what one can do on it
 
 A board can do a lot that nobody sees: list what one person does in every system, draw one journey alone, follow a value back to where somebody typed it, hand a slice to Claude. Whoever got a link found that out by chance, or when somebody showed it to them.

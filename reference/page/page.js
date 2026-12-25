@@ -461,7 +461,7 @@ function screensOf({ e, g }, who) {                                             
 }
 const touches = (x, region) => x.names ? Object.values(x.names).flat().includes(region) : x.from === region || x.to === region;
 
-const PLACE = 25, SPLIT = 30, TRACK = 12, SIDE = 34, BOX = 220;                  // px between two arrows on a box's side, between two boxes, between two tracks, from a box to the first track beside it, and the width of a box
+const PLACE = 25, SPLIT = 30, TRACK = 12, SIDE = 34, BOX = 220;                  // px between two arrows on a box's side, between two boxes, between two tracks, from a box to the first track beside it, and the least width of a box
 function best(state, moves, cost) {                                             // one change at a time, the first that helps, until none does
   let least = cost(state);
   for (let again = true; again;) { again = false; for (const next of moves(state)) { const c = cost(next); if (c < least - 1e-9) { [state, least, again] = [next, c, true]; break; } } }
@@ -520,7 +520,7 @@ function levels(order) {                                                        
   order.forEach((q, i) => { q.track = Math.max(0, ...order.slice(0, i).filter(p => pair(p, q) || pair(q, p) || inside(p.l, q) || inside(p.r, q) || inside(q.l, p) || inside(q.r, p)).map(p => p.track + 1)); });
   return Math.max(0, ...order.map(h => h.track + 1));
 }
-function place(plan, high, below = 0) {                                         // where exactly: high(name, arrows on its fuller side) is how tall a box is. Every box moves up or down to where its arrows run straightest, and each arrow gets its turns
+function place(plan, high, broad = BOX) {                                       // where exactly: high(name, arrows on its fuller side) is how tall a box is, and broad how wide they all are. Every box moves up or down to where its arrows run straightest, and each arrow gets its turns
   const { cols, links = [], hops = [], col, boxes, apart } = plan, y = new Map(), h = new Map(), sides = new Map(), segs = hops.map((list, c) => list.map(([p, q]) => ({ p, q, c, same: typeof p === 'number' && typeof q === 'number' && col[p] === col[q] })));
   const flat = segs.flat(), order = links.map(() => []);
   { const n = segs.map(() => 0); links.forEach((l, i) => { const c1 = Math.min(col[l.a], col[l.b]), c2 = Math.max(col[l.a], col[l.b]); for (let c = c1; c < Math.max(c2, c1 + 1); c++) order[i].push(segs[c][n[c]++]); }); }
@@ -554,22 +554,22 @@ function place(plan, high, below = 0) {                                         
   const top = Math.min(0, ...cols.flat().map(x => y.get(x) - h.get(x) / 2)), low = cols.length ? Math.min(...cols.flat().map(x => y.get(x) - h.get(x) / 2)) : top, x = [], at = new Map(); let right = 0;
   segs.forEach((list, c) => {
     const bent = list.filter(s => s.same || Math.abs(s.l - s.r) > .5), n = levels(bent), last = c === segs.length - 1;
-    x[c] = right; right += BOX + (last ? n && SIDE + TRACK * n : Math.max(80, 2 * SIDE + TRACK * (n - 1)));
-    const spare = last ? SIDE : (right - x[c] - BOX - TRACK * (n - 1)) / 2;
-    for (const s of bent) s.x = x[c] + BOX + spare + s.track * TRACK;
+    x[c] = right; right += broad + (last ? n && SIDE + TRACK * n : Math.max(80, 2 * SIDE + TRACK * (n - 1)));
+    const spare = last ? SIDE : (right - x[c] - broad - TRACK * (n - 1)) / 2;
+    for (const s of bent) s.x = x[c] + broad + spare + s.track * TRACK;
   });
-  cols.forEach((list, c) => { for (const b of list) if (b in boxes) at.set(boxes[b], { x: x[c], y: y.get(b) - h.get(b) / 2 - low, w: BOX, h: h.get(b) }); });
+  cols.forEach((list, c) => { for (const b of list) if (b in boxes) at.set(boxes[b], { x: x[c], y: y.get(b) - h.get(b) / 2 - low, w: broad, h: h.get(b) }); });
   const paths = [];
   links.forEach((l, i) => {
-    const pts = []; order[i].forEach(s => { const from = x[s.c] + BOX, to = s.same ? from : x[s.c + 1]; pts.push([from, s.l - low], ...(s.x === undefined ? [] : [[s.x, s.l - low], [s.x, s.r - low]]), [to, s.r - low]); });
+    const pts = []; order[i].forEach(s => { const from = x[s.c] + broad, to = s.same ? from : x[s.c + 1]; pts.push([from, s.l - low], ...(s.x === undefined ? [] : [[s.x, s.l - low], [s.x, s.r - low]]), [to, s.r - low]); });
     const turned = order[i][0].p !== l.a; if (turned) pts.reverse();
     paths[l.way] = { pts: pts.filter((p, k) => !k || k === pts.length - 1 || !(p[1] === pts[k - 1][1] && p[1] === pts[k + 1][1])), side: turned && !order[i][0].same ? 'left' : 'right' };
   });
   let deep = Math.max(0, ...[...at.values()].map(b => b.y + b.h), ...paths.flatMap(p => p.pts.map(q => q[1])));
-  const per = Math.max(cols.length, Math.floor((right + 40) / (BOX + 40)), Math.min(4, Math.ceil(Math.sqrt(apart.length)))), wide = Math.max(right, Math.min(per, apart.length) * (BOX + 40) - 40);
+  const per = Math.max(cols.length, Math.floor((right + 40) / (broad + 40)), Math.min(4, Math.ceil(Math.sqrt(apart.length)))), wide = Math.max(right, Math.min(per, apart.length) * (broad + 40) - 40);
   for (let i = 0; i < apart.length; i += per) {                                 // what nothing crosses to or from stands in rows of its own underneath
-    const row = apart.slice(i, i + per), up = deep + (deep ? 44 : 0), from = (wide - row.length * (BOX + 40) + 40) / 2;
-    row.forEach((n, k) => { at.set(n, { x: from + k * (BOX + 40), y: up, w: BOX, h: high(n, 0) }); });
+    const row = apart.slice(i, i + per), up = deep + (deep ? 44 : 0), from = (wide - row.length * (broad + 40) + 40) / 2;
+    row.forEach((n, k) => { at.set(n, { x: from + k * (broad + 40), y: up, w: broad, h: high(n, 0) }); });
     deep = up + Math.max(...row.map(n => at.get(n).h));
   }
   const shift = (wide - right) / 2; if (shift) { for (const b of boxes) at.get(b).x += shift; for (const p of paths) for (const q of p.pts) q[0] += shift; }
@@ -1084,8 +1084,10 @@ function drawLand() {
 }
 function measureLand() {                                                        // the browser says how tall each box is, place() where it goes
   const OUT = 13, EDGE = 28, key = board.querySelector('.key');                   // a count stands this far out of its box, and a wide one grows into it
-  for (const b of land.boxes) Object.assign(b.dom.style, { width: BOX + 'px', minHeight: '', paddingInline: Math.max(12, ...land.ways.filter(w => w.from === b).map(w => w.sum.offsetWidth - OUT + 5)) + 'px' });
-  const { at, paths, w, h } = place(land.plan, (n, arrows) => { const el = land.boxes.find(b => b.name === n).dom; el.style.minHeight = Math.max(64, arrows * PLACE + 14) + 'px'; return el.offsetHeight; });
+  for (const b of land.boxes) Object.assign(b.dom.style, { width: 'min-content', overflowWrap: 'normal', minHeight: '', paddingInline: Math.max(12, ...land.ways.filter(w => w.from === b).map(w => w.sum.offsetWidth - OUT + 5)) + 'px' });
+  const broad = Math.min(1.5 * BOX, Math.max(BOX, ...land.boxes.map(b => b.dom.offsetWidth + 1)));      // all are as wide as one of them needs to be, so that no name breaks inside a word beside a wide count
+  for (const b of land.boxes) Object.assign(b.dom.style, { width: broad + 'px', overflowWrap: '' });
+  const { at, paths, w, h } = place(land.plan, (n, arrows) => { const el = land.boxes.find(b => b.name === n).dom; el.style.minHeight = Math.max(64, arrows * PLACE + 14) + 'px'; return el.offsetHeight; }, broad);
   const wide = Math.max(w + 2 * EDGE, 440), left = (wide - w) / 2; board.style.width = wide + 'px';
   const top = key.offsetTop + key.offsetHeight + 24; board.style.height = top + h + 64 + 'px';
   for (const b of land.boxes) { const o = at.get(b.name); Object.assign(b.dom.style, { left: left + o.x + 'px', top: top + o.y + 'px' }); b.box = boxOf(b.dom); }
