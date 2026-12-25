@@ -212,6 +212,8 @@ def test_show_leads_to_what_stands_elsewhere():
     (d / "p.md").write_text(PAYMENTS.replace("- status: 5 Identify Outputs\n", "") + "\n## Look back\nOnce a day.\n\n### See them again\n- view Transfers to record\n  - from Transfer arrived\n  - screen Desk\n- event Order paid\n\n### Record a payment [done]\n- event Transfer arrived (Bank)\n")
     assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "The fields of Order paid stand once, in line 15: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]
     assert more(d / "p.md", "Record a payment") == ["What its workflow says of itself: lines 17 to 18."]      # the other one has only its name
+    (d / "p.md").write_text((d / "p.md").read_text().replace("  - screen Desk\n", "  - screen Order paid\n").replace("  - screen Desk", "").replace("- event Order paid\n", "", 1))
+    assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]      # a screen may well have an event's name
 
 
 def test_where_fields_come_from():

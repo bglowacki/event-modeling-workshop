@@ -492,7 +492,7 @@ def test_what_a_change_leaves_to_look_at():
         return G.to_settle(was, m, [M.ends(m), ends_of(SHOP["books.md"])])
     assert asks() == [] and asks(("  - ? Does a tip count?\n", "  - ? Does a tip count? And change?\n")) == []
     assert asks(("### Take the money [done]", "### Take the money [planned]")) == []
-    still = "Does something else now, and still done: {}. Where the code doesn't have that yet, `[planned]` is right, at every place of the slice".format
+    still = "Does something else now, and still done: {}. Where the code doesn't have that yet, `[planned]` is right, at every place of the slice (`mark`)".format
     for a, b, sl in (("  - then refused: an amount is needed\n", "  - then refused: an amount is needed\n- spec The till is closed\n  - given Money brought\n  - when Take money\n  - then refused: closed\n", "Take the money"),
                      ("event Money taken {sale: s-1, amount: 12}", "event Money taken {sale: s-1, amount: 12, by: Clerk \u2190 signed-in user}", "Take the money"), ("sale, amount\n- spec One sale", "sale\n- spec One sale", "See the sales of a day"),
                      ("amount [Paid]", "amount [Paid] [Print]", "Take the money")):

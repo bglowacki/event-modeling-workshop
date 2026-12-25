@@ -485,7 +485,7 @@ def leaves(old, new, board=(), remove=(), told=()):
     status = lambda m: {sl: uniq(mo.get("status") for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == sl and mo.get("status")) for _, sl in slices_of(m) if sl}
     was, now, act, out = status(before), status(new), (does(before), does(new)), {}
     done = [sl for sl, st in now.items() if "done" in st and "done" in was.get(sl, []) and act[0][sl] != act[1][sl]]
-    out["still done"] = [f"Does something else now, and still done: {join_list(done)}. Where the code doesn't have that yet, `[planned]` is right, at every place of the slice"] if done else []
+    out["still done"] = [f"Does something else now, and still done: {join_list(done)}. Where the code doesn't have that yet, `[planned]` is right, at every place of the slice (`mark`)"] if done else []
     mixed = [sl for sl, st in now.items() if len(st) > 1 and len(was.get(sl, [])) < 2]
     out["two states"] = [f"Two states for one slice: {join_list(mixed)}. Give it the same at every place"] if mixed else []
     tried = {plain(x["name"]) for s in new.get("specs", []) for x in s["when"]} | {plain(x["name"]) for s in new.get("specs", []) if not s["when"] for x in s["then"]}

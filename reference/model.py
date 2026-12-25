@@ -1675,7 +1675,7 @@ def for_an_edit(path, m, kind, name):
         return ""
     here, more = lambda line: any(first <= line <= last for *_, first, last in mine), []
     if kind == "slice":
-        own, usual = uniq(n for (_, sl), s in slices_of(m).items() if sl == name for run in s["runs"] for mo in run for n in names_of(mo)), usual_fields(m)
+        own, usual = uniq(n for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == name for n in names_of({k: v for k, v in mo.items() if k in ("command", "view", "events")})), usual_fields(m)
         more += [f"The fields of {n} stand once, in line {line}:{differ([], usual[n])}." for rank, n, line, _ in places if rank == RANKS["fields"] and n in own and not here(line)]
         around = [line for rank, _, line, last in places if rank == RANKS["workflow"] and any(line < first <= last for *_, first, _ in mine)]
         heads = [p for p in places if p[0] == RANKS["head"] and p[2] in around and p[3] > p[2]]
