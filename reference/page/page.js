@@ -394,7 +394,7 @@ function looseEnds(board) {                                                     
   }
   return [...out.values(), ...[...spelt].filter(([k, by]) => k && by.size > 1 && [...by.keys()].some(n => outside.has(n))).map(([, by]) => ({ rule: 'One system, two names', names: Object.fromEntries(by) }))];
 }
-function arrows(board) {                                                        // one for each two boxes, kind and direction. Its items are the events; or the calls, as many as the end that names more of them has, each with everything the other end names: no outline says which ⚙ sends which command
+function arrows(board) {                                                        // one for each two boxes, kind and direction. Its items are the events; or the calls, as many as the end that names more of them has, each with everything the other end names: no outline says which ⚙ sends which command. `either`: where both ends name several, the end of which nobody knows which it is
   const home = homes(board), off = looseEnds(board), ways = new Map();
   for (const e of board) for (const { kind, other, what, keys, ...at } of e.crosses) {
     const o = home.get(other), there = o ? o.region : other, name = plain(what), way = JSON.stringify([kind === 'event' ? kind : 'call', ...(kind === 'calls' ? [e.region, there] : [there, e.region])]);
@@ -405,10 +405,10 @@ function arrows(board) {                                                        
   }
   const once = places => [...new Map(places.map(p => [JSON.stringify(p), p])).values()], every = end => [...end.values()].flat(), ahead = places => places.length > 0 && places.every(p => p.mark);      // built once is built
   return [...ways].filter(([, [sent, taken]]) => sent.size || taken.size).map(([way, [sent, some, read]]) => {      // a view read directly is no arrow, but an end without a match
-    const [kind, from, to] = JSON.parse(way), taken = some.size ? some : read;
+    const [kind, from, to] = JSON.parse(way), taken = some.size ? some : read, unsure = kind === 'call' && once(every(sent)).length > 1 && taken.size > 1;
     return { kind, from, to, items: [...(kind === 'event' || taken.size >= sent.size ? taken : sent).keys()].map(name => {
       const start = once(sent.get(name) || (kind === 'call' ? every(sent) : [])), end = once(taken.get(name) || every(taken));
-      return { what: (taken.has(name) ? end : start)[0].what, from: start, to: end, planned: ahead(start) || ahead(end), off: off.filter(x => ARROW_RULES[kind].includes(x.rule) && x.from === from && x.to === to && plain(x.of) === name) };
+      return { what: (taken.has(name) ? end : start)[0].what, from: start, to: end, planned: ahead(start) || ahead(end), off: off.filter(x => ARROW_RULES[kind].includes(x.rule) && x.from === from && x.to === to && plain(x.of) === name), either: unsure && (taken.has(name) ? 'from' : 'to') };
     }) };
   });
 }
@@ -448,7 +448,8 @@ function says(x) {
   }[rule];
 }
 const lacks = ({ rule, from: a, to: b, what, of }) => ({                          // the same in the list under an arrow, where the event or call is already named
-  'Event nobody sends': `${a} doesn’t record it`, 'Field nobody sends': `${a} doesn’t send its field “${what.slice(plain(of).length + 1)}”`, 'Call nobody takes': `nothing in ${b} has ${a} as its caller`, 'Call nobody makes': `nothing in ${a} calls ${b}` })[rule];
+  'Event nobody sends': `${a} doesn’t record it`, 'Field nobody sends': `${a} doesn’t send its field “${what.slice(plain(of).length + 1)}”`, 'Call nobody takes': `nothing in ${b} has ${a} as its caller`, 'Call nobody makes': `nothing in ${a} calls ${b}`,
+  'Direct read': `by the book, ${a} would have a view of its own` })[rule];
 function screensOf({ e, g }, who) {                                             // a person's screens in one domain: each once in every workflow they use it in, with the places they do and the first card to go to
   const rows = new Map();
   for (const p of e.people.get(who) || []) {
@@ -590,23 +591,27 @@ function links(m) {                                                             
   }
   return { stored, feeds, reads };
 }
-function otherEnds(e, board, names) {                                           // where these events, commands and ⚙ of a domain meet another one on the board
+const WHICH = 'no outline says which';                                          // of several calls from one domain to several commands of another: arrows()
+function otherEnds(e, board, names) {                                           // where these events, commands and ⚙ of a domain meet another one on the board. `unsure`: it is one of those named
   const out = new Map(), add = x => out.set(JSON.stringify(x), x);
   for (const o of board) if (o.region !== e.region) {
-    const theirs = kind => uniq(o.crosses.filter(x => x.kind === kind && e.names.includes(x.other)).map(x => x.what)), takes = theirs('command').length ? theirs('command') : theirs('view'), calls = theirs('calls');
+    const all = (a, b, kind) => a.crosses.filter(x => x.kind === kind && b.names.includes(x.other)), theirs = kind => uniq(all(o, e, kind).map(x => x.what)), takes = theirs('command').length ? theirs('command') : theirs('view'), calls = theirs('calls');
+    const several = kind => uniq(all(kind === 'calls' ? e : o, kind === 'calls' ? o : e, 'calls').map(x => JSON.stringify([x.what, x.slice, x.wf]))).length > 1 && (kind === 'calls' ? takes : uniq(all(e, o, 'command').map(x => x.what))).length > 1;
     for (const what of theirs('event').map(plain)) if (names.includes(what)) add({ what, said: 'taken in by another domain', to: o.region, by: [] });
     for (const { kind, other, what } of e.crosses) if (o.names.includes(other) && names.includes(what.replace('⚙ ', ''))) {
-      if (kind === 'calls' && takes.length) add({ what, said: 'taken by another domain', to: o.region, by: takes });
-      else if (kind === 'command' && calls.length) add({ what, said: 'called by another domain', to: o.region, by: calls });
+      if (kind === 'calls' && takes.length) add({ what, said: 'taken by another domain', to: o.region, by: takes, unsure: several(kind) });
+      else if (kind === 'command' && calls.length) add({ what, said: 'called by another domain', to: o.region, by: calls, unsure: several(kind) });
     }
   }
   return [...out.values()];
 }
-function needs({ m, e }, board, name) {                                         // of a slice: what it needs from other slices, what it takes in from other systems, and who uses what is in it
+function needs({ m, e }, board, name) {                                         // of a slice: what it needs from other slices, what it takes in from other systems, and who uses what is in it. gives: where that goes to people and other systems, which only its own cards say
   const { stored, feeds, reads } = links(m), mine = m.workflows.flatMap(w => w.moments.filter(mo => mo.slice === name)), events = mine.flatMap(mo => mo.events || []);
   const own = uniq(mine.flatMap(mo => [...(mo.events || []).map(x => plain(x.name)), mo.command, mo.view]).filter(Boolean)), gears = uniq(mine.flatMap(mo => [mo.trigger, mo.reader]).filter(t => t?.calls && t.processor).map(t => t.processor));
   const given = (m.specs || []).filter(s => s.slice === name).flatMap(s => s.given.map(x => plain(x.name))), meet = otherEnds(e, board, [...own, ...gears]);
   return {
+    gives: mine.flatMap(mo => [...(mo.view && mo.reader && !mo.reader.processor && !reads.get(mo.view).some(x => x.at !== name) ? [{ what: mo.view, to: mo.reader }] : []),      // where another slice reads the view too, `used` has them all
+      ...[mo.trigger, mo.reader].filter(t => t?.calls && t.processor && !meet.some(x => x.what === '⚙ ' + t.processor)).map(t => ({ what: '⚙ ' + t.processor, calls: t.calls }))]),
     needs: uniq([...mine.flatMap(mo => (mo.fed_by || []).map(plain)), ...given]).filter(n => !own.includes(n)).map(what => ({ what, from: uniq((stored.get(what) || []).map(s => s.at)) })),
     takes: uniq(events.filter(x => m.lanes.external.includes(x.lane)).map(x => plain(x.name))).map(what => ({ what, from: events.find(x => plain(x.name) === what).lane })),
     used: [...own, ...gears.map(n => '⚙ ' + n)].flatMap(what => [feeds.get(what), reads.get(what)?.some(x => x.at !== name) && reads.get(what)].filter(Boolean).map(by => ({ what, said: 'read by', by })).concat(meet.filter(x => x.what === what))),
@@ -616,6 +621,7 @@ function contract({ m, T }, n) {                                                
   const all = m.fields?.[n] || [...(T.F[n]?.keys() || [])].map(f => `${f}: ${T.usual(n, f)}`), quote = l => /}|^"|, (?=-?[\w.[\]-]+(?::|, |$)|")/.test(l) ? JSON.stringify(l) : l;
   return all.length ? ` {${all.map(quote).join(', ')}}` : '';
 }
+const someOf = said => said.startsWith('taken') ? 'one of ' : 'one or more of ';      // a ⚙ sends one command, and a command can be sent by several
 function brief(r, board, name) {                                                // a slice as text, as `model.py show` prints it: its part of the outline, then what it needs and who uses it, and where it stands
   const { needs: need, used } = needs(r, board, name), order = r.g.slices.map(s => s.name), i = order.indexOf(name), out = [], list = by => by.map(b => /, |^"/.test(b) ? JSON.stringify(b) : b).join(', '); let wf, on;
   for (const l of r.text.split(/\r?\n/)) {
@@ -623,7 +629,7 @@ function brief(r, board, name) {                                                
     if (on && l.trim()) out.push(l);
   }
   if (need.length) out.push('', 'Needs, from other slices:', ...need.map(({ what, from }) => `- ${what}${contract(r, what)} from slice ${from.join(', ') || '??? (nothing stores it)'}`));
-  if (used.length) out.push('', 'Used by:', ...used.map(({ what, said, to, by }) => `- ${what} is ${said}${to ? `: ${to}${by.length ? `, ${said.startsWith('taken') ? 'with ' : ''}${list(by)}` : ''}` : ` ${by.map(x => `${x.by || 'no command'} (slice ${x.at})`).join('; ')}`}`).sort());
+  if (used.length) out.push('', 'Used by:', ...used.map(({ what, said, to, by, unsure }) => `- ${what} is ${said}${to ? `: ${to}${by.length ? `, ${said.startsWith('taken') ? 'with ' : ''}${unsure && by[1] ? `${someOf(said)}${list(by)}; ${WHICH}` : list(by)}` : ''}` : ` ${by.map(x => `${x.by || 'no command'} (slice ${x.at})`).join('; ')}`}`).sort());
   return [...out, '', `On the timeline: after ${order[i - 1] || 'the start'}, before ${order.slice(i + 1).find(n => n !== name) || 'the end'}.`].join('\n');
 }
 function slicesIn(r) {                                                          // every slice of a domain once, with its status and where it first stands: { status, k, chapter }
@@ -965,15 +971,18 @@ function landscape() {
     if (x.rule === 'Direct read') note(x.from, 'Direct read', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
     for (const n in x.names) note(n, 'Naming', says(x));
   }
-  return { boxes, plan, ways: all.map(w => ({ ...w, from: boxes.find(b => b.name === w.from), to: boxes.find(b => b.name === w.to), late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })) };
+  const direct = Object.values(Object.groupBy(loose.filter(x => x.rule === 'Direct read' && !all.some(w => w.kind === 'call' && w.from === x.from && w.to === x.to && w.items.some(i => i.to.some(p => p.what === x.what)))), x => JSON.stringify([x.from, x.to])))      // a view that another domain reads is no arrow, but stands in the lists of both, unless a call has it at its end
+    .map(list => ({ kind: 'read', from: list[0].from, to: list[0].to, items: list.map(x => { const at = home.get(x.to).crosses.filter(c => c.kind === 'view' && c.what === x.what && home.get(c.other)?.region === x.from); return { what: x.what, from: [], to: at, planned: at.every(p => p.mark), off: [x] }; }) }));
+  const [ways, reads] = [all, direct].map(list => list.map(w => ({ ...w, from: boxes.find(b => b.name === w.from), to: boxes.find(b => b.name === w.to), late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })));
+  return { boxes, plan, ways, reads };
 }
 function cardAt({ what, slice }, region) {                                      // the card that stands for an event or a call on a domain's timeline, or, for what only a scenario tells, the first of its slice: "2|card|event-order-placed"
   const i = regions.findIndex(r => r.m.region === region), cards = regions[i]?.g.cards || [], named = cards.filter(n => n.name === plain(what.replace(/^⚙ /, '')) && isEdge(n));
   const n = named.find(n => n.slice === slice) || named[0] || cards.find(n => n.slice === slice);
   return atCard(i, n);
 }
-const wayTitle = w => w.kind === 'event' ? `${w.from.name} → ${w.to.name}` : `${w.from.name} calls ${w.to.name}`;
-const amount = w => count(w.items.length, w.kind) + (w.late ? `, ${w.late < w.items.length ? w.late + ' ' : ''}not built yet` : '');
+const wayTitle = w => w.from.name + ({ event: ' → ', call: ' calls ', read: ' reads straight from ' })[w.kind] + w.to.name;
+const amount = w => count(w.items.length, w.kind === 'read' ? 'view' : w.kind) + (w.late ? `, ${w.late < w.items.length ? w.late + ' ' : ''}not built yet` : '');
 
 function drawLand() {
   const boxHtml = (b, r) => `<div class="box${b.third ? ' third' : b.i < 0 ? ' bare' : ''}" data-box="${r}"><button type="button">${name(b.name)}<small>${esc(b.about)}</small>${b.late ? `<small class="late">${b.late} not built yet</small>` : ''}${uniq(b.notes.map(n => n.type)).map(type => `<em>! ${type}</em>`).join('')}</button>` +
@@ -1078,13 +1087,13 @@ const block = (title, rows, lead = '') => rows.length ? `<h3>${title}</h3>${lead
 const atCard = (i, n) => n && `${i}|card|${n.id}`, atField = (i, el, f) => regions[i].g.find(el) && `${i}|field|${JSON.stringify([el, f])}`;      // what only a scenario tells has no card, so no path either
 const fieldRow = (el, f) => row(atField(cur, el, f), `<q>${esc(T.usual(el, f))}</q><b>${esc(f)}</b>`, whence(el, f));
 const turn = () => `<div class="turn">${past.length ? '<button type="button" class="plain" data-do="back" aria-label="Back" title="Back">‹</button>' : ''}<button type="button" class="plain" data-do="close" aria-label="Close" title="Close (Esc)">×</button></div>`;
-const head = (dot, over, title, walk = '') => `<div class="head">${walk}${turn()}<div class="top">${over ? `<small>${dot ? `<i class="dot ${dot}"></i>` : ''}<span>${esc(over)}</span></small>` : ''}<h2>${name(title)}</h2></div></div>`;
+const head = (dot, over, title, walk = '') => `<div class="head">${walk}${turn()}<div class="top">${over ? `<small>${dot ? `<i class="dot ${dot}"></i>` : ''}<span>${esc(over)}</span></small>` : ''}<h2 tabindex="-1">${name(title)}</h2></div></div>`;
 const offWalk = () => !!now.beside && !now.shape.steps.includes(now.at);          // in Focus, a card that is drawn and is no step: a screen over a spec's command, an event that is only checked
 const walk = () => { const n = now.shape.steps.length, i = now.i, far = now.shape.legs?.length > 1; return `<div class="walk${n > 1 ? '' : ' lone'}">${n > 1 ? `<button type="button" data-do="prev" aria-label="Previous step" title="Previous step (←)"${i < 1 ? ' disabled' : ''}>←</button><button type="button" data-do="next" aria-label="Next step" title="Next step (→)"${i > n - 2 ? ' disabled' : ''}>→</button>` : ''}<span>${far ? `<b>${name(now.at.region)}</b> ` : ''}${offWalk() ? n > 1 ? `Not one of the ${n} steps` : 'Not a step' : n > 1 ? `Step ${i + 1} of ${n}` : ''}</span><button type="button" class="fold" data-do="fold">${panel.classList.contains('peek') ? 'Details' : 'Less'}</button></div>`; };
 const act = (text, button = '<button type="button" data-do="copy">Copy for Claude</button>') => `<div class="act"><span>${text}</span>${button}</div>`;
 const more = html => `<div class="more">${html}</div>`;                         // on a phone only behind *Details*
 
-const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in progress)' }, slicesOf = places => uniq(places.map(p => (p.slice || p.what) + (built[p.mark] || ''))).join(', ');
+const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in progress)' }, slicesOf = (places, glue = ', ') => uniq(places.map(p => (p.slice || p.what) + (built[p.mark] || ''))).join(glue);
 const MONTHS = 'January February March April May June July August September October November December'.split(' ');
 function howFar(status) {                                                       // a workflow's line "7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83", as a sentence
   const [step, how, day, commit] = status.split(' · '), no = step.match(/^\d+/)?.[0], [, y, m, d] = day?.match(/^(\d{4})-(\d\d)-(\d\d)$/) || [];
@@ -1129,7 +1138,8 @@ function openIn(i) {
   }
   return r.open = all;
 }
-const points = i => openIn(i).length + !!regions[i].unsaved, tally = n => `${n} open<span> point${n === 1 ? '' : 's'}</span>`;
+const points = i => openIn(i).length + !!regions[i].unsaved, allPoints = () => missing.length + loose.length + regions.reduce((n, r, i) => n + points(i) - openIn(i).filter(o => o.kind === OFF).length, 0);      // of a domain; and of the whole board, each once: an end without a match stands in the list of both domains
+const tally = n => `${n} open<span> point${n === 1 ? '' : 's'}</span>`;
 const openRows = (i, kind) => openIn(i).filter(o => o.kind === kind).map(o => row(o.at, o.note ? wire(o.text) : `<b>${name(o.lead)}</b> ${esc(o.text)}`, [o.why && esc(o.why), o.slices.length ? esc(o.slices.join(', ')) + (o.on ? ' · ' + name(o.on) : '') : o.note ? 'The whole model' : ''].filter(Boolean).join('<br>')));
 const noteBox = ({ kind, note, lead, text, why, on, at }) => {                  // the same on its slice, as the note that the board shows
   const say = note ? wire(note) : `! ${esc(lead)}${kind === OFF ? ': ' : ' '}${esc(text)}${why ? ': ' + esc(why) : ''}`, k = Object.keys(OPEN).find(k => OPEN[k] === kind) || 'problem', own = say + (on ? `<small>on ${name(on)}</small>` : '');
@@ -1141,13 +1151,14 @@ function crossing(w, here) {                                                    
   const flows = {}; for (const x of w.items) (flows[(x.to[0] || x.from[0]).wf] ??= []).push(x);
   const item = x => {
     const ends = [[x.to[0], w.to], [x.from[0], w.from]], go = (here === w.from ? ends.reverse() : ends).map(([p, box]) => p && cardAt(p, box.name)).find(Boolean);
-    return row(go, `${x.off.length ? '<i class="off">!</i> ' : ''}<b>${name(x.what)}</b>`, [[w.from, x.from], [w.to, x.to]].filter(([, p]) => p.length).map(([box, p]) => `${name(box.name)}: ${esc(slicesOf(p))}`).join(' → '), x.off.map(o => `<small class="no">${o.rule}: ${esc(lacks(o))}</small>`).join(''));
+    const says = [['from', w.from], ['to', w.to]].filter(([end]) => x[end].length).map(([end, box]) => `${name(box.name)}: ${esc(slicesOf(x[end], end === x.either ? ' or ' : ', '))}`).join(' → '), open = x.either && slicesOf(x[x.either], '\n').includes('\n');
+    return row(go, `${x.off.length ? '<i class="off">!</i> ' : ''}<b>${name(x.what)}</b>`, says + (open ? `; ${WHICH}` : ''), x.off.map(o => `<small class="no">${o.rule}: ${esc(lacks(o))}</small>`).join(''));
   };
   return Object.entries(flows).map(([wf, list]) => `<p class="flow">${name(list[0].to[0] ? w.to.name : w.from.name)}: ${esc(wf)}</p><ul>${list.map(item).join('')}</ul>`).join('');
 }
 const wayHead = w => `<h4 class="way ${w.kind}">${esc(wayTitle(w))}<q>${amount(w)}</q></h4>`;
 function edges(box) {                                                           // what goes out of a box, and what comes in
-  const [out, back] = [['from', 'to'], ['to', 'from']].map(([side, other]) => { const own = net.ways.filter(w => w[side] === box), next = uniq(own.map(w => w[other])); return next.flatMap(o => own.filter(w => w[other] === o)).map(w => wayHead(w) + crossing(w, box)).join(''); });      // events and calls of one neighbour together
+  const [out, back] = [['from', 'to'], ['to', 'from']].map(([side, other]) => { const own = [...net.ways, ...net.reads].filter(w => w[side] === box), next = uniq(own.map(w => w[other])); return next.flatMap(o => own.filter(w => w[other] === o)).map(w => wayHead(w) + crossing(w, box)).join(''); });      // events and calls of one neighbour together
   return out || back ? `<h3>Goes out</h3>${out || '<p>Nothing.</p>'}<h3>Comes in</h3>${back || '<p>Nothing.</p>'}` : '<h3>Goes out, comes in</h3><p>Nothing crosses its edge.</p>';
 }
 function domain(i, button = '') {                                               // what a domain does and what isn't built yet, what is open, then what crosses its edge: on its box, and beside its timeline at rest
@@ -1190,10 +1201,11 @@ function otherEnd(n) {                                                          
     const out = offer.dir === 'out', ends = n.over[offer.dir], slices = what => slicesOf(ends.filter(x => callAt(x) === what).map(x => ({ slice: x.slice, what, mark: AHEAD[x.moment.status] })));
     return `<p>${out ? 'Could lead to any of these' : 'Any of these could have called'}. Pick one:</p><ul>${offer.names.map(what => `<li><button type="button" class="row" data-pick="${esc(what)}" aria-pressed="${what === offer.picked}"><b>${out ? '' : '⚙ '}${name(what)}</b><small>${esc(ends[0].region)} · ${esc(slices(what))}</small></button></li>`).join('')}</ul>`;
   }
-  const rows = net.ways.flatMap(w => [['from', 'to', 'Goes to '], ['to', 'from', 'Comes from ']].filter(([side, other]) => w[side].i === cur && w[other].i >= 0 && (n.kind !== 'event' || mine || regions[w[other].i].e.names.includes(n.lane))).flatMap(([side, other, word]) =>
-    w.items.filter(x => x[side].some(p => plain(p.what) === label)).flatMap(x => [...(mine ? [] : n.kind === 'event' && !x[other].length ? [row('', `<b>${name(w[other].name)}</b>`)] : x[other].map(p => row(cardAt(p, w[other].name), `${n.kind === 'event' ? '' : word}<b>${name(w[other].name)}</b>`, esc(slicesOf([p]))))),      // who takes in an event of ours, fate() says
-      ...x.off.map(o => row('', `<b class="no">${o.rule}</b> ${esc(lacks(o))}`))])));
-  return rows.length ? `<ul>${uniq(rows).join('')}</ul>` : '';
+  const ends = net.ways.flatMap(w => [['from', 'to', 'Goes to '], ['to', 'from', 'Comes from ']].filter(([side, other]) => w[side].i === cur && w[other].i >= 0 && (n.kind !== 'event' || mine || regions[w[other].i].e.names.includes(n.lane))).flatMap(([side, other, word]) =>
+    w.items.filter(x => x[side].some(p => plain(p.what) === label)).map(x => ({ w, x, other, word }))));
+  const rows = uniq(ends.flatMap(({ w, x, other, word }) => [...(mine ? [] : n.kind === 'event' && !x[other].length ? [row('', `<b>${name(w[other].name)}</b>`)] : x[other].map(p => row(cardAt(p, w[other].name), `${n.kind === 'event' ? '' : word}<b>${name(w[other].name)}</b>`, esc(slicesOf([p]))))),      // who takes in an event of ours, fate() says
+      ...x.off.map(o => row('', `<b class="no">${o.rule}</b> ${esc(lacks(o))}`))]));
+  return rows.length ? `${rows[1] && ends.some(({ x }) => x.either) ? `<p>Called by one or more of these; ${WHICH}:</p>` : ''}<ul>${rows.join('')}</ul>` : '';
 }
 
 const pages = {
@@ -1209,11 +1221,11 @@ const pages = {
     return head('', 'Person', now.who) + (boxes.length > 1 ? `<p>One name in ${boxes.length} domains, taken for the same person.</p>` : '') + boxes.map(({ name: domain, i }) => { const rows = screensOf(regions[i], now.who); return `<h3 class="in">${name(domain)}</h3>` + uniq(rows.map(r => r.wf)).map(wf => `<p class="flow">${esc(wf)}</p><ul>${rows.filter(r => r.wf === wf).map(r => screen(r, i)).join('')}</ul>`).join(''); }).join('');
   },
   way() { return head(now.way.kind === 'call' ? 'command' : 'event', amount(now.way), wayTitle(now.way)) + crossing(now.way); },
-  land() {
+  land() {                                                                      // at rest, and headed as the open points once the button has asked for them
     const all = regions.map((r, i) => ({ i, region: r.m.region, n: points(i) })), quiet = all.filter(o => !o.n).map(o => o.region), list = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-    return head('', '', 'Landscape') +
-      block('Not checked', [...missing.map(r => row('', `<b>${name(r.region || r.file)}</b> ${UNREAD}`)), ...regions.flatMap((r, i) => r.unsaved ? [row(`${i}|points|`, `<b>${name(r.m.region)}</b> changed without the save that checks it`)] : [])]) +
-      '<h3>Open points</h3>' + (quiet.length < all.length ? `<ul>${all.filter(o => o.n).map(o => row(`${o.i}|points|`, `<q>${o.n}</q><b>${name(o.region)}</b>`)).join('')}</ul>` : '') + (quiet.length ? `<p>Nothing is open in ${esc(list(quiet))}.</p>` : '') +
+    const doubt = block('Not checked', [...missing.map(r => row('', `<b>${name(r.region || r.file)}</b> ${UNREAD}`)), ...regions.flatMap((r, i) => r.unsaved ? [row(`${i}|points|`, `<b>${name(r.m.region)}</b> changed without the save that checks it`)] : [])]);
+    return (now ? head('', 'Landscape', 'Open points') + act(count(allPoints(), 'open point'), '') : head('', '', 'Landscape')) +
+      doubt + (now && !doubt ? '' : '<h3>Open points</h3>') + (quiet.length < all.length ? `<ul>${all.filter(o => o.n).map(o => row(`${o.i}|points|`, `<q>${o.n}</q><b>${name(o.region)}</b>`)).join('')}</ul>` : '') + (quiet.length ? `<p>Nothing is open in ${esc(list(quiet))}.</p>` : '') +
       block(LOST, regions.flatMap((r, i) => r.g.broken.map(b => row(`${i}|points|`, `<b>${name(r.m.region)}</b> ${esc(`${b.who} ${b.text}`)}`)))) +
       (block(OFF, loose.map(x => { const [rule, text] = says(x).split(/: (.*)/s); return row(!x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to), `<b>${rule}</b> ${esc(text)}`); }), '<p class="flow">Counted with both domains above.</p>') || `<p>Every end ${missing.length ? 'that can be checked ' : ''}matches.</p>`) +
       '<p class="aside">How the domains of this board talk to each other and to systems without an outline here, and who works in each, worked out from their outlines. An extension of Event Modeling: the timelines are the model.</p>';
@@ -1244,13 +1256,17 @@ const pages = {
       `<h3>Goes to</h3><ul>${shape.on.map(x => hop(x, '→')).join('') || '<li class="row">Nothing in the specs uses it</li>'}</ul>`);
   },
   slice() {                                                                     // what is open on it, what it needs and who uses it, as model.py tells agents; then its specs, and its cards
-    const r = regions[cur], own = openIn(cur).filter(o => o.slices.includes(now.slice)), specs = g.specs.filter(s => s.slice === now.slice), { needs: need, takes, used } = needs(r, regions.map(r => r.e), now.slice), empty = !now.shape.steps.length, kept = g.cards.filter(q => q.within === now.slice && !OPEN[q.kind]);      // kept: a smell that somebody accepted
+    const r = regions[cur], own = openIn(cur).filter(o => o.slices.includes(now.slice)), specs = g.specs.filter(s => s.slice === now.slice), { needs: need, takes, used, gives } = needs(r, regions.map(r => r.e), now.slice), empty = !now.shape.steps.length, kept = g.cards.filter(q => q.within === now.slice && !OPEN[q.kind]);      // kept: a smell that somebody accepted
     const fields = what => { const all = [...(T.F[what]?.keys() || [])]; return all.length ? ', with ' + esc(all.join(', ')) : ''; };
     const takesIn = ({ what, from }) => { const ways = net.ways.find(w => w.kind === 'event' && w.to.i === cur && (w.from.name === from || regions[w.from.i]?.e.names.includes(from))), item = ways?.items.find(x => plain(x.what) === what), p = item?.from[0], box = ways?.from; return row(p && cardAt(p, box.name), `<b>${name(what)}</b>`, `from ${name(from)}${p ? ', ' + esc(within(p.slice || p.wf, regions[box.i])) : box?.i < 0 ? `, ${esc(box.about)}` : ', which doesn’t record it'}${fields(what)}`); };
+    const goes = ({ what, to, calls }) => {                                       // in a sentence, because the cards stand further down
+      const other = calls || to.caller, home = homes(regions.map(r => r.e)).get(other), away = home && home !== r.e, who = `<b>${name(other || '')}</b>${home || byHand(m, to) ? '' : ', another system'}`;
+      return `<b>${name(what)}</b> ` + (calls ? `calls ${who}${away ? ', where nothing takes it' : ''}` : other ? `is read ${away ? 'directly ' : ''}by ${who}` : `is read ${to.role ? `by <b>${name(to.role)}</b>, ` : ''}on the screen <b>${name(to.screen || '??? ' + to.placeholder)}</b>`);
+    };
     return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice, walk()) + more(act([own.length && count(own.length, 'open point'), specs.length ? count(specs.length, 'spec') : 'no specs yet'].filter(Boolean).join(', ')) +
       (own.length ? '<h3>Open</h3>' + own.map(noteBox).join('') : '') + (kept.length ? '<h3>Accepted</h3>' + kept.map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('') : '') +
       (empty ? '' : `<h3>Needs, from other slices</h3>` + (need.length + takes.length ? `<ul>${need.map(({ what, from }) => row(atCard(cur, cardIn('event', what, from[0])), `<b>${name(what)}</b>`, `${from.length ? 'from ' + esc(within(from)) : 'nothing stores it'}${fields(what)}`)).join('')}${takes.map(takesIn).join('')}</ul>` : '<p>Nothing.</p>') +
-        '<h3>Used by</h3>' + (used.length ? used.map(x => `<p class="flow"><b>${name(x.what)}</b> is ${x.said}</p><ul>${(x.to ? across(x) : x.by.map(by => reader(x.what, by))).join('')}</ul>`).join('') : '<p>Nothing uses it.</p>')) +
+        '<h3>Used by</h3>' + (used.length + gives.length ? used.map(x => { const rows = x.to ? across(x) : x.by.map(by => reader(x.what, by)); return `<p class="flow"><b>${name(x.what)}</b> is ${x.said}${x.unsure && rows[1] ? `, ${x.said.startsWith('taken') ? 'with' : 'by'} ${someOf(x.said)}these; ${WHICH}` : ''}</p><ul>${rows.join('')}</ul>`; }).join('') + uniq(gives.map(goes)).map(x => `<p class="flow">${x}</p>`).join('') : '<p>Nothing on this board uses it.</p>')) +
       `<h3>Specs</h3>` + (specs.map(s => `<button type="button" class="row spec-title" data-at="${cur}|spec|${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') || '<p>No specs yet.</p>') + (empty ? '<h3>Cards</h3><p>No cards yet.</p>' : steps('Cards')));
   },
   chapter() {
@@ -1384,17 +1400,20 @@ function firstShown() {
 }
 const onBoard = () => (cur < 0 ? now?.at?.dom?.querySelector('button') : mapped ? $('#map .cur') : now?.sp?.dom || now?.at?.dom) || firstShown();
 const focusOn = el => el.focus({ preventScroll: true }), gone = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.offsetWidth;
-function refocus(d, was) {                                                      // after a button of the panel that was pressed from the keyboard, and isn't there any more: the same one anew, or the card
+const into = () => { const title = panel.querySelector('h2'); if (title) focusOn(title); return !!title; };      // from the keyboard into the panel, to its title: from there the keys scroll it, and Tab goes on to what stands under it
+const ABOUT = { card: 'at', spec: 'sp', slice: 'run', chapter: 'chapter', box: 'box', who: 'who', way: 'way' }, already = v => !!now && !mapped && v.page === now.page && v[ABOUT[v.page]] === now[ABOUT[v.page]];      // whether the panel shows this already
+function refocus(d, was) {                                                      // after a button of the panel that was pressed from the keyboard, and isn't there any more: the same one anew, or the card, or for the open points their button. was: what the panel showed
   const same = d.do === 'next' || d.do === 'prev' || d.do === 'fold' ? `[data-do="${d.do}"]:not(:disabled)` : d.step ? `[data-step="${d.step}"]` : d.pick ? `[data-pick="${CSS.escape(d.pick)}"]` : null;
-  focusOn(same && panel.querySelector(same) || d.do === 'close' && was?.dom?.isConnected && (was.dom.matches('button') ? was.dom : was.dom.querySelector('button')) || onBoard());
+  const at = was?.at?.dom, back = at?.isConnected ? at.matches('button') ? at : at.querySelector('button') : ['land', 'points'].includes(was?.page) && $('#points');
+  focusOn(same && panel.querySelector(same) || d.do === 'close' && back || onBoard());
 }
 function tell() {                                                               // for a screen reader: the card one is at, what it is, and the step
   const n = now?.page === 'card' && now.at, all = now?.shape?.steps.length;
   $('#said').textContent = n ? `${LABEL[n.kind] || n.kind}: ${plain(n.name)}${all > 1 && !offWalk() ? `, step ${now.i + 1} of ${all}` : ''}` : now?.sp ? `Spec: ${now.sp.title}` : '';
 }
 const close = () => { if (!now?.shape && !held) shut = true; show(null); };       // closing a card goes back to what stands there at rest; closing that, or the open points, leaves the panel shut
-function pressed() {                                                            // what the buttons say: whether the open points are what the panel shows; whether Focus is on, and whether there is something that it could draw
-  $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && (now ? ['land', 'points'].includes(now.page) : cur < 0));
+function pressed() {                                                            // what the buttons say: whether the open points were asked for, and are what the panel shows; whether Focus is on, and whether there is something that it could draw
+  $('#points').setAttribute('aria-expanded', !!panel.innerHTML && !held && ['land', 'points'].includes(now?.page));
   $('#alone').setAttribute('aria-pressed', !!alone); $('#alone').disabled = !drawable(now || held);
 }
 /* Focus. A switch that draws only what is picked, and then whatever is picked next, until it is switched off or nothing is picked any more. It is never on by itself. */
@@ -1447,8 +1466,9 @@ function leadsTo(kind, k) {                                                     
   if (kind === 'who') return views.who(k, land.boxes.find(b => b.people.some(p => p.who === k)));
   return views[kind]?.(g[{ chapter: 'chapters', slice: 'slices', spec: 'specs' }[kind]][k]) || { page: kind };      // the open points, or what a domain does
 }
+const parted = at => at?.match(/^(-?\d+)\|(\w+)\|(.*)$/s) || [];                  // "2|card|event-order-placed"
 function goTo(at, how) {                                                        // where a row of the Contents or the panel leads, or a hit of the search: on whichever domain's timeline that is
-  const [, i, kind, k] = at.match(/^(-?\d+)\|(\w+)\|(.*)$/s), n = alone && kind === 'card' && regions[i].g.cards.find(n => n.id === k);
+  const [, i, kind, k] = parted(at), n = alone && kind === 'card' && regions[i].g.cards.find(n => n.id === k);
   if (along(n)) return goAlong(n, how?.back || []);
   if (+i !== cur) +i < 0 ? enterLand() : openRegion(+i);
   if (['land', 'points', 'domain'].includes(kind)) { shut = false; if (cur >= 0) panel.classList.remove('peek'); }
@@ -1458,7 +1478,7 @@ const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ..
 const heading = q => ({ get box() { return { ...boxOf(ruler.querySelector(q)), y: 0, h: 0 }; } });      // where to go for a slice or a workflow without cards: to its name, at the board's top edge
 const called = (what, title, more = '') => `${what}<b>“${name(title)}”</b>${more}`;      // how the line over the board names what Focus draws
 const views = {                                                                 // what the board and the panel show for each thing one can point at
-  box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
+  box: b => { const [ways, reads] = [land.ways, land.reads].map(all => all.filter(w => w.from === b || w.to === b)); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...[...ways, ...reads].flatMap(w => [w.from, w.to])]), steps: [] } }; },
   who: (who, b) => ({ page: 'who', who, at: b, shape: { ways: [], boxes: land.boxes.filter(o => o.people.some(p => p.who === who)), who, steps: [] } }),
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
   card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = { ...journey(g, c), called: called('the journey of ', c.name) }; return view('card', shape, shape.enters.get(c)); },
@@ -1474,7 +1494,7 @@ const views = {                                                                 
 };
 function step(i) {
   if (!now?.shape?.steps[i]) return;
-  const had = $('#size').contains(document.activeElement);
+  const had = $('#size').contains(document.activeElement), title = document.activeElement?.matches('#panel h2');
   if (now.beside) { const { past: way, ...walk } = now.beside; [now, past] = [walk, way]; }      // back into the walk
   if (now.page === 'slice' || now.page === 'chapter') { past = [...past, spot(document.activeElement)]; now = { ...now, page: 'card', id: undefined }; }
   now.i = i; now.at = now.shape.steps[i]; notice();
@@ -1489,7 +1509,7 @@ function step(i) {
     const r = seen(); if (r) panel.scrollTop += r.bottom > 0 ? r.bottom + 14 : r.top < 0 ? r.top - 14 : 0;
   }
   light(now.shape); reveal(now.at, { jump: away }); remember(); mark(); tell();
-  if (had && gone() && now.at.dom) focusOn(now.at.dom);                       // it was on a card, and another domain's timeline has come up
+  if (title) into(); else if (had && gone() && now.at.dom) focusOn(now.at.dom);      // it was on the panel's title; or on a card, and another domain's timeline has come up
 }
 function pick(what) {                                                           // the same walk, now through the command that was picked for a call, or back through the ⚙; and the step into it
   const { start, picks, offers } = now.shape, into = now.at.over[offers.get(now.at).dir].find(n => callAt(n) === what);
@@ -1654,7 +1674,7 @@ function level(i) {                                                             
 function enterLand() {
   level(-1);
   $('#title').textContent = regions.map(r => r.m.project).find(Boolean) || 'Event model';
-  $('#points').innerHTML = tally(missing.length + loose.length + regions.reduce((n, r, i) => n + points(i) - openIn(i).filter(o => o.kind === OFF).length, 0));      // each once: an end without a match stands in the list of both domains
+  $('#points').innerHTML = tally(allPoints());
   panel.innerHTML ||= rest(); drawLand(); fitLand(.6);
   scroll.scrollTo(0, 0);
 }
@@ -1685,7 +1705,7 @@ function wireUp() {
   panel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && held) hint(); });
   panel.addEventListener('pointermove', e => {                                  // a row of the panel lights what it leads to, where that is on this timeline
     const r = e.pointerType === 'mouse' ? e.target.closest('[data-at]') : over; if (r === over) return; over = r;
-    const [, i, kind, k] = r?.dataset.at.match(/^(-?\d+)\|(\w+)\|(.*)$/s) || [];
+    const [, i, kind, k] = parted(r?.dataset.at);
     hint(cur >= 0 && +i === cur && k ? leadsTo(kind, k) : null);
   });
   panel.addEventListener('pointerleave', () => { over = null; peek(); });
@@ -1708,12 +1728,13 @@ function wireUp() {
     if (dragged) return;
     if (e.detail === 2 && first) { openRegion(first.i); first = null; return show(null); }
     const t = target(e);
+    if (!e.detail && t && already(t.next()) && into()) return;                 // from the keyboard, on what is picked already
     if (t?.there) goAlong(t.there); else if (alone && t?.own) step(0); else if (t) show(t.next(), alone ? { back: [...past, spot()] } : {}); else if (!alone && (now || held)) show(null);      // beside the cards nobody falls out of Focus by accident
     first = cur < 0 && t?.el.matches('.box') && now.box.i >= 0 ? now.box : null;
   });
   panel.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    const keys = !e.detail && document.activeElement === b, was = now?.at;      // pressed from the keyboard
+    const keys = !e.detail && document.activeElement === b, was = now;          // pressed from the keyboard
     settle(); take();
     const d = b.dataset, copy = async (text, next) => { const label = b.dataset.label ||= b.textContent, told = next && b.previousElementSibling; if (told) told.dataset.was ??= told.textContent; b.style.minWidth = b.offsetWidth + 'px'; clearTimeout(b.again); try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (told) told.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } b.again = setTimeout(() => { b.textContent = label; if (told) told.textContent = told.dataset.was; }, 2000); };      // the button keeps its size, and what to do now stands beside it
     if (d.at) goTo(d.at, onward(b));
@@ -1742,7 +1763,10 @@ function wireUp() {
   $('#toc').onclick = () => setList(list.hidden);
   list.addEventListener('click', e => {
     const b = e.target.closest('button,summary'); if (!b) return;
-    if (b.dataset.at) { if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard()); }
+    if (b.dataset.at) {
+      const [, i, kind, k] = parted(b.dataset.at); if (!e.detail && +i === cur && already(leadsTo(kind, k)) && into()) return;
+      if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard());
+    }
     else if (b.dataset.tab) { tab = b.dataset.tab; drawList(); remember(); }
     else if (b.matches('summary')) {                                            // of a long list: the first click brings up what is still hidden, the next one folds it
       const part = b.parentNode, brief = part.open && part.matches('.brief');
@@ -1751,7 +1775,7 @@ function wireUp() {
     else setList(false);
   });
   $('#alone').onclick = () => turnAlone(!alone);
-  $('#skip').onclick = () => focusOn(firstShown());
+  $('#skip').onclick = () => focusOn(firstShown()); $('#into').onclick = into;
   $('#only').onclick = e => { if (e.target.closest('button')) { turnAlone(false); $('#alone').focus({ preventScroll: true }); } };
   $('#in').onclick = () => { zoomTo(zoom * 1.25); remember(); }; $('#out').onclick = () => { zoomTo(zoom / 1.25); remember(); }; $('#fit').onclick = fit;
   scroll.addEventListener('scroll', stick, { passive: true });
@@ -1793,7 +1817,7 @@ function wireUp() {
       const told = $('.card[data-ends]:not([data-hush]):is(:hover,:focus-visible)');      // the names behind its stubs are the next layer
       if (told) { told.dataset.hush = 'yes'; for (const gone of ['mouseleave', 'blur']) told.addEventListener(gone, () => delete told.dataset.hush, { once: true }); return; }
       if (!wide() && !list.hidden) { const had = list.contains(there); showList(false); if (had) $('#toc').focus(); return; }
-      if (alone) turnAlone(false); else if (now || held) { const had = panel.contains(there), was = now?.at; show(null); if (had && gone()) refocus({ do: 'close' }, was); }
+      if (alone) turnAlone(false); else if (now || held) { const had = panel.contains(there) || there === $('#into'), was = now; show(null); if (had && gone()) refocus({ do: 'close' }, was); }
     }
     if (e.target.closest?.('.find')) return;
     if (e.key === '/') { e.preventDefault(); box.focus(); }
@@ -1850,6 +1874,7 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   const first = now, again = () => { measure(); follow(); reveal(now?.at || now?.sp, { link: linked && now === first }); };      // the Landscape was fitted in another typeface
   document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
+  Promise.race([document.fonts?.ready, new Promise(done => setTimeout(done, 2000))]).then(() => $('#key').classList.add('set'));      // where the key's lines break, too: so it is seen from then on
   if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(again));      // and until then, on a board of one domain, the browser goes to a linked card by itself
 }
 globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, links, otherEnds, needs, brief, slicesIn, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests

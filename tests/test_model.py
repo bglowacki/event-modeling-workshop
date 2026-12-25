@@ -712,6 +712,8 @@ SKETCH = """# Sketch
 - screen Start (Agent): going on
 """                                                                    # at the Story Board: no slices yet
 TWICE = ASKED + ASK + ASK.replace("Ask for the money", "Ask once more").replace("Charge the customer", "Remind the customer")      # two that call, one of them again later in the story
+AGAIN_ASKED = ASKED + ASK.replace("Ask for the money", "Ask once more")      # one \u2699 that calls in two slices
+GIVES = TAKES + "\n### Give it back [planned]\n- command Refund\n  - caller Shop floor: POST /refunds\n  - event Order refunded\n"      # and two commands to call
 
 
 def drawn(*texts):
@@ -748,7 +750,7 @@ def test_a_slice_with_only_an_outside_event_keeps_its_status():
 
 
 def test_a_call_is_counted_at_the_end_that_names_more():
-    call, two = ("call", "Shop floor", "Payments"), TAKES + "\n### Give it back [planned]\n- command Refund\n  - caller Shop floor: POST /refunds\n  - event Order refunded\n"
+    call, two = ("call", "Shop floor", "Payments"), GIVES
     slices = lambda *texts: [(i["what"], [p[1] for p in i["from"]], [p[1] for p in i["to"]]) for a in M.arrows([M.ends(M.parse(x)) for x in texts]) if (a["kind"], a["from"], a["to"]) == call for i in a["items"]]
     assert drawn(TAKES, ASKED)[call] == (1, 0, 0) and drawn(two, ASKED)[call] == (2, 1, 0) == drawn(TAKES, TWICE)[call]
     assert slices(TAKES, TWICE) == [("\u2699 Charge the customer", ["Ask for the money"], ["Record a payment"]), ("\u2699 Remind the customer", ["Ask once more"], ["Record a payment"])]
@@ -758,6 +760,26 @@ def test_a_call_is_counted_at_the_end_that_names_more():
     assert call not in drawn(READS, SHOP) and drawn(READS)[call] == (1, 0, 0)      # another domain that reads a view is no arrow, a system without an outline is
     assert slices(READS, ASKED) == [("Payments made", ["Ask for the money"], ["See the payments"])]      # unless its outline says that it calls
     assert drawn(TAKES.replace("- events: Payments", "- events: Till"), ASKED.replace("calls Payments", "calls Till"))[call] == (1, 0, 0)      # a part's name means its domain
+
+
+def test_which_of_several_calls_goes_with_which_command_is_left_open():
+    """No outline says it. So an arrow says at which end nobody knows, and `show` that nobody does. Where one end has only one, there is nothing to tell apart."""
+    def told(*texts):
+        read = [M.parse(t) for t in texts]
+        board = [M.ends(m) for m in read]
+        said = [x for m in read for x in M.other_end(m, {"Record payment", "Refund", "Charge the customer", "Remind the customer", "Warn the customer"}, board)]
+        return [i["either"] for a in M.arrows(board) if a["kind"] == "call" for i in a["items"]], {what: s for what, s in said if s.startswith(("taken by", "called by"))}
+    charge, remind, warn = (f"\u2699 {n} the customer" for n in ("Charge", "Remind", "Warn"))
+    either, said = told(GIVES, TWICE)
+    assert either == ["from", "from"] and said == {**dict.fromkeys(("Record payment", "Refund"), f"called by another domain: Shop floor, one or more of {charge}, {remind}; no outline says which"),
+                                                   **dict.fromkeys((charge, remind), "taken by another domain: Payments, with one of Record payment, Refund; no outline says which")}, (either, said)
+    either, said = told(GIVES, TWICE + ASK.replace("Ask for the money", "Ask at last").replace("Charge the customer", "Warn the customer"))      # more calls than commands
+    assert either == ["to"] * 3 and said[warn] == said[charge] and said["Refund"].endswith(f"one or more of {charge}, {remind}, {warn}; no outline says which"), (either, said)
+    either, said = told(GIVES, AGAIN_ASKED)                            # who calls is certain then, and not from which slice
+    assert either == ["from", "from"] and said == {**dict.fromkeys(("Record payment", "Refund"), f"called by another domain: Shop floor, {charge}"), charge: "taken by another domain: Payments, with one of Record payment, Refund; no outline says which"}, (either, said)
+    for texts in ((TAKES, TWICE), (GIVES, ASKED), (TAKES, ASKED)):
+        either, said = told(*texts)
+        assert not any(either) and said and not any("one of" in s or "which" in s for s in said.values()), (either, said)
 
 
 def test_the_made_up_board_has_all_there_is_to_draw():
@@ -933,7 +955,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "096f99337a5a" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "0fc3e2a44cad" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -1231,7 +1253,8 @@ def several():
     reads = TAKES + "\n### See the payments [done]\n- view Payments made\n  - from Order paid\n  - caller Shop floor: GET /payments\n- event ??? Card lost (Shop floor)\n"
     return [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
             [PAYMENTS, SHOP.replace("Payments", "payments")], [M.write(ODD), ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS],
-            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH], [STOCK, THEIRS, SHOP]]
+            [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH], [STOCK, THEIRS, SHOP],
+            [GIVES, TWICE], [GIVES, AGAIN_ASKED], [GIVES, ASKED], [TAKES, TWICE]]
 
 
 # What was called otherwise before: names with an arrow or quotes of their own, two things that had one name, and lines that say something else.
@@ -1416,7 +1439,7 @@ def test_a_persons_screens_lead_to_their_cards():
                     want.setdefault((wf, what), []).append(sl)
                 assert [((wf, what), at) for wf, what, at, *_ in rows] == list(want.items()), (region, who, rows)      # each screen once in a workflow, with every place it is used
                 assert all((kind, lane, name, chapter) == ("screen", who, what, wf) or (kind, chapter) == ("caller", wf) and who in (lane, name) and region in ("Stock", "Payments") for wf, what, _, kind, lane, name, chapter in rows), (region, who, rows)
-    demo, desk, stock = dict(dict(got[0])["Order"]), dict(dict(got[-2])["Desk"]), dict(dict(got[-1])["Stock"])
+    demo, desk, stock = dict(dict(got[0])["Order"]), dict(dict(got[20])["Desk"]), dict(dict(got[21])["Stock"])
     assert [row[:3] for row in demo["Customer"]] == [["Order a meal and have it delivered", "Orders", ["Place an order", "See my orders", "See my orders"]], ["Order a meal and have it delivered", "??? Who records the payment?", ["Mark the order as paid"]]]
     assert [row[1:3] for row in desk["Lead (night)"]] == [["Inbox", ["Close a ticket"]], ["??? Who looks at closed tickets?", ["Look into a ticket"]]]
     assert [row[1:4] for row in stock["Operator"]] == [["Count a shelf", ["Count a shelf", "Count it again"], "caller"], ["Counts", ["See the counts"], "caller"], ["Empty a shelf", ["Empty a shelf"], "caller"]] and stock["Packer"][0][3:6] == ["caller", "Packer", "Handheld"]
