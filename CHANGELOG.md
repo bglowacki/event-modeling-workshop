@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.66.0: a tour of one's own system
+
+*Try it* shows what one can do on any board. What a stranger should know about this very system, nobody could leave there: where it begins, what to see in which order, and what is still undecided.
+
+- **New: tours.** A tour is a few stops, each an address on the board and what to say there. Ask Claude for one, for a new colleague or a meeting, and `event-model-edit` writes it (`PAGE.md` → A tour):
+
+  ```markdown
+  ## How a meal gets to the customer
+  - order--screen-orders--place-an-order: It starts with a customer.
+  - restaurant--event-restaurantorderpreparedevent: The kitchen is done, and Order hears of it.
+  - courier--screen-shipments--assign-the-shipment: A manager picks the courier by hand. Should that stay so?
+  ```
+
+- **It stands above the nine things in *Try it*.** Each stop brings its card, slice, rule or timeline into view, with the words under the board. *Next stop* goes on, *Back* to the one before, and in between the board stays free. `<link>#tour--how-a-meal-gets-to-the-customer` begins it.
+- **It is no part of the model,** and no outline knows of it. The page keeps it, so nothing that is published can leave it behind. `model.py open` gives the tours out as `tours.md` beside the outlines, `save` takes a change of them back, alone or together with one of the model, and `page` carries them over to a newer page.
+- **It doesn't go stale in silence.** Addresses last, so a new name breaks no stop, and no save takes a stop that leads nowhere. When a change of the model takes away what a stop leads to, `save` and `check` name it, and the page says there that it isn't on the board any more. When the slice around it has changed, `save` asks whether the words are still true.
+- **Two edits at the same time both stay,** tour by tour. Where both changed the same one it stands there twice, and no save gets past that until somebody has decided.
+- **The example has one,** so the README's link shows it.
+
+*Play all* leaves tours out: whoever leads others through one says more than what stands there, and goes on when they have understood.
+
+### On an existing board
+
+A board needs the newer page before it can hold a tour. `save` offers it, `event-model-review migrate` brings it, and a tour for an older page isn't saved, with the reason. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+A fresh agent that had only the skill's texts was asked for a tour of the example for a new colleague, on a private artifact with an older page. It wrote six stops, showed the words, asked before it brought the newer page, and gave the link that begins the tour. The models stayed as they were.
+
+`tests/test_tours.py` is new. It tries 3,307 addresses, also after things got other names or were taken off: whatever the script lets through, the page opens. And it takes tours every way that a board's files go. `tests/test_page.py` takes the example's tour by mouse, by keyboard alone and by finger, and one that leads to everything a stop can lead to. All 65 faults put into it on purpose are noticed. Chance clicked and typed its way through tours, the nine things and the rest of the page 1,256 times, and the page always agreed with itself, but for one thing: the address `#tour` brought up the list over what the page was playing by itself. It gives the board back now.
+
+All of the page's numbers in `LIMITS` are as they were.
+
+**Not checked:** Safari, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one. And whether a tour helps a new colleague. That takes one.
+
 ## 0.65.0: a demo of the skills, in a chat
 
 What one can do on a board, the board shows itself since 0.64.0. What the skills do, one could only read about, or see once there was a board of one's own.
@@ -52,7 +87,7 @@ By the keyboard alone and on a phone it works as well, and a screen reader hears
 
 ### Checked, and not
 
-All that the list offers was done on 33 boards, from the example and the shop down to one with a single slice: by a reader who does just what the words say, with the mouse (333 steps), the keyboard alone (59) and a finger (29), and once by the page itself (198 features). Each time what is to be pressed was in view with the sign on it, and what the words say at the end was so. Of the 33 boards 14 can show five things or more. Chance clicked, typed, pointed and resized its way through it 1,322 times, and the page always agreed with itself.
+All that the list offers was done on 33 boards, from the example and the shop down to one with a single slice: by a reader who does just what the words say, with the mouse (333 steps), the keyboard alone (59) and a finger (29), and once by the page itself (183 features). Each time what is to be pressed was in view with the sign on it, and what the words say at the end was so. Of the 33 boards 14 can show five things or more. Chance clicked, typed, pointed and resized its way through it 1,322 times, and the page always agreed with itself.
 
 `tests/test_page.py` has eight new tests for it, and takes five minutes longer. Of 68 faults put into the page on purpose they notice 66, ten of these only since the tests were made sharper. The other two change nothing that anybody could see. All of the page's numbers in `LIMITS` are as they were. On a board of 15 domains and 670 cards the examples are found in under a tenth of a second.
 

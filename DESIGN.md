@@ -171,6 +171,8 @@ A strip under a timeline, on `ground` over a line of `rule`. First the kinds of 
 
 **The sign** is a small label in the same two colours, with its tip on what to press: over it, and under it where it would lie over the header or the words. It says *Click here*, or *or click here* where the words name a key. There is never more than one, and none where nothing is to be pressed.
 
+**Tours that somebody has written** stand above the nine things, under a line of their own, as the same rows: the title, and under it how many stops it has. Their words stand where the others do and look the same, with *1 of 3* beside the title. *Next stop* is the filled button, *Back* stands before it, and there is no sign, because nothing is to be pressed on the board.
+
 ### Specs
 
 A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strips in the notation's colours, with only the values that matter there.

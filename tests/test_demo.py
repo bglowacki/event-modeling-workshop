@@ -80,6 +80,7 @@ def test_its_board_is_the_example():
     d, outlines = board()
     assert [f.name for f in outlines] == ["order.md", "restaurant.md", "courier.md"] and all(f.is_file() for f in outlines)
     assert sorted(f.name for f in (d / "demo").iterdir()) == ["courier.md", "index.html", "order.md", "page.css", "page.js", "restaurant.md"]
+    assert "How a meal gets to the customer" in (d / "demo" / "index.html").read_text(encoding="utf-8").split('id="tours">')[1], "and the tour that the skill speaks of comes along"
     script("page", d / "demo.html", *outlines)                          # where nothing can be published
     script("open", d / "alone", *sorted((d / "demo").glob("*.md")), d / "demo" / "index.html")
     assert (d / "demo.html").stat().st_size > 100_000

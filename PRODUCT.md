@@ -24,7 +24,7 @@ Agents ask the same, and read text: the overview in the page, and `reference/mod
 
 ## Product Purpose
 
-An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together, or draws only that, over all the domains it runs through. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told. What else one can do on it, the page shows by itself, on the board that one has open (*Try it*).
+An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together, or draws only that, over all the domains it runs through. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told. What else one can do on it, the page shows by itself, on the board that one has open (*Try it*). What a stranger should know about this very system, somebody can write as a tour.
 
 ## Positioning
 

@@ -151,7 +151,9 @@ def page_changes(call, html):
         yield f"{join_list(missing)} is missing: a page has two files that draw it, and both belong to its index.html.", "Publish index.html, page.css and page.js in one call."
     if set(call.off) & set(named):
         yield f"The overview in index.html still names {join_list([f for f in call.off if f in named])}, which this takes off.", OFF
-    if not drawn and not call.off and not call.whole and not any(f.endswith(".md") for f in call.put):
+    edit = call.put["index.html"][0].parent / ".before" / "edit"
+    of_tours = (edit / "index.html").is_file() and not any(edit.glob("*.md"))      # what the last save there changed is only the board's tours, and the page holds those (reference/tours.py)
+    if not drawn and not call.off and not call.whole and not of_tours and not any(f.endswith(".md") for f in call.put):
         yield "index.html goes up alone. The save changed the outline too, and the board would call the old one unchecked.", "Publish the outline you saved in the same call."
 
 

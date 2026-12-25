@@ -1,6 +1,6 @@
 ---
 name: "event-model-edit"
-description: "Event model edit: bring one request onto an event model board: add a feature, a rule, a field, a screen or an open question, change, rename or take off what is there, or mark what is built by now. Use for direct requests such as \"add this to the board\", \"it's called X now\", \"this is done\". To model a workflow with the user step by step use event-modeling-workshop, to build one from code inverse-event-modeling."
+description: "Event model edit: bring one request onto an event model board: add a feature, a rule, a field, a screen or an open question, change, rename or take off what is there, mark what is built by now, or write a tour of the board for a new colleague or a meeting. Use for direct requests such as \"add this to the board\", \"it's called X now\", \"this is done\". To model a workflow with the user step by step use event-modeling-workshop, to build one from code inverse-event-modeling."
 argument-hint: "<what to add, change or take off>"
 ---
 
@@ -13,6 +13,7 @@ Bring one request onto the board, whatever steps of the method it touches. The u
 3. **See what is there:**
    - **What is built, or a name,** needs no reading: `model.py mark board "<slice>" done` (or `planned`, `in progress`) and `model.py rename board "<old>" "<new>"`, then step 7. Both reach every place: a card, slice, spec or field (`"Order placed.address"`), and what crosses in every outline. Words on screens and buttons, in notes and in sentences you change by hand.
    - **A question or a note:** `model.py find board "<text>"` or `show` what it is about, and put the line under it.
+   - **A tour** of the board, a few stops with what to say there, is no part of the model: [`PAGE.md`](../../reference/PAGE.md) → A tour, instead of steps 4 to 6.
    - **Everything else:** `model.py show board "<name>"` for each slice the request touches, those using what it changes, and each event you build on. It ends with the lines to read and change: start at the bottom, or ask again. A rule's words may also stand in a note, another scenario or a workflow's purpose: `find` them. Read an outline whole only when it is short: `open` lists the slices of a long one.
 
    In an outline, `##` is a workflow, `###` a slice with its state, in the order things happen. Under a slice, at the margin, its command, its view or an outside system's event; indented under each, what belongs to it; then its specs. Fields stand in braces once, with example values. A spec says only what differs: `{amount: 20}`, `{-amount}` left out, `{only none}` nothing there.
