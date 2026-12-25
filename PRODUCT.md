@@ -24,7 +24,7 @@ Agents ask the same, and read text: the overview in the page, and `reference/mod
 
 ## Product Purpose
 
-An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together, or draws only that, over all the domains it runs through. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told.
+An event model is a text outline for each domain, and the page is its picture. It draws the timelines, and the Landscape between them, shows a long timeline as a whole by its slices, and lights what belongs together, or draws only that, over all the domains it runs through. It does its job when each of the five questions gets its answer within two clicks from the first screen, and when people learn from it what agents are told. What else one can do on it, the page shows by itself, on the board that one has open (*Try it*).
 
 ## Positioning
 
@@ -34,7 +34,7 @@ Nobody draws the board. The page works the whole picture out from the outlines, 
 
 - It is published as an artifact on claude.ai, where it runs in a frame, or opened as one local file. It is three files, `index.html`, `page.css` and `page.js`, without a build step or a library.
 - People look, point and comment. To change the model or build from it they tell Claude, or copy a card or a slice into a chat.
-- A board of several domains opens on its Landscape, a board of one on its timeline.
+- A board of several domains opens on its Landscape, a board of one on its timeline. Nothing explains itself unasked: *Try it* waits in its tab, for whoever wants to know what one can do here, or shows it to others.
 
 ## Capabilities and Constraints
 
@@ -51,7 +51,7 @@ How far cards fade around a lit journey (only their fill, never a name) and wher
 ## Evidence on Hand
 
 - **Two boards to try things on:** `examples/order-demo/`, three real systems, and `tests/made_up_board.py`, a made-up shop of ten domains and 15 boxes. This repository is public, so tests and pictures use only these two, never somebody's real board.
-- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, or when the Landscape and the slice map don't follow their room. It compares what the slice map names with the outlines, and what Focus draws of everything one can pick with what is lit without it. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. `tests/panels.json` has every text that the panels showed in the release before the last change to them, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
+- **Numbers:** `tests/test_page.py` opens both in a browser. It fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, or when the Landscape and the slice map don't follow their room. It compares what the slice map names with the outlines, and what Focus draws of everything one can pick with what is lit without it. It asks the five questions of every domain, event and slice, and compares what the page says of them with `model.py`. It goes through all that *Try it* offers on every board of the tests, does just what the words say, and looks whether what they say at the end is so. `tests/panels.json` has every text that the panels showed in the release before the last change to them, so that none gets lost. Its table has what is to get better, with today's number as the limit and the goal.
 
 ## Product Principles
 

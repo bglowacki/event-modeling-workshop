@@ -118,7 +118,7 @@ A header 58 px high; under it the board, which takes what the Contents and the p
 |---|---|---|
 | up to 820 px, a phone | the panel at the bottom, the Contents over everything | all of the width |
 | 821 to 1279 px | one column of 372 px on the left: the panel, and over it the Contents until something is picked | from 55 to 71% |
-| 1280 to 1729 px | the same column: the Contents above, the panel below | from 71 to 78% |
+| 1280 to 1729 px | the same column: the Contents above, the panel below. *Try it* has all of it until something is picked | from 71 to 78% |
 | from 1730 px | the Contents on the left (292 px), the panel on the right (372 px) | 62% and more |
 
 **The One Column.** Most answers fit into 560 px of height, so the panel has two thirds of the column, and in a low window all but 200 px. When one of the two is closed, the other has all of it. The panel is set tighter there, with 5 px above and below a row instead of 8, in the same type. At 1730 px the board gets as much beside both columns as it has beside the one at 1440.
@@ -131,7 +131,7 @@ A timeline is a grid with a column for each moment and a row for each lane. From
 
 One picture of several domains, in Focus, has fewer lanes than their timelines together: one for the screens and automations of all of them, one for their commands and views, and then one for the events of each domain, in the order in which their first events happen. With lanes for the people of each domain, no journey of the example or the shop would have all its events in view at 1440 × 900. So a screen says itself who uses it.
 
-**The Still Board Rule.** The board moves only to bring something into view: sideways when it isn't, and down only for what doesn't fit from the board's top edge. Whoever goes from card to card shouldn't have to look for their place again.
+**The Still Board Rule.** The board moves only to bring something into view: sideways when it isn't, and down only for what doesn't fit from the board's top edge. Whoever goes from card to card shouldn't have to look for their place again. The words of *Try it* bring what is to be pressed into view once, when they come, and never after that.
 
 A slice map has as few columns as fit into the window's height, so that names have room, but none wider than 330 px unless there are no more slices, and none under 160. Each workflow starts a new row, and so does each part of a journey through several domains. Where that is too high for the window, these slices follow one another without a break, 12 px apart.
 
@@ -141,7 +141,7 @@ Buttons and fields are 44 px high. Rows in the Contents are 32 px, and 44 px for
 
 ## Elevation & Depth
 
-Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow: the hits of the search (`0 8px 30px #0006`, and a hairline of `rule`, since a shadow doesn't show in the dark), a phone's zoom buttons (`0 2px 10px #0004`), the Contents on a narrow window (`0 0 30px #0005`), and, once something is scrolled under them, the names at the top of a timeline and the head of the panel (`0 2px 10px #0004`).
+Flat: lanes, cards and panels lie on one level, and tone tells them apart. Only what lies over something else has a shadow, but for the sign of *Try it*, which has an edge of `ground`: the hits of the search (`0 8px 30px #0006`, and a hairline of `rule`, since a shadow doesn't show in the dark), a phone's zoom buttons (`0 2px 10px #0004`), the Contents on a narrow window (`0 0 30px #0005`), and, once something is scrolled under them, the names at the top of a timeline and the head of the panel (`0 2px 10px #0004`).
 
 **The Ring Rule.** A ring is a state and not depth: 2.5 px of ink round what is lit; 3 px of ground, then 4 px of ink round the card one is at; 3 px of ink round the picked box.
 
@@ -162,6 +162,14 @@ A name on a coloured note. A screen adds its fields and actions, an automation w
 ### Key
 
 A strip under a timeline, on `ground` over a line of `rule`. First the kinds of card, each as the square that stands before it in the panel and the search, and the three colours with what they mean; then, a little apart, each of the page's own marks as it looks on the board; and the keys at the end. All names are in `soft` (14px). From 1280 px on it has two lines at the most. It is no part of the board, so it neither scrolls nor zooms. The Landscape has a key of its own; a phone and a window under 600 px high have none.
+
+### Try it
+
+**The list** is the fourth tab of the Contents. A row has the feature's name, and under it in `soft` the example from this board. A tick in ink stands before what somebody has been through, where other rows have their status. Where the list shares its column with the panel, each row has one line, and only the one that one is at keeps both. From 1730 px on, where the Contents are narrower, the four tabs are set in 14 px with 6 px beside each word, so that they stay on one line.
+
+**The words** stand in the key's place, and on the Landscape too, in `ground` on `ink`, 56 px high as the key is. Over them the feature's name (14px), then what one reads first in 600, the thing to press or what one sees, and the rest in 400 (16px). At most two lines from 1280 px on, so they are kept under some 105 characters. The next thing to do is the one filled button at their end; in a narrow window the buttons stand under the words. While the page goes through the list by itself, the words are 22 px, and the strip keeps room for two lines, so that the board doesn't jump. On a phone the zoom buttons stand above it.
+
+**The sign** is a small label in the same two colours, with its tip on what to press: over it, and under it where it would lie over the header or the words. It says *Click here*, or *or click here* where the words name a key. There is never more than one, and none where nothing is to be pressed.
 
 ### Specs
 
@@ -211,6 +219,7 @@ In the Contents and the panel. What stands second in a row, such as the slice, i
 - **Do** take colours from the variables in `:root`, and give a new one a light and a dark side.
 - **Do** make what is ours look like none of the method, and say that it is an extension, as the Landscape and the slice map do.
 - **Do** aim for 11 px or more for whatever is to be read, with the zoom counted in.
+- **Do** give whatever new thing one can do on the page its row in *Try it*, or say in the CHANGELOG why it has none.
 - **Do** look at a change on the example and the made-up shop, at 1440 × 900 and 1920 × 1080, in light and dark, and run `tests/test_page.py`.
 
 ### Don't:
