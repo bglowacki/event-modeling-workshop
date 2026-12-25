@@ -1185,6 +1185,16 @@ def test_nothing_is_called_gone_that_stands_there():
     assert seen > 4000 and all(noticed[what, some] for some in (False, True) for what in ("slice deleted", "command deleted", "event deleted", "view deleted")), (seen, noticed)
 
 
+def test_places_that_came_together_in_another_order_lose_nothing():
+    """A place with several steps is told in one line, and each of them counts for itself: whoever joins two places may put the steps of one between those of the other."""
+    top, view = "# Till\n\n- people: Clerk\n- events: Till\n\n## Sell\n\n- status: 5 Identify Outputs\n\n### Sell it\n- command Sell\n  - event Sold\n  - event Returned\n\n", "- view {0}\n  - from {1}\n".format
+    apart = top + "### See the day\n" + view("Sales", "Sold") + view("Sums", "Sold") + "\n### See the shelf\n" + view("Shelf", "Sold") + "\n### See the day\n" + view("Sales", "Returned")
+    joined = top + "### See the day\n" + view("Sales", "Sold") + view("Sales", "Returned") + view("Sums", "Sold") + "\n### See the shelf\n" + view("Shelf", "Sold")
+    told = M.piece(M.parse(apart), "till.md")
+    assert "See the day: Sold \u21d2 Sales; Sold \u21d2 Sums\n" in told and not M.gone_since(told, M.parse(joined)), (told, M.gone_since(told, M.parse(joined)))
+    assert [g[:2] for g in M.gone_since(told, M.parse(joined.replace(view("Sums", "Sold"), "")))] != []
+
+
 def test_the_overview_says_what_does_not_add_up():
     """Left open on purpose, it stays open for everyone who reads the board."""
     b, was = board(SHOP)
