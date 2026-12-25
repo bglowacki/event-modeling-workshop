@@ -2,7 +2,7 @@
 
 ## 0.61.2: each skill reads what it needs
 
-An agent reads the files that a skill names, and it reads them whole. So a workshop session began with 28,900 tokens of this plugin's texts, and every pass of the reviewer with 19,500. Among them was how the page works with a mouse, how each mark of a Whiteboard looks, and what to do when a save is stopped, whether one was or not. That much isn't needed: since 0.55.0 an agent that only adds something to a board reads one short page, some 4,000 tokens where it was 30,000, and what it writes is as good.
+An agent reads the files that a skill names, and it reads them whole. So a workshop session began with 28,900 tokens of this plugin's texts, and every pass of the reviewer with 19,600. Among them was how the page works with a mouse, how each mark of a Whiteboard looks, and what to do when a save is stopped, whether one was or not. That much isn't needed: since 0.55.0 an agent that only adds something to a board reads one short page, some 4,000 tokens where it was 30,000, and what it writes is as good.
 
 - **The texts are cut by who needs them.** What moved kept its words. `MODEL.md` has how a model is read, changed and checked. How one is written is in `OUTLINE.md` now, and what to do when something is stopped in `GATE.md`. How a board is drawn went from `BOARD.md` to `PICTURE.md`, what people can do on a page from `PAGE.md` to `READER.md`, and the rules for a model from code from `CHECKLIST.md` to `EXTRACTION.md`. What an ordinary change to a page takes, from getting the files to what comes after the publish, stands in `MODEL.md` alone; it was in two files.
 - **Each skill says at its start what to read first,** and what only when it is needed, with the occasion. The workshop has a file for each of its steps, and extraction one each for the survey and for a drift run.
@@ -14,10 +14,10 @@ An agent reads the files that a skill names, and it reads them whole. So a works
 
 | What an agent reads of these texts for | Before | Now |
 |---|---|---|
-| a workshop session | 28,900 | 15,600 |
-| one step of an extraction | 29,500 | 17,800 |
-| a review, the agent that runs it | 26,000 | 9,500 |
-| a review, each pass of the reviewer | 19,500 | 9,100, or 10,000 for a model from code |
+| a workshop session | 28,900 | 15,700 |
+| one step of an extraction | 29,500 | 17,900 |
+| a review, the agent that runs it | 26,100 | 9,500 |
+| a review, each pass of the reviewer | 19,600 | 9,100, or 10,000 for a model from code |
 | a look for smells | 26,000 | 13,700 |
 
 ### On an existing board
@@ -30,7 +30,17 @@ Nothing has to be done. The page stays as it is, and so does what a board holds.
 
 **New: `tests/test_texts.py`.** It follows every pointer in the texts, the hook and the scripts' messages, 181 of them. It adds up what each job reads, and fails when that is more than the job's limit. It sees that each of the 67 rules stands in one file, and that every rule a message names is there. 46 faults put into the texts on purpose are all noticed, and so are 17 in what is new in the scripts. Five slipped through at first, and each showed a hole in a test.
 
-<<agent runs>>
+**With agents.** Sonnet agents did three jobs on made-up boards, some with the texts of 0.61.0 and some with these. Others graded the results and weren't told which was which.
+
+| | 0.61.0 | Now |
+|---|---|---|
+| a review: how many of 15 violations it found | 15, 14, 15 | 15 in each of six |
+| one step of an extraction, of 28 points | 25, 26 | 27, 27 |
+| a workshop session brought onto the board, of 41 points | 38, 38 | 38, 38 |
+
+The first draft of these texts was worse in one thing. In four of six reviews nobody said that one workflow was only the failures of another, which all three with the old texts had found. Putting the rule's words back into the reviewer's instructions wasn't enough. What helped is that its report has to say of each workflow what it alone produces.
+
+A reviewer opens `PATTERNS.md` too, so a pass takes 11,200 tokens of these texts and not 9,100. Its whole session took 115,500, before 128,800. The wording changed a little after the grading: three of the six reviews were only counted, and two more workshop sessions only measured by a script, at 27 and 26 of the 27 points that a script can give, where all others have 27.
 
 **Not checked:** a Whiteboard with a real agent, and smaller models.
 
