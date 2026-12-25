@@ -273,7 +273,7 @@ button.row:hover,.now,.row[aria-pressed=true]{background:var(--band)}
 .told{display:none}
 h3.in{font:700 18px/1.15 var(--narrow);color:var(--ink);margin-bottom:0}
 h4.way{display:flex;gap:9px;align-items:baseline;margin:10px 0 0;background:none;font:600 16px/1.3 Barlow,system-ui,sans-serif}ul+h4.way{margin-top:18px}.way q{quotes:none;margin-inline-start:auto;flex:none;font-weight:400;font-size:15px;color:var(--soft)}
-.way::before{content:"";flex:none;width:14px;height:14px;border-radius:4px;background:var(--event);align-self:center}.way.call::before{background:var(--command)}
+.way::before{content:"";flex:none;width:14px;height:14px;border-radius:4px;background:var(--event);align-self:center}.way.call::before{background:var(--command)}.way.read::before{background:var(--view)}
 #panel .flow{margin:8px 0 0;font-size:14px;color:var(--soft)}.flow b{color:var(--ink);font-weight:600}
 .note{display:block;width:100%;border:0;border-radius:6px;padding:9px 11px;margin-top:8px;font-size:15px;line-height:1.35;color:var(--on);text-align:start}
 #panel .aside{margin-top:22px;font-size:14px;color:var(--soft)}

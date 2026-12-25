@@ -412,7 +412,7 @@ button.row:hover,.now,.row[aria-pressed=true]{background:var(--band)}
 .told{display:none}
 h3.in{font:700 18px/1.15 var(--narrow);color:var(--ink);margin-bottom:0}
 h4.way{display:flex;gap:9px;align-items:baseline;margin:10px 0 0;background:none;font:600 16px/1.3 Barlow,system-ui,sans-serif}ul+h4.way{margin-top:18px}.way q{quotes:none;margin-inline-start:auto;flex:none;font-weight:400;font-size:15px;color:var(--soft)}
-.way::before{content:"";flex:none;width:14px;height:14px;border-radius:4px;background:var(--event);align-self:center}.way.call::before{background:var(--command)}
+.way::before{content:"";flex:none;width:14px;height:14px;border-radius:4px;background:var(--event);align-self:center}.way.call::before{background:var(--command)}.way.read::before{background:var(--view)}
 #panel .flow{margin:8px 0 0;font-size:14px;color:var(--soft)}.flow b{color:var(--ink);font-weight:600}
 .note{display:block;width:100%;border:0;border-radius:6px;padding:9px 11px;margin-top:8px;font-size:15px;line-height:1.35;color:var(--on);text-align:start}
 #panel .aside{margin-top:22px;font-size:14px;color:var(--soft)}
@@ -1380,7 +1380,8 @@ function says(x) {
   }[rule];
 }
 const lacks = ({ rule, from: a, to: b, what, of }) => ({                          // the same in the list under an arrow, where the event or call is already named
-  'Event nobody sends': `${a} doesn’t record it`, 'Field nobody sends': `${a} doesn’t send its field “${what.slice(plain(of).length + 1)}”`, 'Call nobody takes': `nothing in ${b} has ${a} as its caller`, 'Call nobody makes': `nothing in ${a} calls ${b}` })[rule];
+  'Event nobody sends': `${a} doesn’t record it`, 'Field nobody sends': `${a} doesn’t send its field “${what.slice(plain(of).length + 1)}”`, 'Call nobody takes': `nothing in ${b} has ${a} as its caller`, 'Call nobody makes': `nothing in ${a} calls ${b}`,
+  'Direct read': `by the book, ${a} would have a view of its own` })[rule];
 function screensOf({ e, g }, who) {                                             // a person's screens in one domain: each once in every workflow they use it in, with the places they do and the first card to go to
   const rows = new Map();
   for (const p of e.people.get(who) || []) {
@@ -1536,11 +1537,13 @@ function otherEnds(e, board, names) {                                           
   }
   return [...out.values()];
 }
-function needs({ m, e }, board, name) {                                         // of a slice: what it needs from other slices, what it takes in from other systems, and who uses what is in it
+function needs({ m, e }, board, name) {                                         // of a slice: what it needs from other slices, what it takes in from other systems, and who uses what is in it. gives: where that goes to people and other systems, which only its own cards say
   const { stored, feeds, reads } = links(m), mine = m.workflows.flatMap(w => w.moments.filter(mo => mo.slice === name)), events = mine.flatMap(mo => mo.events || []);
   const own = uniq(mine.flatMap(mo => [...(mo.events || []).map(x => plain(x.name)), mo.command, mo.view]).filter(Boolean)), gears = uniq(mine.flatMap(mo => [mo.trigger, mo.reader]).filter(t => t?.calls && t.processor).map(t => t.processor));
   const given = (m.specs || []).filter(s => s.slice === name).flatMap(s => s.given.map(x => plain(x.name))), meet = otherEnds(e, board, [...own, ...gears]);
   return {
+    gives: mine.flatMap(mo => [...(mo.view && mo.reader && !mo.reader.processor && !reads.get(mo.view).some(x => x.at !== name) ? [{ what: mo.view, to: mo.reader }] : []),      // where another slice reads the view too, `used` has them all
+      ...[mo.trigger, mo.reader].filter(t => t?.calls && t.processor && !meet.some(x => x.what === '⚙ ' + t.processor)).map(t => ({ what: '⚙ ' + t.processor, calls: t.calls }))]),
     needs: uniq([...mine.flatMap(mo => (mo.fed_by || []).map(plain)), ...given]).filter(n => !own.includes(n)).map(what => ({ what, from: uniq((stored.get(what) || []).map(s => s.at)) })),
     takes: uniq(events.filter(x => m.lanes.external.includes(x.lane)).map(x => plain(x.name))).map(what => ({ what, from: events.find(x => plain(x.name) === what).lane })),
     used: [...own, ...gears.map(n => '⚙ ' + n)].flatMap(what => [feeds.get(what), reads.get(what)?.some(x => x.at !== name) && reads.get(what)].filter(Boolean).map(by => ({ what, said: 'read by', by })).concat(meet.filter(x => x.what === what))),
@@ -1900,15 +1903,18 @@ function landscape() {
     if (x.rule === 'Direct read') note(x.from, 'Direct read', says(x).slice(x.rule.length + 2), cardAt(x, x.to));
     for (const n in x.names) note(n, 'Naming', says(x));
   }
-  return { boxes, plan, ways: all.map(w => ({ ...w, from: boxes.find(b => b.name === w.from), to: boxes.find(b => b.name === w.to), late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })) };
+  const direct = Object.values(Object.groupBy(loose.filter(x => x.rule === 'Direct read' && !all.some(w => w.kind === 'call' && w.from === x.from && w.to === x.to && w.items.some(i => i.to.some(p => p.what === x.what)))), x => JSON.stringify([x.from, x.to])))      // a view that another domain reads is no arrow, but stands in the lists of both, unless a call has it at its end
+    .map(list => ({ kind: 'read', from: list[0].from, to: list[0].to, items: list.map(x => { const at = home.get(x.to).crosses.filter(c => c.kind === 'view' && c.what === x.what && home.get(c.other)?.region === x.from); return { what: x.what, from: [], to: at, planned: at.every(p => p.mark), off: [x] }; }) }));
+  const [ways, reads] = [all, direct].map(list => list.map(w => ({ ...w, from: boxes.find(b => b.name === w.from), to: boxes.find(b => b.name === w.to), late: w.items.filter(x => x.planned).length, off: w.items.filter(x => x.off.length).length })));
+  return { boxes, plan, ways, reads };
 }
 function cardAt({ what, slice }, region) {                                      // the card that stands for an event or a call on a domain's timeline, or, for what only a scenario tells, the first of its slice: "2|card|event-order-placed"
   const i = regions.findIndex(r => r.m.region === region), cards = regions[i]?.g.cards || [], named = cards.filter(n => n.name === plain(what.replace(/^⚙ /, '')) && isEdge(n));
   const n = named.find(n => n.slice === slice) || named[0] || cards.find(n => n.slice === slice);
   return atCard(i, n);
 }
-const wayTitle = w => w.kind === 'event' ? `${w.from.name} → ${w.to.name}` : `${w.from.name} calls ${w.to.name}`;
-const amount = w => count(w.items.length, w.kind) + (w.late ? `, ${w.late < w.items.length ? w.late + ' ' : ''}not built yet` : '');
+const wayTitle = w => w.from.name + ({ event: ' → ', call: ' calls ', read: ' reads straight from ' })[w.kind] + w.to.name;
+const amount = w => count(w.items.length, w.kind === 'read' ? 'view' : w.kind) + (w.late ? `, ${w.late < w.items.length ? w.late + ' ' : ''}not built yet` : '');
 
 function drawLand() {
   const boxHtml = (b, r) => `<div class="box${b.third ? ' third' : b.i < 0 ? ' bare' : ''}" data-box="${r}"><button type="button">${name(b.name)}<small>${esc(b.about)}</small>${b.late ? `<small class="late">${b.late} not built yet</small>` : ''}${uniq(b.notes.map(n => n.type)).map(type => `<em>! ${type}</em>`).join('')}</button>` +
@@ -2084,7 +2090,7 @@ function crossing(w, here) {                                                    
 }
 const wayHead = w => `<h4 class="way ${w.kind}">${esc(wayTitle(w))}<q>${amount(w)}</q></h4>`;
 function edges(box) {                                                           // what goes out of a box, and what comes in
-  const [out, back] = [['from', 'to'], ['to', 'from']].map(([side, other]) => { const own = net.ways.filter(w => w[side] === box), next = uniq(own.map(w => w[other])); return next.flatMap(o => own.filter(w => w[other] === o)).map(w => wayHead(w) + crossing(w, box)).join(''); });      // events and calls of one neighbour together
+  const [out, back] = [['from', 'to'], ['to', 'from']].map(([side, other]) => { const own = [...net.ways, ...net.reads].filter(w => w[side] === box), next = uniq(own.map(w => w[other])); return next.flatMap(o => own.filter(w => w[other] === o)).map(w => wayHead(w) + crossing(w, box)).join(''); });      // events and calls of one neighbour together
   return out || back ? `<h3>Goes out</h3>${out || '<p>Nothing.</p>'}<h3>Comes in</h3>${back || '<p>Nothing.</p>'}` : '<h3>Goes out, comes in</h3><p>Nothing crosses its edge.</p>';
 }
 function domain(i, button = '') {                                               // what a domain does and what isn't built yet, what is open, then what crosses its edge: on its box, and beside its timeline at rest
@@ -2182,13 +2188,17 @@ const pages = {
       `<h3>Goes to</h3><ul>${shape.on.map(x => hop(x, '→')).join('') || '<li class="row">Nothing in the specs uses it</li>'}</ul>`);
   },
   slice() {                                                                     // what is open on it, what it needs and who uses it, as model.py tells agents; then its specs, and its cards
-    const r = regions[cur], own = openIn(cur).filter(o => o.slices.includes(now.slice)), specs = g.specs.filter(s => s.slice === now.slice), { needs: need, takes, used } = needs(r, regions.map(r => r.e), now.slice), empty = !now.shape.steps.length, kept = g.cards.filter(q => q.within === now.slice && !OPEN[q.kind]);      // kept: a smell that somebody accepted
+    const r = regions[cur], own = openIn(cur).filter(o => o.slices.includes(now.slice)), specs = g.specs.filter(s => s.slice === now.slice), { needs: need, takes, used, gives } = needs(r, regions.map(r => r.e), now.slice), empty = !now.shape.steps.length, kept = g.cards.filter(q => q.within === now.slice && !OPEN[q.kind]);      // kept: a smell that somebody accepted
     const fields = what => { const all = [...(T.F[what]?.keys() || [])]; return all.length ? ', with ' + esc(all.join(', ')) : ''; };
     const takesIn = ({ what, from }) => { const ways = net.ways.find(w => w.kind === 'event' && w.to.i === cur && (w.from.name === from || regions[w.from.i]?.e.names.includes(from))), item = ways?.items.find(x => plain(x.what) === what), p = item?.from[0], box = ways?.from; return row(p && cardAt(p, box.name), `<b>${name(what)}</b>`, `from ${name(from)}${p ? ', ' + esc(within(p.slice || p.wf, regions[box.i])) : box?.i < 0 ? `, ${esc(box.about)}` : ', which doesn’t record it'}${fields(what)}`); };
+    const goes = ({ what, to, calls }) => {                                       // in a sentence, because the cards stand further down
+      const other = calls || to.caller, home = homes(regions.map(r => r.e)).get(other), away = home && home !== r.e, who = `<b>${name(other || '')}</b>${home || byHand(m, to) ? '' : ', another system'}`;
+      return `<b>${name(what)}</b> ` + (calls ? `calls ${who}${away ? ', where nothing takes it' : ''}` : other ? `is read ${away ? 'directly ' : ''}by ${who}` : `is read ${to.role ? `by <b>${name(to.role)}</b>, ` : ''}on the screen <b>${name(to.screen || '??? ' + to.placeholder)}</b>`);
+    };
     return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice, walk()) + more(act([own.length && count(own.length, 'open point'), specs.length ? count(specs.length, 'spec') : 'no specs yet'].filter(Boolean).join(', ')) +
       (own.length ? '<h3>Open</h3>' + own.map(noteBox).join('') : '') + (kept.length ? '<h3>Accepted</h3>' + kept.map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('') : '') +
       (empty ? '' : `<h3>Needs, from other slices</h3>` + (need.length + takes.length ? `<ul>${need.map(({ what, from }) => row(atCard(cur, cardIn('event', what, from[0])), `<b>${name(what)}</b>`, `${from.length ? 'from ' + esc(within(from)) : 'nothing stores it'}${fields(what)}`)).join('')}${takes.map(takesIn).join('')}</ul>` : '<p>Nothing.</p>') +
-        '<h3>Used by</h3>' + (used.length ? used.map(x => { const rows = x.to ? across(x) : x.by.map(by => reader(x.what, by)); return `<p class="flow"><b>${name(x.what)}</b> is ${x.said}${x.unsure && rows[1] ? `, ${x.said.startsWith('taken') ? 'with' : 'by'} ${someOf(x.said)}these; ${WHICH}` : ''}</p><ul>${rows.join('')}</ul>`; }).join('') : '<p>Nothing uses it.</p>')) +
+        '<h3>Used by</h3>' + (used.length + gives.length ? used.map(x => { const rows = x.to ? across(x) : x.by.map(by => reader(x.what, by)); return `<p class="flow"><b>${name(x.what)}</b> is ${x.said}${x.unsure && rows[1] ? `, ${x.said.startsWith('taken') ? 'with' : 'by'} ${someOf(x.said)}these; ${WHICH}` : ''}</p><ul>${rows.join('')}</ul>`; }).join('') + uniq(gives.map(goes)).map(x => `<p class="flow">${x}</p>`).join('') : '<p>Nothing on this board uses it.</p>')) +
       `<h3>Specs</h3>` + (specs.map(s => `<button type="button" class="row spec-title" data-at="${cur}|spec|${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') || '<p>No specs yet.</p>') + (empty ? '<h3>Cards</h3><p>No cards yet.</p>' : steps('Cards')));
   },
   chapter() {
@@ -2400,7 +2410,7 @@ const view = (page, shape, i, more) => ({ page, shape, i, at: shape.steps[i], ..
 const heading = q => ({ get box() { return { ...boxOf(ruler.querySelector(q)), y: 0, h: 0 }; } });      // where to go for a slice or a workflow without cards: to its name, at the board's top edge
 const called = (what, title, more = '') => `${what}<b>“${name(title)}”</b>${more}`;      // how the line over the board names what Focus draws
 const views = {                                                                 // what the board and the panel show for each thing one can point at
-  box: b => { const ways = land.ways.filter(w => w.from === b || w.to === b); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...ways.flatMap(w => [w.from, w.to])]), steps: [] } }; },
+  box: b => { const [ways, reads] = [land.ways, land.reads].map(all => all.filter(w => w.from === b || w.to === b)); return { page: 'box', box: b, at: b, shape: { ways, boxes: uniq([b, ...[...ways, ...reads].flatMap(w => [w.from, w.to])]), steps: [] } }; },
   who: (who, b) => ({ page: 'who', who, at: b, shape: { ways: [], boxes: land.boxes.filter(o => o.people.some(p => p.who === who)), who, steps: [] } }),
   way: w => ({ page: 'way', way: w, at: w.from, shape: { ways: [w], boxes: [w.from, w.to], steps: [] } }),
   card: n => { if (n.of) return views.slice(n.of); const c = n.about || n, shape = { ...journey(g, c), called: called('the journey of ', c.name) }; return view('card', shape, shape.enters.get(c)); },

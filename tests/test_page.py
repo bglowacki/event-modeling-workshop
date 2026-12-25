@@ -308,8 +308,8 @@ JS = r"""window.t = {
   told() {                                                                      // what the panel says, by its headings: { title, line, "Read by": [{ under, main, small, leads }] }. A row's `under` is what stands over its list: an arrow, a workflow
     const P = document.querySelector('#panel'), out = { title: t.text(P.querySelector('h2')), line: P.querySelector('.act span') ? t.text(P.querySelector('.act span')) : '', '': [] }; let at = '', way = '', flow = '';
     for (const e of P.querySelectorAll('h3,h4,.flow,.row,.note,p')) {
-      if (e.tagName === 'H3') { out[at = t.text(e)] ??= []; way = flow = ''; } else if (e.tagName === 'H4') { way = t.text(e); flow = ''; } else if (e.matches('.flow')) flow = t.text(e);
-      else { const under = [way, flow].filter(Boolean).join(' / '); const small = [...e.querySelectorAll('small')].map(t.text).join(' / '), copy = e.cloneNode(true); copy.querySelectorAll('small').forEach(x => x.remove()); out[at].push({ under, main: t.text(copy), small, leads: e.matches('button') }); }
+      if (e.tagName === 'H3') { out[at = t.text(e)] ??= []; way = flow = ''; } else if (e.tagName === 'H4') { way = t.text(e); flow = ''; } else if (e.matches('.flow') && e.nextElementSibling?.matches('ul')) flow = t.text(e);
+      else { if (e.matches('.flow')) flow = ''; const under = [way, flow].filter(Boolean).join(' / '); const small = [...e.querySelectorAll('small')].map(t.text).join(' / '), copy = e.cloneNode(true); copy.querySelectorAll('small').forEach(x => x.remove()); out[at].push({ under, main: t.text(copy), small, leads: e.matches('button') }); }
     }
     return out;
   },
@@ -754,7 +754,8 @@ def early(m, name):
 
 
 def as_told(board, m, kind, name):
-    """What `model.py show` says of a slice or an event, in the pieces that the panel says it in: {heading: [(the line over the list, what, where)]}. All that the page adds is whether a slice is built, and that a workflow without slices is none."""
+    """What `model.py show` says of a slice or an event, in the pieces that the panel says it in: {heading: [(the line over the list, what, where)]}. The page adds whether a slice is built, that a workflow without slices is none, and who
+    stands at a slice's own edge: `show` has them in the slice's lines."""
     text, late, own, out = M.shown(m, kind, name, models(board)[1]), not_built(m), {sl for _, sl in M.slices_of(m)}, collections.defaultdict(list)
     at = lambda sl: "this slice" if kind == "slice" and sl == name else ("slice " if sl in own else "workflow ") + sl + (f" ({late[sl]})" if sl in late else "")
     pairs = lambda said: [re.fullmatch(r"(.+) \(slice (.+)\)", x).groups() for x in said.split("; ")]
@@ -771,6 +772,18 @@ def as_told(board, m, kind, name):
 
     def unsure(what, to):                                               # that domain and this one have an arrow whose calls nobody can tell apart
         return any(i["either"] for a in M.arrows(models(board)[1]) if a["kind"] == "call" and {a["from"], a["to"]} == {to, m["region"]} for i in a["items"] if what in [M.plain(p[0]) for p in i["from"] + i["to"]])
+
+    def gives(taken):                                                   # where a view goes that no other slice reads, and a call that no other domain takes: the slice's own lines have it
+        home, ours, reads = M.homes(models(board)[1]), M.ends(m)["names"], M.links(m)[2]
+        for mo in [mo for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == name]:
+            r, view = mo.get("reader") or {}, mo.get("view")
+            who = r.get("caller")
+            if view and r and not r.get("processor") and {s for _, s in reads[view]} == {name}:
+                by_hand = who in ours or {who, r.get("role")} & set(m["lanes"].get("roles", []))
+                yield f"{view} is read " + (f"by {who}{'' if by_hand else ', another system'}" if who and (by_hand or who not in home) else f"directly by {who}" if who else (f"by {r['role']}, " if r.get("role") else "") + f"on the screen {r.get('screen') or '??? ' + r['placeholder']}")
+            for t in (mo.get("trigger") or {}, r):
+                if t.get("calls") and t.get("processor") and f"⚙ {t['processor']}" not in taken:
+                    yield f"⚙ {t['processor']} calls {t['calls']}" + ("" if t["calls"] in ours else ", where nothing takes it" if t["calls"] in home else ", another system")
     if kind == "slice":
         lines_, *parts = re.split(r"\n\n(?=Needs, from|Used by:|On the timeline:)", text)
         lines = {p.split(":")[0]: p.split("\n")[1:] for p in parts}
@@ -787,6 +800,8 @@ def as_told(board, m, kind, name):
             else:
                 how, rows = other(what, said)
                 out["Used by"] += [(f"{what} is {how}", *r) for r in rows]
+        out["Used by"] += [("", x, "") for x in M.uniq(gives([l[2:].split(" is ")[0] for l in lines.get("Used by", [])]))]
+        out["Used by"] = out["Used by"] or [("", "Nothing on this board uses it.", "")]
         return out
     first, *rest = text.split("\n")
     out["Fields"] = [k for k in map(M.key_of, M.split_fields((re.search(r" \{(.*)\}$", first) or ["", ""])[1])) if k]
@@ -2092,7 +2107,7 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
     if not browser():
         return
     tried, bad = collections.Counter(), []
-    rows = lambda said, title: [(r["under"], r["main"], r["small"]) for r in said.get(title, []) if r["leads"] or r["small"] or title == "Open"]
+    rows = lambda said, title: [(r["under"], r["main"], r["small"]) for r in said.get(title, []) if r["leads"] or r["small"] or title in ("Open", "Used by")]
     for board in (*TWO, *odd()):
         by, edges = {m["region"]: m for m in models(board)[0]}, models(board)[1]
         with page(board) as p:
@@ -2103,7 +2118,7 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
         for region, name, status, said in slices:
             m, want = by[region], as_told(board, by[region], "slice", name)
             theirs = [(w, l) for wf in m["workflows"] for mo in wf["moments"] if mo.get("slice") == name for w, l in ((M.plain(e["name"]), e["lane"]) for e in mo.get("events", [])) if l in m["lanes"]["external"]]
-            got = {title: [(a, b.removeprefix("⚙ ") if a.endswith(" is read by") else b, c) for a, b, c in rows(said, title)] for title in ("Open", "Needs, from other slices", "Used by")}
+            got = {title: [(a, (b.removeprefix("⚙ ") if a.endswith(" is read by") else b).replace(" ,", ","), c) for a, b, c in rows(said, title)] for title in ("Open", "Needs, from other slices", "Used by")}
             taken = [r for r in got["Needs, from other slices"] if not re.match("from slice |nothing stores it", r[2])]      # what comes from another system stands there too: `show` has it in the slice's lines, with the system's name
             got["Needs, from other slices"] = [r for r in got["Needs, from other slices"] if r not in taken]
             got["Open"], want["Open"] = [(a, b, "") for a, b, _ in got["Open"]], want["Open"] + [("", f"! {x}", "") for x in early(m, name)]
@@ -2134,7 +2149,8 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = (                                                       # 0.61: which of several calls goes with which command, no outline says
+REWORDED = (                                                       # 0.61: which of several calls goes with which command, no outline says; and that nothing uses a slice, only of this board
+    (r".*", r"Nothing uses it\.", "Nothing on this board uses it."),
     (r".*", r"(Returns: Have the money kept ready), (Refund the customer \(planned\) → Payments: .*)", r"\1 or \2; no outline says which"),
 )
 
@@ -2365,6 +2381,78 @@ def test_what_no_outline_says_is_left_open():
         assert card("Stock", "command", "Reserve items") == ([], [("Comes from Orders", "Reserve the items")])
 
 
+def test_what_another_domain_reads_stands_in_the_lists_of_both():
+    """A view that another domain reads directly is no arrow, so it stands with what goes out of the one and comes into the other: which view, in which slice, and what is wrong with it. Its row leads to the card, and neither box fades while the other is picked.
+    Where the reader's own outline calls the other domain, the view stands at the end of that arrow, and not here a second time."""
+    if not browser():
+        return
+    tried = collections.Counter()
+    for board in (*TWO, *odd()):
+        edges = models(board)[1]
+        carried = {(a["from"], a["to"], p[0]) for a in M.arrows(edges) for i in a["items"] for p in i["to"]}
+        for x in [x for x in M.loose_ends(edges) if x["rule"] == "Direct read"]:
+            on_arrow = (x["from"], x["to"], x["what"]) in carried
+            with page(board) as p:
+                for region, title in ((x["from"], "Goes out"), (x["to"], "Comes in")):
+                    p.evaluate("name => { document.querySelector('#up').offsetParent && document.querySelector('#up').click(); document.querySelectorAll('.box > button')[land.boxes.findIndex(b => b.name === name)].click(); }", region)
+                    rows = [r for r in p.evaluate("t.told()")[title] if r["under"].startswith(f"{x['from']} reads straight from {x['to']} ")]
+                    if on_arrow:
+                        assert not rows, (board, region, rows)
+                        continue
+                    assert [(r["main"], r["small"].split(" / ")[1]) for r in rows if r["main"] == f"! {x['what']}"] == [(f"! {x['what']}", f"Direct read: by the book, {x['from']} would have a view of its own")], (board, region, rows)
+                    assert {x["from"], x["to"]} <= set(p.evaluate("land.boxes.filter(b => b.dom.matches('.on')).map(b => b.name)")), (board, region, "the other box fades")
+                    p.evaluate("([title, what]) => { const h = [...document.querySelectorAll('#panel h3')].find(h => h.textContent === title); [...document.querySelectorAll('#panel .row')].find(r => h.compareDocumentPosition(r) & 4 && r.querySelector('b')?.innerText === what && r.querySelector('.off')).click(); }", [title, x["what"]])
+                    assert p.evaluate("(() => { const { now, m } = t.state(); return [m.region, now.page, now.at?.name, now.at?.kind]; })()") == [x["to"], "card", x["what"], "view"], (board, region, "its row leads elsewhere")
+            tried[on_arrow] += 1
+    print(f"     ({tried[False]} views, and {tried[True]} on an arrow)")
+    assert tried[False] > 3 and tried[True]
+
+
+BY_HAND = """# Small kitchen
+- project: Shop
+- people: Operator
+- events: Small kitchen, Kitchen
+
+## Cook an order
+
+- status: 5 Identify Outputs
+
+### Take an order [done]
+- command Take order {ref: o-1}
+  - screen Counter (Operator): ref [Take]
+  - event Order taken {ref: o-1}
+
+### See the day [done]
+- view Orders of the day {ref: o-1}
+  - from Order taken
+  - caller Operator: GET /day
+
+### Show the kitchen [done]
+- view Kitchen list {ref: o-1}
+  - from Order taken
+  - caller Kitchen: GET /kitchen
+
+### Look around [done]
+- view Order board {ref: o-1}
+  - from Order taken
+  - screen ??? Board
+
+### Keep a list [done]
+- view Nobody's list {ref: o-1}
+  - from Order taken
+"""
+
+
+def test_a_slice_says_who_stands_at_its_own_edge():
+    """Who uses a slice are also the people and the systems on its own cards. That is compared with the outlines above; here is what those boards don't have: a person who calls by hand, a part of our own that reads, a screen without a name or a person, and a view that nobody reads."""
+    if not browser():
+        return
+    m = M.parse(BY_HAND)
+    with page(written("by-hand", m)) as p:
+        says = p.evaluate("[...document.querySelectorAll('#list [data-at*=\"|slice|\"]')].map(b => { b.click(); return [t.state().now.slice, t.told()['Used by'].map(r => r.main)]; })")
+    assert dict(says) == {"Take an order": ["Orders of the day", "Kitchen list", "Order board", "Nobody's list"], "See the day": ["Orders of the day is read by Operator"], "Show the kitchen": ["Kitchen list is read by Kitchen"], "Look around": ["Order board is read on the screen ??? Board"], "Keep a list": ["Nothing on this board uses it."]}, says
+
+
 def test_copy_for_claude_takes_what_agents_are_told():
     """A slice comes as `model.py show` prints it, the whole brief for whoever builds it; a card or a spec with its own lines. The button stands under the title."""
     if not browser():
@@ -2437,6 +2525,7 @@ def test_each_of_the_five_questions_is_answered_within_two_clicks():
                         head = f"{a['from']} → {a['to']}" if a["kind"] == "event" else f"{a['from']} calls {a['to']}"
                         head += f" {n} {a['kind']}{'s' * (n > 1)}" + (f", {'' if ahead == n else f'{ahead} '}not built yet" if ahead else "")
                         want += [(head, ("! " if i["off"] else "") + i["what"], " → ".join(f"{a[k]}: {places_(i[k], ' or ' if k == i['either'] else ', ')}" for k in ("from", "to") if i[k]) + "; no outline says which" * bool(i["either"])) for i in a["items"]]
+                    want += [(f"{x['from']} reads straight from {x['to']} 1 view", f"! {x['what']}", f"{x['to']}: {x['slice']}") for x in off if x["rule"] == "Direct read" and x[end] == region]
                     got = [(r["under"].split(" / ")[0], r["main"], r["small"].split(" / ")[0]) for r in said.get(title, []) if r["small"]]
                     if sorted(got) != sorted(want):
                         bad.append(f"what {title.lower()} of {region}: {sorted(set(got) - set(want))}, not {sorted(set(want) - set(got))}")
