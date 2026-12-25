@@ -1409,7 +1409,7 @@ def test_a_folder_without_an_outline_says_what_to_do():
         assert cli(what[0], bare, *what[1:], ok=False) == f"There is no outline in {bare}. {get('<a fresh folder>')}", what
         assert cli(what[0], page, *what[1:], ok=False) == f"There is no outline in {page}, only the page of a board with order.md, restaurant.md, courier.md. {get(page)}", what
     err = cli("notes", page / "index.html", ok=False)
-    assert "index.html is the page; its outlines are the files beside it: order.md, restaurant.md, courier.md. Ask their folder: " in err
+    assert "index.html is the page; its outlines are the files beside it: order.md, restaurant.md, courier.md. Give their folder: " in err
     (bare / "a.html").write_text("<html></html>")
     assert cli("brief", bare / "a.html") == f"{bare / 'a.html'} has no overview for agents: it is no board's page, or one from before 0.41.\n"
     (bare / "odd.md").write_bytes(b"\xff\xfe\x00")

@@ -19,7 +19,7 @@ import edit as E  # noqa: E402
 import merge as J  # noqa: E402
 import model as M  # noqa: E402
 from gate import other_names  # noqa: E402
-from test_gate import MADE_UP, SAMPLE, SHOP, board, cli  # noqa: E402
+from test_gate import MADE_UP, SAMPLE, SHOP, TILL, board, cli  # noqa: E402
 from test_model import grown  # noqa: E402
 
 V1, V2, V3 = "1798000001-aaaa", "1798000002-bbbb", "1798000003-cccc"
@@ -974,16 +974,19 @@ def test_mark_takes_several_slices_or_none():
     assert marked(d, "See the menus", "finished") == ("STOP Nothing was changed. 'finished' is no state. The last word says what the slices are now: planned, in progress or done.", {})
     f = d / "restaurant.md"
     f.write_text("\r\n".join(f.read_text().replace("### See the menus [done]", "  ###  See the menus  [planned]  ", 1).replace("### See the orders [done]", "### See the orders").splitlines()) + "\n\n\n")
+    was = f.read_bytes()
     out, changed = marked(d, "See the menus", "See the orders", "in progress")      # as somebody has left it by hand, and only the headings are touched
+    ends_ = lambda text: re.findall(rb"\r?\n", text)
+    assert ends_(f.read_bytes()) == ends_(was) and ends_(was).count(b"\r\n") > 100
     assert out.splitlines()[:2] == ["See the menus: planned and done \u2192 in progress, 2 places in restaurant.md.", "See the orders: no state \u2192 in progress, 2 places in restaurant.md."] and [len(ls) for ls in changed.values()] == [4], out
     assert all(re.sub(r" +\[.*", "", " ".join(a.split())) + " [in progress]" == b for a, b in changed["restaurant.md"]), changed
 
 
 def test_mark_finds_a_slice_as_show_does():
-    """By a name it had before, by its address, as `find` prints it, by a part of its name. What isn't one slice is told, with what could be meant."""
+    """By a name it had before, by its address, as `find` prints it. What isn't one slice is told, with what could be meant."""
     d = start(SAMPLE)[1]
     cli("rename", d, "Accept the order", "Say yes")
-    for name in ("Say yes", "say YES", "accept the order", "order--slice-say-yes", "#order--slice-accept-the-order", "slice Say yes", "Order \u203a Order a meal and have it delivered \u203a Say yes [done]", "ay ye"):
+    for name in ("Say yes", "say YES", "accept the order", "order--slice-say-yes", "#order--slice-accept-the-order", "slice Say yes", "Order \u203a Order a meal and have it delivered \u203a Say yes [done]", "Say-Yes"):
         out, changed = marked(d, name, "planned")
         assert "Say yes: done \u2192 planned, 1 place in order.md." in out and list(changed) == ["order.md"] and (out.startswith("'Accept the order' is called 'Say yes' now.\n")) == ("ccept" in name), (name, out)
         marked(d, "Say yes", "done")
@@ -993,6 +996,7 @@ def test_mark_finds_a_slice_as_show_does():
     for way in re.findall(r"`(.*?)`", two):                            # and that works as it stands there
         assert list(marked(d, way, "planned")[1]) == [f"{way.split('--')[0]}.md"] and "To publish" in saved(d)
     assert says("menu").startswith("'menu' could be, in Restaurant: See the menus (slice); Take the menu off (slice); ") and says("See the menu s").startswith("See the menus: done already")
+    assert says("ay ye") == "'ay ye' is only a part of a name: 'Say yes' in Order. To change something, give all of it." and says("Take an").startswith("'Take an' is only a part of a name: 'Take an order' in Restaurant.")
     assert says("Take the menus off") == "Nothing in Order, Restaurant or Courier is called 'Take the menus off'; did you mean 'Take the menu off'? `brief` lists the names."
     for name, what in (("PlaceOrderCommand", "a command in Order, and only a slice has a state. Its slice: Place an order."), ("place order", "the command PlaceOrderCommand in Order, and only a slice has a state. Its slice: Place an order."),
                        ("RestaurantCreatedEvent", "an event in Restaurant, and only a slice has a state. Its slice: Open a restaurant."), ("A menu is put on", "a spec in Restaurant, and only a slice has a state. Its slice: Put the menu back on."),
@@ -1009,12 +1013,40 @@ def test_mark_finds_a_slice_as_show_does():
         assert "restaurant.md" in marked(few, name, "done")[0] and not marked(few, name, "done")[1], name
 
 
+def test_mark_does_not_guess():
+    """A name that something else has is no slice's, though it may be a part of one. A slice that has it all is meant, whatever else is called so."""
+    d = pathlib.Path(tempfile.mkdtemp()) / "mine"
+    opened(d, came(on_board(board({"till.md": M.write(M.parse(TILL.replace("### Take the money [done]", "### Take the money at the Counter [done]").replace("### See the sales of a day [done]", "### Sales [done]"))), "books.md": SHOP["books.md"]})[0])), V1)
+    says = lambda *words, **more: marked(d, *words, **more)[0].replace("STOP Nothing was changed. ", "", 1)
+    for name, what in (("Counter", "a screen in Till, and only a slice has a state. Its slice: Take the money at the Counter."), ("counter", "a screen in Till, "), ("Money taken", "an event in Till, "), ("Sell something", "a workflow in Till, and only a slice has a state. Its slices: "),
+                       ("till--screen-counter", "the screen Counter in Till, "), ("Bring money", "a command in Till, and only a slice has a state. Its slice: Bring the money to the bank."), ("Clerk", "a person in Till: "), ("Bank", "another system for Till: ")):
+        assert says(name, "planned").startswith(f"'{name}' is {what}"), (name, says(name, "planned"))
+    assert says("Sales", "planned").startswith("Sales: done \u2192 planned, 1 place in till.md.")      # a screen is called so, too
+    d = start(SAMPLE)[1]
+    out, changed = marked(d, "Restaurant orders", "planned")           # a part of `See my restaurant orders`, on which that screen doesn't stand
+    assert not changed and out.endswith("'Restaurant orders' is a screen in Restaurant, and only a slice has a state. Its slices: See the orders, Mark the order as prepared.")
+
+
+def test_mark_says_where_else_a_slice_of_that_name_stands():
+    """When that is in an outline that nobody can look into, for this one may not be the one that was meant."""
+    came_, d = on_board(board({**SAMPLE, "courier.md": SAMPLE["courier.md"].replace("### Assign the shipment [done]", "### Accept the order [done]")})[0]), pathlib.Path(tempfile.mkdtemp()) / "few"
+    opened(d, came({n: t for n, t in came_.items() if n != "courier.md"}), V1)
+    out, changed = marked(d, "Accept the order", "See the menus", "planned")
+    assert out.splitlines()[:3] == ["Courier has a slice 'Accept the order' too, which stays as it is, for courier.md isn't here.", "Accept the order: done \u2192 planned, 1 place in order.md.", "See the menus: done \u2192 planned, 2 places in restaurant.md."] and list(changed) == ["order.md", "restaurant.md"], out
+    (d / "courier.md").write_text("## No heading\n")
+    assert "Courier has a slice 'Accept the order' too, which stays as it is, for courier.md can't be read.\n" in marked(d, "Accept the order", "done")[0]
+
+
 def test_only_an_outline_can_be_marked():
     d = pathlib.Path(tempfile.mkdtemp())
     cli("page", d / "one.html", *(ROOT / "examples" / "order-demo" / n for n in SAMPLE))
     (d / "desk.json").write_text(cli("json", ROOT / "examples" / "order-demo" / "order.md"))
     assert "one.html is a whole board in one file. Take its outlines out with `convert " in cli("mark", d / "one.html", "Place an order", "done", ok=False)
     assert "holds models as JSON, and no outline. `convert` makes one of each." in cli("mark", d / "desk.json", "Place an order", "done", ok=False)
+    b = start(SAMPLE)[1]                                               # a page with its outlines beside it is no board in one file
+    for what in (("mark", b / "index.html", "Place an order", "done"), ("rename", b / "index.html", "Place an order", "Order something")):
+        assert cli(*what, ok=False).strip() == f"{b / 'index.html'} is the page; its outlines are the files beside it: order.md, restaurant.md, courier.md. Give their folder: {b}"
+    assert "`save`, `rename` and `mark` change outlines, and nothing else." in cli("mark", "--help") and "`mark` change" in cli("--help")
     assert "There is no outline in " in cli("mark", pathlib.Path(tempfile.mkdtemp()), "Place an order", "done", ok=False) and "`mark` needs more than that:" in cli("mark", d, "done", ok=False)
     (d / "order.md").write_text(SAMPLE["order.md"])
     assert cli("mark", d / "order.md", "Place an order", "in", "progress") == "Place an order: done \u2192 in progress, 1 place in order.md.\n"      # by itself, where nothing knows how it was

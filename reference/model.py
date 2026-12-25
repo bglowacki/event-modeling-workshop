@@ -29,6 +29,7 @@
     python3 model.py page FILE.html FILE...           the same as one file, to open in a browser
 
 FILE is a domain's outline (.md), a model as JSON, `event-models` as a Whiteboard's database gave it (a file, or a folder of them), or a board made as one .html file.
+`save`, `rename` and `mark` change outlines, and nothing else.
 BOARD is one FILE, several, or a DIR with a board's files: the outlines that its index.html names, and new ones. An answer says what it couldn't look into. What isn't in the outlines
 that were asked about is looked for in the others beside them that index.html names.
 `brief index.html` prints the overview a page carries for agents: every domain at once.
@@ -789,7 +790,7 @@ def texts_in(path):
         return [text]
     own = held(text, "model")
     if not own:
-        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named") + f". Ask their folder: {pathlib.Path(path).parent}")
+        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named") + f". Give their folder: {pathlib.Path(path).parent}")
     return outlines_in(own)
 
 
@@ -883,8 +884,9 @@ def whole(paths):
 
 
 def changeable(path):
-    """The file, when it is an outline of its own. A board in one file is made of outlines, and changed by changing them."""
+    """The file, when it is an outline of its own. A page is made of outlines, and changed by changing them: those in it, or those beside it (texts_in)."""
     if str(path).endswith(".html"):
+        texts_in(path)
         sys.exit(f"{pathlib.Path(path).name} is a whole board in one file. Take its outlines out with `convert {path} --out DIR`, save there what you change, and make the board again with `page`")
     return pathlib.Path(path)
 
@@ -2533,28 +2535,36 @@ def rename_one(m, old, new, as_):
 
 # ---- what is built by now ------------------------------------------------
 def slice_named(around, wanted):
-    """The one slice that a name stands for, taken as `show` takes it, in the outlines that were asked about: (its file, its name, what to know of that name). It stops when that isn't clear, and says what
-    could be meant."""
+    """The one slice that a name stands for, in the outlines that were asked about: (its file, its name, what to know of that name). `show` may take a name for what it could be; who changes something must not.
+    So a part of a slice's name isn't enough, and what is called so itself is meant before it. When no slice is, it stops, and says what the name stands for, or what could be meant."""
+    ways = {}
+    def look(m, name):                                                # of the things that have it in the same way the slices, for only they can be meant
+        ways[m["region"]], hits = reading(m, name)
+        return ways[m["region"]], [h for h in hits if h[0] == "slice"] or hits
     try:
-        found = where_is(wanted, around.mine, around.rest, around.away, lambda m, name: reading(m, name, ("slice",)))
+        found = where_is(wanted, around.mine, around.rest, around.away, look)
     except SystemExit as err:
-        why = f"{err}{'.' * (str(err)[-1] not in '.?')} {around.unread()}".strip()
-        try:                                                          # the name of something else: then its slices are what can have a state
-            _, m, kind, name = where_is(wanted, around.mine, around.rest, around.away)[0]
-        except SystemExit:
-            sys.exit(why)
-        if no_card(wanted, [*around.mine, *around.rest], around.away):
-            sys.exit(why)
+        sys.exit(f"{err}{'.' * (str(err)[-1] not in '.?')} {around.unread()}".strip())
+    found = [x for x in found if x[2] == "slice"] or found
+    file, m, kind, name = found[0]
+    if kind != "slice":                                               # its slices are what can have a state
         own = uniq(sl for w, sl in slices_of(m) if w == name) if kind == "workflow" else uniq(stands_in(m, kind, name))
         what = f"a{'n' * (kind == 'event')} {kind}" if name.lower() == wanted.lower() else f"the {kind} {name}"
-        sys.exit(f"'{wanted}' is {what} in {m['region']}, and only a slice has a state." + f" Its slice{'s' * (len(own) > 1)}: {join_list(own)}." * bool(own))
+        sys.exit(no_card(wanted, [*around.mine, *around.rest], around.away) or f"'{wanted}' is {what} in {m['region']}, and only a slice has a state." + f" Its slice{'s' * (len(own) > 1)}: {join_list(own)}." * bool(own))
+    if ways[m["region"]] >= PARTLY:
+        whole_ = [f"'{n}' in {x['region']}" for _, x, _, n in found]
+        sys.exit(f"'{wanted}' is only a part of a name: {listed(whole_, 'and')}. To change something, give all of it.")
     asked = [x for x in found if any(x[1] is m for _, m in around.mine)]
     if not asked:
         sys.exit(f"'{wanted}' is a slice of {listed([m['region'] for _, m, *_ in found], 'and')}, in {listed([pathlib.Path(f).name for f, *_ in found], 'and')}.")
     if len(asked) > 1:
         sys.exit(f"'{wanted}' is a slice in {listed([m['region'] for _, m, *_ in asked], 'and')}. Say which one is meant: {listed([f'`{areas(m)[0]}--slice-{in_address(name)}`' for _, m, _, name in asked])}.")
     file, m, kind, name = asked[0]
-    return file, name, since_called(m, wanted, kind, name)
+    known = since_called(m, wanted, kind, name)
+    for region, (gone, why) in around.away.items():                   # what the overview has of an outline that nobody can look into
+        if re.search(rf"^  (?:.*, )?(?:[\u25cb\u25d0\u25cf] )?{re.escape(name)}(?:, |$)", parts_of(told_of(overview_beside(file), region, gone))[0], re.M):
+            known.append(f"{region} has a slice '{name}' too, which stays as it is, for {gone} " + ("can't be read." if why.startswith("can't") else "isn't here."))
+    return file, name, known
 
 
 def mark(path, words):
@@ -2574,18 +2584,20 @@ def mark(path, words):
             stop(err)
         todo.setdefault(file, {})[name] = known
     for file, names in todo.items():
-        at, lines, was = [], pathlib.Path(file).read_text(encoding="utf-8").splitlines(keepends=True), {name: [] for name in names}
+        with open(file, encoding="utf-8", newline="") as f:           # its line ends stay as they are, too
+            at, lines, was = [], f.read().splitlines(keepends=True), {name: [] for name in names}
         parse("".join(lines), at=at)
         for i, name in ((i - 1, name) for i, rank, name in at if rank == RANKS["slice"] and name in names):
             was[name].append(SLICE.match(lines[i].strip())[2] or "no state")
-            lines[i] = f"### {name} [{state}]\n"
+            lines[i] = f"### {name} [{state}]" + lines[i][len(lines[i].rstrip("\r\n")):]
         for name, had in was.items():
             how = f"{state} already" if uniq(had) == [state] else f"{' and '.join(uniq(had))} \u2192 {state}"
             out += [*names[name], f"{name}: {how}, {count(len(had), 'place')} in {pathlib.Path(file).name}."]
         if any(uniq(had) != [state] for had in was.values()):
             new[file] = "".join(lines)
     for file, text in new.items():
-        pathlib.Path(file).write_text(text, encoding="utf-8")
+        with open(file, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
     folder = in_edit(path)
     return "\n".join(out + [f"`save {folder} --by <skill>` checks that and says what to publish."] * bool(new and folder and (folder / ".before" / "index.html").is_file()))
 
