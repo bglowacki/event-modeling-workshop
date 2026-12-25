@@ -1498,7 +1498,8 @@ def each(around, names, tell, look=reading):
 def at_the_edge(m, kind, name):
     """Whether something could cross the domain's edge: an event, a call, what one leads to, or a slice with one of them."""
     mine = [mo for (_, sl), s in slices_of(m).items() if kind == "slice" and sl == name for run in s["runs"] for mo in run]
-    return kind in ("event", "command", "view", "processor") or any(mo.get(k) for mo in mine for k in ("events", "command", "view")) or any((t or {}).get("processor") for mo in mine for t in (mo.get("trigger"), mo.get("reader")))
+    return kind in ("event", "command", "view", "processor") or any(mo.get(k) for mo in mine for k in ("events", "command", "view")) or \
+        any((t or {}).get("processor") for mo in mine for t in (mo.get("trigger"), mo.get("reader")))
 
 
 def in_address(name):
@@ -1761,7 +1762,8 @@ def fields(m):
     out += [f"Untraced field ({len(none)}):"] + none if none else []
     out += [f"Only guessed ({len(guessed)}): no example shows where the view has it from. Write it down, as `field: value \u2190 source`:"] + guessed if guessed else []
     out += [f"Not shown by the examples ({len(loose)}); write where they come from as `field: value \u2190 source`:"] + loose if loose else []
-    out += [f"On a screen, and like no field of what it shows or sends there ({len(strange)}). Some may only have another name. What is missing belongs in the view or the command, or in a question under it:"] + strange if strange else []
+    out += [f"On a screen, and like no field of what it shows or sends there ({len(strange)}). Some may only have another name. What is missing belongs in the view or the command, "
+            "or in a question under it:"] + strange if strange else []
     out += [f"Values that start inside the system ({len(t.born)}): fine for an id or a time, otherwise a source is missing"] + [f"- {el}.{k}" + (f" by {by}" if by else "") for (el, k), by in t.born.items()] if t.born else []
     out += [f"Not compared: {screens(blind)}. " + (f"{listed(bare_, 'and')} {'has' if len(bare_) == 1 else 'have'} no fields here yet." if bare_ else "No view or command stands there yet.")] if blind else []
     told = len(none + guessed + loose + strange + blind) + len(t.born)
@@ -1791,7 +1793,8 @@ def fields_of(m, wanted, found):
     from gate import on_screens
     (kind, name), t, shown = found, Trail(m), on_screens(m)
     row = lambda el, k, called: f"- {called}: {t.usual[el][k]} \u2190 {t.of(el, k)}" + (f" \u2192 {', '.join(t.goes(el, k))}" if t.goes(el, k) else "")
-    on = lambda x, called: f"- {called} ({x[1]}): " + (x[3] or ("like no field of what it shows or sends there" if x[3] == "" else f"can't be compared, {listed(x[4], 'and')} {'has' if len(x[4]) == 1 else 'have'} no fields here yet" if x[4] else "no view or command stands there yet"))
+    bare_ = lambda els: f"can't be compared, {listed(els, 'and')} {'has' if len(els) == 1 else 'have'} no fields here yet" if els else "no view or command stands there yet"
+    on = lambda x, called: f"- {called} ({x[1]}): " + (x[3] or ("like no field of what it shows or sends there" if x[3] == "" else bare_(x[4])))
     if kind == "field":
         _, there, seen = having(m, name)
         return "\n".join([row(el, k, f"{el}.{k}") for el, k in there] + [on(x, f"{x[2]} on {x[0]}") for x in seen])
@@ -1800,7 +1803,8 @@ def fields_of(m, wanted, found):
         els, at = uniq(n for mo in moments for n in [mo.get("command"), mo.get("view"), *(plain(e["name"]) for e in mo.get("events", []))] if n), {mo.get("slice") or name for mo in moments}
         parts = [[el, *(row(el, k, k) for k in t.usual[el])] for el in els if t.usual.get(el)] + [[who, *(on(x, x[2]) for x in shown if x[0] == who and x[1] in at)] for who in uniq(x[0] for x in shown if x[1] in at)]
         return "\n".join(since_called(m, wanted, kind, name) + [l for part in parts for l in part] or [name, "no fields yet"])
-    rows = [on(x, x[2]) for x in shown if x[0] == name] if kind == "screen" else [f"a {kind} has no fields of its own; `show` tells what is in it"] if kind not in ELEMENTS else [row(name, k, k) for k in t.usual.get(name, {})]
+    rows = [on(x, x[2]) for x in shown if x[0] == name] if kind == "screen" else [row(name, k, k) for k in t.usual.get(name, {})] if kind in ELEMENTS else \
+        [f"a {kind} has no fields of its own; `show` tells what is in it"]
     return "\n".join(since_called(m, wanted, kind, name) + [name] + (rows or ["no fields yet"]))
 
 
@@ -2056,8 +2060,9 @@ AS = {"domain": ("region", "events", "lane"), "person": ("roles", "role", "calle
 
 
 def with_name(m, old, new, kind=None):
-    """A model in which something goes by another name, wherever it is used, in notes and in written sources too. `kind`: only what is of that kind, where something else may have the name as well. A slice mostly shares one with its processor, and often with its command. One of `AS`: only what the name stands for there, and no
-    sentence, because nobody can tell which of the two that means."""
+    """A model in which something goes by another name, wherever it is used, in notes and in written sources too. `kind`: only what is of that kind, where something else may have the
+    name as well. A slice mostly shares one with its processor, and often with its command. One of `AS`: only what the name stands for there, and no sentence, because nobody can tell
+    which of the two that means."""
     longer = sorted((n for n in all_names(m) if old in n and n != old), key=len, reverse=True)
     whole = re.compile("|".join([re.escape(n) for n in longer] + [rf"(?<!\w){re.escape(old)}(?!\w)"]))
     source, keys, card = re.compile(rf"( \u2190 ){re.escape(old)}(?=\.|$)"), kind if isinstance(kind, tuple) else HOLDS_NAME.get(kind), kind in (None, AS["card"], *ELEMENTS)
@@ -2068,7 +2073,9 @@ def with_name(m, old, new, kind=None):
             return [walk(v, key) for v in x]
         if isinstance(x, str) and key != "log":
             y = source.sub(lambda g: g[1] + new, x) if card else x
-            return whole.sub(lambda g: new if g.group() == old else g.group(), x) if key in PROSE and not isinstance(kind, tuple) else y if keys and key not in keys else new if x == old else "??? " + new if x == "??? " + old else y
+            if key in PROSE and not isinstance(kind, tuple):
+                return whole.sub(lambda g: new if g.group() == old else g.group(), x)
+            return y if keys and key not in keys else new if x == old else "??? " + new if x == "??? " + old else y
         return x
     return walk(m)
 
@@ -2569,7 +2576,8 @@ def checked(paths, was=None, remove=(), leave=(), observe=False):
     more = more_to_know(around, {} if was else facts, observe)
     out += ([""] if observe and out[-1].startswith("- ") else []) + [more] if more else []
     text = "\n".join(out) + "\n" + matched(board, around.away, models, around.unread("checked") if around.folder else None) + asked(to_settle(old, models[0], board, remove) if old else None)
-    stop = stop or (gate(models[0], slips[first], board, old, remove, leave, missed) if was and not done else "\n".join(f"- {x}" for f in slips for x in as_read(slips[f], f"{pathlib.Path(f).name}, " if len(slips) > 1 else "")))
+    slipped = [f"- {x}" for f in slips for x in as_read(slips[f], f"{pathlib.Path(f).name}, " * (len(slips) > 1))]
+    stop = stop or (gate(models[0], slips[first], board, old, remove, leave, missed) if was and not done else "\n".join(slipped))
     text += f"\nA save would stop here:\n{stop}\n" if stop else ""
     return text + (f"\n{FROM_MEMORY}\n" if was == UNKNOWN else ""), [] if was else [f for f, _ in around.mine], [f"{pathlib.Path(f).name} can't be read:\n{advised(str(err))}" for f, err in around.lost.items()]
 
