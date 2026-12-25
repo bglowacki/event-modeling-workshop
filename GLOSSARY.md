@@ -164,6 +164,10 @@ _Avoid_: flow, path, trace
 The list beside a page's board: its workflows with their slices, its journeys by who starts them, and its specs by slice, for every domain. A row leads to its place on the timeline.
 _Avoid_: index, outline, menu, navigation
 
+**Try it**:
+The list of what one can do on a page, a tab of the Contents: each thing with an example that the page picks from the outlines of the board one has open. One does it oneself, as the words under the board say, or lets the page do all of it (*Play all*).
+_Avoid_: tour (but for the address `#tour`), tutorial, onboarding, help
+
 **End without a match**:
 One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/GATE.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
 _Avoid_: broken link, mismatch, dangling reference

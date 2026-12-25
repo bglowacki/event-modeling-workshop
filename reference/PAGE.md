@@ -18,7 +18,7 @@ It stays under some 4,000 tokens, even with 20 domains. On a big board the longe
 
 Where artifacts can't be published, `model.py page board.html <outline.md> …` writes the same board as one file to open in a browser; `model.py` reads that file as it reads an outline, and `convert` takes the outlines out of it again.
 
-**For a new board of either kind:** title it `Event model: <project>`. Then offer the user two things that let other agents find it: a line for the repository's `CLAUDE.md` or `AGENTS.md`, or for a doc of the claude.ai Project (`Event model: <link>. Before changing something it models, ask it with event-model-board-query.`), and the names of its domains and workflows in the artifact's description (`change_details`, 280 characters): a search among artifacts looks through titles and descriptions, not into pages, so without it nobody finds the board by a word such as "refund". A domain that joins later gets its name there too.
+**For a new board of either kind:** title it `Event model: <project>`. Then offer the user two things that let other agents find it: a line for the repository's `CLAUDE.md` or `AGENTS.md`, or for a doc of the claude.ai Project (`Event model: <link>. Before changing something it models, ask it with event-model-board-query.`), and the names of its domains and workflows in the artifact's description (`change_details`, 280 characters): a search among artifacts looks through titles and descriptions, not into pages, so without it nobody finds the board by a word such as "refund". A domain that joins later gets its name there too. Whoever hasn't seen such a board before finds in its list *Try it* what one can do on it: give them `<link>#tour` (`READER.md` → What a reader gets).
 
 ## A newer page
 

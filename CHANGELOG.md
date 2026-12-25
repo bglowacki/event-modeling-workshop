@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.64.0: the board shows what one can do on it
+
+A board can do a lot that nobody sees: list what one person does in every system, draw one journey alone, follow a value back to where somebody typed it, hand a slice to Claude. Whoever got a link found that out by chance, or when somebody showed it to them.
+
+- **New: *Try it*,** the fourth tab of the Contents. It lists up to nine things, each with an example that the page picks from the outlines of the board one has open: *What one person does*, and under it *Manager, in 3 domains*. So nobody has to write a tour, and none goes stale. What a board has nothing to show for isn't in its list.
+- **One does it oneself.** A click on a row takes the board to its example. Under the board, in the key's place, stand the words that say what to press, and a small sign stands on that. Once it is done, they say what one sees. The board stays free all the while; whoever has got elsewhere is brought back by *Show me*, which does the step for them. A tick stands at what one has been through.
+- **Or the page does it.** *Play all* goes through the list by itself, for a meeting. The words are larger, and the Contents and the panel step aside where they aren't what one is to see. `Space` pauses it, and a click on the board gives it back. On the example it takes under three minutes.
+- **The address `#tour`** opens any board with that list, for a README, a mail or a ticket. So does the key `?`. It never comes up by itself.
+- **The README's link** opens the example with it.
+
+By the keyboard alone and on a phone it works as well, and a screen reader hears what to press together with the card one is at. Whatever new thing one can do on the page has its row there from now on, or this file says why not.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led. For whoever doesn't open the new tab, nothing else has changed.
+
+### Checked, and not
+
+All that the list offers was done on 33 boards, from the example and the shop down to one with a single slice: by a reader who does just what the words say, with the mouse (333 steps), the keyboard alone (59) and a finger (29), and once by the page itself (198 features). Each time what is to be pressed was in view with the sign on it, and what the words say at the end was so. Of the 33 boards 14 can show five things or more. Chance clicked, typed, pointed and resized its way through it 1,322 times, and the page always agreed with itself.
+
+`tests/test_page.py` has eight new tests for it, and takes five minutes longer. Of 68 faults put into the page on purpose they notice 66, ten of these only since the tests were made sharper. The other two change nothing that anybody could see. All of the page's numbers in `LIMITS` are as they were. On a board of 15 domains and 670 cards the examples are found in under a tenth of a second.
+
+**Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one. And whether somebody who doesn't know a board finds their way with it, and can do the same without it afterwards. No test can tell, it takes people.
+
 ## 0.63.0: a journey through several domains is one picture
 
 A journey often runs through several domains. *Focus* drew only the part of it that is in one of them, and `→` brought up the next domain's timeline with the next part. So nobody ever saw the whole of it, and an event that goes from one domain to another stood there twice, once on each timeline.

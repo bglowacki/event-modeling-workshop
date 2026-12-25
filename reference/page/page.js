@@ -877,11 +877,12 @@ function drawn() {                                                              
 }
 const sliceAt = el => d.slices.find(o => o.key === +el.dataset.slice), chapterAt = el => d.chapters.find(o => o.key === +el.dataset.chapter);      // what an element with a slice's or a workflow's name stands for
 const ours = list => list.filter(n => n.lane !== NOTES).length, listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
-function sayAlone() {                                                           // the line over the board: what is drawn, how much that is of the timeline, or of those of all the domains that it runs through, and which these are
+const shareOf = () => [ours(d.cards), (alone.across || [cur]).reduce((n, i) => n + ours(regions[i].g.cards), 0)];      // in Focus: how many cards are drawn, and of how many in the domain, or in all of those that a journey runs through
+function sayAlone() {                                                           // the line over the board: what is drawn, how much that is, and which domains a journey runs through
   for (const q of ['.stage', '#size']) $(q).classList.toggle('alone', !!alone);
   if (alone) $('#size').classList.remove('lit');                                // before the cards are there, or they would come up out of the faded ones
-  const of = alone?.across?.map(i => regions[i]);
-  $('#only').innerHTML = alone ? `<p>Only ${alone.called}: ${ours(d.cards)} of ${count(of ? of.reduce((n, r) => n + ours(r.g.cards), 0) : ours(g.cards), 'card')}${of ? ` in ${esc(listed(of.map(r => r.m.region)))}.` : ''}</p><button type="button">Show all</button>` : '';
+  const [some, all] = alone ? shareOf() : [];
+  $('#only').innerHTML = alone ? `<p>Only ${alone.called}: ${some} of ${count(all, 'card')}${alone.across ? ` in ${esc(listed(alone.across.map(i => regions[i].m.region)))}.` : ''}</p><button type="button">Show all</button>` : '';
 }
 function draw() {
   for (const r of regions) for (const n of [...r.g.cards, ...r.g.specs]) n.dom = n.box = undefined;
@@ -1374,9 +1375,10 @@ const pages = {
 };
 
 /* ---------- 10. The Contents ----------
-   The board as a list, in a column beside it: the workflows with their slices, every journey by who starts it, the specs by slice. A row leads to its place, on whichever domain's timeline that is. */
-const TABS = { workflows: 'Workflows', journeys: 'Journeys', specs: 'Specs' };
-let list, tab, wanted, inPart = null;                                           // wanted: whether it stands beside the board on a wide window; on a narrow one it lies over the panel or the board, until something is picked
+   The board as a list, in a column beside it: the workflows with their slices, every journey by who starts it, the specs by slice. A row leads to its place, on whichever domain's timeline that is.
+   The fourth tab lists what one can do on the board (section 13). */
+const TABS = { workflows: 'Workflows', journeys: 'Journeys', specs: 'Specs', try: 'Try it' };
+let list, tab, kept, wanted, inPart = null;                                     // kept: the tab that the next visit opens on. That is never *Try it*, which doesn't come up by itself. wanted: whether it stands beside the board on a wide window; on a narrow one it lies over the panel or the board, until something is picked
 const folds = new Map();                                                        // domain → whether its part is open, once that was said
 const wide = () => innerWidth >= 1280, starts = i => regions[i].starts ??= journeysOf(regions[i].g);
 const entry = (at, text, { status, small, refused, lead } = {}) => `<button type="button" class="row${lead ? ' lead' : ''}" data-at="${at}">${status ? `<i class="st${ICON[status] ? ' ' + ICON[status] : ''}" role="img" aria-label="${status}" title="${status}"></i>` : ''}<span>${name(text)}${small ? `<small>${esc(small)}</small>` : ''}${refused ? ' <em class="no">refused</em>' : ''}</span></button>`;
@@ -1393,8 +1395,9 @@ const parts = {                                                                 
 };
 const NONE = { workflows: 'no workflows yet', journeys: 'no journey starts here', specs: 'no specs yet' };
 function drawList() {                                                           // a long list says only the workflows of each domain, and nothing of its journeys or specs, until that domain is entered or unfolded
-  const all = regions.map((r, i) => parts[tab](r, i).join('')), few = all.join('').split('data-at=').length <= 60;
   list.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  if (tab === 'try') return drawTry();
+  const all = regions.map((r, i) => parts[tab](r, i).join('')), few = all.join('').split('data-at=').length <= 60;
   list.lastChild.innerHTML = all.map((rows, i) => {
     const full = folds.get(i) ?? (few || i === cur), title = name(regions[i].m.region);
     if (!land) return rows ? `<ul>${rows}</ul>` : `<p>${capital(NONE[tab])}.</p>`;
@@ -1412,6 +1415,7 @@ function rowsOf(v) {                                                            
   return [run ? `${cur}|slice|${g.slices.findIndex(s => s.name === run.name && s.chapter === run.chapter)}` : `${cur}|chapter|${g.chapters.findIndex(c => c.name === v.at?.chapter)}`];
 }
 function mark(fresh) {                                                          // the list follows the board, and on the Landscape the box that is picked. A domain's part unfolds when its timeline is entered, and is left alone after that
+  if (tab === 'try') return markTry();
   const i = cur < 0 ? now?.box?.i ?? -1 : cur, part = list.querySelector(`[data-part="${i}"]`), came = i !== inPart, on = rowsOf(now).map(at => list.querySelector(`[data-at="${at}"]`)).filter(Boolean);
   list.querySelectorAll('[aria-current]').forEach(b => b.removeAttribute('aria-current'));
   (cur < 0 && part ? [part.querySelector('summary') || part] : on).forEach(b => b.setAttribute('aria-current', 'true'));
@@ -1424,6 +1428,7 @@ function mark(fresh) {                                                          
 function showList(open) {
   still(() => { list.hidden = !open; $('#toc').setAttribute('aria-expanded', open); });
   if (open) mark(true);
+  if (tab === 'try') atRest();
 }
 
 /* ---------- 11. The search ----------
@@ -1462,7 +1467,9 @@ function found(text) {                                                          
 
 /* ---------- 12. What people do ---------- */
 let shut = false;                                                               // closed by hand: it stays closed until the points button or a click on something opens it
-const rest = () => innerWidth > 820 && !shut ? pages[cur < 0 ? 'land' : 'domain']() : '';      // while nothing is pointed at
+const quiet = () => shut || tab === 'try' && !list.hidden && wide() && innerWidth < 1730;      // whether the panel waits until something is picked: it was closed by hand; or it shares its column with *Try it*, which has all of it until then
+const rest = () => innerWidth > 820 && !quiet() ? pages[cur < 0 ? 'land' : 'domain']() : '';      // while nothing is pointed at
+const atRest = () => { if (!now && !held) still(() => { panel.innerHTML = rest(); }); };      // the window, or what stands beside the panel, has changed
 function show(next, how = {}) {                                                 // next: one of the views below, a page of the panel that lights nothing, or null. how: the way back, and what reveal() asks
   const last = now?.at, keep = keepFocus();
   settle(); seat = held = null; notice();
@@ -1638,7 +1645,7 @@ const settle = () => { clearTimeout(lit); clearTimeout(said); said = 0; };
 function peek(next) {                                                           // at something on the board, or at nothing there
   settle(); aim = next;
   if (!alone) lit = setTimeout(() => light((next || now)?.shape), next ? 40 : 90);
-  if (next ? now || !shut : seat !== null) linger(next ? PAUSE : 140);
+  if (next ? now || !quiet() : seat !== null) linger(next ? PAUSE : 140);
 }
 function linger(ms) {
   clearTimeout(said);
@@ -1711,7 +1718,7 @@ const KEY = 'event-model-view';
 const here = () => { const at = now?.id || now?.at?.id; return land && cur >= 0 ? area(m.region) + (at ? '--' + at : '') : at || ''; };      // the address of what is shown: on a board of several domains, at least the timeline's
 function remember() {                                                           // a board of one domain also comes back to it on the next visit; one of several opens on its Landscape
   const link = here();
-  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link || undefined, near, list: wanted, tab })); if (link || land) history.replaceState(null, '', '#' + link); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ link: land ? undefined : link || undefined, near, list: wanted, tab: kept, tried: [...tried] })); if (link || land) history.replaceState(null, '', '#' + link); } catch {}
 }
 /* An address: "order--event-order-placed--place-an-order". The domain, on a board of several; what it is, with its name; the slice it stands in, or its workflow until there are slices; and
    "--2" when two alike stand there. It is made of names, so it stays when steps come, go or move around it. When a name changes, model.py keeps the old one in the outline's Log, and an
@@ -1853,7 +1860,7 @@ function wireUp() {
     const b = e.target.closest('button'); if (!b) return;
     const keys = !e.detail && document.activeElement === b, was = now;          // pressed from the keyboard
     settle(); take();
-    const d = b.dataset, copy = async (text, next) => { const label = b.dataset.label ||= b.textContent, told = next && b.previousElementSibling; if (told) told.dataset.was ??= told.textContent; b.style.minWidth = b.offsetWidth + 'px'; clearTimeout(b.again); try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (told) told.textContent = next; } catch { b.textContent = 'Copying was blocked here'; } b.again = setTimeout(() => { b.textContent = label; if (told) told.textContent = told.dataset.was; }, 2000); };      // the button keeps its size, and what to do now stands beside it
+    const d = b.dataset, copy = async (text, next) => { const label = b.dataset.label ||= b.textContent, told = next && b.previousElementSibling; if (told) told.dataset.was ??= told.textContent; b.style.minWidth = b.offsetWidth + 'px'; clearTimeout(b.again); const slice = now?.slice; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; if (told) told.textContent = next; copied = { slice, ok: true }; } catch { b.textContent = 'Copying was blocked here'; copied = { slice }; } b.again = setTimeout(() => { b.textContent = label; if (told) told.textContent = told.dataset.was; }, 2000); };      // the button keeps its size, and what to do now stands beside it
     if (d.at) goTo(d.at, onward(b));
     else if (d.do === 'open') { openRegion(now.box.i); show(null); }
     else if (d.step) step(+d.step);
@@ -1884,7 +1891,8 @@ function wireUp() {
       const [, i, kind, k] = parted(b.dataset.at); if (!e.detail && +i === cur && already(leadsTo(kind, k)) && into()) return;
       if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard());
     }
-    else if (b.dataset.tab) { tab = b.dataset.tab; drawList(); remember(); }
+    else if (b.dataset.try) choose(b.dataset.try);
+    else if (b.dataset.tab) { tab = b.dataset.tab; if (tab !== 'try') kept = tab; drawList(); atRest(); remember(); }
     else if (b.matches('summary')) {                                            // of a long list: the first click brings up what is still hidden, the next one folds it
       const part = b.parentNode, brief = part.open && part.matches('.brief');
       if (brief) e.preventDefault(); unfold(part, brief || !part.open);
@@ -1927,7 +1935,7 @@ function wireUp() {
     e.preventDefault(); if (all[k]) all[k].focus(); else if (k < 0) box.focus();
   });
   hits.addEventListener('click', e => { const at = e.target.closest('button')?.dataset.at; if (at) go(at, !e.detail); });
-  addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; if (!wide() && !e.target.closest('#list,#toc')) showList(false); });
+  addEventListener('click', e => { if (!e.target.closest('.find')) hits.hidden = true; if (!wide() && !e.target.closest('#list,#toc,#words')) showList(false); });
   addEventListener('keydown', e => {
     if (e.key === 'Escape') {                                                   // each takes away one layer: the search's hits, the Contents where they lie over the board, Focus, then what is picked. The panel at rest stays: only its × shuts it
       const open = !hits.hidden, there = document.activeElement; hits.hidden = true; box.value = ''; if (open) return;
@@ -1940,11 +1948,12 @@ function wireUp() {
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
   });
-  addEventListener('hashchange', () => { if (location.hash.slice(1) !== here()) openLink(location.hash.slice(1)); });
+  addEventListener('hashchange', () => { const link = location.hash.slice(1); if (link !== here() && !openLink(link) && link === TOUR) openTry(); });
   $('#notice').onclick = e => { if (e.target.closest('button')) notice(); };
   $('#title').addEventListener('change', e => { const had = document.activeElement === e.target; openRegion(+e.target.value); show(null); if (had) $('#region').focus(); });
   let was = wide();
-  addEventListener('resize', () => { if (was !== wide()) showList((was = wide()) && wanted); if (!now && !held) still(() => { panel.innerHTML = rest(); }); });
+  addEventListener('resize', () => { if (was !== wide()) { was = wide(); if (!tour?.plays) showList(was && wanted); } atRest(); });
+  wireTry();
 }
 
 const saved = overview => overview.split(/^(?=## )/m).flatMap(p => {             // what the overview tells of each domain since its last save: its file, none on a board made as one file, its name, its parts, and the fingerprint of its outline
@@ -1969,9 +1978,9 @@ function alarm(board) {                                                         
 }
 async function start() {
   let old = {}; try { old = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-  [tab, wanted] = [TABS[old.tab] ? old.tab : 'workflows', old.list ?? true];
+  [tab, wanted] = [kept = TABS[old.tab] ? old.tab : 'workflows', old.list ?? true]; for (const f of [].concat(old.tried ?? [])) tried.add(f);
   list = $('#list'); list.hidden = !(wide() && wanted); $('#toc').setAttribute('aria-expanded', !list.hidden);
-  list.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}">${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div>`;
+  list.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}"${t === 'try' ? ' title="Press ? for this list"' : ''}>${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div>`;
   try {
     const found = await read();
     regions = assemble(found); missing = found.filter(r => r.lost);
@@ -1986,13 +1995,261 @@ async function start() {
   const link = location.hash.slice(1), linked = openLink(link) || !land && openLink(old.link, true);      // only a link goes past the Landscape
   if (!linked && land) openLand();
   else if (!linked) { openRegion(0); show(null); }
+  if (!linked && link === TOUR) openTry();
   notice(whereTo(link, regions, missing)?.said);
-  const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there. That is no new visit
-  hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
+  const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there, and whoever tries something out begins that anew. That is no new visit
+  hot?.snapshot?.(() => ({ link: location.hash.slice(1), try: tab === 'try' && !list.hidden, tour: tour?.f.x && (tour.plays || !tour.end) && { id: tour.f.id, plays: tour.plays } }));
+  hot?.ready?.(was => { if (land && was?.link) openLink(was.link); if (was?.try) openTry(); const f = was?.tour && offered().find(f => f.id === was.tour.id); if (f) tryOut(f, was.tour.plays); });
   const first = now, again = () => { measure(); follow(); reveal(now?.at || now?.sp, { link: linked && now === first }); };      // the Landscape was fitted in another typeface
   document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
   Promise.race([document.fonts?.ready, new Promise(done => setTimeout(done, 2000))]).then(() => $('#key').classList.add('set'));      // where the key's lines break, too: so it is seen from then on
   if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(again));      // and until then, on a board of one domain, the browser goes to a linked card by itself
 }
+/* ---------- 13. Try it ----------
+   What one can do on a board, as a list of small tasks on the board that one has open: the fourth tab of the Contents. One picks any of them, in any order: the board goes to an example, the words under it say what to press, and they wait until
+   it has happened, whoever did it and however. The board stays free all the while. *Play all* goes through the list by itself, for a shared screen.
+   A feature has find: the example that it shows on this board, worked out from the outlines, so that nobody writes one and none goes stale; without one it isn't offered. on: what the list says of that example. begin: where the board stands for it.
+   steps, each with say: the words; at: what to press, as long as pressing it does this step; done: whether it has happened; key: the key that the words name, and can: whether it does this step from here; own: only the reader can do it. And end: what one sees then.
+   Nothing else in the page needs this part, and it lights and draws nothing itself: a step that the page does is a click like any other. Whatever new thing one can do on the page has its entry here, or DESIGN.md says why not. */
+const touch = () => matchMedia('(pointer:coarse)').matches, CLICK = () => touch() ? 'Tap' : 'Click', PRESS = () => touch() ? 'Tap' : 'Press';      // what is on the board is clicked, a button or a key pressed
+const keycap = k => `<kbd>${k}</kbd>`, often = n => n < 2 ? '' : n < 3 ? ' twice' : ` ${n} times`, cardOf = x => regions[x.i].g.cards.find(n => n.id === x.id), specOf = x => regions[x.i].g.specs[x.k];
+const there = el => el?.isConnected && el.offsetWidth ? el : null, onPanel = q => there(panel.querySelector(q)), anew = i => { openRegion(i); show(null); }, walks = x => now?.page === 'card' && (now.shape.walk || now.shape).start === cardOf(x);      // walks: whether that card's journey is what one is at
+const seenAt = (el, x, y) => { const hit = document.elementFromPoint(x, y); return !!hit && (el.contains(hit) || hit.contains(el) && hit.matches('button')); };
+const inView = (el, all) => { const r = el.getBoundingClientRect(), x = r.left + Math.min(12, r.width / 2), dy = Math.min(12, r.height / 2); return seenAt(el, x, r.top + dy) && (!all || seenAt(el, x, r.bottom - dy) && seenAt(el, r.right - Math.min(12, r.width / 2), r.top + dy)); };      // all: to its other end, too
+let ways;
+function aJourney(room) {                                                       // of an event that something follows. Of those whose picture fits into the board, the one through the most domains, and then the one that is soonest in the next; where none fits, the narrowest that comes to another domain. On a phone none does that would be worth it
+  ways ??= regions.flatMap((r, i) => r.g.cards.filter(n => n.kind === 'event' && !r.g.outside.has(n.lane)).map(n => {
+    const walk = journey(r.g, n), { steps, across, plan } = through(walk).length > 1 ? picture(walk, regions) : walk, on = steps.slice(steps.indexOf(n) + 1), next = on.findIndex(o => o.region !== n.region);
+    const wide = 48 + 204 * (plan?.cols ?? new Set([...walk.lit].flatMap(([o, kind]) => kind === 'core' ? o.col : [])).size);
+    return { i, id: n.id, name: n.name, region: n.region, through: (across || [i]).map(k => regions[k].m.region), next: on[next]?.region, times: next < 0 ? Math.min(3, on.length) : next + 1, long: steps.length, wide, known: steps.includes(n) };
+  })).filter(x => x.times && x.known);
+  const fits = x => innerWidth > 820 && x.wide * near <= room, late = x => x.next ? x.times : 99;
+  return ways.toSorted((a, b) => fits(b) - fits(a) || (fits(a) ? b.through.length - a.through.length : !!b.next - !!a.next || a.wide - b.wide) || late(a) - late(b) || b.long - a.long)[0];
+}
+function aPerson() {                                                            // who works in the most domains
+  const all = new Map(); for (const b of land?.boxes || []) if (b.i >= 0) for (const p of b.people) all.set(p.who, [...(all.get(p.who) || []), ...screensOf(regions[b.i], p.who).map(s => ({ ...s, of: b.i }))]);
+  const [who, rows = []] = [...all].sort((a, b) => new Set(b[1].map(s => s.of)).size - new Set(a[1].map(s => s.of)).size)[0] || [], domains = new Set(rows.map(s => s.of)).size;
+  return domains > 1 && { who, domains, screens: rows.filter(s => !s.call).length, calls: rows.filter(s => s.call).length };
+}
+function aValue() {                                                             // the one with the longest way back to a screen where somebody enters it; and rather one that has come along with the time
+  return regions.flatMap(({ m, g, T }, i) => g.cards.filter(n => n.kind === 'view' || n.kind === 'event').flatMap(n => [...(T.F[n.name]?.keys() || [])].flatMap(field => {
+    const { back, lines } = fieldPath(g, T, n.name, field, n), from = back.find(s => s.actor?.kind === 'screen' && !s.actor.ghost && !s.actor.calls)?.actor;
+    return from && back.length > 1 && !back.some(s => s.gap) ? [{ i, id: n.id, el: n.name, field, region: m.region, from: from.name, deep: Math.max(...back.map(s => s.depth)), rows: back.length, on: lines.every(({ a, b }) => a.col <= b.col) }] : [];
+  }))).sort((a, b) => b.on - a.on || b.deep - a.deep || a.rows - b.rows)[0];
+}
+const aRule = () => regions.flatMap((r, i) => r.g.specs.filter(s => s.run).map(s => { const { steps, chips } = story(r.g, r.T, s); return { i, k: s.i, title: s.title, steps: steps.length, shows: chips.has(steps.at(-1)) }; }))      // of about four steps, and rather one whose outcome shows a value
+  .filter(x => x.steps > 1).sort((a, b) => Math.abs(a.steps - 4) - Math.abs(b.steps - 4) || b.shows - a.shows)[0];
+const aLongOne = () => regions.map((r, i) => { const cols = r.g.cards.map(n => n.col); return { i, region: r.m.region, wide: 204 * (Math.max(...cols) - Math.min(...cols) + 1) - 36, slices: slicesIn(r).size }; })      // the longest timeline, where Fit shows the slice map of it even without the columns beside the board
+  .filter(x => x.slices > 1 && (innerWidth - 40) / x.wide < READ).sort((a, b) => b.wide - a.wide)[0];
+function aWord() {                                                              // from a card's name, and one that the search finds in many domains and in many kinds of things, but not too often
+  const all = new Map(), words = o => new Set([o.text, ...o.also].join(' ').replace(/([a-z])(?=[A-Z])/g, '$1 ').toLowerCase().match(/\p{L}{4,}/gu));
+  for (const o of index ??= everything()) if (o.dot) for (const w of words({ ...o, also: [] })) all.set(w, { domains: new Set(), kinds: new Set() });
+  for (const o of index) for (const w of words(o)) if (all.has(w)) { if (parseInt(o.at) >= 0) all.get(w).domains.add(parseInt(o.at)); all.get(w).kinds.add(o.what); }
+  return { word: [...all].sort(([, a], [, b]) => b.domains.size - a.domains.size || b.kinds.size - a.kinds.size).slice(0, 20).map(([w]) => w).find(w => found(w).length <= MOST) || [...all.keys()][0] || regions[0].m.region };
+}
+const anOpenOne = () => regions.map((r, i) => ({ i, region: r.m.region, n: points(i), leads: openIn(i).some(o => o.at) })).filter(x => x.leads).sort((a, b) => b.n - a.n)[0];      // the domain with the most open points
+const aSlice = () => regions.flatMap((r, i) => [...slicesIn(r)].map(([title, s]) => ({ i, k: s.k, title, region: r.m.region, late: !!AHEAD[s.status], specs: r.g.specs.filter(q => q.slice === title).length }))).sort((a, b) => b.specs - a.specs || b.late - a.late)[0];      // the one with the most specs
+
+const TRY = [
+  { id: 'person', name: 'What one person does', panel: true, find: aPerson, on: x => `${x.who}, in ${x.domains} domains`,
+    begin: () => cur < 0 ? show(null) : openLand(),
+    steps: [{ say: x => `<b>${CLICK()} ${name(x.who)}.</b> You get everything this person does, in every domain.`, at: x => cur < 0 ? (all => all.find(e => inView(e)) || all[0])([...board.querySelectorAll('.who')].filter(e => e.dataset.who === x.who).sort((a, b) => a.matches('.late') - b.matches('.late'))) : null, done: x => now?.page === 'who' && now.who === x.who }],
+    end: x => `<b>${name(x.who)} has ${[x.screens && count(x.screens, 'screen'), x.calls && count(x.calls, 'call')].filter(Boolean).join(' and ')}, in ${x.domains} domains.</b> ${CLICK()} one to see it on the timeline.` },
+  { id: 'alone', name: 'Show one journey alone', wide: true, find: way => way, on: x => x.name + (x.through.length > 1 ? `, in ${x.through.length} domains` : land ? `, in ${x.region}` : ''),
+    begin: x => anew(x.i),
+    steps: [{ say: x => `<b>${CLICK()} ${name(x.name)}.</b> Its journey lights up: what leads to it, and what follows.`, at: x => cur === x.i && !alone ? there(cardOf(x).dom) : null, done: walks },
+      { say: () => `<b>${PRESS()} Focus.</b> Everything that isn’t part of the journey disappears.`, at: x => walks(x) && !alone ? $('#alone') : null, done: x => !!alone && walks(x) }],
+    end: x => { const [n, all] = shareOf(); return `<b>${n} of ${count(all, 'card')} are left:</b> the whole journey, ${x.through.length > 1 ? `through ${esc(listed(x.through))}, on one timeline` : 'and nothing else'}.`; } },
+  { id: 'walk', name: 'Walk a journey step by step', wide: true, find: way => way, on: x => `The same journey, ${x.next ? `on into ${x.next}` : 'card by card'}`,
+    begin: x => { if (alone && walks(x) && now.at === cardOf(x)) return; anew(x.i); show(views.card(cardOf(x))); turnAlone(true); },
+    steps: [{ key: 'ArrowRight', say: ({ times: n, next }) => `<b>${PRESS()} ${keycap('→')}${often(n)}.</b> ${n < 2 ? 'It' : 'Each press'} leads to the next card${next ? n < 2 ? `, and on into ${esc(next)}` : `, the ${n < 3 ? 'second' : 'last'} one into ${esc(next)}` : ''}.`,
+      can: walks, at: () => onPanel('[data-do=next]:enabled'), done: x => walks(x) && (x.next ? now.at.region === x.next : now.i >= now.shape.steps.indexOf(cardOf(x)) + x.times) },
+      { key: 'Escape', say: () => `<b>${touch() ? 'Tap Show all' : `Press ${keycap('Esc')}`}.</b> The rest of the timeline comes back.`, can: () => !!alone, at: () => there($('#only button')), done: () => !alone && !!now }],
+    end: () => `<b>This is all of ${esc(m.region)},</b> with the journey still lit. ${keycap('←')} and ${keycap('→')} go on from here.` },
+  { id: 'value', name: 'Where a value comes from', panel: true, whole: true, find: aValue, on: x => x.field + (land ? `, in ${x.region}` : ''),
+    begin: x => { anew(x.i); show(views.card(cardOf(x))); },
+    steps: [{ say: x => `<b>${CLICK()} ${name(x.field)}.</b> The board shows the way this value has come.`, at: x => there([...panel.querySelectorAll('[data-at]')].find(e => e.dataset.at === atField(x.i, x.el, x.field))), done: x => now?.page === 'field' && now.el === x.el && now.field === x.field }],
+    end: x => `<b>It starts on the screen ${name(x.from)},</b> where somebody enters it. Its way from there is lit.` },
+  { id: 'rule', name: 'Play a rule', find: aRule, on: x => x.title,
+    begin: x => anew(x.i),
+    steps: [{ say: x => `<b>${CLICK()} “${name(x.title)}”.</b> A spec is a rule, told by an example.`, at: x => cur === x.i && !alone ? there(specOf(x).dom) : null, done: x => now?.sp === specOf(x) },
+      { key: 'ArrowRight', say: x => { const s = specOf(x), tells = [s.given.length && 'what has happened before', s.when.length && 'what is asked for now', s.then.length && (s.query ? 'what one sees then' : 'what comes of it')].filter(Boolean); return `<b>${PRESS()} ${keycap('→')}${often(x.steps - 1)}:</b> ${tells.length > 1 ? `${tells.slice(0, -1).join(', ')}, and ${tells.at(-1)}` : tells[0]}.`; },
+        can: x => now?.sp === specOf(x), at: () => onPanel('[data-do=next]:enabled'), done: x => now?.sp === specOf(x) && now.i === now.shape.steps.length - 1 }],
+    end: x => {
+      const s = specOf(x), last = s.then.at(-1), shows = now.shape.chips.get(now.at)?.length;
+      if (s.refused !== undefined) return `<b>It ends with a refusal${s.refused ? ':</b> ' + esc(s.refused) : '</b>'}.`;
+      if (!last) return '<b>Nothing happens then.</b>';
+      return `<b>It ends with ${name(last.name)}.</b> ${shows && now.at.name === last.name ? `The value${shows > 1 ? 's' : ''} that matter${shows > 1 ? '' : 's'} hang${shows > 1 ? '' : 's'} under the card.` : 'The panel has the whole rule, with all its values.'}`;
+    } },
+  { id: 'fit', name: 'A long timeline at a glance', wide: true, find: aLongOne, on: x => (land ? `${x.region}, ` : '') + count(x.slices, 'slice'),
+    begin: x => anew(x.i),
+    steps: [{ say: x => `<b>${PRESS()} Fit.</b> All of ${esc(x.region)} comes onto one screen, as its ${x.slices} slices: the pieces it is built in.`, at: x => cur === x.i && !now && !mapped ? $('#fit') : null, done: x => cur === x.i && !!mapped },
+      { say: () => `<b>${CLICK()} a slice</b> to see it on the timeline again. ${$('#map .ahead') ? 'A dashed line means that it isn’t built yet.' : 'They stand in the order they happen, row by row.'}`, at: x => mapped && cur === x.i ? (all => all.find(e => e.parentNode.matches('.ahead')) || all[0])([...document.querySelectorAll('#map .tile[data-slice]>button:first-child')].filter(e => inView(e))) : null, done: () => !mapped && cur >= 0 && !!now?.shape }],
+    end: () => `<b>Back on the timeline, at “${name(now.slice || now.chapter?.name || now.at.slice || now.at.chapter)}”.</b> ${PRESS()} Fit to see the whole again.` },
+  { id: 'find', name: 'Find anything', find: aWord, on: () => land ? `In ${regions.length > 2 ? `all ${regions.length}` : regions.length > 1 ? 'both' : 'the'} domain${regions.length > 1 ? 's' : ''}` : 'Names, fields, specs and notes',
+    steps: [{ key: '/', say: x => `<b>${touch() ? 'Tap the magnifying glass' : `Press ${keycap('/')}`} and type a word,</b> such as “${esc(x.word)}”. It searches names, fields, specs and notes${land ? ', in every domain' : ''}.`, at: () => $('#find'), types: x => x.word,
+      done: () => !$('#hits').hidden && $('#find').value.trim().length > 1 && !!$('#hits button') }],
+    live: () => !$('#hits').hidden && !!$('#hits button'),                      // it goes on counting while one types
+    end: () => { const hits = found($('#find').value), domains = new Set(hits.map(h => parseInt(h.at)).filter(i => i >= 0)).size; return `<b>${count(hits.length, 'hit')}${domains > 1 ? `, in ${domains} domains` : ''}.</b> Each says what it is and where it stands. ${touch() ? 'Tap one to go there.' : `${keycap('Enter')} goes to the first.`}`; } },
+  { id: 'open', name: 'Go through what is open', panel: true, find: anOpenOne, on: x => (land ? `${x.region}, ` : '') + count(x.n, 'open point'),
+    begin: x => anew(x.i),
+    steps: [{ say: x => `<b>${PRESS()} ${innerWidth > 820 ? count(x.n, 'open point') : `${x.n} open`}.</b> These are the problems and questions that are still open${land ? ` in ${esc(x.region)}` : ''}.`, at: x => cur === x.i && now?.page !== 'points' ? $('#points') : null, done: x => cur === x.i && now?.page === 'points' },
+      { say: () => `<b>${CLICK()} one that ends in ›.</b> The board shows where it belongs.`, at: () => now?.page === 'points' ? onPanel('ul [data-at]') : null, done: () => now?.page !== 'points' && past.at(-1)?.was?.page === 'points' },
+      { say: () => `<b>${PRESS()} ‹</b> to go back to the list.`, at: () => past.at(-1)?.was?.page === 'points' ? onPanel('[data-do=back]') : null, done: () => now?.page === 'points' }],
+    end: () => onPanel('.row.now') ? '<b>The one you came from is marked,</b> so you can go through them one by one.' : '<b>This is the list again,</b> so you can go through them one by one.' },
+  { id: 'copy', name: 'Hand a slice to Claude', panel: true, whole: true, find: aSlice, on: x => x.title + (land ? `, in ${x.region}` : ''),
+    begin: x => { anew(x.i); copied = null; },
+    steps: [{ say: x => `<b>${CLICK()} “${name(x.title)}”.</b> A slice is a piece of the system that can be built by itself.`, at: x => cur === x.i && !mapped && !alone ? there(ruler.querySelector(`[data-slice="${x.k}"] span`)) : null, done: x => now?.page === 'slice' && now.slice === x.title && cur === x.i },
+      { own: true, say: () => `<b>${PRESS()} Copy for Claude.</b> It copies all that is needed to build the slice, as text.`, at: x => now?.page === 'slice' && now.slice === x.title ? onPanel('[data-do=copy]') : null, done: x => copied?.slice === x.title }],      // own: it would replace what the one who presents has in the clipboard, and browsers want a click for it
+    at: () => onPanel('[data-do=copy]'),
+    end: x => {
+      const all = `its fields${x.specs ? `, its ${count(x.specs, 'spec')}` : ''} and what it needs from other slices`;
+      return tour.plays ? `<b>Copy for Claude copies all of it as text:</b> ${all}. Then you paste it in a chat, and say what to do.` : !copied.ok ? `<b>The browser has blocked copying here.</b> Elsewhere you get ${all}.` : `<b>Copied: ${all}.</b> Paste it in a chat, and say what to do.`;
+    } },
+];
+
+/* The words under the board, and what goes on while they are there. A tour is one feature at a time. Each frame asks whether its step has happened by now (look), so nothing in the page has to say so, whichever way it came about. */
+const strip = $('#words'), tag = globalThis.document?.createElement('div'), tried = new Set();      // tag: the little sign on what to press. tried: the features that somebody has come to the end of. The browser keeps them; when they are gone, nothing is lost
+let tour = null, offer = {}, copied = null, byKeys = false, hadList = false;       // tour: { f: the feature, with its example x; at: which of its steps; says: the words; end: whether they are its last; plays: whether the page goes through the list by itself; paused; wait, act: what the page does next, and in how many ms }. copied: the slice that was copied last, and whether the browser let it. byKeys: whether somebody uses the keyboard. hadList: whether the Contents stood there before it played
+const TOUR = 'tour', NUMBER = 'No One Two Three Four Five Six Seven Eight Nine'.split(' '), allOf = () => offered().length > 2 ? `all ${NUMBER[offered().length].toLowerCase()}` : 'all';
+function offered() {                                                            // what this board can show, each with its example. Only two of them depend on the window: the journey, and the timeline that Fit shows as a slice map
+  const room = innerWidth - (innerWidth > 1729 ? 664 : innerWidth > 820 ? 372 : 0), key = `${innerWidth} ${near}`;      // room: for the board, beside the Contents and the panel (page.css)
+  if (offer.key !== key) { const way = aJourney(room); offer = { key, all: TRY.map(f => ({ ...f, x: f.wide ? f.find(way) : (f.once ??= [f.find()])[0] })).filter(f => f.x) }; }
+  return offer.all;
+}
+function drawTry() {
+  const all = offered();
+  list.lastChild.innerHTML = `<div class="tries"><span>${NUMBER[all.length]} thing${all.length > 1 ? 's' : ''} to try</span><button type="button" data-try="play"><span aria-hidden="true">▶</span> Play all</button></div><ul>${all.map(f => `<li><button type="button" class="row" data-try="${f.id}"><i></i><span>${f.name}<small>${name(f.on(f.x))}</small></span></button></li>`).join('')}</ul>`;
+  markTry();
+}
+function markTry() {                                                            // which of them one is at, and which ones one has been through
+  for (const b of list.querySelectorAll('.row[data-try]')) {
+    const f = b.dataset.try, i = b.firstChild, had = tried.has(f), here = tour?.f.id === f;
+    i.textContent = had ? '✓' : ''; i.role = had ? 'img' : null; i.ariaLabel = had ? 'tried' : null;
+    if (here) { b.setAttribute('aria-current', 'true'); if (!list.hidden) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current');
+  }
+}
+function openTry(keys) {                                                        // the list, by the key ?, the address #tour, and *‹ All nine*
+  tab = 'try'; drawList(); showList(true);
+  if (keys) focusOn(list.querySelector('.row[aria-current]') || list.querySelector('.row'));
+}
+function columns(plays, f) {                                                    // while it plays, the Contents and the panel step aside, but for the panel where that is what a feature shows
+  const was = document.body.matches('.playing'); if (!plays && !was) return;
+  if (plays && !was) hadList = !list.hidden;
+  still(() => { document.body.classList.toggle('playing', plays); document.body.classList.toggle('bare', plays && !f.panel); });
+  showList(!plays && hadList && wide());
+}
+function tryOut(f, plays = false) {                                             // the board goes to the example, and the words come up under it
+  tour = copied = null; tag.remove(); $('#hits').hidden = true; $('#find').value = $('#said').textContent = ''; $('#find').blur();
+  still(() => { strip.hidden = false; }); columns(plays, f); if (!wide()) showList(false);
+  if (f.begin) { panel.classList.toggle('peek', innerWidth <= 820 && !f.whole); f.begin(f.x); }
+  const me = tour = { f, at: 0, plays, says: '' }; let last;
+  hear(`${f.name}. ${look()}`); if (tab === 'try') markTry();
+  if (plays) { focusOn(strip.querySelector('button')); later(reading(), proceed); }
+  const frame = t => { if (tour !== me) return; tick(Math.min(100, t - (last ?? t))); last = t; requestAnimationFrame(frame); };      // it stands still while nobody sees the page
+  requestAnimationFrame(frame);
+}
+function endTour() { tour = null; tag.remove(); columns(false); still(() => { strip.hidden = true; }); if (tab === 'try') markTry(); }
+function look() {                                                               // goes on once what the words say has happened; and back to the last step that one can do, when this one can't be done from where one is. Returns the words if they are others now
+  const { f: { x, steps, end, live }, says } = tour;
+  if (tour.end) { if (live?.()) tour.says = end(x); } else {
+    while (steps[tour.at]?.done(x)) tour.at++;
+    if (seat === null && steps[tour.at] && !can(steps[tour.at], x)) { const back = steps.findLastIndex((s, k) => k < tour.at && can(s, x)); if (back >= 0) tour.at = back; }      // not while the panel says what one points at
+    if (steps[tour.at]) tour.says = steps[tour.at].say(x); else finish();
+  }
+  if (tour.says === says) return '';
+  tour.fresh = true; sayWords();
+  return strip.firstChild.lastChild.textContent;
+}
+function finish() {
+  tour.end = true; tour.says = tour.f.end(tour.f.x);
+  if (tour.f.x && !tour.plays) { tried.add(tour.f.id); remember(); if (tab === 'try') markTry(); }
+}
+const hear = words => { if (!words) return; const said = $('#said'), card = tour.heard === said.textContent ? '' : said.textContent; said.textContent = tour.heard = [card, words].filter(Boolean).join('. '); };      // for a screen reader: together with the card, if that has changed as well
+const nextOne = () => { const all = offered(), k = all.findIndex(f => f.id === tour.f.id) + 1; return [...all.slice(k), ...all.slice(0, k)].find(f => !tried.has(f.id)); };
+function sayWords() {
+  const { f, plays, paused, end, says } = tour, all = offered(), last = end && f.x && !plays && !nextOne(), more = plays ? `${all.findIndex(o => o.id === f.id) + 1} of ${all.length}` : last ? `That was ${allOf()}` : '';
+  strip.innerHTML ||= '<p></p><div><button type="button" class="go" data-try="go"></button><button type="button" data-try="all"></button><button type="button" class="plain" data-try="end" aria-label="Close">×</button></div>';
+  const p = strip.firstChild, [go, back] = strip.lastChild.children;            // the buttons stay, or the keyboard's focus would go with them
+  p.innerHTML = `<small>${f.name}${more && ` · ${more}`}</small><span>${says}</span>`;
+  go.textContent = plays ? paused ? 'Go on' : 'Pause' : !end ? 'Show me' : f.x ? 'Next one' : 'Play again'; go.hidden = !!last;
+  back.textContent = all.length > 2 ? `‹ ${capital(allOf())}` : '‹ The list'; back.hidden = plays;
+  $('.stage').style.setProperty('--words', strip.offsetHeight + 'px');           // on a phone the zoom buttons stand over them
+}
+const can = ({ can, at }, x) => can ? can(x) : !!at(x), target = () => { const { f, at, end, plays } = tour; return (end ? plays && f.at?.() : can(f.steps[at], f.x) && f.steps[at].at(f.x)) || null; };
+const reading = () => 1500 + 45 * strip.firstChild.textContent.length, later = (ms, what) => { tour.wait = ms; tour.act = what; };      // reading: for how long the words stay when it plays
+function tick(passed) {
+  hear(look());
+  const { f, at, end, plays } = tour, el = target();
+  if (tour.fresh) {                                                             // new words: what to press comes into view, and the keyboard's focus goes to it for whoever uses that. Never again after that, because the board is the reader's
+    tour.fresh = false; if (el && !inView(el, true)) bring(el);
+    const own = strip.querySelector('button:not([hidden])'), to = end ? !f.live && own : !f.steps[at].key && el?.closest('button') || gone() && own; if (byKeys && !plays && to) focusOn(to);
+  }
+  point(el && inView(el) ? el : null);
+  if (tour.act && !tour.paused && (tour.wait -= passed) <= 0) { const what = tour.act; tour.act = null; what(); }
+}
+function bring(el) {
+  const n = cur >= 0 && !mapped && [...d.cards, ...d.specs].find(n => n.dom === el), slice = !mapped && ruler.contains(el) && el.closest('[data-slice]');
+  if (n || slice) reveal(n || heading(`[data-slice="${slice.dataset.slice}"]`), { lead: false, jump: true }); else el.scrollIntoView({ block: 'center', inline: 'nearest' });
+}
+function point(el) {                                                            // the sign stands over what to press; and under it where it would lie over the header or the words
+  if (!el) return tag.remove();
+  if (!tag.isConnected) { tag.id = 'here'; tag.ariaHidden = 'true'; document.body.append(tag); }
+  const says = tour.f.steps[tour.at]?.key && !touch() ? 'or click here' : `${CLICK()} here`; if (tag.textContent !== says) tag.textContent = says;
+  const r = el.getBoundingClientRect(), s = strip.getBoundingClientRect(), w = tag.offsetWidth, h = tag.offsetHeight, over = r.top - h - 9, under = over < $('header').offsetHeight || r.top >= s.bottom && over < s.bottom && r.left < s.right, mid = r.left + r.width / 2, x = Math.max(8, Math.min(innerWidth - w - 8, under ? mid - w / 2 : r.left - 4));
+  const place = `left:${x}px;top:${under ? r.bottom + 9 : over}px;--at:${Math.max(12, Math.min(w - 12, (under ? mid : r.left + 14) - x))}px`;
+  if (tag.place !== place) { tag.style.cssText = tag.place = place; tag.className = under ? 'under' : ''; }
+}
+function press({ key, types, at }, x) {                                         // as a reader would: the page takes it like any key or click. Returns whether there is more to type
+  if (types) { const f = $('#find'), all = types(x), had = all.startsWith(f.value) ? f.value.length % all.length : 0; focusOn(f); f.value = all.slice(0, had + 1); f.dispatchEvent(new Event('input', { bubbles: true })); return had + 1 < all.length; }
+  if (key) dispatchEvent(new KeyboardEvent('keydown', { key })); else at(x)?.click();
+}
+function proceed() {                                                            // presses what the words say, until that step is done; and when it plays, goes on from there
+  const t = tour, { f, plays, at } = t, step = t.types || f.steps[at];
+  if (t.end && !t.types) return plays ? playOn() : undefined;
+  if (step.own && plays) { finish(); sayWords(); } else {
+    t.types = press(step, f.x) && step; hear(look());                            // a word is typed to its end, also when there are hits before
+    if (t.types) return later(130, proceed);
+    if (t.at === at && !t.end && !step.own) { t.tries = (t.tries || 0) + 1; return t.tries < 20 ? later(900, proceed) : plays ? playOn() : undefined; }      // something is in its way: it doesn't press for ever
+    t.tries = 0;
+  }
+  if (plays) later(reading(), proceed);
+}
+function playOn() {
+  const all = offered(), next = all[all.findIndex(f => f.id === tour.f.id) + 1]; if (next) return tryOut(next, true);
+  tryOut({ id: '', name: 'Play all', steps: [], begin: () => land ? openLand() : anew(cur), end: () => `<b>That was ${allOf()}.</b> Each stands in the list, to try it yourself.` }); if (wide()) openTry();
+}
+function showMe() {                                                             // does this step, once one has seen where. Whoever has gone elsewhere meanwhile is brought back, through what was done already
+  const { f, at } = tour; if (tour.act) return;
+  if (!can(f.steps[at], f.x)) { tour.at = 0; f.begin?.(f.x); look(); for (let n = 0; tour.at < at && n < 40; n++) { press(f.steps[tour.at], f.x); look(); } }
+  tour.fresh = true; if (f.steps[tour.at]?.own) proceed(); else later(700, proceed);      // a browser lets the page copy only right after a click
+}
+function handOver() {                                                           // somebody has taken the board while it was playing: the words go on by hand
+  Object.assign(tour, { plays: false, paused: false, act: null, end: tour.at === tour.f.steps.length });
+  columns(false); sayWords();
+}
+const pause = () => { tour.paused = !tour.paused; sayWords(); };
+const choose = what => what === 'play' ? tryOut(offered()[0], true) : tryOut(offered().find(f => f.id === what));      // a row of the list, or its *Play all*
+function wireTry() {
+  strip.addEventListener('click', e => {
+    const what = e.target.closest('button')?.dataset.try;
+    if (what === 'end') endTour();
+    else if (what === 'all') { endTour(); show(null); openTry(!e.detail); }
+    else if (what) tour.plays ? pause() : !tour.end ? showMe() : tour.f.x ? tryOut(nextOne()) : choose('play');
+  });
+  const own = e => tour && e.isTrusted && !e.target.closest?.('#words,[data-try]'), take = () => { if (tour.plays) handOver(); else tour.act = null; };      // own: somebody has pressed something on the board, and not here
+  addEventListener('click', e => { if (own(e)) take(); });
+  addEventListener('click', e => { if (e.isTrusted && !e.detail) byKeys = true; }, true);      // a screen reader presses without a key
+  addEventListener('pointerdown', () => { byKeys = false; }, true);
+  addEventListener('keydown', e => {
+    if (['Enter', ' ', 'Tab'].includes(e.key)) byKeys = true;
+    if (e.key === ' ' && tour?.plays && own(e)) { e.preventDefault(); e.stopPropagation(); pause(); }
+  }, true);
+  addEventListener('keydown', e => {
+    if (['ArrowLeft', 'ArrowRight', 'Escape', '/', '?'].includes(e.key) ? tour && e.isTrusted : e.key === 'Enter' && own(e)) take();
+    if (e.key === '?' && !e.target.closest?.('.find')) { e.preventDefault(); byKeys = true; openTry(true); }
+  });
+}
+
 globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, links, otherEnds, needs, brief, slicesIn, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, through, picture, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();
