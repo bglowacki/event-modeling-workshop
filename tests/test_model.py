@@ -1217,47 +1217,50 @@ def grown(text, *words):
 
 
 def test_what_a_big_board_leaves_out_goes_part_by_part():
-    """In a fixed order, whatever room there is, from the longest domain first and from the one just changed last. What stands there is whole, and what doesn't is still counted."""
+    """Whatever room there is: what stands there is whole, what doesn't is still counted, and it had no room, not even without all that is needed less than it. The one just changed comes before the others."""
     logged = lambda text: text.rstrip("\n") + "\n\n# Log\n" + "".join(f"- 2026-12-2{i} 10:00 ann: ~ something about {'x' * 60}\n" for i in range(4))
     ms = [M.parse(logged(t)) for t in (grown(ORDER, "Late"), *(f.read_text() for f in SAMPLE[1:]), PAYMENTS)]
     whole = [M.piece(m, f"{M.slug(m['region'])}.md") for m in ms]
-    kinds = lambda p: (lambda index, flows, still, before: (bool(before), len(flows), bool(still), "\n  " in index))(*M.parts_of(p))
-    assert [kinds(p) for p in whole] == [(True, 2, True, True), (True, 2, True, True), (True, 2, True, True), (True, 1, False, True)] and all(M.laid(*M.parts_of(p)) == p for p in whole)
+    had, cost, stays = list(map(M.parts_of, whole)), lambda part: len(part) + 2 if part else 0, lambda index: [l for l in index.split("\n")[1:] if not l.startswith("  ")]
+    assert [(len(flows), bool(still), bool(before)) for _, flows, still, before in had] == [(2, True, True), (2, True, True), (2, True, True), (1, False, True)] and all(M.laid(*h) == w for h, w in zip(had, whole))
     seen = set()
     for mine in (None, 0, 3):
         for room in range(0, sum(map(len, whole)) + 100, 100):
             ps = M.fit(list(whole), room, mine)
-            left = [kinds(p) for p in ps]
-            assert sum(map(len, ps)) <= room or not any(map(any, left)), room      # when not even that is enough, nothing is left that could go
-            gone = [[had and not has if isinstance(had, bool) else has < had for has, had in zip(l, kinds(w))] for l, w in zip(left, whole)]
-            for kind in (1, 2, 3):                                    # nothing goes while something of the kind before it stands anywhere
-                assert not any(g[kind] for g in gone) or not any(l[kind - 1] for l in left), (room, kind, left)
-            for g in gone if mine is not None else []:
-                assert all(not gone[mine][k] or not left[i][k] for i in range(len(ps)) if i != mine for k in range(4)), (room, mine, left)      # the one just changed comes last, kind by kind
-            for p, w in zip(ps, whole):
-                index, flows, still, _ = M.parts_of(p)
-                assert set(flows) <= set(M.parts_of(w)[1]) and still in ("", M.parts_of(w)[2])      # as it stood there, or not at all
-                assert re.sub(r", \d+ steps", "", index.split("\n")[0]) == w.split("\n")[0] and (" steps, " in index.split("\n")[0]) == (len(flows) < len(M.parts_of(w)[1]))
-                assert [l for l in w.split("\n\n")[0].split("\n")[1:] if not l.startswith("  ")] == [l for l in index.split("\n")[1:] if not l.startswith("  ")]      # the workflows, the people, what crosses
-                assert M.told_ends(p) == M.told_ends(w) and M.told_print(p) == M.told_print(w) != "" and M.cut("# x\n\n" + p)[2] == [p]      # and all that a save or a check takes from here
-            seen.add(tuple(left))
+            told, total = list(map(M.parts_of, ps)), sum(map(len, ps))
+            steps, still_ = [sum(map(cost, t[1])) for t in told], [cost(t[2]) for t in told]
+            assert total <= room or not any(steps + still_) and not any("\n  " in p for p in ps), room      # when not even that is enough, nothing is left that could go
+            for i, (t, h) in enumerate(zip(told, had)):
+                assert set(t[1]) <= set(h[1]) and t[1] == [f for f in h[1] if f in t[1]] and t[2] in ("", h[2]) and stays(t[0]) == stays(h[0])      # as it stood there, or not at all; the people and what crosses always
+                assert re.sub(r", \d+ steps", "", t[0].split("\n")[0]) == h[0].split("\n")[0] and (len(t[1]) == len(h[1]) or " steps, " in t[0].split("\n")[0])
+                assert all(total - (i == mine) * (sum(steps) - steps[i]) + cost(f) > room for f in h[1] if f not in t[1]), (room, mine, i)
+                assert t[2] or not h[2] or total - sum(steps) - (i == mine) * (sum(still_) - still_[i]) + cost(h[2]) > room, (room, mine, i)
+                assert M.told_ends(ps[i]) == M.told_ends(whole[i]) and M.told_print(ps[i]) == M.told_print(whole[i]) != "" and M.cut("# x\n\n" + ps[i])[2] == [ps[i]]      # and all that a save or a check takes from here
+            names = [("\n  " in t[0]) for t in told]
+            assert all(names) or sum(cost(h[0]) + 12 for h in had) > room, room
+            assert not any(t[3] for t in told) or all(names) and [t[1:3] for t in told] == [h[1:3] for h in had], room      # what changed before the last change is needed least
+            seen.add(tuple((len(t[1]), bool(t[2]), bool(t[3]), n) for t, n in zip(told, names)))
     assert len(seen) > 20, len(seen)
     first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
     assert first[1:] == whole[1:] and first[0] == whole[0][:whole[0].index("Before the last change:")]
-    then = M.fit(list(whole), sum(len(M.laid(*M.parts_of(p)[:3])) for p in whole) - 1)      # and when that has gone everywhere, the longest workflow of the longest
-    assert [len(M.parts_of(p)[1]) for p in then] == [1, 2, 2, 1] and max(M.parts_of(whole[0])[1], key=len) not in then[0]
+    then = M.fit(list(whole), sum(len(M.laid(*h[:3])) for h in had) - 1)      # and when that has gone everywhere, the longest workflow of the longest
+    assert [len(M.parts_of(p)[1]) for p in then] == [1, 2, 2, 1] and max(had[0][1], key=len) not in then[0]
 
 
 def test_one_long_domain_uses_the_room_there_is():
-    """One of 36 slices lost everything but its names at once. Now the steps of a workflow go, and the next one when that isn't enough."""
-    text = grown(SAMPLE[1].read_text(), "Lunch", "Dinner")
-    text = re.sub(r"^(### (.*?) \[.*\])$", lambda g: f"{g[1]}\n- ? Is this so for '{g[2]}' on every day, or only when nobody is ill?", text, flags=re.M)
-    m = M.parse(text)
+    """One of 36 slices lost everything but its names at once. Now the steps of a workflow go, and the next one when that isn't enough. And where the open points are too many to stand there as a whole,
+    the steps take their place."""
+    asks = lambda text: re.sub(r"^(### (.*?) \[.*\])$", lambda g: f"{g[1]}\n- ? Is this so for '{g[2]}' on every day, or only when nobody is ill?", text, flags=re.M)
+    m = M.parse(asks(grown(SAMPLE[1].read_text(), "Lunch", "Dinner")))
     seen = M.overview([m], ["restaurant.md"])
     (index, flows, still, _), every = M.parts_of(M.cut(seen)[2][0]), M.parts_of(M.piece(m, "restaurant.md"))
     assert len(M.slices_of(m)) == 36 and .8 * M.LIMIT < len(seen) <= M.LIMIT < len(M.piece(m, "restaurant.md")), len(seen)
     assert still == every[2] and still.count("\n") == len(m["findings"]) > 60 and 0 < len(flows) < len(every[1]) == 6 and set(flows) < set(every[1])
     assert min(map(len, set(every[1]) - set(flows))) >= max(map(len, flows))      # the longest went first
+    m = M.parse(asks(asks(grown(SAMPLE[1].read_text(), "Lunch", "Dinner", "Late", "Early"))))
+    seen = M.overview([m], ["restaurant.md"])
+    index, flows, still, _ = M.parts_of(M.cut(seen)[2][0])
+    assert not still and .8 * M.LIMIT < len(seen) <= M.LIMIT and len(flows) > 5 and re.search(r", \d+ steps, .*, \d+ questions$", index.split("\n")[0]), (len(seen), len(flows))
 
 
 def test_a_kind_goes_before_a_name_in_any_script():

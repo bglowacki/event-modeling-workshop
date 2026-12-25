@@ -2637,11 +2637,17 @@ def less_steps(p):
 def fit(pieces, room, mine=None):
     """On a big board parts go until the rest has room, the least needed first: what changed before the last change, then the steps, one workflow at a time, then what is open in a domain, all of it,
     then the names of its slices. Each time from the domain whose part is the longest at that moment, and from the one just changed after the others. The workflows' names, the people, what crosses
-    and the numbers always stay."""
+    and the numbers always stay. A long list of open points goes as a whole, and leaves more room than it had to: then what went before it comes back, as far as it fits."""
+    whole = list(map(parts_of, pieces))
     for shorter in (lambda p: laid(*parts_of(p)[:3]), less_steps, lambda p: laid(*parts_of(p)[:2]), lambda p: re.sub(r"\n  .*", "", p)):
         while sum(map(len, pieces)) > room and (long := [i for i, p in enumerate(pieces) if shorter(p) != p]):
             i = max(long, key=lambda i: (i != mine, len(pieces[i])))
             pieces[i] = shorter(pieces[i])
+    went = [(is_steps, i != mine, len(part), i, part) for i, (_, flows, still, _) in enumerate(whole) for is_steps, part in [(False, still), *((True, f) for f in flows)] if part and part not in pieces[i]]
+    for *_, i, part in sorted(went):                                  # open points before steps, the shortest first
+        if sum(map(len, pieces)) + len(part) + 2 <= room:
+            index, flows, still, before = parts_of(pieces[i])
+            pieces[i] = laid(index, [f for f in whole[i][1] if f in flows or f == part], part if part == whole[i][2] else still, before)
     return pieces
 
 
