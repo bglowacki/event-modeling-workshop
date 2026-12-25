@@ -379,8 +379,11 @@ def test_a_long_outline_is_asked_and_not_read():
     files = on_board(board({**SAMPLE, "restaurant.md": long_})[0])
     top, index, last = opened(pathlib.Path(tempfile.mkdtemp()) / "mine", came(files), V1).split("\n\n")
     first, *lines = index.splitlines()
+    slices = lines.index("Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):")
+    assert lines[:slices] == [l for l in long_.split("\n## ")[0].splitlines() if re.match(r"- (people|outside|[?!]) ?", l)] == lines[:2] + [l for l in lines[2:slices] if l[2] in "?!"] and slices > 3      # who works there, the other systems, and what is noted of the whole domain
+    lines = lines[slices + 1:]
     assert len(long_) > E.LONG > 2 * max(len(files["order.md"]), len(files["courier.md"])) and "tokens" not in top + last and last.startswith("Ask it: `show`, `find`, `notes`. ")
-    assert first == f"restaurant.md has some {round(len(long_) / 4, -2):,.0f} tokens, so it is cheaper to ask than to read. Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):", first
+    assert first == f"restaurant.md has some {round(len(long_) / 4, -2):,.0f} tokens, so it is cheaper to ask than to read. At its top stands:", first
     want, flow = {}, None
     for line in long_.split("\n# Log")[0].splitlines():              # each slice once in its workflow, in the outline's order
         if line.startswith("## "):
@@ -399,6 +402,23 @@ def test_a_long_outline_is_asked_and_not_read():
         assert re.findall(r"^(\S+) has some [\d,]+ tokens", opened(pathlib.Path(tempfile.mkdtemp()) / "all", came(files), V1), re.M) == ["order.md", "restaurant.md"]      # courier.md has 5,200 characters
     finally:
         E.LONG = short
+
+
+def test_many_long_outlines_say_little():
+    """An agent wants one of them. So the index of all has a room of its own: some slices are listed, and of the others `open` says how long they are, and how to have theirs."""
+    long_ = M.write(M.parse(grown(SAMPLE["restaurant.md"], "Lunch", "Dinner")))
+    files = {f"desk-{i}.md": M.write(M.parse(long_.replace("# Restaurant\n", f"# Desk {i}\n", 1).replace("- ? Should a manager", f"- ? {'Really: ' * (9 - i)}should a manager", 1))) for i in range(10)}
+    d = pathlib.Path(tempfile.mkdtemp()) / "mine"
+    out = opened(d, came(on_board(board(files)[0])), V1)
+    top, *index, rest, last = out.split("\n\n")
+    listed_ = [i.split(" ")[0] for i in index]
+    assert sum(len(i) + 2 for i in index + [rest]) <= E.INDEX and listed_ == ["desk-8.md", "desk-9.md"], (len(out), listed_)      # the shortest ones, in the board's order
+    assert re.fullmatch(r"Also long, and cheaper to ask than to read: (desk-\d\.md \(\d,\d00 tokens\)(, | and )?){8}\. `brief \S+ <domain>` lists the slices of one\.", rest) and not any(n in rest for n in listed_), rest
+    assert "Lunch Take an order" in cli("brief", d, "Desk 3") and M.LIMIT > len(out)
+    alone = pathlib.Path(tempfile.mkdtemp()) / "one"                  # one that is longer than the room for all of them
+    huge = M.write(M.parse(grown(SAMPLE["restaurant.md"], *(f"In year {i}" for i in range(20)))))
+    out = opened(alone, came(on_board(board({"desk.md": huge})[0])), V1)
+    assert re.search(r"\n\nLong, and cheaper to ask than to read: desk\.md \(\d\d,\d00 tokens\)\. `brief ", out) and "In year 19" not in out and len(out) < 1000, out
 
 
 def test_what_cannot_be_opened():

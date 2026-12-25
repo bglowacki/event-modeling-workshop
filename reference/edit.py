@@ -18,10 +18,11 @@ import shutil
 import sys
 import tempfile
 
-from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slices_in, slices_of, slug, summary, told_of, uniq
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, listed, parse, save, slices_in, slices_of, slug, summary, told_of, uniq
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
 LONG = 16000                                                          # characters, some 4,000 tokens: an outline longer than that is cheaper to ask than to read
+INDEX = 6000                                                          # and what `open` lists of all that are so long, for an agent wants one of them
 outline_like = lambda text: bool(domain_of(text) and (FRAME.search(text) or STEPS.search(text)))
 
 
@@ -244,6 +245,22 @@ def short(a, b, most=5):
     return ("; ".join(said[:most]) + (f"; and {len(said) - most} more" if len(said) > most else "")) or "nothing that the model tells apart"
 
 
+def indexes(folder, models, outlines):
+    """What is in the long outlines, for whoever doesn't read them: what stands at the top of each, for no slice tells that, and its slices. Of as many as there is room for, the shortest first, and of the others
+    how long they are, and what to ask."""
+    long, said = {n: f"{round(len(outlines[n]) / 4, -2):,.0f} tokens" for n in models}, {}
+    for n, m in models.items():
+        top = [l.strip() for l in outlines[n].split("\n## ")[0].splitlines() if re.match(r"\s*- (?:people:|outside:|third parties:|[?!] |Assumed:|Accepted:)", l)]
+        said[n] = "\n".join([f"\n{n} has some {long[n]}, so it is cheaper to ask than to read." + " At its top stands:" * bool(top), *top, "Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):",
+                             *(f"- {w['name']}" + f": {slices_in(m, w)}" * bool(slices_in(m, w)) for w in m["workflows"])])
+    here, room = [], INDEX - 40 * len(said)                           # each may have to be named among the others
+    for n in sorted(said, key=lambda n: len(said[n])):
+        if len(said[n]) < room:
+            here, room = [*here, n], room - len(said[n]) - 1
+    rest = [f"{n} ({long[n]})" for n in said if n not in here]
+    return [said[n] for n in said if n in here] + [f"\n{'Also long' if here else 'Long'}, and cheaper to ask than to read: {listed(rest, 'and')}. `brief {folder} <domain>` lists the slices of one."] * bool(rest)
+
+
 def said_open(folder, seen, outlines, version, moved, told, clash):
     title, out = (re.match(r"# (.*)", seen) or ["", "The board"])[1], []
     if told:
@@ -256,9 +273,7 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
         out.append(f"{title}" + (f", version {version}," if version else "") + f" is in {folder}:")
         models = {n: read(text) for n, text in outlines.items()}
         out += [f"- {n}: {domain_of(outlines[n])}, " + (summary(m) if m else "which can't be read as it is. `check` says why") for n, m in models.items()]
-        for n, m in [(n, m) for n, m in models.items() if m and len(outlines[n]) > LONG]:
-            out += ["", f"{n} has some {round(len(outlines[n]) / 4, -2):,.0f} tokens, so it is cheaper to ask than to read. Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):",
-                    *(f"- {w['name']}" + f": {slices_in(m, w)}" * bool(slices_in(m, w)) for w in m["workflows"])]
+        out += indexes(folder, {n: m for n, m in models.items() if m and len(outlines[n]) > LONG}, outlines)
     past = [n for n, t in outlines.items() if as_saved(seen, n, t) is False]
     if past:
         out += ["", f"{join_list(past)} {'is not' if len(past) == 1 else 'are not'} as the last save left {'it' if len(past) == 1 else 'them'}. Did you write the file out by hand, or change it already? Then get it from the board "
