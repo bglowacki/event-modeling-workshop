@@ -163,7 +163,7 @@ def test_show_says_where_it_stands_in_the_file():
                 assert re.fullmatch(rf"In the file: {i}\.md, (line \d+|lines \d+( to \d+)?(, \d+( to \d+)?)*( and \d+( to \d+)?)?)\.", where), where
                 places = [tuple(map(int, p.split(" to "))) for p in re.findall(r"\d+(?: to \d+)?", where.split(".md, line")[1])]
                 taken = [lines[p[0] - 1:p[-1]] for p in places]
-                assert all(t[0].strip() and t[-1].strip() for t in taken), (where, taken)      # no blank line at either end
+                assert all(t[0].strip() and t[-1].strip() and not any(l.strip() == "# Log" for l in t) for t in taken), (where, taken)      # no blank line at either end, and nothing of the Log
                 alone = M.parse("\n".join([top, *(["## W", "### S"][:M.RANKS[kind] - 2]), *(l for t in taken for l in t)]))
                 if kind == "workflow":
                     assert [w["name"] for w in alone["workflows"]] == [name] and M.write({**alone, "log": [], "formerly": {}}).split("\n## ", 1)[1].rstrip() in M.write(m)
@@ -1221,15 +1221,22 @@ def grown(text, *words):
     return M.write({**m, **{k: [x for own in all_ for x in own.get(k, [])] for k in ("workflows", "specs", "findings")}, "fields": {n: ls for own in all_ for n, ls in own["fields"].items()}, "log": []})
 
 
+def doubted(text):
+    """This outline with a question under each place of each slice."""
+    return re.sub(r"^(### (.*?) \[.*\])$", lambda g: f"{g[1]}\n- ? Is this so for '{g[2]}' on every day, or only when nobody is ill?", text, flags=re.M)
+
+
 def test_what_a_big_board_leaves_out_goes_part_by_part():
     """Whatever room there is: what stands there is whole, what doesn't is still counted, and it had no room, not even without all that is needed less than it. The one just changed comes before the others."""
     logged = lambda text: text.rstrip("\n") + "\n\n# Log\n" + "".join(f"- 2026-12-2{i} 10:00 ann: ~ something about {'x' * 60}\n" for i in range(4))
-    ms = [M.parse(logged(t)) for t in (grown(ORDER, "Late"), *(f.read_text() for f in SAMPLE[1:]), PAYMENTS)]
-    whole = [M.piece(m, f"{M.slug(m['region'])}.md") for m in ms]
+    boards = [[M.piece(m, f"{M.slug(m['region'])}.md") for m in map(M.parse, map(logged, texts))] for texts in (
+        (grown(ORDER, "Late"), *(f.read_text() for f in SAMPLE[1:]), PAYMENTS), (doubted(doubted(grown(SAMPLE[2].read_text(), "Night"))), PAYMENTS, SAMPLE[0].read_text()))]      # the second one with more that is open than there is of everything else
+    whole = boards[0]
     had, cost, stays = list(map(M.parts_of, whole)), lambda part: len(part) + 2 if part else 0, lambda index: [l for l in index.split("\n")[1:] if not l.startswith("  ")]
     assert [(len(flows), bool(still), bool(before)) for _, flows, still, before in had] == [(2, True, True), (2, True, True), (2, True, True), (1, False, True)] and all(M.laid(*h) == w for h, w in zip(had, whole))
     seen = set()
-    for mine in (None, 0, 3):
+    for whole, mine in ((boards[0], None), (boards[0], 0), (boards[0], 3), (boards[1], None), (boards[1], 2)):
+        had = list(map(M.parts_of, whole))
         for room in range(0, sum(map(len, whole)) + 100, 100):
             ps = M.fit(list(whole), room, mine)
             told, total = list(map(M.parts_of, ps)), sum(map(len, ps))
@@ -1245,7 +1252,8 @@ def test_what_a_big_board_leaves_out_goes_part_by_part():
             assert all(names) or sum(cost(h[0]) + 12 for h in had) > room, room
             assert not any(t[3] for t in told) or all(names) and [t[1:3] for t in told] == [h[1:3] for h in had], room      # what changed before the last change is needed least
             seen.add(tuple((len(t[1]), bool(t[2]), bool(t[3]), n) for t, n in zip(told, names)))
-    assert len(seen) > 20, len(seen)
+    assert len(seen) > 40, len(seen)
+    whole, had = boards[0], list(map(M.parts_of, boards[0]))
     first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
     assert first[1:] == whole[1:] and first[0] == whole[0][:whole[0].index("Before the last change:")]
     then = M.fit(list(whole), sum(len(M.laid(*h[:3])) for h in had) - 1)      # and when that has gone everywhere, the longest workflow of the longest
@@ -1255,14 +1263,13 @@ def test_what_a_big_board_leaves_out_goes_part_by_part():
 def test_one_long_domain_uses_the_room_there_is():
     """One of 36 slices lost everything but its names at once. Now the steps of a workflow go, and the next one when that isn't enough. And where the open points are too many to stand there as a whole,
     the steps take their place."""
-    asks = lambda text: re.sub(r"^(### (.*?) \[.*\])$", lambda g: f"{g[1]}\n- ? Is this so for '{g[2]}' on every day, or only when nobody is ill?", text, flags=re.M)
-    m = M.parse(asks(grown(SAMPLE[1].read_text(), "Lunch", "Dinner")))
+    m = M.parse(doubted(grown(SAMPLE[1].read_text(), "Lunch", "Dinner")))
     seen = M.overview([m], ["restaurant.md"])
     (index, flows, still, _), every = M.parts_of(M.cut(seen)[2][0]), M.parts_of(M.piece(m, "restaurant.md"))
     assert len(M.slices_of(m)) == 36 and .8 * M.LIMIT < len(seen) <= M.LIMIT < len(M.piece(m, "restaurant.md")), len(seen)
     assert still == every[2] and still.count("\n") == len(m["findings"]) > 60 and 0 < len(flows) < len(every[1]) == 6 and set(flows) < set(every[1])
     assert min(map(len, set(every[1]) - set(flows))) >= max(map(len, flows))      # the longest went first
-    m = M.parse(asks(asks(grown(SAMPLE[1].read_text(), "Lunch", "Dinner", "Late", "Early"))))
+    m = M.parse(doubted(doubted(grown(SAMPLE[1].read_text(), "Lunch", "Dinner", "Late", "Early"))))
     seen = M.overview([m], ["restaurant.md"])
     index, flows, still, _ = M.parts_of(M.cut(seen)[2][0])
     assert not still and .8 * M.LIMIT < len(seen) <= M.LIMIT and len(flows) > 5 and re.search(r", \d+ steps, .*, \d+ questions$", index.split("\n")[0]), (len(seen), len(flows))

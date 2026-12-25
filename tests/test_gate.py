@@ -1094,6 +1094,8 @@ def test_what_is_told_of_some_steps_only():
     for new in (text, text[:first] + text[second:].rstrip("\n") + "\n" + text[first:second], text.replace(menus, "").rstrip("\n") + "\n\n" + menus, text.replace(later, "").replace(menus, menus + later),
                 text.replace("[done]", "[planned]").replace(" {restaurantId: r-1, menuId: m-1}", "")):      # workflows and slices in other places, two places of one slice together, other states, no fields
         assert [says(p, new) for p in parts] == [[]] * 6, new
+    odd = text.replace("# Restaurant\n", "# 3 steps to a pizza, 9 specs\n", 1)      # its name counts nothing
+    assert all(p.split("\n")[0].count(", 48 steps, ") == (i > 1) and says(p, odd) == [] for i, p in enumerate(cuts(M.piece(M.parse(odd), "restaurant.md"))))
 
     off, note = slice_("Take the menu off"), "note ! Naming: passivate and activate are technical words; what does a manager call it? (PassivateRestaurantMenuCommand)"
     assert [says(p, text.replace(off, "")) for p in (whole, half, no_steps, no_notes, bare)] == [
