@@ -18,10 +18,9 @@ import shutil
 import sys
 import tempfile
 
-from model import FRAME, PIECE, STEPS, UNKNOWN, Bad, advised, as_read, as_saved, changes, count, domain_of, fingerprint, guarded, held, join_list, parse, save, slug, summary, told_of, uniq
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slices_of, slug, summary, told_of, uniq
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
-WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)      # how a file of a board that others have written to comes, when it comes as text
 outline_like = lambda text: bool(domain_of(text) and (FRAME.search(text) or STEPS.search(text)))
 
 
@@ -64,6 +63,15 @@ def files_in(where):
     named = PIECE.findall(held(page, "overview"))
     texts = {f.name: f.read_text(encoding="utf-8") for f in sorted(where.glob("*.md"))} if where.is_dir() else {}
     return page, {n: t for n, t in texts.items() if n in named or outline_like(t)}
+
+
+def board_in(where):
+    """The names of the outlines that make up the board in a folder: those its page names, in the page's order, then new ones. And of those that are none of it, each being a second outline of a
+    domain that the page has in another file here: somebody's copy."""
+    page, texts = files_in(where)
+    named = [n for n in PIECE.findall(held(page, "overview")) if n in texts]
+    copies = [n for n in texts if n not in named and domain_of(texts[n]) in [domain_of(texts[k]) for k in named]]
+    return named + [n for n in texts if n not in named + copies], copies
 
 
 def put(where, page, outlines):
@@ -171,6 +179,8 @@ def open_(folder, files=(), version=None, published=None):
         if n not in outlines:                                         # a domain that is off the board by now
             (at.before / n).unlink()
             (at.path / n).unlink(missing_ok=True)
+    if at.open and page == page_before and all(map(as_board, outlines)):
+        version = version or at.version                               # an outline that came later, and by the page's fingerprint belongs to it
     clear(at.edit, at.saves)
     put(at.before, page, outlines)
     (at.before / "version").write_text((version or "") + "\n", encoding="utf-8")
@@ -209,6 +219,21 @@ def readable(name, text, whose):
                  ("Put this right, and open the files again:\n" if whose.startswith("Your") else "Somebody changed it there without a save. Tell the user:\n") + said)
 
 
+def read(text):
+    """An outline's model, or None when it can't be read."""
+    try:
+        return parse(text)
+    except Bad:
+        return None
+
+
+def slices_since(old, new, remove=()):
+    """The slices that an edit gave another name, {from: to}."""
+    from gate import other_names
+    here = {n for _, n in slices_of(new)}
+    return {a: b for kind, a, b in other_names(old, new, remove)[0] if kind in ("", "slice") and a not in here and b in here}
+
+
 def short(a, b, most=5):
     """What changed from one outline to another, in a line."""
     try:
@@ -240,12 +265,14 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
     missing = [n for n in PIECE.findall(seen) if n not in outlines]
     if missing:
         out += ["", f"Not here: {join_list(missing)}. Get those too that your change touches, or that take in what it changes: `open {folder} FILE...` puts them beside the others."]
-    if not version:
-        out += ["", "No --version was given, so nothing here can tell whether the board changes before you publish."]
-    return out + ["", f"Change the outlines in {folder}. Then `save {folder} --by <skill>` checks and writes all that changed, and says what to publish."]
+    first = "" if version else f" `open {folder} --version <theirs>` first, so that no publish goes over a newer board, then"
+    return out + ["", f"Ask it: `show`, `find`, `notes`. Or change its outlines:{first} `save {folder} --by <skill>` " + ("checks that and " if version else "") + "says what to publish."]
 
 
 # ---- saving it -----------------------------------------------------------
+unchanged = lambda where: [f"Nothing in {where} has changed since {'its files' if pathlib.Path(where).is_dir() else 'it'} came."]
+
+
 def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False):
     """Every outline that an edit changed through the gate, each compared with how it came, or none of them; and what to publish. `report` puts one save in words (model.said_of). `dry`:
     only what a save would say. It is made anew each time from the files as they came, so a second save of one edit still leaves one entry in the Log."""
@@ -274,15 +301,16 @@ def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False)
     if [n for n in todo if n in past] and was != UNKNOWN:
         stop(f"{join_list([n for n in todo if n in past])} came otherwise than its last save left it, so somebody changed it on the board without a save. See to that first (MODEL.md -> A change past the gate).")
     if not todo:
-        return [f"Nothing in {folder} has changed since its files came."]
+        return unchanged(folder)
     done, stops, spare = [], [], []
     with tempfile.TemporaryDirectory() as t:
         work = pathlib.Path(t)
         put(work, page, {n: text if n in past or n not in todo else fresh(text, base.get(n, ""), saved.get(n, "")) for n, text in now.items()})
+        came = {n: (is_["region"], (ends(was_), slices_since(was_, is_, remove))) for n in todo if n in base for was_, is_ in [map(read, (base[n], now[n]))] if was_ and is_}
         for n in todo:
-            idle = []
+            idle, others = [], dict(at_edge for k, at_edge in came.items() if k != n)
             try:
-                done.append((n, save(work / n, UNKNOWN if n in past else str(at.before / n) if n in base else None, who, remove, leave, idle)))
+                done.append((n, save(work / n, UNKNOWN if n in past else str(at.before / n) if n in base else None, who, remove, leave, idle, others)))
             except SystemExit as err:
                 stops.append((n, re.sub(r"^Nothing was saved: .*\n\n", "", str(err))))
             except Bad as err:

@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.61.1: answers one can trust
+
+Once a board held several domains, an agent that asked it could get nothing, or something wrong, without a word of warning. `find` said *Nothing on the board holds …* of an event that stood in the file next door. `notes` with two files printed nothing at all. `check` said *No warnings* and kept to itself that a button sends no command. Whoever asks now gets an answer for all that was asked about, or is told what wasn't looked into.
+
+- **A folder stands for its board.** `brief`, `find`, `show`, `notes`, `fields` and `check` take the folder that `open` made, several outlines, or one. With several domains, each part of an answer says which one it is about. The query skill goes that way too: open the board's files into a folder, then ask the folder.
+- **What the outline that was asked about doesn't have** is looked for in the others beside it, and the answer says where it stands. *Nothing …* names the domains that were looked into, and the files that weren't there.
+- **A name counts as strictly as any domain has it.** `OrderPlacedEvent` leads to the event of that name, and not to the neighbour's `RestaurantOrderPlacedEvent`. A name that is on no card leads somewhere all the same: to the person, the domain or the field it is, to the lines that hold it, or to how else it is spelled.
+- **`notes`** begins with how much is open, and in how many domains. It takes several kinds, and one that doesn't exist is an error. It lists every `???`, not the events alone.
+- **`fields` looks at the screens too.** By the method, what a screen shows comes from a view, and what somebody types in goes into the command. A field on a screen that is like none of theirs is listed, and `save` points out one that a change brings. It is a hint and stops nobody, for some only have another name. *Every field has a source* is said only when that is so: not where nothing feeds the view, nor where the screen of a command lacks the field.
+- **`check` tells what else the script knows:** how many things there are to look into, and how many fields without a known source. `--observe` lists more than before, such as scenarios that contradict the arrows, buttons that send no command and views that nobody reads.
+- **`rename` goes through the whole board:** `rename board "<old>" "<new>"` changes an event at both ends, and a domain, a person or another system wherever an outline names it, or nothing at all. Before, that went file by file, and a save in between was refused. When several things have the name, it says how to name the one that is meant. A new name that somebody on the board has already stops it. Only two people can turn out to be one, or two systems beyond the board: then it joins them, and says that no rename can part them again.
+- **An outline without its page beside it** can't tell which other domains take its events in. `show` and `check` say so now.
+
+### Fixed
+
+- **`rename` counted too many places:** 7 for the name of a workflow that stands on one line.
+- **After a domain or an event got another name,** the save stopped over an end without a match that had been there before. After a person or a system did, it said of every slice with them that it does something else now. And when one thing took over the name that another gave up in the same edit, it advised to remove the thing.
+- **Two slices with a spec of the same title:** its address, and the place that `find` prints, led to the first one, and `rename` changed both.
+- **A file that came with tags around it,** as some tools give a text that others have written to, got *line 1: expected a heading*. Now the answer says to `open` it.
+
+### On an existing board
+
+Nothing on it changes, and nothing has to be done. `check` and `fields` may name what they were silent about before.
+
+### Checked, and not
+
+900 questions, for every name, every kind of note and every check of the example, were put to 0.61.0 and to this version. An answer for one outline is at most one line longer, but for `fields` and `--observe`, which tell more now, and for three that said *Nothing on the board holds …* and now have the answer. On a board of 20 domains no command takes longer than 0.3 seconds, and with 70 slices in each of them `check` takes one. 107 faults put into the scripts on purpose are all noticed; four slipped through at first and have a test now.
+
+**An independent agent spent an hour trying to break it.** Some 16,000 answers about boards agreed with a plain text search, and 3,704 of 3,709 renames did what they should. It also found renames that the next save refused, two systems that became one without a word, and fields with a source that weren't. Ten things that mattered are put right, and some small ones. After that, every name on the example and on the made-up shop was given another one, 487 in all: 481 went through the save at once, and for 6 the script asks which thing is meant.
+
+**Four agents (Sonnet)** answered twelve questions on a made-up board of four domains, two with this version and two with 0.61.0. Graded blind, all four had every answer right, 25 to 26 of 26 points; with this version it took them 9 and 10 commands, before 11 and 16.
+
+On the example, `fields` lists a field of a screen and one of a command, and they are two sides of one thing: Order's screen shows menus that come straight from Restaurant, and the command needs to know whose. **Not checked:** smaller models. **Not covered:** screens whose words are in another language than their fields, or shortened: `fields` lists those too, though they may have a source. A note that is nothing but a person's name: when that changes, the save takes the note for gone. And a name that goes through three things in one edit.
+
 ## 0.61.0: the key names the colours
 
 The key under a timeline explained the page's own marks, but not what an orange or a blue card is. And on the Landscape, whoever pressed *open points* to see what is open lost the list that stood there already.

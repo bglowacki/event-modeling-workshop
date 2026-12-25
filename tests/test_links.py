@@ -239,7 +239,7 @@ def test_the_name_itself_comes_before_one_with_the_same_letters():
         try:
             raise AssertionError(M.match(m, link))                    # the workflow it stood in isn't what the link was for
         except SystemExit as err:
-            assert str(err).startswith(f"Nothing on the board is called '{link}'."), err
+            assert str(err).startswith(f"Nothing in Shop is called '{link}'"), err
     twins = {"s.md": "# Shop\n- events: Shop\n\n## Sell\n\n### Take order\n- event Order taken\n\n### TakeOrder\n- event Order taken\n"}
     rows, = follow((twins, twins))
     assert [r[0] for r in rows if r[1][1] == "card"] == ["event-order-taken--take-order", "event-order-taken--takeorder"] and [r for r in rows if r[1] != r[2] or r[3]] == []
@@ -287,7 +287,7 @@ def test_names_in_any_script_have_addresses_of_their_own():
         try:
             raise AssertionError(M.match(m, link))                    # what has no letters isn't meant by its kind alone
         except SystemExit as err:
-            assert str(err).startswith(f"Nothing on the board is called '{link}'."), err
+            assert str(err).startswith(f"Nothing in \u0417\u0430\u043a\u0430\u0437\u044b is called '{link}'"), err
     assert M.match(m, next(x for x in links if x.endswith("--2") is False and "-5-" in x)) == ("event", "\u0417\u0430\u043a\u0430\u0437 5 \u0441\u043e\u0437\u0434\u0430\u043d")      # the script makes the same ones
 
 
@@ -307,7 +307,7 @@ def test_a_new_name_leaves_every_address_working():
     cases, seen, models = [], [], numbered(DEMO)
     for f, m in models.items():
         for name, kinds in [*names_in(m, 3).items(), (m["region"], {"domain"})]:
-            tries = [M.with_name(m, name, "Something else")[0]] + [M.with_name(m, name, "Something else", kind)[0] for kind in kinds if len(kinds) > 1]
+            tries = [M.with_name(m, name, "Something else")] + [M.with_name(m, name, "Something else", kind) for kind in kinds if len(kinds) > 1]
             if kinds != {"spec"}:
                 tries.append({**tries[0], "formerly": M.rename(M.parse(DEMO[f]), name, "Something else")[0]["formerly"]})
             for new in tries:
@@ -397,14 +397,14 @@ def test_many_changes_in_a_row():
         files, _ = saved(files, f, text.split("\n# Log\n")[0] + "\n" if lose else text)
         now = {**now, f: {**m, "formerly": M.parse(files[f]).get("formerly", {})}}
     m = lambda f="order.md": now[f]
-    step("order.md", M.with_name(m(), "OrderAcceptedEvent", "Order taken")[0])
-    step("order.md", M.with_name(m(), "Accept the order", "Take the order", "slice")[0])      # its processor keeps the old name
-    step("order.md", M.with_name(m(), "Accept the order", "Take it")[0], lose=True)
-    step("order.md", M.with_name(m(), "Take the order", "Take on the order", "slice")[0])
-    step("order.md", M.with_name(M.with_name(m(), "Order taken", "Order taken on")[0], "AcceptOrderCommand", "Take on order")[0])
+    step("order.md", M.with_name(m(), "OrderAcceptedEvent", "Order taken"))
+    step("order.md", M.with_name(m(), "Accept the order", "Take the order", "slice"))      # its processor keeps the old name
+    step("order.md", M.with_name(m(), "Accept the order", "Take it"), lose=True)
+    step("order.md", M.with_name(m(), "Take the order", "Take on the order", "slice"))
+    step("order.md", M.with_name(M.with_name(m(), "Order taken", "Order taken on"), "AcceptOrderCommand", "Take on order"))
     step("order.md", {**m(), "region": "Sales"}, lose=True)
-    step("order.md", M.with_name(m(), "Order a meal and have it delivered", "Sell a meal", "workflow")[0])
-    step("courier.md", M.with_name(m("courier.md"), next(s["title"] for s in m("courier.md")["specs"]), "It works", "spec")[0])
+    step("order.md", M.with_name(m(), "Order a meal and have it delivered", "Sell a meal", "workflow"))
+    step("courier.md", M.with_name(m("courier.md"), next(s["title"] for s in m("courier.md")["specs"]), "It works", "spec"))
     rows, = follow((DEMO, files))
     assert judge(first, now, rows) == [] and not any(r[4] for r in rows), judge(first, now, rows)[:3]
     told = {r[0]: r[3] for r in rows}
