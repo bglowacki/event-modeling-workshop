@@ -1198,6 +1198,7 @@ def test_a_big_board_stays_cheap_to_open():
         return M.overview_beside(d / f"b{n}" / "x")
     def told(seen):
         return [sum(x in p for p in M.cut(seen)[2]) for x in ("[Orders] PlaceOrderCommand", "\nOpen:\n", "  \u25cf Place an order, ")]
+    assert len(M.head("")) < 980                                        # each letter there is one that a big board can't tell of its domains
     for n in (3, 6, 12, 20):                                            # first the steps go, then what is open, then the slices' names; the Landscape, the workflows and what crosses never do
         seen = built(n)
         head, land, pieces = M.cut(seen)
@@ -1231,32 +1232,36 @@ def doubted(text):
 
 
 def test_what_a_big_board_leaves_out_goes_part_by_part():
-    """Whatever room there is: what stands there is whole, what doesn't is still counted, and it had no room, not even without all that is needed less than it. The one just changed comes before the others."""
+    """Whatever room there is: what stands there is whole, and what doesn't had none left beside all that is needed more. The one just changed comes before the others. And the same save made again changes nothing."""
     logged = lambda text: text.rstrip("\n") + "\n\n# Log\n" + "".join(f"- 2026-12-2{i} 10:00 ann: ~ something about {'x' * 60}\n" for i in range(4))
     boards = [[M.piece(m, f"{M.slug(m['region'])}.md") for m in map(M.parse, map(logged, texts))] for texts in (
         (grown(ORDER, "Late"), *(f.read_text() for f in SAMPLE[1:]), PAYMENTS), (doubted(doubted(grown(SAMPLE[2].read_text(), "Night"))), PAYMENTS, SAMPLE[0].read_text()))]      # the second one with more that is open than there is of everything else
-    whole = boards[0]
-    had, cost, stays = list(map(M.parts_of, whole)), lambda part: len(part) + 2 if part else 0, lambda index: [l for l in index.split("\n")[1:] if not l.startswith("  ")]
-    assert [(len(flows), bool(still), bool(before)) for _, flows, still, before in had] == [(2, True, True), (2, True, True), (2, True, True), (1, False, True)] and all(M.laid(*h) == w for h, w in zip(had, whole))
-    seen = set()
+    assert [(len(flows), bool(still), bool(before)) for _, flows, still, before in map(M.parts_of, boards[0])] == [(2, True, True), (2, True, True), (2, True, True), (1, False, True)]
+    seen, cost, stays = set(), lambda part: len(part) + 2 if part else 0, lambda index: re.sub(r"\n  .*", "", re.sub(r", \d+ steps", "", index, count=1))
     for whole, mine in ((boards[0], None), (boards[0], 0), (boards[0], 3), (boards[1], None), (boards[1], 2)):
         had = list(map(M.parts_of, whole))
+        assert all(M.laid(*h) == w for h, w in zip(had, whole)) and M.fit(list(whole), sum(map(len, whole)), mine) == whole
         for room in range(0, sum(map(len, whole)) + 100, 100):
             ps = M.fit(list(whole), room, mine)
-            told, total = list(map(M.parts_of, ps)), sum(map(len, ps))
-            steps, still_ = [sum(map(cost, t[1])) for t in told], [cost(t[2]) for t in told]
-            assert total <= room or not any(steps + still_) and not any("\n  " in p for p in ps), room      # when not even that is enough, nothing is left that could go
-            for i, (t, h) in enumerate(zip(told, had)):
-                assert set(t[1]) <= set(h[1]) and t[1] == [f for f in h[1] if f in t[1]] and t[2] in ("", h[2]) and stays(t[0]) == stays(h[0])      # as it stood there, or not at all; the people and what crosses always
-                assert re.sub(r", \d+ steps", "", t[0].split("\n")[0]) == h[0].split("\n")[0] and (len(t[1]) == len(h[1]) or " steps, " in t[0].split("\n")[0])
-                assert all(total - (i == mine) * (sum(steps) - steps[i]) + cost(f) > room for f in h[1] if f not in t[1]), (room, mine, i)
-                assert t[2] or not h[2] or total - sum(steps) - (i == mine) * (sum(still_) - still_[i]) + cost(h[2]) > room, (room, mine, i)
-                assert M.told_ends(ps[i]) == M.told_ends(whole[i]) and M.told_print(ps[i]) == M.told_print(whole[i]) != "" and M.cut("# x\n\n" + ps[i])[2] == [ps[i]]      # and all that a save or a check takes from here
-            names = [("\n  " in t[0]) for t in told]
-            assert all(names) or sum(cost(h[0]) + 12 for h in had) > room, room
-            assert not any(t[3] for t in told) or all(names) and [t[1:3] for t in told] == [h[1:3] for h in had], room      # what changed before the last change is needed least
-            seen.add(tuple((len(t[1]), bool(t[2]), bool(t[3]), n) for t, n in zip(told, names)))
-    assert len(seen) > 40, len(seen)
+            total, needed, there = sum(map(len, ps)), [], sum(cost(stays(h[0])) for h in had)
+            for i, (p, (index, flows, still, before), h) in enumerate(zip(ps, map(M.parts_of, ps), had)):
+                other, names, number = i != mine, len(h[0]) - len(stays(h[0])), re.search(r"\), (\d+) steps, |$", index.split("\n")[0])[1]
+                assert stays(index) == stays(h[0]) and flows == [f for f in h[1] if f in flows] and still in ("", h[2]) and before in ("", h[3]) and ("\n  " in index or not flows)      # as it stood there, or not at all
+                assert not number or len(flows) < len(h[1]) and int(number) == len(M.steps_told("\n".join(h[1]), []))
+                assert M.told_ends(p) == M.told_ends(whole[i]) and M.told_print(p) == M.told_print(whole[i]) != "" and M.cut("# x\n\n" + p)[2] == [p]      # and all that a save or a check takes from here
+                needed += [(0, other, names, i, names, "\n  " in index), (1, other, len(h[2]), i, cost(h[2]), bool(still))] + [(2, other, 0, i, 10, bool(number))] * (len(flows) < len(h[1]))
+                long = len(M.laid(index, [], still))
+                for f in sorted(h[1], key=len):
+                    long += len(f)
+                    needed.append((3, other, long, i, cost(f), f in flows))
+                needed.append((4, other, len(M.laid(index, flows, still)) + len(h[3]), i, cost(h[3]), bool(before)))
+            assert total <= room or total == there, room              # when not even that has room, nothing more is there
+            for *order, more, stands in sorted(needed):
+                there += more * stands
+                assert stands or not more or there + more + 12 * len(ps) > room, (room, mine, order)
+            assert M.fit([w if i == mine else p for i, (w, p) in enumerate(zip(whole, ps))], room, mine) == ps, (room, mine)
+            seen.add(tuple(stands for *_, stands in needed))
+    assert len(seen) > 60, len(seen)
     whole, had = boards[0], list(map(M.parts_of, boards[0]))
     first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
     assert first[1:] == whole[1:] and first[0] == whole[0][:whole[0].index("Before the last change:")]
@@ -2053,10 +2058,10 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
     many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
-    for n, still in ((5, 5), (9, 6), (18, 0)):
+    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 0)):        # the number of steps only where the names have left room for it
         big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
         assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])]
-        assert big.count("\nOpen:\n") == still and big.count(" steps, ") > n / 2 and len(big) > .9 * M.LIMIT, (n, big.count("\nOpen:\n"), big.count(" steps, "))
+        assert big.count("\nOpen:\n") == still and len(re.findall(r"^## .*, \d+ steps, ", big, re.M)) == numbers and .9 * M.LIMIT < len(big) <= M.LIMIT, (n, big.count("\nOpen:\n"), re.findall(r"^## .*, \d+ steps, ", big, re.M))
     broken = demo[0].replace("- given OrderPlacedEvent", "- given OrderPlacdEvent", 1)
     assert broken != demo[0]
     cases = [demo, [broken, *demo[1:]], [broken, demo[1].replace("[done]", "[planned]", 1), demo[2]], [broken, demo[1], None], [demo[0], demo[1], demo[2].replace("- command ", "- comand ", 1)], [t.replace("\n", "\r\n") for t in demo]]

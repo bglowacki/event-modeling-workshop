@@ -2118,43 +2118,61 @@ counted = lambda index, what: int((re.search(rf"(\d+) {what}s?\b", re.split(r": 
 
 
 slices_told = lambda index: [n for l in index.splitlines() if l.startswith("  ") for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l))]
+lines_told = lambda text: [l.replace("??? ", "") for l in re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*?)(?: \u00b7 \d+ specs?)?$", text.split("\nOpen:\n")[0], re.M)]      # each slice's steps, without its state and how many specs it has
+names_told = lambda line: [n for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) ", line) if n]      # one that holds a separator comes in pieces, but so it does before a change and after it
+itself = lambda name: re.sub(r"( again| \u00b7 \d+ specs?)+$", "", name)      # without what stands behind it in some places only
 
 
-def steps_in(text, slices=()):
-    """The names in every step that an overview tells of a domain, line by line. One that holds a separator comes in pieces, but so it does before a change and after it. One of these `slices`
-    that comes *again* goes by its own name."""
-    lines = re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*)$", text.split("\nOpen:\n")[0], re.M)
-    out = [[n.replace("??? ", "", 1) for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) | \u00b7 \d+ specs?$", l) if n] for l in lines]
-    return [[l[0][:-6] if l[0].endswith(" again") and l[0][:-6] in slices else l[0], *l[1:]] for l in out if l]
+def places_told(text, slices):
+    """What an overview tells of each of these slices: {slice: [the steps at each of its places]}. `Pay: at night` may be one beside `Pay`, so the longest name that fits counts."""
+    out = {name: [] for name in sorted(slices, key=len, reverse=True)}
+    for line in lines_told(text):
+        name = next((n for n in out if re.match(rf"{re.escape(n)}( again)?(: |$)", line) or itself(n) == itself(line)), None)
+        if name:
+            out[name].append([s for s in re.sub(r"^( again)?(: )?", "", line[len(name):]).split("; ") if s])
+    return out
 
 
-steps_by_slice = lambda lines, slices: {(l[0] in slices and l[0], n) for l in lines for n in l[l[0] in slices:]}      # each step once for every slice it stands in
+def steps_told(text, slices):
+    """The steps that an overview tells, each as (from, to): from a screen to its command, from that to its event, from an event to a view and on to who reads it. A step reads the same in whatever slice it
+    stands and whatever stands beside it, so none is missing when things only moved. That doesn't go for one that leads to a \u2699, nor for the name of what is behind it, so those don't count. None where the
+    name of one of these `slices` can't be told from its steps. Their number stands on boards that another version reads: who counts otherwise has to call it something else, or steps would seem to be gone."""
+    if any(re.search(r"; | \u2192 | \u21d2 |\] ", name) for name in slices):
+        return None
+    out = set()
+    for step in [s for l in lines_told(text) for s in l.split("; ")]:
+        first, *more = re.split(r" \u2192 | \u21d2 |(?<=\]) ", re.sub("\u2699.*?(?= \u2192 |$)", "\u2699", step))
+        way = [part.split(", ") for part in [first.rsplit(": ", 1)[-1], *more]]      # the slice's name stands in front of the first
+        out |= {(a, itself(b)) for one, two in zip(way, way[1:]) for a in one for b in two if a and b not in ("", "\u2699")}
+    return out
 
 
 def gone_since(p, m):
     """What a domain's part of an overview still tells and its outline no longer has, as gate.gone gives it: workflows, slices, steps and open notes by name, scenarios by their number,
-    and so whatever a big board leaves out of the overview. It is all there is to go by when an outline was changed without a save and nobody has it as it was."""
+    and so whatever a big board leaves out of the overview. It is all there is to go by when an outline was changed without a save and nobody has it as it was. A save stops at each of them, so
+    what is called gone is gone: nothing that only stands elsewhere now, whatever its name holds."""
     (index, told_, still, _), flows, slices, notes = parts_of(p), [w["name"] for w in m["workflows"]], uniq(k[1] for k in slices_of(m)), m.get("findings", [])
-    then, named, still, every = lambda what: counted(index, what), slices_told(index), still.splitlines()[1:], {*slices_told(index), *slices}
-    steps, now_ = (steps_in(text, every) for text in ("\n\n".join(told_), "\n".join(told(m))))
-    here = {n for l in now_ for n in l}
+    then, named, still = lambda what: counted(index, what), slices_told(index), still.splitlines()[1:]
+    was, is_, moments = "\n\n".join(told_), "\n".join(told(m)), [mo for w in m["workflows"] for mo in w["moments"]]
+    geared = [(mo, t["processor"]) for mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("processor")]      # these read otherwise in the slice that has the processor's name
+    here = {itself(n) for l in lines_told(is_) + [flow(mo, sl).replace("??? ", "") for mo, name in geared for sl in (None, name)] for n in names_told(l)}
     out = [("workflow", l[2:]) for l in [l for l in index.splitlines()[1:] if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
     out = [[kind, name, "", []] for kind, name in uniq(out + [("slice", n) for n in named if not any(n in o for o in slices)])]
-    left = steps_by_slice(now_, every)
-    went = {(sl, n) for sl, n in steps_by_slice(steps, every) - left if n not in here or sl and sl not in slices}      # what is told by its name, or with its slice
-    for line in steps:                                                # a slice that is gone took its steps with it
-        host = next((t for t in out if t[:2] == ["slice", line[0]]), None)
-        lost = [["step", n, "", []] for n in uniq(line) if n not in here and not (host and n == line[0])]
+    for line in filter(None, map(names_told, lines_told(was))):       # a slice that is gone took its steps with it
+        host = next((t for t in out if t[:2] == ["slice", itself(line[0])]), None)
+        lost = [["step", n, "", []] for n in uniq(line) if itself(n) not in here and not (host and itself(n) == host[1])]
         (host[3] if host else out).extend(lost)
-    for name in uniq(l[0] for l in steps if l[0] in slices):          # one that stands there still, and at fewer places: what it held there is with it, when two of them only moved together
-        was, is_ = ([l for l in lines if l[0] == name] for lines in (steps, now_))
-        if len(was) > len(is_) and any(sum(l.count(n) for l in was) > sum(l.count(n) for l in is_) for l in was for n in l[1:]):
+    before_, now_ = (places_told(text, {*named, *slices}) for text in (was, is_))
+    for name in [n for n in slices if len(before_[n]) > len(now_[n]) and [*map(itself, now_)].count(itself(n)) == 1]:      # one that stands there still, and at fewer places
+        rest = "; ".join(s for steps in now_[name] for s in steps)    # when two of them only came together, all that they held is there
+        if any(s not in rest and all(itself(n) in here for n in names_told(s)) for steps in before_[name] for s in steps):
             out.append(["step", f"{name} again", "", []])
     out += [["note", l.strip(), "", []] for l in still if not any(l.strip().startswith(f["text"]) for f in notes)]
-    now = {"step": len(left) + len(went), "spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}),      # of the steps, those that no name tells of
+    left = steps_told(is_, slices)
+    now = {**({} if left is None else {"step": len(left | (steps_told(was, named) or set()))}), "spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}),      # of the steps, those that aren't told here
            **({} if still else {k: sum(f.get("kind", "problem") == k for f in notes) for k in ("problem", "question", "assumption")})}
-    once = [t for i, t in enumerate(out) if t[:2] not in [o[:2] for o in out[:i]]]
-    return once + [["count", f"{then(k) - n} of {then(k)} {k}s", "", []] for k, n in now.items() if then(k) > n]
+    each_ = [t for i, t in enumerate(out) if t[:2] not in [o[:2] for o in out[:i]]]
+    return each_ + [["count", f"{then(k) - n} of {then(k)} {k}s", "", []] for k, n in now.items() if then(k) > n]
 
 
 FROM_MEMORY = "Nobody has this outline as it was, so what is gone is told from the overview of its last save: workflows, slices, their steps, open notes, and how many scenarios. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing."
@@ -2624,32 +2642,42 @@ def landscape(board, kept=(), unsure=()):
     return "\n".join(out + ([f"- Not checked: {join_list([f'{a} with {b}' for a, b in unsure])}"] if unsure else [])) + "\n\n"
 
 
-def less_steps(p):
-    """A domain's part without its longest workflow's steps. Its status and purpose go with them: a heading with nothing under it would read as an empty workflow. From then on the domain's first
-    line says how many steps it has in all, so that nobody takes what is told for everything, and one that goes without a save is missed (gone_since)."""
-    index, flows, still, before = parts_of(p)
-    if not flows:
-        return p
-    n = 0 if counted(index, "step") else len(steps_by_slice(steps_in("\n\n".join(flows), slices_told(index)), slices_told(index)))
-    flows.remove(max(flows, key=len))
-    return laid(re.sub(r"(: \d+ workflows?, \d+ slices?(?: \([^()]*\))?)", lambda g: f"{g[1]}, {count(n, 'step')}", index, count=1) if n else index, flows, still, before)
+def with_steps(index, n):
+    """A domain's index lines with how many steps it has in all, or without that. Where some aren't told, nobody then takes the others for everything, and one that goes without a save is missed (gone_since)."""
+    return re.sub(r"(: \d+ workflows?, \d+ slices?(?: \([^()]*\))?)(, \d+ steps?)?", lambda g: g[1] + f", {count(n, 'step')}" * bool(n), index, count=1)
 
 
 def fit(pieces, room, mine=None):
-    """On a big board parts go until the rest has room, the least needed first: what changed before the last change, then the steps, one workflow at a time, then what is open in a domain, all of it,
-    then the names of its slices. Each time from the domain whose part is the longest at that moment, and from the one just changed after the others. The workflows' names, the people, what crosses
-    and the numbers always stay. A long list of open points goes as a whole, and leaves more room than it had to: then what went before it comes back, as far as it fits."""
-    whole = list(map(parts_of, pieces))
-    for shorter in (lambda p: laid(*parts_of(p)[:3]), less_steps, lambda p: laid(*parts_of(p)[:2]), lambda p: re.sub(r"\n  .*", "", p)):
-        while sum(map(len, pieces)) > room and (long := [i for i, p in enumerate(pieces) if shorter(p) != p]):
-            i = max(long, key=lambda i: (i != mine, len(pieces[i])))
-            pieces[i] = shorter(pieces[i])
-    went = [(is_steps, i != mine, len(part), i, part) for i, (_, flows, still, _) in enumerate(whole) for is_steps, part in [(False, still), *((True, f) for f in flows)] if part and part not in pieces[i]]
-    for *_, i, part in sorted(went):                                  # open points before steps, the shortest first
-        if sum(map(len, pieces)) + len(part) + 2 <= room:
-            index, flows, still, before = parts_of(pieces[i])
-            pieces[i] = laid(index, [f for f in whole[i][1] if f in flows or f == part], part if part == whole[i][2] else still, before)
-    return pieces
+    """On a big board not everything has room. What always stays: the workflows' names, the people, what crosses, and the numbers. Then comes what is needed most, as long as it fits: the names of a domain's
+    slices; what is open there, all of it; how many steps it has, when some won't be told; those steps, a workflow at a time; and what changed before the last change. Of each the domain just changed comes
+    first, then the shortest, so that most domains have it, and the longest domain is the last to get its steps. What finds no room has no say in what else stays: so the same save made again changes nothing."""
+    if sum(map(len, pieces)) <= room:
+        return pieces
+    had = list(map(parts_of, pieces))
+    names = [with_steps(index, 0) for index, *_ in had]
+    there = [(re.sub(r"\n  .*", "", index), [], "", "") for index in names]
+    room -= sum(len(laid(*t)) for t in there)
+    first = lambda length: sorted(range(len(had)), key=lambda i: (i != mine, length(i)))
+    def put(i, *part):                                                # in the place of what stands there of this domain, if that has room
+        nonlocal room
+        more = len(laid(*part)) - len(laid(*there[i]))
+        if more <= room:
+            there[i], room = part, room - more
+    for i in first(lambda i: len(names[i]) - len(there[i][0])):
+        put(i, names[i], [], "", "")
+    for i in first(lambda i: len(had[i][2])):
+        put(i, there[i][0], [], had[i][2], "")
+    for i in first(lambda i: 0):                                      # where some are missing already, the number stands there, or nobody knows it any more
+        n = counted(had[i][0], "step") or len(had[i][1]) == counted(names[i], "workflow") and len(steps_told("\n\n".join(had[i][1]), slices_told(names[i])) or ())
+        put(i, with_steps(there[i][0], n), [], there[i][2], "")
+    flows = [(i != mine, len(laid(*there[i])) + sum(map(len, by[:n + 1])), i, f) for i, h in enumerate(had) if with_steps(there[i][0], 0) == names[i] for by in [sorted(h[1], key=len)] for n, f in enumerate(by)]
+    for *_, i, f in sorted(flows):                                    # so the longest workflow of the domain that is the longest at that moment comes last
+        index, some, still, _ = there[i]
+        some = [x for x in had[i][1] if x in some or x == f]
+        put(i, with_steps(index, 0) if len(some) == counted(index, "workflow") else index, some, still, "")
+    for i in first(lambda i: len(laid(*there[i])) + len(had[i][3])):
+        put(i, *there[i][:3], had[i][3])
+    return [laid(*t) for t in there]
 
 
 def head(project, files=True):
@@ -2658,7 +2686,7 @@ def head(project, files=True):
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
            "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. " \
            "A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. " \
-           f"What a big board only counts here (steps, open points, slices) is listed in the domain's file. A list that stands here is complete. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
+           f"A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
            " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
 

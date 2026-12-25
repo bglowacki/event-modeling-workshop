@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
 import gate as G  # noqa: E402
 import model as M  # noqa: E402
-from careless_edits import edits, harmful, stands  # noqa: E402
+from careless_edits import careful, edits, harmful, stands  # noqa: E402
 from made_up_board import OUTLINES  # noqa: E402
 
 SAMPLE = {f"{n}.md": (ROOT / "examples" / "order-demo" / f"{n}.md").read_text() for n in ("order", "restaurant", "courier")}
@@ -1073,60 +1073,82 @@ def test_a_big_board_remembers_by_numbers():
 
 
 def cuts(p):
-    """All that a big board can leave of a domain's part of the overview: whole, and with one thing after the other gone (model.fit)."""
-    out = [p, M.laid(*M.parts_of(p)[:3])]
-    while M.less_steps(out[-1]) != out[-1]:
-        out.append(M.less_steps(out[-1]))
-    return out + [M.laid(*M.parts_of(out[-1])[:2]), re.sub(r"\n  .*", "", M.laid(*M.parts_of(out[-1])[:2]))]
+    """All that a big board can leave of a domain's part of the overview, by how much room there is (model.fit): from the barest to the whole."""
+    return M.uniq(M.fit([p], room)[0] for room in range(0, len(p) + 1, 5))
 
 
 def test_what_is_told_of_some_steps_only():
-    """Of a workflow whose steps the overview leaves out, their number tells that one is gone. And whatever only moved is there."""
+    """Of the steps that an overview leaves out, their number tells that one is gone. Each loss is told once: by its name, or in the number."""
     text = SAMPLE["restaurant.md"]
     parts, blocks = cuts(M.piece(M.parse(text), "restaurant.md")), re.split(r"(?=^##)", text, flags=re.M)
-    says = lambda p, new: [f"{kind} {name}" + f" with {len(inside)}" * bool(inside) for kind, name, _, inside in M.gone_since(p, M.parse(new))]
+    says = lambda new, parts=parts: [[f"{kind} {name}" + f" with {len(inside)}" * bool(inside) for kind, name, _, inside in M.gone_since(p, M.parse(new)) if kind != "note"] for p in parts]
     slice_ = lambda name, n=0: [x for x in blocks if x.startswith(f"### {name} [")][n]
-    whole, _, half, no_steps, no_notes, bare = parts                   # the longer one of its two workflows goes first
-    assert "Prepare an order (" in half and "Open a restaurant and keep its menu (" not in half and "\nOpen:\n" in no_steps and all(p.split("\n")[0].count(", 48 steps, ") == (p not in parts[:2]) for p in parts)
+    first = [p.split("\n")[0] for p in parts]
+    assert ["28 steps, " in l for l in first] == [False, True] * 3 + [True, False] and ["\n  \u25cf Open a restaurant, " in p for p in parts] == [False] * 2 + [True] * 6 and ["\nOpen:\n" in p for p in parts] == [False] * 4 + [True] * 4
+    assert "\nPrepare an order (" in parts[6] and "\nOpen a restaurant and keep its menu (" not in parts[6]      # the longer one of its two workflows comes last
 
-    menus, later = slice_("See the menus"), slice_("See the menus", 1)
-    first, second = (text.index(f"\n## {w}\n") for w in ("Open a restaurant and keep its menu", "Prepare an order"))
-    for new in (text, text[:first] + text[second:].rstrip("\n") + "\n" + text[first:second], text.replace(menus, "").rstrip("\n") + "\n\n" + menus, text.replace(later, "").replace(menus, menus + later),
-                text.replace("[done]", "[planned]").replace(" {restaurantId: r-1, menuId: m-1}", "")):      # workflows and slices in other places, two places of one slice together, other states, no fields
-        assert [says(p, new) for p in parts] == [[]] * 6, new
-    odd = text.replace("# Restaurant\n", "# 3 steps to a pizza, 9 specs\n", 1)      # its name counts nothing
-    assert all(p.split("\n")[0].count(", 48 steps, ") == (i > 1) and says(p, odd) == [] for i, p in enumerate(cuts(M.piece(M.parse(odd), "restaurant.md"))))
-
-    off, note = slice_("Take the menu off"), "note ! Naming: passivate and activate are technical words; what does a manager call it? (PassivateRestaurantMenuCommand)"
-    assert [says(p, text.replace(off, "")) for p in (whole, half, no_steps, no_notes, bare)] == [
-        ["slice Take the menu off with 1", note, "count 1 of 10 specs"], *[["slice Take the menu off", note, "count 3 of 48 steps", "count 1 of 10 specs"]] * 2,
-        ["slice Take the menu off", "count 3 of 48 steps", "count 1 of 10 specs", "count 1 of 8 problems"], ["count 3 of 48 steps", "count 1 of 10 specs", "count 1 of 12 slices", "count 1 of 8 problems"]]
-    assert [says(p, text.replace(later, "\n")) for p in (whole, half, bare)] == [["step See the menus again"], ["count 3 of 48 steps"], ["count 3 of 48 steps"]]      # one of its two places
+    problem, off, spec, step = "count 1 of 8 problems", "slice Take the menu off", "count 1 of 10 specs", "count 2 of 28 steps"      # from its screen to the command, and on to the event
+    assert says(text.replace(slice_("Take the menu off"), "")) == [[spec, "count 1 of 12 slices", problem], [step, spec, "count 1 of 12 slices", problem], [off, spec, problem], [off, step, spec, problem],
+                                                                   [off, spec], [off, step, spec], [off, step, spec], [off + " with 1", spec]]
     both = text.replace("command MarkRestaurantOrderAsPreparedCommand", "command MarkItReady").replace(slice_("Change the menu"), "")
-    assert says(half, both)[:2] == ["slice Change the menu", "step MarkRestaurantOrderAsPreparedCommand"] and "count 2 of 48 steps" in says(half, both), says(half, both)      # each loss once: by its name, or in the number
-    mine = slice_("See my restaurant orders")                          # in the workflow whose steps are told, and all that it reads and shows stands elsewhere too: gone, it needs no number beside its name; without one arrow, nothing but the number tells it
-    assert [s for s in says(half, text.replace(mine, "")) if not s.startswith("note")] == ["slice See my restaurant orders"]
-    assert says(half, text.replace(mine, mine.replace("  - from RestaurantOrderPreparedEvent\n", ""))) == ["count 1 of 48 steps"]
+    assert says(both, parts[5:]) == [["slice Change the menu", step, spec], ["slice Change the menu", "step MarkRestaurantOrderAsPreparedCommand", spec], ["slice Change the menu with 2", "step MarkRestaurantOrderAsPreparedCommand", spec]]
+    again = slice_("Take an order", 1)                                 # the screen and the command stand elsewhere as well, but not one before the other
+    assert says(text.replace(again, re.sub(r"  - screen .*\n", "", again)), parts[4:]) == [[], ["count 1 of 28 steps"], [], []]
+    assert says(text.replace(slice_("See the menus", 1), "\n"), parts[5:]) == [[], [], ["step See the menus again"]]      # one of its two places, and all that it shows stands elsewhere too
+
+
+def styled(text, how):
+    """This outline with every name in it written another way."""
+    m = M.parse(text)
+    names = M.addressed(m) - {m["region"]} - {t["caller"] for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("caller")}
+    walk = lambda x: {walk(k): walk(v) for k, v in x.items()} if isinstance(x, dict) else [walk(v) for v in x] if isinstance(x, list) else how.format(x) if x in names else x
+    return M.write(walk(m))
+
+
+def test_what_only_stands_elsewhere_now_is_not_gone():
+    """A save stops at what is called gone. So nothing is that somebody only moved, parted, brought together or added to, in any part of an overview that a big board can leave, whatever is in the names:
+    an overview puts them side by side with commas, colons and arrows of its own."""
+    seen = 0
+    for name, hows in (("order.md", ("{}", "{}, for now")), ("restaurant.md", ("{}", "{}, for now", "{}: at night", "x: {}", "{}; or not", "{} \u2192 done", "[{}] list", "{} again", "{} \u00b7 2 specs"))):
+        for how in hows:
+            text = styled(SAMPLE[name], how)
+            parts = cuts(M.piece(M.parse(text), name))
+            assert how in ("{}", "x: {}") or how[3:] in parts[-1] and M.write(M.parse(text)) == text
+            for what, new in careful(text):
+                m = M.parse(new)
+                assert not any(M.gone_since(p, m) for p in (parts if how == "{}" else parts[-3:])), (how, name, what, [M.gone_since(p, m) for p in parts])
+                seen += 1
+    assert seen > 900, seen
+
+
+def steps_of(m):
+    """What leads to what in a model, as (from, to), however an overview tells it: a screen or a caller to its command, that to its events, events to the view they feed, that to its screen or caller."""
+    at = lambda t: next((t[k] for k in ("placeholder", "screen", "caller") if (t or {}).get(k)), None)
+    out = {step for w in m["workflows"] for mo in w["moments"] for es in [[M.plain(e["name"]) for e in mo.get("events", [])]]
+           for step in [(at(mo.get("trigger")), mo.get("command")), *((mo.get("command"), e) for e in es), *((M.plain(f), mo.get("view")) for f in mo.get("fed_by", [])), (mo.get("view"), at(mo.get("reader")))]}
+    return {(a, b) for a, b in out if a and b}
 
 
 def test_nothing_is_called_gone_that_stands_there():
-    """Every careless edit, seen from every part of an overview that a big board can hold. What the outline has is looked up in its text (careless_edits.py)."""
+    """Every careless edit, seen from every part of an overview that a big board can leave. What the outline has is looked up in its text (careless_edits.py), and what leads to what in the model."""
     seen, noticed = 0, collections.Counter()
     for text in (SAMPLE["restaurant.md"], SHOP["till.md"], MADE_UP["orders.md"]):
-        parts = cuts(M.piece(M.parse(text), "x.md"))
+        parts, had = cuts(M.piece(M.parse(text), "x.md")), steps_of(M.parse(text))
+        assert any(f", {len(had)} steps, " in p.split("\n")[0] for p in parts)      # as many as there are
         for what, to, new in edits(text):
             try:
                 m = M.parse(new)
             except M.Bad:
                 continue
-            here, headings = stands(new), re.findall(r"^##+ (.*?)(?: \[.*\])?$", new, re.M)
+            here, headings, lost = stands(new), re.findall(r"^##+ (.*?)(?: \[.*\])?$", new, re.M), len(had - steps_of(m))
             for i, p in enumerate(parts):
                 gone = [t for kind, name, _, inside in M.gone_since(p, m) for t in [(kind, name), *(x[:2] for x in inside)]]
                 assert not [t for t in gone if t[0] in ("workflow", "slice") and t[1] in headings or t[0] == "step" and t[1] in here], (what, to, i, gone)
+                assert all(int(t[1].split()[0]) <= lost for t in gone if t[1].endswith(" steps")), (what, to, i, gone, lost)
                 assert not gone or what != "slice swapped with the next", (to, i, gone)
-                noticed[what, i > 1] += bool(gone)
+                noticed[what, " steps, " in p.split("\n")[0]] += bool(gone)
                 seen += 1
-    assert seen > 4000 and all(noticed["slice deleted", some] for some in (False, True)), seen
+    assert seen > 4000 and all(noticed[what, some] for some in (False, True) for what in ("slice deleted", "command deleted", "event deleted", "view deleted")), (seen, noticed)
 
 
 def test_the_overview_says_what_does_not_add_up():
