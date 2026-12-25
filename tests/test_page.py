@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes, Focus draws just what is picked and brings back the whole timeline as it was,
+"""Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes, Focus draws just what is picked, a journey through several domains as one picture, and brings back the whole timeline as it was,
 each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
-They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py. They need Playwright, and its Chromium or another Chrome that CHROME names:
+They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py, and a library with everything rare that a journey through several domains can have. They need Playwright, and its Chromium or another Chrome that CHROME names:
 
     pip install playwright==1.65.3 && playwright install chromium
 
@@ -37,7 +37,7 @@ except ImportError:
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
 import model as M  # noqa: E402
-from made_up_board import OUTLINES  # noqa: E402
+from made_up_board import OUTLINES, asks, does, hears, serves, shows  # noqa: E402
 from test_model import PAYMENTS, SHOP, several  # noqa: E402
 
 EXAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")]
@@ -66,7 +66,10 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Timelines that Fit can't fit into the window": (5, 0, 0, "none"),
     "Slices that aren't built, and say so after Fit": (5, 16, 16, "all"),
     "Slices with something open that say so after Fit": (5, 23, 23, "all"),
-    "Journeys and specs of the example that are wider than the visible board in Focus": ("5b", 4, 0, "at most 4 and 0"),      # without Focus it is 25 and 19
+    "Specs of the example, and its journeys in one domain, that are wider than the visible board in Focus": ("5b", 2, 0, "at most 2 and 0"),
+    "Journeys through several domains that are wider than the visible board in Focus": ("5b", 7, 6, "at most 7 and 6"),      # of both boards. What costs width is that all of it is on one picture
+    "Journeys through several domains that show all their events in Focus without scrolling down": ("5b", 9, 10, "at least 9 and 10"),
+    "Journeys through several domains that one sees whole after Fit, on the board or on their slice map": ("5b", 10, 11, "at least 10 and 11"),
     "The board's share of the window's width, with the Contents and the panel open": (6, 74, 65, "at least 70% at 1440"),
     "The smallest text on the shop's Landscape": (6, 11.2, 13, "at least 11 px"),
     "The same once its panel is closed": (6, 11.2, 13, "at least 11 px"),
@@ -112,11 +115,12 @@ JS = r"""window.t = {
   },
   under: () => document.querySelector('#ruler').getBoundingClientRect().bottom,  // where the names end that stay at the top
   nameless() {                                                                  // the names that are missing: some workflow's, and over every card, finding and spec in view that of its slice, from the first letter to the last
-    const { g } = t.state(), s = t.stage(), under = t.under(), says = new Map(), out = [...document.querySelectorAll('.chapter button')].some(t.open) ? [] : ['that of any workflow'];
-    for (const n of [...g.cards, ...g.specs]) {
+    const { g } = t.state(), s = t.stage(), under = t.under(), says = new Map(), out = [...document.querySelectorAll('.chapter button')].some(t.open) ? [] : ['that of any workflow'], names = t.across() && t.every('.slice').map(e => [e, e.getBoundingClientRect()]);
+    for (const n of names ? t.here() : [...g.cards, ...g.specs]) {
       const about = n.about || n, run = about.run || about.of || g.slices.find(x => x.cards.includes(about)), r = run && n.dom?.getBoundingClientRect(); if (!r || r.left < s.left || r.right > s.right || r.bottom <= under || r.top >= s.bottom) continue;
-      if (!says.has(run)) says.set(run, t.open(document.querySelector(`.slice[data-slice="${g.slices.indexOf(run)}"]`).firstChild));
-      if (!says.get(run)) out.push(`“${run.name}” over “${n.name ?? n.title}”`);
+      const over = names ? names.find(([, q]) => q.left < r.left + 1 && q.right > r.right - 1)?.[0] : run;      // on a picture of several domains a slice's name can stand in two places: the one over this card
+      if (!says.has(over)) says.set(over, !!over && t.open((names ? over : document.querySelector(`.slice[data-slice="${g.slices.indexOf(run)}"]`)).firstChild));
+      if (!says.get(over)) out.push(`“${run.name}” over “${n.name ?? n.title}”`);
     }
     return out;
   },
@@ -143,18 +147,18 @@ JS = r"""window.t = {
   spare(r) { const z = document.querySelector('.zoom').getBoundingClientRect(), s = t.stage(); return (z.top > s.top && r.right > z.left ? z.top : s.bottom) - r.bottom; },      // px left under it, down to the window's edge, or to the zoom buttons where they lie over the board, on a phone
   free(card, more) { const r = t.round(card, more), s = t.stage(); return r.left >= s.left && r.right <= s.right && r.top >= t.under() && t.spare(r) >= 0; },      // whether all that is in view, and neither the names nor the zoom buttons lie over it
   async walks(tab, alone = false) {                                             // every journey or every spec's story, there and back, in Focus too: [how many steps, what is wrong, how many of them led into another domain]
-    const s = document.querySelector('#scroll'), wrong = [], here = () => t.every('#board .card').map(e => e.id).join(); let steps = 0, ways = 0;
+    const s = document.querySelector('#scroll'), wrong = [], here = () => t.every('#board .card').map(e => e.id).join(), says = () => t.text(document.querySelector('#panel .walk > span')); let steps = 0, ways = 0;
     document.querySelector(`#list [data-tab=${tab}]`).click();
     for (const at of [...document.querySelectorAll('#list [data-at]')].map(b => b.dataset.at).filter(at => tab !== 'specs' || at.includes('|spec|'))) {
       t.row(at).click(); t.focus(alone); await t.still();
-      const last = t.state().now.shape.steps.length - 1; let cards = here();
+      const last = t.state().now.shape.steps.length - 1, cards = here();
       for (const [key, by, end] of [['ArrowRight', 1, last], ['ArrowLeft', -1, 0]]) while (t.state().now.i !== end) {
-        const { now, m } = t.state(), next = now.shape.steps[now.i + by], was = next.region === m.region && t.free(next.dom, 2), [x, y] = [s.scrollLeft, s.scrollTop];
+        const { now, m } = t.state(), next = now.shape.steps[now.i + by], was = (alone || next.region === m.region) && t.free(next.dom, 2), [x, y] = [s.scrollLeft, s.scrollTop];
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); s.dispatchEvent(new Event('scroll')); steps++;
         const why = t.nameless().slice(0, 1).map(n => `the name is missing: ${n}`);
-        if (alone) {                                                            // what is drawn changes only where it goes on in another domain, and there too it is the journey's part alone
-          if (t.state().m !== m) { ways++; await t.still(); why.push(...t.alone(t.part())); } else if (here() !== cards) why.push('other cards are drawn');
-          cards = here();
+        if (alone) {                                                            // what is drawn never changes, and what the panel says goes along into another domain
+          const { m: there } = t.state(), way = there !== m; ways += way; if (here() !== cards) why.push('other cards are drawn');
+          if (there.region !== next.region) why.push(`one is in ${there.region}`); if (t.across() && says() !== `${next.region} Step ${t.state().now.i + 1} of ${last + 1}`) why.push(`the panel says “${says()}”`);
         }
         if (document.querySelector('.card.cur') !== next.dom) why.push('another card is marked');
         if (!t.free(next.dom)) why.push('it is out of view, or something lies over it');
@@ -177,24 +181,17 @@ JS = r"""window.t = {
     const its = { slice: s => s.slice === now.slice, chapter: s => s.run?.chapter === now.chapter?.name, spec: s => s === now.sp }[now.page] || (s => s.dom?.matches('.core') && stands(s.run));
     return [...lit, ...g.specs.filter(s => s.run && its(s)).map(s => s.id)].sort();
   },
-  part() {                                                                      // the same for a journey that has come into another domain, or back: what of it is in this one
-    const { m, g, now: { shape } } = t.state(), its = n => n?.region === m.region && shape.lit.get(n) === 'core', cards = g.cards.filter(n => its(n) || its(n.about));
-    return [...cards, ...g.specs.filter(s => shape.specs.includes(s) && cards.some(n => n.col >= s.run.from && n.col <= s.run.to))].map(n => n.id).sort();
-  },
+  across: () => !!document.querySelector('#region option[value=""]'),            // whether several domains are drawn as one picture: the header says how many
+  several: shape => new Set((shape?.legs || []).flatMap(l => l.steps.map(n => n.region))).size > 1,      // whether a journey runs through several domains
+  here: () => t.state().regions.flatMap(r => [...r.g.cards, ...r.g.specs]).filter(n => n.dom?.isConnected),      // all that is drawn, of whatever domain
   picture() {                                                                   // everything that there is to see of a timeline, and where it stands
     const s = document.querySelector('#scroll'), html = q => document.querySelector(q).innerHTML; s.dispatchEvent(new Event('scroll')); return JSON.stringify([html('#board'), html('#ruler'), ...['#size', '.stage'].map(q => [...document.querySelector(q).classList].filter(c => c !== 'run').sort().join(' ')), t.zoom(), Math.round(s.scrollLeft), Math.round(s.scrollTop)]);
   },
   alone(due) {                                                                  // what is wrong with what Focus has drawn: exactly these cards and sheets, in their order, under their names, with their arrows, nothing over anything else, and marks that add up
-    t.scroll(...['scrollLeft', 'scrollTop'].map(k => document.querySelector('#scroll')[k]));      // so that the names stand where they will in the next frame
-    const { m, g, now } = t.state(), wrong = [], ids = q => t.every(q).map(e => e.id), all = [...g.cards, ...g.specs], cards = g.cards.filter(n => ids('#board .card').includes(n.id)), box = new Map(all.filter(n => n.dom).map(n => [n, n.dom.getBoundingClientRect()]));
+    const { g, now } = t.state(), wrong = [], ids = q => t.every(q).map(e => e.id), all = [...g.cards, ...g.specs], cards = g.cards.filter(n => ids('#board .card').includes(n.id)), box = new Map(all.filter(n => n.dom).map(n => [n, n.dom.getBoundingClientRect()]));
     const say = (n, what) => wrong.push(`“${n.name ?? n.title}” ${what}`), have = [...ids('#board .card'), ...ids('#board .spec')].sort(), notes = n => n.lane === 'Findings', small = e => e.querySelector('small')?.innerText ?? '', plural = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`;
     for (const n of all) if (due.includes(n.id) !== have.includes(n.id)) say(n, due.includes(n.id) ? 'isn’t drawn' : 'has no business here');
     if (new Set(have).size !== have.length) wrong.push('something is drawn twice');
-    for (const a of cards) for (const b of cards) {                             // time runs to the right, and each lane has its place
-      const p = box.get(a), q = box.get(b); if (a === b) continue;
-      if (a.col < b.col ? p.right > q.left : a.col === b.col && Math.abs(p.left - q.left) > 1) say(a, `stands wrong beside “${b.name}”`);
-      if (a.row < b.row ? p.bottom > q.top : a.row === b.row && a.col === b.col && p.bottom > q.top && q.bottom > p.top) say(a, `stands wrong over “${b.name}”`);
-    }
     const cols = [...new Set(cards.map(n => n.col))].sort((a, b) => a - b), sheets = g.specs.filter(s => have.includes(s.id)), rows = [...new Set(cards.map(n => n.row))].sort((a, b) => a - b).map(r => g.lanes[r]).concat(sheets.length ? ['Specs'] : []);
     const runs = g.slices.filter(s => cards.some(n => n.col >= s.from && n.col <= s.to) || sheets.some(x => x.run === s) || !cards.length && s === now.run), flows = g.chapters.filter(c => runs.some(s => s.chapter === c.name) || cards.some(n => !notes(n) && n.chapter === c.name) || c === now.chapter);
     const lanes = t.every('.lane').map(e => e.innerText.replace(/ \(outside\)$/, '')), wide = getComputedStyle(document.querySelector('#board')).gridTemplateColumns.split(' ').length, bare = runs.filter(s => !cards.some(n => n.col >= s.from && n.col <= s.to)).length;
@@ -203,7 +200,6 @@ JS = r"""window.t = {
     const names = t.every('.slice'), over = t.every('.chapter button');
     if (names.map(e => g.slices[e.dataset.slice]).some((s, i) => s !== runs[i]) || names.length !== runs.length) wrong.push(`the slices named are ${names.map(e => e.innerText.split('\n')[0]).join(', ')}, not ${runs.map(s => s.name).join(', ')}`);
     if (over.map(e => g.chapters[e.dataset.chapter]).some((c, i) => c !== flows[i]) || over.length !== flows.length) wrong.push(`the workflows named are ${over.map(e => e.innerText).join(', ')}, not ${flows.map(c => c.name).join(', ')}`);
-    if (over.some(e => getComputedStyle(e).textAlign !== 'start')) wrong.push('a workflow’s name that takes two lines isn’t set from the left');
     for (const e of [...names, ...over]) {                                      // each name over its own cards
       const own = e.dataset.slice ? g.slices[e.dataset.slice] : g.chapters[e.dataset.chapter], r = (e.dataset.slice ? e : e.parentNode).getBoundingClientRect(); for (const n of cards) if (n.col >= own.from && n.col <= own.to && (box.get(n).left < r.left - 1 || box.get(n).right > r.right + 1)) say(n, `isn’t under “${own.name}”`);
     }
@@ -216,47 +212,151 @@ JS = r"""window.t = {
     });
     const loose = list => list.filter(n => !n.slice && !notes(n)), at = runs.map(s => g.slices.indexOf(s)), spots = [...new Set([...cols, ...runs.map(s => cards.some(n => n.col >= s.from && n.col <= s.to) ? cols[0] : s.from)])].sort((a, b) => a - b);
     const gaps = spots.slice(1).flatMap((b, i) => { const a = spots[i], out = g.slices.filter(s => s.from > a && s.to < b).length, cards = loose(g.cards).filter(n => n.col > a && n.col < b).length; return out + cards ? [[out && plural(out, 'slice'), cards && plural(cards, 'card')].filter(Boolean).join(', ') + ' hidden'] : []; });
+    if (t.every('.card .user').length) wrong.push('a screen says who uses it, and its lane does already');
     const cuts = t.every('#ruler .cut span'); if (cuts.map(e => e.innerText).join() !== gaps.join()) wrong.push(`the gaps say ${cuts.map(e => e.innerText).join('; ') || 'nothing'}, and should say ${gaps.join('; ') || 'nothing'}`);
-    const band = t.every('.band').map(e => e.getBoundingClientRect()), ground = getComputedStyle(document.body).backgroundColor, sides = t.every('#board .cut').map(e => { const r = e.getBoundingClientRect(), all = [...box.values()], left = all.filter(q => q.right <= r.left + 1).length, right = all.filter(q => q.left >= r.right - 1).length; return getComputedStyle(e).backgroundColor === ground && left && right && left + right === all.length && r.width > 15 && r.top <= band[0].top + 1 && r.bottom >= band.at(-1).bottom - 1; });
-    if (sides.length !== gaps.length || !sides.every(Boolean)) wrong.push('the lanes aren’t cut where something is left out');
-    const words = [...t.every('.slice span'), ...over, ...cuts].filter(e => !e.parentElement.closest('.slice span')).map(e => [e, e.getBoundingClientRect()]); for (const [e, p] of words) for (const [o, q] of words) if (e !== o && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) wrong.push(`“${e.innerText}” lies over “${o.innerText}”`);
     const between = g.slices.filter((s, i) => i > at[0] && i < at.at(-1) && !runs.includes(s)).length; if (cuts.reduce((n, e) => n + +(e.innerText.match(/(\d+) slices?/)?.[1] ?? 0), 0) !== between) wrong.push(`${between} slices are left out in between`);
     const said = document.querySelector('#only p')?.innerText ?? '', [, a, b] = said.match(/: (\d+) of (\d+) cards?/) || []; if (+a !== cards.filter(n => !notes(n)).length || +b !== g.cards.filter(n => !notes(n)).length) wrong.push(`the line says “${said}”`);
     const outside = g.slices.filter(s => !runs.includes(s)).reduce((n, s) => n + s.cards.length, 0); if (some + loose(cards).length !== +a || there + outside + loose(g.cards).length !== +b) wrong.push(`what is shown and what is hidden make ${there + outside + loose(g.cards).length} cards, not ${b}`);
-    const z = t.zoom(), base = document.querySelector('#board').getBoundingClientRect(), flat = [...box].map(([n, r]) => [n, (r.left - base.left) / z, (r.top - base.top) / z, (r.right - base.left) / z, (r.bottom - base.top) / z]);      // on the board, where the arrows are
     const pair = e => e.a.id + ' ' + e.b.id, drawn = e => cards.includes(e.a) && cards.includes(e.b), shape = (now.beside || now).shape, own = shape.lines.filter(e => e.kind === 'core' && drawn(e)), pairs = new Set(own.map(pair)), real = g.arrows.filter(e => !e.rule), others = real.filter(e => drawn(e) && !pairs.has(pair(e)));
     const ink = t.every('#lines > path'), grey = t.every('#base > path[class]'), stubs = t.every('#base > path:not([class])'), ends = cards.flatMap(n => [real.some(e => e.b === n && !cards.includes(e.a)), real.some(e => e.a === n && !cards.includes(e.b))]).filter(Boolean).length;
     if (ink.length !== own.length || grey.length !== others.length || stubs.length !== ends) wrong.push(`it has ${ink.length} arrows in ink, ${grey.length} in grey and ${stubs.length} stubs, not ${own.length}, ${others.length} and ${ends}`);
-    for (const e of [...ink, ...grey]) {
+    return [...wrong, ...t.tidy(all.filter(n => have.includes(n.id)), n => [n.col, n.row], gaps.length)];
+  },
+  tidy(all, place, gaps) {                                                      // what is wrong with a drawing in Focus, whatever it shows: something stands in the wrong place or over something else, an arrow runs over a card, a name is missing, something fades or is cut off. place: n → its column and its lane; gaps: how often something is left out
+    t.scroll(...['scrollLeft', 'scrollTop'].map(k => document.querySelector('#scroll')[k]));      // so that the names stand where they will in the next frame
+    const wrong = [], say = (n, what) => wrong.push(`“${n.name ?? n.title}” ${what}`), box = new Map(all.map(n => [n, n.dom.getBoundingClientRect()])), cards = all.filter(n => n.kind), at = new Map(cards.map(n => [n, place(n)])), { now } = t.state();
+    for (const a of cards) for (const b of cards) {                             // time runs to the right, and each lane has its place
+      const p = box.get(a), q = box.get(b), [x, y] = at.get(a), [u, v] = at.get(b); if (a === b) continue;
+      if (x < u ? p.right > q.left : x === u && Math.abs(p.left - q.left) > 1) say(a, `stands wrong beside “${b.name}”`);
+      if (y < v ? p.bottom > q.top : y === v && x === u && p.bottom > q.top && q.bottom > p.top) say(a, `stands wrong over “${b.name}”`);
+    }
+    const band = t.every('.band').map(e => e.getBoundingClientRect()), ground = getComputedStyle(document.body).backgroundColor, sides = t.every('#board .cut').map(e => { const r = e.getBoundingClientRect(), all = [...box.values()], left = all.filter(q => q.right <= r.left + 1).length, right = all.filter(q => q.left >= r.right - 1).length; return getComputedStyle(e).backgroundColor === ground && left && right && left + right === all.length && r.width > 15 && r.top <= band[0].top + 1 && r.bottom >= band.at(-1).bottom - 1; });
+    if (sides.length !== gaps || !sides.every(Boolean)) wrong.push('the lanes aren’t cut where something is left out');
+    const words = t.every('#ruler :is(.slice span, .chapter button, .cut span)').filter(e => !e.parentElement.closest('.slice span')).map(e => [e, e.getBoundingClientRect()]); for (const [e, p] of words) for (const [o, q] of words) if (e !== o && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) wrong.push(`“${e.innerText}” lies over “${o.innerText}”`);
+    if (t.every('.chapter button').some(e => getComputedStyle(e).textAlign !== 'start')) wrong.push('a workflow’s name that takes two lines isn’t set from the left');
+    const z = t.zoom(), base = document.querySelector('#board').getBoundingClientRect(), flat = [...box].map(([n, r]) => [n, (r.left - base.left) / z, (r.top - base.top) / z, (r.right - base.left) / z, (r.bottom - base.top) / z]);      // on the board, where the arrows are
+    for (const e of t.every('#lines > path, #base > path[class]')) {
       const long = e.getTotalLength(); for (let k = 12; k < long - 12; k += 6) { const { x, y } = e.getPointAtLength(k), hit = flat.find(([, l, t, r, b]) => x > l + 3 && x < r - 3 && y > t + 3 && y < b - 3); if (hit) { say(hit[0], 'has an arrow over it'); break; } }
     }
-    const covers = t.every('#board .card, #board .card > i, #board .spec').map(e => e.getBoundingClientRect()); for (const e of stubs) { const r = e.getBoundingClientRect(); if (covers.some(c => r.left < c.right - 1 && r.right > c.left + 1 && r.top + 6 * z < c.bottom && r.bottom - 6 * z > c.top)) wrong.push('a stub is covered'); }
+    const covers = t.every('#board .card, #board .card > i, #board .spec').map(e => e.getBoundingClientRect()); for (const e of t.every('#base > path:not([class])')) { const r = e.getBoundingClientRect(); if (covers.some(c => r.left < c.right - 1 && r.right > c.left + 1 && r.top + 6 * z < c.bottom && r.bottom - 6 * z > c.top)) wrong.push('a stub is covered'); }
     if (document.querySelector('.lit') || cards.some(n => +getComputedStyle(n.dom).opacity !== 1)) wrong.push('something fades');
     const rings = cards.filter(n => / 7px(?! inset)/.test(getComputedStyle(n.dom).boxShadow)).map(n => n.dom); if (rings.length > 1 || rings[0] !== (cards.includes(now.at) ? now.at.dom : undefined)) wrong.push(`${rings.length} cards have a ring`);
     t.cut().forEach(s => wrong.push(`${s} is cut off`)); t.nameless().forEach(s => wrong.push(`the name is missing: ${s}`));
     return wrong;
   },
+  /* A journey through several domains, which Focus draws as one picture. What there has to be is worked out here a second time: from the walk as it was without Focus, from the timelines' own cards and arrows, and from the rules in reference/READER.md. */
+  one(walk) {                                                                   // what is wrong with it. walk: the journey, as it runs through the timelines
+    const { regions, now } = t.state(), uniq = list => [...new Set(list)], doms = regions.filter(r => walk.steps.some(n => n.region === r.m.region)), home = n => regions.find(r => r.m.region === n.region), all = doms.flatMap(r => r.g.cards), notes = n => n.lane === 'Findings', data = n => ['event', 'command', 'view'].includes(n.kind), wrong = [];
+    const say = (n, what) => wrong.push(`“${n.name ?? n.title}” of ${n.region} ${what}`), same = (what, is, due) => { const [a, b] = [is, due].map(x => JSON.stringify(x)); if (a !== b) wrong.push(`${what} ${a}, not ${b}`); }, plural = (n, what) => `${n} ${what}${n > 1 ? 's' : ''}`, listed = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0];
+
+    /* The cards: an event is one card, whoever takes it in, and a caller has none where its ⚙ is drawn. The findings about them come along. */
+    const lit = new Set([...walk.lit].filter(([, kind]) => kind === 'core').map(([n]) => n)), call = n => n.kind === 'caller' ? n.moment.command || n.moment.view : n.name, open = (n, dir) => uniq(n.over[dir].map(call)).length > 1, sure = (gear, box) => !open(gear, 'out') || !open(box, 'in') || walk.picks.get(gear) === call(box) || walk.picks.get(box) === call(gear);
+    const as = n => { const first = n.over.in.filter(o => lit.has(o) && (n.kind === 'event' ? o.kind === 'event' : n.kind === 'caller' && sure(o, n))); return first.length ? first : [n]; }, due = [...lit].filter(n => as(n)[0] === n), its = new Set(due), shown = n => its.has(as(n)[0]);
+    const about = all.filter(q => q.about && shown(q.about)), sheets = walk.specs.filter(s => s.run && due.some(n => n.region === walk.start.region && n.col >= s.run.from && n.col <= s.run.to)), want = [...due, ...about, ...sheets], have = t.here();
+    for (const n of want) if (!have.includes(n)) say(n, 'isn’t drawn'); for (const n of have) if (!want.includes(n)) say(n, 'has no business here'); if (t.every('#board .card, #board .spec').length !== have.length) wrong.push('something is drawn twice'); if (wrong.length) return wrong;
+    for (const n of have) if (!t.text(n.dom).includes((n.name ?? n.title).replace(/\*\*|[\[\]]/g, ''))) say(n, `is called “${t.text(n.dom)}”`);
+
+    /* Its place: one column for each moment, a cause left of its effect, each domain in its own order. */
+    const cell = n => n.dom.closest('.cell').style, X = n => +cell(n).gridColumnStart, who = x => due.find(n => X(n) === x), cols = uniq(due.map(X)).sort((a, b) => a - b), num = (a, b) => a - b, wide = getComputedStyle(document.querySelector('#board')).gridTemplateColumns.split(' ').length;
+    for (const a of due) for (const b of due) if ((a.region === b.region && a.col === b.col) !== (X(a) === X(b))) say(a, `stands in the wrong column beside “${b.name}”`);
+    for (const q of about) if (X(q) !== X(as(q.about)[0])) say(q, 'isn’t under its card'); if (cols.some((x, i) => x !== i + 1) || wide !== cols.length) wrong.push(`it has ${wide} columns for ${cols.length} moments`);
+    const links = new Map(), link = (a, b, ink) => { for (const p of as(a)) for (const q of as(b)) { const k = [p.region, p.id, q.region, q.id].join('\n'); if (p !== q) links.set(k, { a: p, b: q, ink: ink || !!links.get(k)?.ink }); } };
+    for (const n of all) { for (const e of n.out) if (!e.rule) link(n, e.b, false); if (n.kind === 'event') for (const c of n.over.in) if (c.kind === 'command' && all.includes(c)) link(c, n, walk.steps.includes(c) && walk.steps.includes(n)); }      // the second: an event that its domain tells only in a scenario
+    for (const e of walk.lines) if (e.kind === 'core' && !e.rule) link(e.a, e.b, true);
+    const ways = [...links.values()], both = ways.filter(e => its.has(e.a) && its.has(e.b)), back = both.filter(e => X(e.a) > X(e.b)), on = both.filter(e => !back.includes(e)), rules = walk.lines.filter(e => e.kind === 'core' && e.rule);
+    const pair = e => [X(e.a), X(e.b)], right = on.map(pair).filter(([p, q]) => p < q), path = (from, steps, never) => { const got = new Set(from); for (const x of got) for (const [p, q] of steps) if (p === x && q !== never) got.add(q); return got; };
+    const over = both.filter(e => X(e.a) !== X(e.b)).map(pair), starts = cols.filter(x => !over.some(([, q]) => q === x));      // starts: where nothing in it leads to
+    for (const e of back) {
+      const [p, q] = pair(e); if (!path([q], right).has(p)) say(e.a, `stands right of “${e.b.name}”, which it leads to, and that is no circle`);
+      if (path(starts, over).has(q) && !path(starts, over, p).has(q)) say(e.b, `is where the circle ends, and one comes there only through “${e.a.name}”`);
+    }
+    const lines = doms.filter(r => due.some(n => n.region === r.m.region)).map(r => [...Map.groupBy(r.g.cards.filter(n => n.kind === 'event' ? shown(n) : its.has(n)), n => n.col)].sort(([a], [b]) => a - b).map(([, list]) => uniq(list.some(n => its.has(n)) ? list.filter(n => its.has(n)).map(X) : list.map(n => X(as(n)[0]))))), pairs = lines.flatMap(l => l.flatMap((xs, i) => l.slice(i + 1).flatMap(ys => xs.flatMap(x => ys.filter(y => y !== x).map(y => [x, y])))));      // the events that a domain takes in have their place in its order too: that of the first event of this name
+    const need = [...right, ...pairs.filter(([x, y]) => x < y)]; for (const [x, y] of pairs) if (x > y && !path([y], need).has(x)) say(who(x), `stands right of “${who(y).name}”, and no cause asks for that`);
+    let on_; for (const x of cols) {                                            // where both leave it open: the domain that is at it goes on, then what has its cause furthest right, then the board's order
+      const free = cols.filter(c => c >= x && !need.some(([p, q]) => q === c && p >= x)), last = c => Math.max(0, ...right.filter(([, q]) => q === c).map(([p]) => p)), rank = c => [-last(c), regions.indexOf(home(who(c))), who(c).col], stay = free.filter(c => who(c).region === on_).sort((a, b) => who(a).col - who(b).col)[0];
+      const next = stay ?? free.sort((a, b) => { const [p, q] = [rank(a), rank(b)]; return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; })[0]; if (next !== x) { say(who(x), `comes where “${who(next).name}” of ${who(next).region} should`); break; }
+      on_ = who(x).region;
+    }
+    const [which, how] = [n => n.region + n.id, n => n.region + n.id + X(n)].map(id => due.map(id).sort().join()), was = (t.known ??= new Map()).get(which) ?? how; t.known.set(which, was); if (how !== was) wrong.push('it looks different from another of its cards');
+
+    /* The lanes, and the names over it. */
+    const whose = n => home(n).g.outside.has(n.lane) ? (regions.find(r => r.m.region === n.lane) || regions.find(r => r.e.names.includes(n.lane)))?.m.region ?? n.lane + ' (outside)' : n.region, lane = n => notes(n) ? 'Findings' : n.title ? 'Specs' : n.kind === 'event' ? whose(n) : data(n) ? 'Commands and views' : 'Screens and automations';
+    const told = t.every('.lane').map(e => [e.innerText, e.style.gridRowStart]), Y = n => told.findIndex(([, row]) => row === cell(n).gridRowStart), rows = uniq(due.filter(n => n.kind === 'event').sort((a, b) => X(a) - X(b)).map(whose)), far = l => / \(outside\)$/.test(l), some = (...names) => names.filter(l => have.some(n => lane(n) === l));
+    same('its lanes are', told.map(([l]) => l), [...some('Screens and automations', 'Commands and views'), ...rows.filter(l => !far(l)), ...rows.filter(far), ...some('Findings', 'Specs')]); for (const n of have) if (told[Y(n)]?.[0] !== lane(n)) say(n, `is in the lane ${told[Y(n)]?.[0]}`);
+    const runs = of => cols.reduce((list, x) => { const n = who(x), k = of(n), was = list.at(-1); if (was && was.k === k && was.n.region === n.region) was.to = x; else list.push({ k, n, from: x, to: x }); return list; }, []).filter(r => r.k), span = e => [+e.style.gridColumnStart, +e.style.gridColumnEnd - 1], parts = runs(n => n.chapter), small = e => e.querySelector('small')?.innerText ?? '';
+    same('the names over it are', t.every('#ruler > .chapter').map(e => [t.text(e), ...span(e)]), parts.map(r => [`${r.n.region} ${r.k}`, r.from, r.to]));
+    for (const q of ['#ruler', '#board']) same('a line stands before column', t.every(`${q} .edge`).map(e => +e.style.gridColumnStart), parts.slice(1).map(r => r.from));
+    same('the slices named are', t.every('#ruler > .slice').map(e => [e.innerText.split('\n')[0], small(e), ...span(e)]), runs(n => n.run).map(({ k: s, from, to }) => { const n = s.cards.filter(shown).length; return [s.name, [s.status, n < s.cards.length && `${n} of ${plural(s.cards.length, 'card')}`].filter(Boolean).join(', '), from, to]; }));
+    same('what is open on them is', t.every('#ruler > .slice').map(e => e.querySelector('.open')?.textContent ?? ''), runs(n => n.run).map(({ k: s, n }) => { const open = openIn(regions.indexOf(home(n))).filter(o => o.slices.includes(s.name)).length; return open ? `${open} open` : ''; }));      // one sees it after Fit
+    const gaps = cols.slice(1).flatMap(x => { const [a, b] = [who(x - 1), who(x)], { g } = home(b); if (a.region !== b.region) return []; const out = g.slices.filter(s => s.from > a.col && s.to < b.col && !s.cards.some(n => its.has(n)) && !(s.cards.length && s.cards.every(shown))).length, loose = g.cards.filter(n => !n.slice && !notes(n) && n.col > a.col && n.col < b.col && !shown(n)).length; return out + loose ? [[x, [out && plural(out, 'slice'), loose && plural(loose, 'card')].filter(Boolean).join(', ') + ' hidden']] : []; });
+    same('the gaps say', t.every('#ruler .cut').map(e => [+e.style.gridColumnStart, e.innerText]), gaps);
+
+    /* What it says of itself: the line over it, the header, and each card. */
+    const names = uniq([...cols.map(x => who(x).region), ...walk.steps.map(n => n.region)]), said = document.querySelector('#only p').innerText, tail = `: ${due.length} of ${plural(all.filter(n => !notes(n)).length, 'card')} in ${listed(names)}.`; if (!said.endsWith(tail)) wrong.push(`the line says “${said}”, not “${tail}”`);
+    const lists = doms.map(r => openIn(regions.indexOf(r))), ends = lists.flat().filter(o => o.kind.startsWith('Without')); same('the header says', [document.querySelector('#region').selectedOptions[0].text, parseInt(document.querySelector('#points').innerText)], [`${names.length} domains`, lists.flat().length - ends.length + uniq(ends.map(o => o.lead + o.text)).length + doms.filter(r => r.unsaved).length]);
+    for (const n of due) {
+      const its = about.filter(q => as(q.about)[0] === n).map(q => q.kind), bad = home(n).T.gaps.some(x => x.el === n.name) || its.includes('problem'), user = !data(n) && home(n).m.lanes.roles.includes(n.lane) && n.lane !== n.name ? n.lane : undefined;
+      if (n.dom.dataset.mark !== (bad ? '!' : its.includes('question') ? '?' : undefined)) say(n, `has the mark ${n.dom.dataset.mark}`); if (n.dom.querySelector('.user')?.innerText !== user) say(n, 'doesn’t say who uses it'); if (n.kind === 'screen' && n.dom.querySelectorAll(':scope > span:not(.user, .does)').length > 1) say(n, 'has its fields one under another');
+    }
+    const label = n => (n.kind === 'processor' ? '⚙ ' : '') + n.name, cut = e => !both.includes(e) || back.includes(e), short = due.map(n => [n, ways.filter(e => e.a === n && cut(e)), ways.filter(e => e.b === n && cut(e))]);      // short: at each card, what leads to a card that isn't drawn, and what would lead back
+    same('it has arrows in ink, in grey, and short ones', ['#lines > path', '#base > path[class]', '#base > path:not([class])'].map(q => t.every(q).length), [on.filter(e => e.ink).length + rules.length, on.filter(e => !e.ink).length, short.flatMap(([, a, b]) => [a, b]).filter(l => l.length).length]);
+    same('the short ones stand for', t.every('#base > text').map(e => +e.textContent).sort(num), short.flatMap(([, a, b]) => [a.length, b.length]).filter(n => n > 1).sort(num));
+    for (const [n, out, into] of short) { const due = uniq([...out.map(e => 'to ' + label(e.b)), ...into.map(e => 'from ' + label(e.a))]).sort().join(', '), is = (n.dom.dataset.ends ?? '').split('\n').sort().join(', '); if (is !== due) say(n, `has short arrows ${is}, not ${due}`); }
+    const deep = n => n.kind === 'event' ? 2 : +data(n), stubs = t.every('#base > path:not([class])').map(e => e.getBoundingClientRect()); for (const [n, out, into] of short) {      // each stands on the side of what it leads to, or comes from: events lie below commands and views, and those below screens
+      const r = n.dom.getBoundingClientRect(), own = stubs.filter(s => s.left > r.left && s.right < r.right), is = [own.filter(s => Math.abs(s.bottom - r.top) < 8).length, own.filter(s => Math.abs(s.top - r.bottom) < 8).length], due = [0, 0]; for (const o of [out[0]?.b, into[0]?.a]) if (o) due[+(deep(o) > deep(n))]++;
+      if (is.join() !== due.join()) say(n, `has ${is.join(' and ')} short arrows over and under it, not ${due.join(' and ')}`);
+    }
+
+    /* The walk: from left to right, and in one column the cause first. The panel lists it by its parts, and says from where each comes. */
+    const steps = now.shape.steps, core = due.filter(n => walk.steps.includes(n)); if (steps.length !== core.length || core.some(n => !steps.includes(n))) wrong.push(`it has ${steps.length} steps, not ${core.length}`);
+    steps.forEach((n, i) => { if (i && X(steps[i - 1]) > X(n)) say(n, 'comes too late in the walk'); }); for (const e of on) if (X(e.a) === X(e.b) && steps.indexOf(e.a) > steps.indexOf(e.b) && steps.includes(e.b)) say(e.b, 'comes before its cause in the walk');
+    const i = steps.indexOf(now.at), own = steps.reduce((list, n) => { if (list.at(-1)?.[0].region !== n.region) list.push([]); list.at(-1).push(n); return list; }, []), from = list => uniq(on.filter(e => e.ink && list.includes(e.b) && e.a.region !== e.b.region).sort((a, b) => X(a.a) - X(b.a)).map(e => e.a.region)), bare = e => { const c = e.cloneNode(true); c.querySelector('small')?.remove(); return t.text(c); };
+    if (now.page === 'card') {
+      same('the panel says', t.text(document.querySelector('#panel .walk > span')), `${now.at.region} ${i < 0 ? steps.length > 1 ? `Not one of the ${steps.length} steps` : 'Not a step' : steps.length > 1 ? `Step ${i + 1} of ${steps.length}` : ''}`.trim());
+      same('the panel lists', t.every('#panel .steps :is(.flow, .step > span)').map(e => bare(e).replace(' ,', ',')), own.flatMap(list => [...(own.length > 1 ? [list[0].region + (from(list).length ? `, comes from ${listed(from(list))}` : '')] : []), ...list.map(n => n.name)]));
+    }
+    return [...wrong, ...t.tidy(have, n => [X(n), Y(n)], gaps.length)];
+  },
+  picks() {                                                                     // wherever the journey of a card asks in Focus which of several calls it is: each of them picked, for the first two journeys that ask it. [[the card that asks, and the names it offers], how often it asked a second time, what is wrong]
+    const asked = new Map(), wrong = []; let again = 0; const names = () => t.every('#panel [data-pick]').map(b => b.dataset.pick), to = (at, i) => { t.focus(false); goTo(at); t.focus(true); while (t.state().now.i) t.key('ArrowLeft'); for (; i--;) t.key('ArrowRight'); };
+    const pressed = () => document.querySelector('#panel [data-pick][aria-pressed=true]')?.dataset.pick, find = ok => { while (t.state().now.i) t.key('ArrowLeft'); for (let n = t.state().now.shape.steps.length; n--; t.key('ArrowRight')) if (ok()) return true; };      // find: the first step where that holds
+    t.state().regions.forEach(({ g }, r) => g.cards.filter(n => n.lane !== 'Findings').forEach(({ id }) => { const at = `${r}|card|${id}`; t.focus(false); goTo(at); if (!t.state().now.shape.offers.size) return; to(at, 0);
+      const asks = t.state().now.shape.steps.map((ask, i) => { if (i) t.key('ArrowRight'); return [i, ask, names()]; });
+      for (const [i, ask, all] of asks) { const key = [ask.name, ...all].join('\n'), n = asked.get(key) ?? 0; if (!all.length || n > 1) continue; asked.set(key, n + 1);
+        for (const name of all) { to(at, i); t.every('#panel [data-pick]').find(b => b.dataset.pick === name).click(); const { now, m } = t.state(), why = [];
+          if (now.at.name !== name || now.at.region === ask.region || m.region !== now.at.region) why.push(`it leads to “${now.at.name}” of ${now.at.region}`); why.push(...(t.across() ? t.one(now.shape.walk) : ['it is no picture of both domains']));
+          if (!find(() => pressed() === name)) why.push('its row isn’t pressed where it was asked');
+          if (find(() => names().length && !pressed())) { again++; const second = names()[0]; t.every('#panel [data-pick]')[0].click(); why.push(...t.one(t.state().now.shape.walk)); for (const x of [name, second]) if (!find(() => pressed() === x)) why.push(`after a second pick “${x}” isn’t picked`); }      // the same journey asks once more: then both are picked
+          if (why.length) wrong.push(`${at}, at “${ask.name}”, “${name}”: ${why.slice(0, 2).join(', ')}`); } } }));
+    return [[...asked.keys()].map(k => k.split('\n')), again, wrong];
+  },
   things(i) {                                                                   // everything on a domain's timeline that one can pick, as a row would name it
     const { g, T } = t.state().regions[i], nth = list => list.map((_, k) => k), fields = Object.entries(T.F).flatMap(([el, f]) => g.find(el) ? [...f.keys()].map(k => JSON.stringify([el, k])) : []);
     return Object.entries({ journey: nth(eventModel.journeysOf(g)), spec: nth(g.specs), slice: nth(g.slices), chapter: nth(g.chapters), card: g.cards.map(n => n.id), field: fields }).flatMap(([kind, all]) => all.map(k => `${i}|${kind}|${k}`));
   },
-  async apart() {                                                               // everything on a board that one can pick, drawn alone, and the whole timeline again: [how many, how many of them can't be drawn alone, what is wrong]
-    const wrong = [], frame = () => new Promise(requestAnimationFrame); let tried = 0, none = 0;
+  async apart() {                                                               // everything on a board that one can pick, drawn alone, and the whole timeline again: [how many, how many of them can't be drawn alone, how many are a journey through several domains, what is wrong]
+    const wrong = [], frame = () => new Promise(requestAnimationFrame); let tried = 0, none = 0, many = 0;
     for (let i = 0; i < t.state().regions.length; i++) for (const at of t.things(i)) {
       goTo(at); await frame(); await frame(); tried++;                          // the board goes to a card in the next frame
-      const due = t.due(), was = t.picture(), why = [];
+      const due = t.due(), was = t.picture(), { m, now: { shape } } = t.state(), several = t.several(shape), why = [];
       if (document.querySelector('#alone').disabled) { none++; if (due.length) why.push('Focus can’t be pressed'); }
-      else { t.focus(true); why.push(...t.alone(due)); t.key('Escape'); if (t.picture() !== was) why.push('the whole timeline doesn’t come back as it was'); }
+      else {
+        t.focus(true); many += several; why.push(...(several ? t.one(shape) : t.alone(due))); const { m: there, now: { at: card } } = t.state(); t.key('Escape');
+        if (there === m ? t.picture() !== was : t.state().m !== there || t.state().now.at !== card || t.every('.card').length !== t.state().g.cards.length || !t.free(card.dom)) why.push('the whole timeline doesn’t come back as it was');      // whoever was at a second card of an event is at the event now, in its own domain
+      }
       if (why.length) wrong.push(`${at}: ${why.slice(0, 3).join(', ')}`);
     }
-    return [tried, none, wrong];
+    return [tried, none, many, wrong];
   },
-  wider() {                                                                     // journeys and specs that are wider in Focus than the visible board, from the first card to the last: [how many, of how many]. Of a journey through several domains, the part in the first one
-    const out = []; for (const tab of ['journeys', 'specs']) {
+  async wider() {                                                               // of every journey and spec in Focus: whether it is wider than the visible board, from the first card to the last. [Those in one domain, those through several], and of these also whether one sees every event without scrolling down, and all of it after Fit: its cards, or its slice map
+    const one = [], several = [], s = document.querySelector('#scroll'); for (const tab of ['journeys', 'specs']) {
       document.querySelector(`#list [data-tab=${tab}]`).click();
-      for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\|(journey|spec)\|/.test(at))) { t.row(at).click(); t.focus(true); const all = t.every('#board .card').map(e => e.getBoundingClientRect()); out.push(Math.max(...all.map(r => r.right)) - Math.min(...all.map(r => r.left)) > document.querySelector('#scroll').clientWidth); }
+      for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\|(journey|spec)\|/.test(at))) {
+        t.row(at).click(); t.focus(true); const all = t.every('#board .card').map(e => e.getBoundingClientRect()), wide = Math.max(...all.map(r => r.right)) - Math.min(...all.map(r => r.left)) > s.clientWidth; if (!t.across()) { one.push(wide); continue; }
+        t.scroll(0, 0); const seen = t.every('#board .card.event').every(e => e.getBoundingClientRect().bottom <= t.stage().bottom); document.querySelector('#fit').click(); await t.still(); several.push([wide, seen, document.querySelector('.mapped') ? s.scrollHeight <= s.clientHeight : t.every('#board .card:not(.question,.problem,.assumption,.accepted)').every(e => t.within(e.getBoundingClientRect(), t.stage()))]); t.focus(false);
+      }
     }
-    return [out.filter(Boolean).length, out.length];
+    return [one, several];
   },
   key: key => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
   size: e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? parseFloat(getComputedStyle(e).fontSize) * (e.closest('#map') ? 1 : t.zoom()) : 99,      // of its text, as drawn
@@ -436,11 +536,11 @@ def odd():
     return boards
 
 
-def written(board, m):
-    """One domain as a board of its own, with its outline beside the page."""
-    parts = {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
+def written(board, *read):
+    """These domains as a board of their own, with their outlines beside the page."""
+    parts, files = {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}, [f"{i}.md" for i in range(len(read))]
     (folder() / board).mkdir()
-    for name, text in {**parts, "index.html": M.tell(parts["index.html"], M.overview([m], ["domain.md"])), "domain.md": M.write(m)}.items():
+    for name, text in {**parts, "index.html": M.tell(parts["index.html"], M.overview(list(read), files)), **dict(zip(files, map(M.write, read)))}.items():
         (folder() / board / name).write_text(text, encoding="utf-8")
     return board
 
@@ -464,6 +564,51 @@ def begun():
     late["specs"] += [{"slice": "Give the money back", "title": title, "side": "command", "given": given, "when": [{"name": "Give it back", "kind": "command", "fields": []}], "then": [{"name": "Given back", "fields": []}]}
                       for title, given in (("Money goes back", []), ("Money of a restaurant goes back", [{"name": "RestaurantCreatedEvent", "fields": []}]))]
     return written("early", early), written("late", late)
+
+
+# A library, for what a journey through several domains can run into. It comes back to where it was, over an event that two slices store, and it can begin outside of that circle. Two domains take in one event; two have a slice, an event and a ⚙ of the same
+# name; one only takes events in, and in another order than they happen. A call could lead to two commands. One event is told only in a scenario. A domain has a note about an event that it takes in. A slice has nothing but such an event, another only its name,
+# and a card is in no slice yet. A view that comes twice has its scenario at the first place alone, and a field has no source.
+LIBRARY = {
+    "Desk": ("Reader, Clerk", "outside: Shelf, Letters", {
+        "Lend a book": [
+            does("Ask for a book", "done", "Reader", "Catalogue", "Ask for book", "Book asked for"),
+            does("Join the library", "done", "Reader", "Join", "Join", "Reader joined"),
+            shows("See the readers", "done", "Readers", ["Reader joined"], "screen Readers (Clerk): reader"),
+            hears("Lend it", "done", "Shelf", "Book found", "Lend book", "Book lent")],
+        "Books that are gone": [hears("Ask once more", "done", "Shelf", "Book missing", "Ask again", "Book asked for"), "\n### Buy it again [planned]\n"],
+        "Take a book back": [
+            "\n- event Book looked at\n",
+            does("Take it back", "done", "Clerk", "Returns", "Take book back", "Book came back") + "- spec It comes back late\n  - given Book lent\n  - when Take book back\n  - then Book came back\n  - then Fine due\n",
+            asks("Tell the shelf", "done", "Book came back", "Shelf"),
+            asks("Thank the reader", "done", "Book came back", "Letters")]}),
+    "Shelf": ("Keeper", "outside: Desk, Letters", {
+        "Find books": [
+            hears("Look for it", "done", "Desk", "Book asked for", "Look for book", "Book found\n  - event Book missing").replace("(Desk)\n", "(Desk)\n  - ? Who looks for it at night?\n- event Wish passed on (Letters)\n").replace("  - from Book asked for\n", "  - from Book asked for\n  - from Wish passed on\n"),
+            hears("Note it", "done", "Desk", "Book lent", "Note it", "It is noted")],
+        "Keep the shelves": [
+            "\n### See what came back [done]\n- event Book came back (Desk)\n- view Books that came back {shelf: 3 ← ?}\n  - from Book came back\n  - screen Shelves (Keeper): books\n",
+            serves("Put it back", "done", "Desk", "Put book back", "Book is back"),
+            serves("Fetch another copy", "planned", "Desk", "Fetch copy", "Copy fetched"),
+            does("Count the books", "done", "Keeper", "Shelves", "Count books", "Books counted")]}),
+    "Letters": ("Clerk", "outside: Desk, Shelf\n- third parties: Post office", {
+        "Write to readers": [
+            does("Pass on a wish", "done", "Clerk", "Wishes", "Pass on wish", "Wish passed on"),
+            "\n### Know what readers wait for [done]\n- event Book asked for (Desk)\n- event Book found (Shelf)\n- event Book lent (Desk)\n- view What readers wait for\n  - from Book asked for\n  - from Book found\n  - from Book lent\n  - screen Waiting (Clerk): books\n- spec Somebody waits for a book\n  - given Book asked for\n  - then What readers wait for\n",
+            "\n### Hear that a book is gone [planned]\n- event Book missing (Shelf)\n",
+            hears("Note it", "done", "Desk", "Book lent", "Note it", "It is noted"),
+            asks("Send it", "done", "It is noted", "Post office"),
+            serves("Thank the reader", "done", "Desk", "Write thanks", "Thanks written"),
+            asks("Ask for the fine", "done", "Fine due", "Post office", "Desk"),
+            shows("Know who still waits", "done", "What readers wait for", ["Book found"], "screen Waiting (Clerk): books")]}),
+    "Archive": ("Keeper", "outside: Shelf, Letters", {
+        "Keep the records": ["\n### Keep what happened [planned]\n- event Book is back (Shelf)\n- event Thanks written (Letters)\n- event Books counted (Shelf)\n"]}),
+}
+
+
+@functools.lru_cache(maxsize=None)
+def library():
+    return written("library", *(M.parse(f"# {name}\n\n- people: {people}\n- events: {name}\n- {outside}\n" + "".join(f"\n## {w}\n\n- status: 5 Identify Outputs\n{''.join(slices)}" for w, slices in flows.items())) for name, (people, outside, flows) in LIBRARY.items()))
 
 
 @functools.lru_cache(maxsize=None)
@@ -605,8 +750,15 @@ def by_window(size):
             p.evaluate("t.still()")
             lost += not p.evaluate("['h2', '[data-do=next]'].every(q => t.within(document.querySelector('#panel ' + q).getBoundingClientRect(), document.querySelector('#panel').getBoundingClientRect()))")
         n["Steps of RestaurantOrderPreparedEvent's journey with the title or the buttons out of view"] = of(lost, steps)
-    with page("example", size) as p:
-        n["Journeys and specs of the example that are wider than the visible board in Focus"] = of(*p.evaluate("t.wider()"))
+    several = []
+    for board in TWO:
+        with page(board, size) as p:
+            one, more = p.evaluate("t.wider()")
+        several += more
+        if board == "example":
+            n["Specs of the example, and its journeys in one domain, that are wider than the visible board in Focus"] = of(sum(one), len(one))
+    for k, what in enumerate(("that are wider than the visible board in Focus", "that show all their events in Focus without scrolling down", "that one sees whole after Fit, on the board or on their slice map")):
+        n[f"Journeys through several domains {what}"] = of(sum(x[k] for x in several), len(several))
     with page("shop", size) as p:
         n["The smallest text on the shop's Landscape"] = px(p.evaluate("t.small()"))
         p.click("#panel [data-do=close]")
@@ -1190,6 +1342,14 @@ def test_what_one_points_at_stays_until_one_points_at_something_else():
                 assert not lit() and p.evaluate(picked) == was and (q[1] == "p" or says() != name), (size, q, says())
                 go(p.evaluate("t.empty()"))
                 assert says() == name, (size, q, says())
+            go('#board .card.command[id^="1|"]')                        # on a picture of several domains, a card of another one: the panel says it as that domain's, and one stays where one was
+            assert says() != name and p.evaluate("[t.text(document.querySelector('#panel .walk > span')).split(' ')[0], t.state().m.region, document.querySelector('#region').selectedOptions[0].text]") == ["Restaurant", "Order", "2 domains"], (size, says())
+            pointed, own = p.evaluate("t.pieces(document.querySelector('#panel'))"), p.evaluate("t.state().now.at.dom.id")
+            go(p.evaluate("t.empty()"))
+            assert says() == name and p.evaluate(picked) == was, (size, says())
+            clicked = p.evaluate("""own => { document.querySelector('#board .card.command[id^="1|"]').click(); const said = t.pieces(document.querySelector('#panel')); document.getElementById(own).click(); return said; }""", own)
+            assert pointed == clicked and len(clicked) > 8, ("with its fields and all else that a click on it shows", set(pointed) ^ set(clicked))
+            p.clock.run_for(400)
             go("#board .card.event")
             p.keyboard.press("Escape")
             assert lit() and says() == name, "the whole timeline is back, and the panel says what is lit there"
@@ -1573,28 +1733,88 @@ def test_the_slice_map_leads_back_to_the_timeline():
 
 
 def test_focus_draws_only_what_is_picked():
-    """Every journey, spec, slice, workflow, card and field of both boards, and of the small odd ones: exactly the cards that are lit in full without Focus, with the findings about them, in their order, under their names, with nothing over
-    anything else. The marks say what is left out, and what is shown and what is hidden add up to the whole timeline. Switched off again, that is as it was."""
+    """Every journey, spec, slice, workflow, card and field of both boards, of the library, and of the small odd ones: exactly the cards that are lit in full without Focus, with the findings about them, in their order, under their names, with
+    nothing over anything else. The marks say what is left out, and what is shown and what is hidden add up to the whole timeline. A journey through several domains is one picture of them all. Switched off again, the timeline is as it was."""
     if not browser():
         return
-    total, bad = 0, []
-    for board in (*TWO, "alone", bare(), *begun(), *odd()):
+    total, pictures, bad = 0, 0, []
+    for board in (*TWO, library(), "alone", bare(), *begun(), *odd()):
         for size in SIZES if board in TWO else SIZES[:1]:
             with page(board, size) as p:
-                tried, none, wrong = p.evaluate("t.apart()")
+                tried, none, many, wrong = p.evaluate("t.apart()")
                 assert tried and not none, f"{board}: {none} of {tried} things can't be drawn alone"
-                total, bad = total + tried, bad + [f"{board} at {size[0]} × {size[1]}, {w}" for w in wrong]
-    print(f"     ({total} things)")
-    assert total > 1200 and not bad, f"{len(bad)} of {total}: " + "; ".join(bad[:4])
+                total, pictures, bad = total + tried, pictures + many, bad + [f"{board} at {size[0]} × {size[1]}, {w}" for w in wrong]
+    print(f"     ({total} things, {pictures} of them a journey through several domains)")
+    assert total > 1200 and pictures > 600 and not bad, f"{len(bad)} of {total}: " + "; ".join(bad[:4])
+
+
+# Some pictures, as one reads them off the board. Over it stand a domain and its workflow, and under that its moments, each by its command or its view, or by the event that stands there alone. Those of the example are the ones that were agreed on; those of
+# the library were worked out by hand: a cause left of its effect, each domain in its own order, and where that leaves it open, the domain that is at it goes on, and then whatever has its cause furthest right.
+PICTURES = (
+    ("example", 1, "Mark the order as prepared", "", "22 of 116 cards in Restaurant, Order and Courier.",
+     ["Restaurant, Prepare an order: RestaurantOrderPlacedEvent, MarkRestaurantOrderAsPreparedCommand, RestaurantOrderModel, RestaurantOrderModel",
+      "Order, Order a meal and have it delivered: Orders the restaurant has prepared, MarkOrderAsPreparedCommand, Prepared orders awaiting a shipment, OrderModel",
+      "Courier, Deliver a shipment: CreateShipmentCommand, ShipmentModel, ShipmentModel"],
+     "Screens and automations, Commands and views, Restaurant, Order, Courier, Findings, Specs",
+     ["1 slice hidden before MarkRestaurantOrderAsPreparedCommand", "2 slices hidden before RestaurantOrderModel", "2 slices hidden before OrderModel", "2 slices hidden before ShipmentModel"]),
+    ("example", 0, "Place an order", "", "19 of 85 cards in Order and Restaurant.",
+     ["Order, Order a meal and have it delivered: PlaceOrderCommand, OrderModel, Orders awaiting a restaurant order",
+      "Restaurant, Prepare an order: PlaceRestaurantOrderCommand, RestaurantOrderModel, RestaurantOrderModel",
+      "Order, Order a meal and have it delivered: Orders the restaurant has taken, AcceptOrderCommand, OrderModel"],
+     "Screens and automations, Commands and views, Order, Restaurant, Findings, Specs", ["4 slices hidden before RestaurantOrderModel", "4 slices hidden before OrderModel"]),
+    ("library", 0, "Ask for a book", "", "30 of 74 cards in Desk, Shelf and Letters.",
+     ["Desk, Lend a book: Ask for book", "Shelf, Find books: To do: look for it, Look for book", "Desk, Lend a book: To do: lend it, Lend book", "Shelf, Find books: Book missing, To do: note it, Note it",
+      "Desk, Books that are gone: To do: ask once more, Ask again", "Letters, Write to readers: What readers wait for, To do: note it, Note it, To do: send it, What readers wait for"],
+     "Screens and automations, Commands and views, Desk, Shelf, Letters, Findings", ["2 slices hidden before What readers wait for"]),
+    ("library", 2, "Pass on a wish", "", "30 of 74 cards in Letters, Shelf and Desk.",      # it begins in the last domain, and outside of the circle. The shelf notes a book as lent after somebody has asked for it, and here that is the second time
+     ["Letters, Write to readers: Pass on wish", "Shelf, Find books: To do: look for it, Look for book", "Desk, Lend a book: To do: lend it, Lend book", "Shelf, Find books: Book missing", "Desk, Books that are gone: To do: ask once more, Ask again",
+      "Letters, Write to readers: What readers wait for, To do: note it, Note it, To do: send it, What readers wait for", "Shelf, Find books: To do: note it, Note it"],
+     "Screens and automations, Commands and views, Letters, Shelf, Desk, Findings", ["2 slices hidden before What readers wait for"]),
+    ("library", 1, "Count the books", "", "3 of 27 cards in Shelf and Archive.", ["Shelf, Keep the shelves: Count books"], "Screens and automations, Commands and views, Shelf", []),
+    ("library", 0, "Take it back", "", "15 of 77 cards in Desk, Letters, Shelf and Archive.",      # that the book is lent is only checked, and the command's scenario comes along. The letters come before the shelf, because what calls them stands furthest right. The archive only takes events in, so it has no card here
+     ["Desk, Lend a book: Book lent", "Desk, Take a book back: Take book back, To do: tell the shelf, To do: thank the reader", "Letters, Write to readers: Write thanks, Fine due, To do: ask for the fine", "Shelf, Keep the shelves: Books that came back"],
+     "Screens and automations, Commands and views, Desk, Letters, Specs", ["2 slices, 1 card hidden before Take book back"]),
+    ("library", 0, "Take it back", "Put book back", "17 of 77 cards in Desk, Letters, Shelf and Archive.",
+     ["Desk, Lend a book: Book lent", "Desk, Take a book back: Take book back, To do: tell the shelf, To do: thank the reader", "Letters, Write to readers: Write thanks, Fine due, To do: ask for the fine",
+      "Shelf, Keep the shelves: Books that came back, Put book back"],
+     "Screens and automations, Commands and views, Desk, Letters, Shelf, Specs", ["2 slices, 1 card hidden before Take book back"]),
+)
+
+
+def test_several_domains_are_one_picture():
+    """What a journey through several domains looks like, compared with pictures from outside the code: what stands where and in which order, the lanes, the names, what is left out, and what the line over it says. And whatever such a journey can run into: it comes back
+    to where it was, two domains take in one event, an event is told only in a scenario, a finding is about an event as another domain takes it in, two domains use one name, a person has a screen."""
+    if not browser():
+        return
+    for board, i, journey, pick, line, parts, lanes, gaps in PICTURES:
+        with page(library() if board == "library" else board) as p:
+            is_ = p.evaluate("""([i, journey, pick]) => { goTo(`${i}|journey|${eventModel.journeysOf(t.state().regions[i].g).findIndex(j => j.name === journey)}`); t.focus(true); if (pick) { for (let n = 60; n-- && !document.querySelector('[data-pick]');) t.key('ArrowRight'); t.every('[data-pick]').find(b => b.dataset.pick === pick).click(); }
+              const drawn = t.here().filter(n => n.kind && n.lane !== 'Findings'), at = x => drawn.filter(n => n.dom.closest('.cell').style.gridColumnStart === String(x)), main = x => { const own = at(x).filter(n => ['command', 'view'].includes(n.kind)); return (own.length ? own : at(x)).map(n => n.name).join(' and '); };
+              return [document.querySelector('#only p').innerText, t.every('#ruler > .chapter').map(e => { const from = +e.style.gridColumnStart, to = +e.style.gridColumnEnd - 1; return `${e.querySelector('button').firstChild.data.trim()}, ${e.querySelector('small').innerText}: ${Array.from({ length: to - from + 1 }, (_, k) => main(from + k)).join(', ')}`; }),
+                t.every('.lane').map(e => e.innerText).join(', '), t.every('#ruler .cut').map(e => `${e.innerText} before ${main(e.style.gridColumnStart)}`)]; }""", [i, journey, pick])
+            assert is_ == [f"Only “{journey}”: {line}", parts, lanes, gaps], (board, journey, pick, is_)
+    with page(library()) as p:
+        p.evaluate("goTo('0|journey|0'), t.focus(true)")
+        card = lambda name, nth=0: f"#board .card:has-text('{name}') >> nth={nth}"
+        short = p.evaluate("t.here().filter(n => n.dom.dataset.ends).map(n => [n.name, n.dom.dataset.ends.split('\\n').sort().join(', '), n.dom.getBoundingClientRect().left > t.stage().left + 300])")
+        assert short == [["Book asked for", "to To do: look for it", True], ["To do: look for it", "from Book asked for, from Wish passed on", False]], ("the arrow that leads back is a short one, and says at both ends where to; so is one from a card that isn't here", short)
+        note = p.evaluate("(() => { const q = document.querySelector('.card.question').getBoundingClientRect(), e = t.every('.card.event').find(e => e.dataset.mark).getBoundingClientRect(); return [Math.abs(q.left - e.left) < 1, t.every('.card[data-mark]').length]; })()")
+        assert note == [True, 1], "the shelf's question about the event stands under the event itself, and once"
+        p.click(card("Book asked for"))
+        assert "Who looks for it at night?" in p.inner_text("#panel .note"), "and in the panel"
+        assert p.evaluate("t.every('.card .user').map(e => [e.closest('.card').firstChild.data, e.innerText])") == [["Catalogue", "Reader"], ["Waiting", "Clerk"], ["Waiting", "Clerk"]]
+        assert p.get_attribute(card("Catalogue"), "aria-label").startswith("Screen: Catalogue, used by Reader")
+        said = p.evaluate("""() => t.every('#board .card.command').filter(e => t.text(e) === 'Note it').map(e => { e.click(); return t.text(document.querySelector('#panel .walk > span')); })""")
+        assert said == ["Shelf Step 15 of 30", "Letters Step 25 of 30"], ("two of one name, each in its own domain", said)
 
 
 def test_a_walk_in_focus():
-    """Along every journey and every spec's story, there and back: the card one is at is drawn and in view, and what is drawn changes only where the walk goes on in another domain. There too it is the journey alone."""
+    """Along every journey and every spec's story, there and back: the card one is at is drawn and in view, and what is drawn stays the same, also where the walk goes on in another domain. The panel goes along, and speaks of the domain one is in."""
     if not browser():
         return
     steps, ways, bad = 0, 0, []
     for size in SIZES:
-        for board, tab in (("example", "journeys"), ("example", "specs"), ("shop", "journeys")):
+        for board, tab in (("example", "journeys"), ("example", "specs"), ("shop", "journeys"), (library(), "journeys")):
             with page(board, size) as p:
                 walked, wrong, over = p.evaluate("tab => t.walks(tab, true)", tab)
                 assert walked, f"no {tab} on the {board}"
@@ -1605,18 +1825,19 @@ def test_a_walk_in_focus():
 
 def test_a_click_in_focus_goes_to_that_step():
     """On every card that is drawn, of every journey and spec: what is drawn stays, the panel says that card, and the walk goes on from there. A finding leads to its card. One that is no step, such as the screen over a spec's command, says
-    so, and the walk goes on from where it was. Where a call could lead to several commands, picking one draws the journey through that one."""
+    so, and the walk goes on from where it was. On a picture of several domains a name over it leads to the first step there. Where a call could lead to several commands, picking one draws the journey through that one."""
     if not browser():
         return
-    clicks, aside, rows, bad = 0, 0, 0, []
-    for board in TWO:
+    clicks, aside, names, rows, over, bad = 0, 0, 0, 0, 0, []
+    for board in (*TWO, library()):
         with page(board) as p:
-            n, off, wrong = p.evaluate("""() => { const wrong = []; let tried = 0, off = 0;
+            n, off, named, wrong = p.evaluate("""() => { const wrong = []; let tried = 0, off = 0, named = 0;
               const here = () => t.every('#board .card').map(e => e.id).join(), says = () => document.querySelector('#panel .walk > span').lastChild?.data?.trim() ?? '';
+              const under = n => !n.about || n.about.dom ? n.about || n : t.here().find(c => c.kind === 'event' && n.about.over.in.includes(c));      // the card that a finding stands under. It can be about that event as another domain takes it in
               for (const tab of ['journeys', 'specs']) { document.querySelector(`#list [data-tab=${tab}]`).click();
                 for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\\|(journey|spec)\\|/.test(at))) { t.row(at).click(); t.focus(true); const cards = here();
-                  for (const id of cards.split(',')) { t.row(at).click(); const more = t.state().now.shape.steps[t.state().now.i + 1]; if (more?.region === t.state().m.region) t.key('ArrowRight');      // not from the start
-                    const { g, now: was } = t.state(), n = g.cards.find(n => n.id === id), c = n.about || n, steps = was.shape.steps, i = steps.indexOf(c), why = []; tried++;
+                  for (const id of cards.split(',')) { t.row(at).click(); if (t.state().now.shape.steps[t.state().now.i + 1]) t.key('ArrowRight');      // not from the start
+                    const { now: was } = t.state(), n = t.here().find(n => n.dom.id === id), c = under(n), steps = was.shape.steps, i = steps.indexOf(c), why = []; tried++;
                     n.dom.click(); const { now } = t.state();
                     if (here() !== cards) why.push('other cards are drawn');
                     if (now.at !== c || document.querySelector('.card.cur') !== c.dom) why.push(`it leads to “${now.at.name}”`);
@@ -1624,31 +1845,35 @@ def test_a_click_in_focus_goes_to_that_step():
                     const line = steps.length < 2 ? i < 0 ? 'Not a step' : '' : i < 0 ? `Not one of the ${steps.length} steps` : `Step ${i + 1} of ${steps.length}`; if (says() !== line) why.push(`it says “${says()}”, not “${line}”`);
                     if (i < 0) { off++; if (t.every('#panel .step.now').length || !document.querySelector('#panel [data-do=back]')) why.push('it looks like a step'); }
                     const next = (i < 0 ? was.i : i) + 1; if (steps[next]) { t.key('ArrowRight'); if (t.state().now.i !== next || t.state().now.at !== steps[next]) why.push(`→ leads to step ${t.state().now.i + 1}`); }
-                    if (why.length) wrong.push(`${at}, “${c.name}”: ${why.join(', ')}`); } } }
-              return [tried, off, wrong]; }""")
-            clicks, aside, bad = clicks + n, aside + off, bad + [f"{board}, {w}" for w in wrong]
+                    if (why.length) wrong.push(`${at}, “${c.name}”: ${why.join(', ')}`); }
+                  if (t.across()) for (const q of ['#ruler .chapter button', '#ruler .slice']) for (let k = 0; k < t.every(q).length; k++) { t.row(at).click(); named++;
+                    const e = t.every(q)[k], { left, right } = (q === '#ruler .slice' ? e : e.parentNode).getBoundingClientRect(), there = n => { const r = n.dom.getBoundingClientRect(); return n.kind && r.left > left - 1 && r.right < right + 1; }, first = t.state().now.shape.steps.find(there) ?? t.here().find(there); e.click();      // or else to the first card there, such as an event that is only checked
+                    if (t.state().now.at !== first || here() !== cards) wrong.push(`${at}, the name “${t.text(e)}” leads to “${t.state().now.at.name}”`); } } }
+              return [tried, off, named, wrong]; }""")
+            clicks, aside, names, bad = clicks + n, aside + off, names + named, bad + [f"{board}, {w}" for w in wrong]
         with page(board) as p:                                          # and so does a row of the panel, also where it leads into another domain
-            n, wrong = p.evaluate("""() => { const wrong = []; let tried = 0; const here = () => t.every('#board .card').map(e => e.id).join();
+            n, away, wrong = p.evaluate("""() => { const wrong = []; let tried = 0, away = 0; const here = () => t.every('#board .card').map(e => e.id).join();
+              const to = (c, at, walk) => { if (c.dom || walk.lit.get(c) !== 'core') return c; const event = c.over.in.find(o => o.kind === 'event' && o.dom); return event !== at ? event : c.out.filter(e => !e.rule).map(e => e.b).find(b => b.dom) ?? event; };      // the event as another domain takes it in is that event; and from there, what reads it in that domain
               document.querySelector('#list [data-tab=journeys]').click();
               for (const at of t.every('#list [data-at*="|journey|"]').map(b => b.dataset.at)) { t.row(at).click(); t.focus(true); while (t.state().now.i) t.key('ArrowLeft'); const { steps } = t.state().now.shape;
                 for (let i = 0; i < steps.length; i++) { if (i) t.key('ArrowRight'); for (let k = 0; k < t.every('#panel [data-at*="|card|"]').length; k++) {
-                  const row = t.every('#panel [data-at*="|card|"]')[k], [d, , id] = row.dataset.at.split('|'), c = t.state().regions[d].g.cards.find(n => n.id === id), from = t.state().m, was = here(), text = t.text(row), why = [];
-                  if (!steps.includes(c)) continue; tried++; row.click(); const { now, m } = t.state();
+                  const row = t.every('#panel [data-at*="|card|"]')[k], [d, , id] = row.dataset.at.split('|'), { m: from, now: { at: stood, shape } } = t.state(), c = to(t.state().regions[d].g.cards.find(n => n.id === id), stood, shape.walk ?? shape), was = here(), text = t.text(row), why = [];
+                  if (!steps.includes(c)) continue; tried++; row.click(); const { now, m } = t.state(); away += m !== from;
                   if (now.at !== c || document.querySelector('.card.cur') !== c.dom || t.text(document.querySelector('#panel h2')) !== c.name) why.push(`it leads to “${now.at.name}”`);
-                  if (m === from ? here() !== was : t.alone(t.part()).length) why.push('other cards are drawn');
+                  if (here() !== was || m.region !== c.region) why.push('other cards are drawn');
                   document.querySelector('#panel [data-do=back]').click(); if (t.state().now.i !== i || t.state().m !== from || here() !== was) why.push('‹ doesn’t lead back');
-                  if (why.length) { wrong.push(`${at}, step ${i + 1}, the row “${text}”: ${why.join(', ')}`); if (wrong.length > 9) return [tried, wrong]; } } } }
-              return [tried, wrong]; }""")
-            rows, bad = rows + n, bad + [f"{board}, {w}" for w in wrong]
-    with page("shop") as p:                                             # a call that could come from several places
-        picked = p.evaluate("""() => { const i = t.state().regions.findIndex(r => r.m.region === 'Payments'), out = []; goTo(`${i}|card|` + t.state().regions[i].g.cards.find(n => n.name === 'Money set aside').id); t.focus(true);
-          while (!document.querySelector('[data-pick]')) t.key('ArrowLeft');
-          const names = t.every('[data-pick]').map(b => b.dataset.pick), [at] = [t.state().now.i];
-          for (const name of names) { t.every('[data-pick]').find(b => b.dataset.pick === name).click(); const { m, now } = t.state(); out.push([m.region, now.shape.steps.some(n => n.name === name), t.alone(t.part())]); while (t.state().m.region === m.region) t.key('ArrowRight'); if (!document.querySelector('[data-pick]')) t.key('ArrowLeft'); while (!document.querySelector('[data-pick]')) t.key('ArrowRight'); }
-          return [names, out]; }""")
-        assert picked == [["Have the money kept ready", "Refund the customer"], [["Returns", True, []]] * 2], picked
-    print(f"     ({clicks} clicks, {aside} on cards that are no step, and {rows} on rows)")
-    assert clicks > 300 and aside > 5 and rows > 50 and not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
+                  if (why.length) { wrong.push(`${at}, step ${i + 1}, the row “${text}”: ${why.join(', ')}`); if (wrong.length > 9) return [tried, away, wrong]; } } } }
+              return [tried, away, wrong]; }""")
+            rows, over, bad = rows + n, over + away, bad + [f"{board}, {w}" for w in wrong]
+    print(f"     ({clicks} clicks, {aside} on cards that are no step, {names} on names over a picture, and {rows} on rows, {over} of them into another domain)")
+    assert clicks > 300 and aside > 5 and names > 100 and rows > 50 and over > 20 and not bad, f"{len(bad)} times not. " + "; ".join(bad[:4])
+    found, twice = {}, 0
+    for board in ("shop", library(), *(b for b in odd() if b in ("odd-9", "odd-18", "odd-19"))):      # a call that could lead to several commands, or come from several ⚙: each of them, wherever a journey asks, also in a circle
+        with page(board) as p:
+            found[board], again, wrong = p.evaluate("t.picks()")
+            twice += again
+            assert found[board] and not wrong, f"{board}: " + "; ".join(wrong[:3])
+    assert ["Have the money kept ready", "Refund the customer"] in [x[1:] for x in found["shop"]] and ["Put book back", "Fetch copy"] in [x[1:] for x in found["library"]] and twice > 3, (found, twice)
 
 
 def test_focus_is_a_switch():
@@ -1693,8 +1918,9 @@ def test_focus_is_a_switch():
             p.click("#out")
 
             pick("journeys", "Open a restaurant")                       # one thing after another
+            due = p.evaluate("t.due().filter(id => !id.startsWith('spec')).length")
             p.click("#alone")
-            assert line() == "Only “Open a restaurant”: 11 of 39 cards" and cards() == p.evaluate("t.part().filter(id => !id.startsWith('spec')).length") < whole, (line(), cards())
+            assert line() == "Only “Open a restaurant”: 11 of 39 cards" and cards() == due < whole, (line(), cards())
             pick("specs", "A menu is taken off")
             assert look()[:2] == [True, True] and line() == "Only the spec “A menu is taken off”: 4 of 39 cards", line()
             do("ArrowRight")
@@ -1783,6 +2009,189 @@ def test_focus_is_a_switch():
             assert p.evaluate("document.querySelector('#alone').disabled") is False
 
 
+def test_focus_on_a_journey_through_several_domains():
+    """The picture comes up at the zoom one has, with the card in view that one is at, or the event itself for whoever is at it in a domain that takes it in. The panel, the address and the way out go by the domain of the card one is at: Esc, the button and *Show all*
+    bring up that domain's whole timeline, with the journey lit. The header says how many domains there are; whichever one picks there, a link and a reload show a whole timeline. What else one picks is drawn instead, and `‹` leads back to the picture."""
+    if not browser():
+        return
+    for size in SIZES:
+        with page("example", size) as p:
+            look = lambda: p.evaluate("[t.across(), document.querySelector('#alone').ariaPressed === 'true', t.state().m.region, t.state().now?.at?.name ?? null, !!document.querySelector('.lit')]")
+            header = lambda: [p.evaluate("t.text(document.querySelector('#region').selectedOptions[0])"), p.inner_text("#points")]
+            do = lambda *keys: ([p.keyboard.press(k) for k in keys], p.evaluate("t.still()"))
+
+            def walk_to(domain, card=None, key="ArrowRight"):
+                for _ in range(60):
+                    if look()[2] == domain and card in (None, look()[3]):
+                        return
+                    do(key)
+                raise AssertionError(f"the walk doesn't come to {card or domain}")
+            whole = lambda: p.evaluate("t.every('.card').length === t.state().g.cards.length && t.every('.lane').length === t.state().g.lanes.length && t.free(document.querySelector('.card.cur'))")
+            p.evaluate("t.enter(1)")
+            p.click("#in")
+            p.click("#list [data-tab=journeys]")
+            p.evaluate("t.row('1|journey|4').click()")
+            do("ArrowRight", "ArrowRight")
+            assert look() == [False, False, "Restaurant", "RestaurantOrderPreparedEvent", True] and header() == ["Restaurant", "11 open points"]
+            sheet = lambda: p.evaluate("t.every('#board .spec').find(e => t.text(e).startsWith('A placed order is marked as prepared'))?.innerHTML")
+            spec = sheet()
+            p.click("#alone")
+            p.evaluate("t.still()")
+            assert look() == [True, True, "Restaurant", "RestaurantOrderPreparedEvent", False] and p.evaluate("[t.zoom(), scroll.scrollLeft, t.free(document.querySelector('.card.cur'))]") == [1.125, 0, True], look()
+            assert header() == ["3 domains", "28 open points"] and p.evaluate("t.every('#region option').map(o => o.text)") == ["3 domains", "Order", "Restaurant", "Courier"]
+            p.click("#out")
+            do("Escape")
+            walk_to("Order")                                            # without Focus the walk goes on on Order's timeline, at the event as Order takes it in
+            assert look() == [False, False, "Order", "RestaurantOrderPreparedEvent", True]
+            p.click("#alone")
+            p.evaluate("t.still()")
+            assert look() == [True, True, "Restaurant", "RestaurantOrderPreparedEvent", False] and p.evaluate("t.free(document.querySelector('.card.cur'))"), "that is the event itself"
+            do("Escape")
+            walk_to("Order")
+            do("ArrowRight", "ArrowRight")
+            at = look()[3]
+            p.click("#alone")
+            p.evaluate("t.still()")
+            assert look() == [True, True, "Order", at, False] and spec and sheet() == spec, "what belongs to the restaurant is drawn as on its own timeline, wherever one is"
+            walk_to("Restaurant", "RestaurantOrderPreparedEvent", "ArrowLeft")
+            for how in ("Escape", "#alone", "#only button"):            # and out of it one is on that one's timeline
+                do(how) if how == "Escape" else p.click(how)
+                p.evaluate("t.still()")
+                assert look() == [False, False, "Restaurant", "RestaurantOrderPreparedEvent", True] and header() == ["Restaurant", "11 open points"] and whole() and p.inner_text("#only") == "", (size, how, look())
+                p.click("#alone")
+            seen = {}
+            while p.evaluate("t.state().now.i < t.state().now.shape.steps.length - 1"):      # the address and the panel go along, and from every step one gets to that domain's timeline
+                do("ArrowRight")
+                x = p.evaluate("(() => { const { now: { at }, m } = t.state(); return [at.region, m.region, at.name, decodeURIComponent(location.hash), at.id]; })()")
+                assert x[0] == x[1] and x[3].startswith(f"#{x[0].lower()}--{x[4].split('--')[0]}"), x
+                seen.setdefault(x[0], x[2])
+            assert seen == {"Restaurant": "RestaurantOrderModel", "Order": "Orders the restaurant has prepared", "Courier": "CreateShipmentCommand"}, seen
+            do("Escape")
+            assert look()[:3] == [False, False, "Courier"] and header()[0] == "Courier" and whole() and p.evaluate("t.zoom()") == .9, look()
+            stood = []
+            for x in (0, 1500):
+                p.evaluate("t.row('1|journey|4').click()")
+                p.evaluate("x => t.scroll(x, 0)", x)
+                p.click("#alone")
+                walk_to("Courier", "Shipments")
+                do("Escape")
+                stood.append((*look()[:4], p.evaluate("scroll.scrollLeft")))
+            assert stood[0] == stood[1] and stood[0][:4] == (False, False, "Courier", "Shipments"), (stood, "where it stands has nothing to do with where the other one stood")
+            p.click("#alone")
+
+            for name in ("Order", "Courier"):                           # a domain in the header, also the one that one is in
+                p.select_option("#region", label=name)
+                assert look() == [False, False, name, None, False] and header()[0] == name and p.evaluate("[scroll.scrollLeft, t.every('.card').length === t.state().g.cards.length]") == [0, True], look()
+                p.evaluate("t.row('1|journey|4').click()")
+                p.click("#alone")
+                walk_to("Courier")
+            for how in ("a link", "a reload"):
+                was = p.evaluate("t.state().now.at.name")
+                if how == "a link":
+                    p.evaluate("location.hash = '#order--event-orderpreparedevent--mark-the-order-as-prepared'")
+                    p.wait_for_function("t.state().now?.at?.name === 'OrderPreparedEvent'")
+                    assert look() == [False, False, "Order", "OrderPreparedEvent", True] and whole()
+                    p.click("#alone")
+                    assert look()[:3] == [True, True, "Order"]
+                else:
+                    p.reload()
+                    drawn(p)
+                    assert look() == [False, False, "Order", "OrderPreparedEvent", True] and whole(), (was, look())
+
+            p.click("#list [data-tab=journeys]")
+            p.evaluate("t.row('1|journey|4').click()")
+            p.click("#alone")
+            cards = p.evaluate("t.every('.card').map(e => e.id).join()")
+            find = lambda text: (p.fill("#find", text), do("Enter"))
+            find("shipmentcreatedevent")                                # a hit that is drawn leads to it, and any other is drawn instead
+            assert look() == [True, True, "Courier", "ShipmentCreatedEvent", False] and p.evaluate("t.every('.card').map(e => e.id).join()") == cards
+            p.evaluate("t.every('#panel [data-at*=\"|spec|\"]')[0].click()")
+            assert look()[:3] == [False, True, "Courier"] and p.inner_text("#only p").startswith("Only the spec “") and header()[0] == "Courier", look()
+            p.click("[data-do=back]")
+            assert look() == [True, True, "Courier", "ShipmentCreatedEvent", False] and p.evaluate("t.every('.card').map(e => e.id).join()") == cards, "back to the picture"
+            p.evaluate("t.every('#panel [data-at*=\"|spec|\"]')[0].click()")
+            do("Escape")
+            p.click("[data-do=back]")
+            assert look() == [False, False, "Courier", "ShipmentCreatedEvent", True], "somebody switched it off, and it stays off"
+            p.click("#alone")
+            find("ordercollectedevent")
+            assert look()[1:4] == [True, "Order", "OrderCollectedEvent"] and p.evaluate("t.every('.card').map(e => e.id).join()") != cards
+
+    with page("example") as p:                                          # whoever has asked for the open points gets those of all its domains, beside the picture; and from there each domain's own
+        p.evaluate("goTo('1|journey|4'), t.focus(true)")
+        p.keyboard.press("ArrowRight")
+        cards, there = p.evaluate("t.every('.card').map(e => e.id).join()"), lambda: p.evaluate("[t.across(), t.text(document.querySelector('#panel h2')), document.querySelector('#points').ariaExpanded, t.every('.card.cur').length]")
+        assert there() == [True, "MarkRestaurantOrderAsPreparedCommand", "false", 1]
+        listed = [True, "Open points", "true", 1]
+        p.click("#points")
+        assert there() == listed and p.inner_text("#panel .top small") == "3 domains" and p.inner_text("#panel .act") == "28 open points", there()
+        assert p.evaluate("t.every('#panel [data-at$=\"|points|\"]').map(t.text)") == ["11 Restaurant", "10 Order", "9 Courier"] and "Counted above with each domain that has it." in p.inner_text("#panel")
+        assert p.evaluate("t.every('#panel .row').length") == 5 and p.evaluate("t.looks()") == [], "and the two ends without a match, which two of them have"
+        for how in ("#points", "Escape", "[data-do=close]", "[data-do=back]"):      # each leads back to the step
+            p.keyboard.press(how) if how == "Escape" else p.click(how)
+            assert there() == [True, "MarkRestaurantOrderAsPreparedCommand", "false", 1] and p.evaluate("t.every('.card').map(e => e.id).join()") == cards, (how, there())
+            p.click("#points")
+        p.keyboard.press("ArrowRight")
+        assert there()[:3] == [True, "RestaurantOrderPreparedEvent", "false"], "the walk goes on"
+        p.click("#points")
+        p.click("#panel [data-at='0|points|']")
+        assert p.evaluate("[t.across(), t.state().m.region, document.querySelector('#points').innerText, !!t.state().now.shape]") == [False, "Order", "10 open points", False] and p.is_disabled("#alone")
+        p.click("[data-do=back]")
+        assert there() == listed and p.evaluate("document.activeElement.dataset.at") == "0|points|" and p.evaluate("t.every('.card').map(e => e.id).join()") == cards, there()
+        p.click("#alone")
+        assert there() == [False, "RestaurantOrderPreparedEvent", "false", 1] and p.inner_text("#points") == "11 open points", "without Focus the walk is what one is at"
+
+    with page(library()) as p:                                          # a row to an event as another domain takes it in. Where this journey comes from there, it leads on into it; where it doesn't, that one is drawn instead, and not the event that is there already
+        line = lambda: p.inner_text("#only p").split(":")[0]
+        p.evaluate("goTo('0|card|' + t.state().regions[0].g.cards.find(n => n.name === 'Lend book').id), t.focus(true)")
+        for domain, drawn_, at in ((1, "Lend book", "To do: look for it"), (2, "Book asked for", "Book asked for")):
+            p.evaluate("t.every('.card.event').find(e => t.text(e).startsWith('Book asked for')).click()")
+            assert line() == "Only the journey of “Lend book”"
+            p.click(f"#panel [data-at^='{domain}|card|event-book-asked-for']")
+            assert [line(), p.evaluate("t.state().now.at.name"), p.evaluate("t.one(t.state().now.shape.walk)")] == [f"Only the journey of “{drawn_}”", at, []], (line(), p.evaluate("t.state().now.at.name"))
+            p.click("[data-do=back]")
+            assert [line(), p.evaluate("t.state().now.at.name")] == ["Only the journey of “Lend book”", "Book asked for"]
+
+    with page("example") as p:                                          # whoever is at an event as Order takes it in is at the event itself in the picture: so say the address, the Contents, and what a screen reader hears
+        says = lambda: p.evaluate("[location.hash.split('--').slice(0, 2).join('--'), t.every('#list [aria-current]').map(b => b.dataset.at.split('|')[0] + ' ' + t.text(b)), document.querySelector('#said').textContent]")
+        p.evaluate("(() => { const { g } = t.state().regions[0]; goTo('0|card|' + g.cards.find(n => n.name === 'RestaurantOrderPreparedEvent').id); })()")
+        order = says()
+        assert order[0] == "#order--event-restaurantorderpreparedevent" and order[1] == ["0 Mark the order as prepared"], order
+        p.click("#alone")
+        there = says()
+        assert there[:2] == ["#restaurant--event-restaurantorderpreparedevent", ["1 Mark the order as prepared"]] and there[2] == p.evaluate("`Event: RestaurantOrderPreparedEvent, step ${t.state().now.i + 1} of ${t.state().now.shape.steps.length}`") != order[2], (order, there)
+
+    with page("example") as p:                                          # from the keyboard
+        at = lambda: p.evaluate("(e => e.id || e.dataset.do || t.text(e))(document.activeElement)")
+        card = lambda domain, kind: p.evaluate("([domain, kind]) => { const n = t.here().find(n => n.region === domain && n.kind === kind); n.dom.focus(); return n.dom.id; }", [domain, kind])
+        p.evaluate("goTo('1|journey|4'), t.focus(true)")
+        assert p.evaluate("t.every('#board .card:not(.question,.problem,.assumption,.accepted)').map(e => e.getBoundingClientRect().left).every((x, i, all) => !i || x > all[i - 1] - 1)"), "Tab goes from card to card in the order of time"
+        there = card("Courier", "command")
+        p.keyboard.press("Enter")
+        assert at() == there and p.evaluate("t.state().now.at.dom.id") == there
+        p.keyboard.press("Enter")
+        assert at() == "CreateShipmentCommand" and p.evaluate("document.activeElement.matches('#panel h2')"), "a second time, and it leads into the panel"
+        p.keyboard.press("ArrowRight")
+        assert at() == "ShipmentCreatedEvent" and p.evaluate("document.activeElement.matches('#panel h2')"), "where the walk goes on"
+        card("Courier", "command")
+        p.keyboard.press("Escape")
+        assert p.evaluate("[t.across(), t.state().m.region, t.text(document.activeElement)]") == [False, "Courier", "CreateShipmentCommand"], "on the timeline too it is on that card"
+        p.evaluate("t.focus(true)")
+        card("Restaurant", "command")
+        p.keyboard.press("Escape")
+        assert p.evaluate("[t.state().m.region, document.activeElement === t.state().now.at.dom]") == ["Courier", True], "and where that card isn't, on the one that one is at"
+        p.evaluate("t.focus(true)")
+        p.focus("#points")
+        p.keyboard.press("Enter")
+        assert at() == "points" and p.get_attribute("#points", "aria-expanded") == "true"
+        p.keyboard.press("Enter")
+        assert at() == "points" and p.get_attribute("#points", "aria-expanded") == "false" and p.evaluate("t.across()")
+        p.keyboard.press("Enter")
+        p.focus("[data-do=close]")
+        p.keyboard.press("Enter")
+        assert at() == "points" and p.evaluate("t.across()"), "whoever closes the list is back at its button"
+
+
 def test_focus_begins_at_the_start():
     """Of a journey that is wider than the window: as long as the card one is at can be seen from there, it stands at its left edge, wherever the timeline stood. Otherwise it goes to that card."""
     if not browser():
@@ -1806,48 +2215,56 @@ def test_focus_begins_at_the_start():
 
 
 def test_nothing_flickers_when_focus_comes_and_goes():
-    """For whoever hasn't asked for less motion: the cards of a lit journey are there in full all the time, in the drawing before and in the one after."""
+    """For whoever hasn't asked for less motion: the cards of a lit journey are there in full and in their colours all the time, in the drawing before and in the one after, also where that is a picture of several domains."""
     if not browser():
         return
     with page("example", link="#restaurant") as p:
         p.emulate_media(reduced_motion="no-preference")
         p.click("#list [data-tab=journeys]")
-        p.evaluate("t.row('1|journey|1').click()")
-        p.wait_for_timeout(400)
-        for on in (True, False, True):
-            faint = p.evaluate("""async on => { t.focus(on); const least = []; for (let k = 0; k < 6; k++) { least.push(Math.min(...t.every('.card.core').map(e => +getComputedStyle(e).opacity))); await new Promise(requestAnimationFrame); } return least; }""", on)
-            assert min(faint) == 1, (on, faint)
+        for journey in ("1|journey|1", "1|journey|4"):
+            p.evaluate("at => { t.focus(false); t.row(at).click(); }", journey)
             p.wait_for_timeout(400)
+            for on in (True, False, True):
+                faint = p.evaluate("""async on => { t.focus(on); const looks = () => t.every('.card.core').map(e => { const { opacity, backgroundColor, color } = getComputedStyle(e); return `${t.text(e)}: ${opacity} ${backgroundColor} ${color}`; }), seen = [];
+                  for (let k = 0; k < 6; k++) { seen.push(looks()); await new Promise(requestAnimationFrame); } await new Promise(r => setTimeout(r, 400)); const last = looks(); return [last.length, seen.flat().filter((x, i) => x !== last[i % last.length] || !x.includes(': 1 '))]; }""", on)
+                assert faint[0] > 5 and not faint[1], (journey, on, faint)
 
 
 def test_zoom_and_fit_in_focus():
-    """Fit fits what is drawn, for nearly every journey and spec at a size one can read; for the others it shows their slices alone, with the names of the cards that are drawn, and how much is left out. Everything there leads back to the step.
+    """Fit fits what is drawn, for most journeys and specs at a size one can read; for the others it shows their slices alone, with the names of the cards that are drawn, and how much is left out. Of a journey through several domains each part
+    has its row, with the domain's name over it; or where that gets too high, one slice follows another, and the names stand where a part and where a row begins. Everything there leads back to the step.
     A zoom set by hand stays on the whole timeline too; what Fit picked doesn't."""
     if not browser():
         return
     read = []
     for size in SIZES:
-        for board in TWO:
+        for board in (*TWO, library()):
             with page(board, size) as p:
-                fits, maps, wrong = p.evaluate("""async () => { const wrong = []; let fits = 0, maps = 0;
+                fits, maps, flows, wrong = p.evaluate("""async () => { const wrong = []; let fits = 0, maps = 0, flows = 0; const { regions } = t.state();
+                  const small = e => e.querySelector('small')?.innerText ?? '', set = list => [...new Set(list)].map(n => n.region + n.id).sort().join(), first = e => e.querySelector('button').innerText;
                   for (const tab of ['journeys', 'specs']) { document.querySelector(`#list [data-tab=${tab}]`).click();
-                    for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\\|(journey|spec)\\|/.test(at))) { t.row(at).click(); t.focus(true); await t.still(); const why = [], due = t.part(), near = t.zoom(), { g, now } = t.state(), cards = g.cards.filter(n => due.includes(n.id)), own = cards.filter(n => n.lane !== 'Findings');
+                    for (const at of t.every('#list [data-at]').map(b => b.dataset.at).filter(at => /\\|(journey|spec)\\|/.test(at))) { t.row(at).click(); t.focus(true); await t.still(); const why = [], near = t.zoom(), several = t.across(), own = t.here().filter(n => n.kind && n.lane !== 'Findings'), { m } = t.state();
+                      const under = e => { const { left, right } = e.getBoundingClientRect(); return own.filter(n => { const r = n.dom.getBoundingClientRect(); return r.left > left - 1 && r.right < right + 1; }); };
+                      const names = t.every('#ruler > .slice').map(e => ({ e, name: e.innerText.split('\\n')[0], says: small(e).match(/\\d+ of \\d+ cards?/)?.[0] ?? '', open: e.querySelector('.open')?.textContent ?? '', cards: under(e) }));      // what the board names, and which cards stand under it
+                      const parts = t.every('#ruler > .chapter').map(e => { const r = e.getBoundingClientRect(), its = names.filter(o => { const q = o.e.getBoundingClientRect(); return q.left > r.left - 1 && q.right < r.right + 1; }), of = several ? under(e)[0].region : m.region, flow = several ? small(e) : first(e), all = regions.find(r => r.m.region === of).g.slices.filter(s => s.chapter === flow).length; return { its, name: several ? of : flow, says: [several && flow, its.length < all && `${its.length} of ${all} slices`].filter(Boolean).join(', ') }; });
                       document.querySelector('#fit').click(); await t.still();
                       if (!document.querySelector('.mapped')) { fits++; if (t.small() < 11) why.push(`its text is ${t.small()} px`); if (!own.every(n => t.within(n.dom.getBoundingClientRect(), t.stage()))) why.push('a card is out of view'); }
-                      else { maps++;
-                        const names = t.every('.tile[data-slice]').map(e => e.dataset.slice).join(), runs = g.slices.filter(s => s.cards.some(n => cards.includes(n)) || g.specs.some(x => x.run === s && due.includes(x.id)));
-                        if (names !== runs.map(s => g.slices.indexOf(s)).join()) why.push('other slices are on the map');
-                        for (const e of t.every('.tile[data-slice]')) { const s = g.slices[e.dataset.slice], shown = s.cards.filter(n => cards.includes(n)), chips = [...e.querySelectorAll('.chip')].flatMap(c => c.dataset.cards.split(' ')).map(k => g.cards[k]), says = e.querySelector('.marks b')?.innerText ?? '';
-                          if (chips.length !== shown.length || !shown.every(n => chips.includes(n))) why.push(`${s.name} names other cards`); if (says !== (shown.length < s.cards.length ? `${shown.length} of ${s.cards.length} card${s.cards.length > 1 ? 's' : ''}` : '')) why.push(`${s.name} says “${says}”`); }
-                        for (const e of t.every('#map .chapter')) { const name = e.querySelector('button').innerText, all = g.slices.filter(s => s.chapter === name).length, here = runs.filter(s => s.chapter === name).length; if ((e.querySelector('small')?.innerText ?? '') !== (here < all ? `${here} of ${all} slices` : '')) why.push(`${name} doesn’t say how many of its slices there are`); }
-                        if (!t.fits() || t.small() < 11 || t.cut().length || t.every('.chip.cur').length !== 1 || document.querySelector('.lit')) why.push('the map isn’t right');
-                        const chip = t.every('.chip').at(-1), n = g.cards[chip.dataset.cards.split(' ')[0]]; chip.click(); await t.still(); if (t.state().now.at !== n || document.querySelector('.mapped') || !t.free(n.dom) || document.querySelector('#alone').ariaPressed !== 'true') why.push('a card there doesn’t lead to it'); }
-                      t.focus(false); if (t.zoom() !== near) why.push(`the whole timeline has a zoom of ${t.zoom()}`);
+                      else { maps++; const tiles = t.every('#map .tile[data-slice]'), all = t.every('#map .chip').flatMap(chipCards), s = document.querySelector('#scroll'), flow = !!document.querySelector('#map.flow'); flows += flow;
+                        if (tiles.length !== names.length || set(all) !== set(own) || all.length !== own.length) why.push('other cards are on the map');
+                        tiles.forEach((e, k) => { const o = names[k]; if (first(e) !== o.name || set([...e.querySelectorAll('.chip')].flatMap(chipCards)) !== set(o.cards)) why.push(`${o.name} names other cards`); if ((e.querySelector('.marks b')?.innerText ?? '') !== o.says || (e.querySelector('.marks .open')?.innerText ?? '') !== o.open) why.push(`${o.name} says “${e.querySelector('.marks')?.innerText}”`); });
+                        const heads = t.every('#map .chapter').map(e => [e.querySelector('button').innerText || t.text(e.querySelector('button')), e.querySelector('small') ? t.text(e.querySelector('small')) : '']); if (heads.join('|') !== parts.map(p => [p.name, p.says]).join('|')) why.push(`its rows are called ${heads.join('; ')}, not ${parts.map(p => [p.name, p.says]).join('; ')}`);
+                        const spots = t.every('#map .spot'), edge = spots.length && Math.min(...spots.map(e => e.getBoundingClientRect().left)); let begun = 0;
+                        if (!!spots.length !== several || flow && !several) why.push('the parts don’t stand as they should');
+                        if (flow) for (const part of parts) { part.its.forEach((o, k) => { const e = spots[begun + k], of = e.firstChild, starts = Math.abs(e.getBoundingClientRect().left - edge) < 1, shown = of.checkVisibility({ visibilityProperty: true }); if (of.innerText !== part.name && shown || shown !== (!k || starts) || shown && (+getComputedStyle(of).fontWeight > 600) !== !k) why.push(`over ${o.name} the domain’s name is missing, or too much`); }); begun += part.its.length; }
+                        if ((several ? s.scrollWidth > s.clientWidth : !t.fits()) || t.small() < 11 || t.cut().length || t.every('.chip.cur').length !== 1 || document.querySelector('.lit')) why.push('the map isn’t right');
+                        const chip = t.every('.chip').at(-1), [n] = chipCards(chip); chip.click(); await t.still(); if (t.state().now.at !== n || document.querySelector('.mapped') || !t.free(n.dom) || document.querySelector('#alone').ariaPressed !== 'true') why.push('a card there doesn’t lead to it'); }
+                      t.focus(false); if (t.zoom() !== near) why.push(`the whole timeline has a zoom of ${t.zoom()}`); if (document.querySelector('#map').checkVisibility()) why.push('the map is still there');
                       if (why.length) wrong.push(`${at}: ${why.slice(0, 3).join(', ')}`); } }
-                  return [fits, maps, wrong]; }""")
+                  return [fits, maps, flows, wrong]; }""")
                 assert not wrong, (size, board, len(wrong), wrong[:4])
-                read.append((fits, maps))
-    assert read[0][0] >= 38 and read[2][0] >= 40 and sum(m for _, m in read) > 2, f"fitted as they are, and on the map: {read}"
+                read.append((fits, maps, flows))
+    print(f"     (fitted as they are, on the slice map, and of those one slice after another: {read})")
+    assert read[0][0] >= 30 and read[3][0] >= 36 and sum(m for _, m, _ in read) > 10 and sum(f for *_, f in read) > 1, read
     with page("example", link="#order--event-orderplacedevent") as p:
         look = lambda: p.evaluate("[!!document.querySelector('.mapped'), document.querySelector('#alone').ariaPressed === 'true', +t.zoom().toFixed(3), scroll.scrollLeft]")
         p.evaluate("t.scroll(300, 0)")
@@ -1859,7 +2276,7 @@ def test_zoom_and_fit_in_focus():
         assert look()[:2] == [True, True]
         p.click("#fit")
         assert look() == [False, True, .9, 0], "back to where it stood"
-        for q, page_ in ((".tile:nth-child(3) > button", "card"), ("[data-chapter]", "card")):
+        for q, page_ in ((".tile > button >> nth=2", "card"), (".chapter button", "card")):
             p.click("#fit")
             p.click(f"#map {q}")
             p.evaluate("t.still()")
@@ -1896,7 +2313,8 @@ def test_zoom_and_fit_in_focus():
 
 
 def test_what_focus_says_can_be_read():
-    """In light and dark: the line over the board, how much of a slice there is, where slices are left out, and *Show all*. On a journey that goes on in other domains, the line says where, in every one of them."""
+    """In light and dark: the line over the board, how much of a slice there is, where slices are left out, and *Show all*. On a journey through several domains, the line says through which, and the same at every step; a domain's name, its workflow and
+    the person on a screen can be read too, and the names on the slice map."""
     if not browser():
         return
     for dark in (False, True):
@@ -1904,22 +2322,38 @@ def test_what_focus_says_can_be_read():
             p.click("#list [data-tab=journeys]")
             p.evaluate("t.row('0|journey|0').click()")
             p.click("#alone")
-            said = {}
+            said = []
             while p.evaluate("t.state().now.i < t.state().now.shape.steps.length - 1"):
-                said.setdefault(p.input_value("#region"), p.inner_text("#only p"))
+                said.append((p.evaluate("t.state().m.region"), p.evaluate("t.text(document.querySelector('#region').selectedOptions[0])"), p.inner_text("#only p")))
                 p.keyboard.press("ArrowRight")
-            assert said == {"0": "Only “Place an order”: 14 of 46 cards in Order. It goes on in Restaurant and comes back.", "1": "Only “Place an order”: 7 of 39 cards in Restaurant. It comes from Order and goes on in Order."}, said
+            line = "Only “Place an order”: 19 of 85 cards in Order and Restaurant."
+            assert set(said) == {("Order", "2 domains", line), ("Restaurant", "2 domains", line)}, set(said)
+            faint = lambda *names: p.evaluate("""names => { const ground = e => { while (e && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement; return t.colour(e || document.body, 'backgroundColor'); }, seen = q => t.every(q).filter(e => e.checkVisibility({ visibilityProperty: true }));
+              return names.map(q => [q, seen(q).length ? +Math.min(...seen(q).map(e => t.contrast(t.colour(e), ground(e)))).toFixed(1) : 0]); }""", names)
             p.evaluate("t.row('1|journey|4').click()")
-            assert p.inner_text("#only p") == "Only “Mark the order as prepared”: 8 of 39 cards in Restaurant. It goes on in Order and Courier."
+            assert p.inner_text("#only p") == "Only “Mark the order as prepared”: 22 of 116 cards in Restaurant, Order and Courier."
+            both = ("#only p", "#only b", "#only button", "#ruler .cut span", ".slice small b", ".slice small")
+            pale = faint(*both, "#ruler .chapter button", "#ruler .chapter small", ".card .user")
+            assert all(c >= 4.5 for _, c in pale), (dark, pale)
+            alike = p.evaluate("""t.every('#ruler .chapter button').filter(b => { const [own, flow] = [b, b.querySelector('small')].map(e => getComputedStyle(e)); return !(parseFloat(own.fontSize) > parseFloat(flow.fontSize) && +own.fontWeight > +flow.fontWeight && own.color !== flow.color); }).map(t.text)""")
+            assert not alike, (dark, "a domain's name and the name of its workflow differ in size, weight and colour", alike)
+            bare = p.evaluate("""t.every('.card .user').filter(e => { const sign = getComputedStyle(e, '::before'); return !(sign.content === '""' && parseFloat(sign.width) >= 10 && parseFloat(sign.height) >= 10 && sign.backgroundImage.includes('gradient')); }).map(t.text)""")
+            assert not bare, (dark, "a person has the sign that people have on the Landscape", bare)
+            p.click("#fit")
+            pale = faint("#map .chapter button", "#map .chapter small", "#map p", ".tile .marks b")
+            assert all(c >= 4.5 for _, c in pale), (dark, pale)
             p.evaluate("t.row('1|journey|1').click()")
-            assert p.inner_text("#only p") == "Only “Take the menu off”: 8 of 39 cards"
-            faint = p.evaluate("""() => { const ground = e => { while (e && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement; return t.colour(e || document.body, 'backgroundColor'); };
-              return ['#only p', '#only b', '#only button', '#ruler .cut span', '.slice small b', '.slice small'].map(q => [q, t.every(q).length ? +Math.min(...t.every(q).map(e => t.contrast(t.colour(e), ground(e)))).toFixed(1) : 0]); }""")
-            assert all(c >= 4.5 for _, c in faint), (dark, faint)
+            assert p.inner_text("#only p") == "Only “Take the menu off”: 8 of 39 cards" and all(c >= 4.5 for _, c in faint(*both)), (dark, faint(*both))
+        with page("shop", dark=dark) as p:                              # the longest journey, whose slices follow one another
+            p.evaluate("goTo('3|journey|0'), t.focus(true)")
+            p.click("#fit")
+            assert p.evaluate("t.every('.again > .of').length > 0 && t.every('.first > .of').length > 8")
+            pale = faint(".first > .of", ".again > .of")
+            assert all(c >= 4.5 for _, c in pale), (dark, pale)
 
 
 def test_focus_on_a_phone():
-    """Upright and on its side: the button is there, a walk goes on with the card in view, Fit and the way back work, and nothing is cut off."""
+    """Upright and on its side: the button is there, a walk goes on with the card in view, Fit and the way back work, and nothing is cut off. So it is with a journey in one domain, and with one through several."""
     if not browser():
         return
     for size in ((390, 844), (780, 360)):
@@ -1927,24 +2361,32 @@ def test_focus_on_a_phone():
             p.tap(".box > button")
             p.tap("[data-do=open]")
             assert p.is_disabled("#alone"), size
-            p.tap(".card.command")
-            p.evaluate("t.still()")
-            was = p.evaluate("t.every('#board .card').length")
-            p.tap("#alone")
-            p.evaluate("t.still()")
-            now = p.evaluate("t.every('#board .card').length")
-            wrong = [w for w in p.evaluate("t.alone(t.part())") if size[1] > 400 or not w.startswith("the name is missing")]      # on its side the names scroll away with the board
-            assert now < was and not wrong, (size, wrong)
-            for button in ("next", "next", "next", "prev"):
-                p.tap(f"[data-do={button}]")
+            for several in (False, True):
+                if several:
+                    p.evaluate("t.enter(1), t.every('.card.command').find(e => t.text(e) === 'MarkRestaurantOrderAsPreparedCommand').scrollIntoView({ block: 'center', inline: 'center' })")
+                p.tap(".card.command:has-text('Prepared')" if several else ".card.command")
                 p.evaluate("t.still()")
-                assert p.evaluate("t.free(document.querySelector('.card.cur')) && !t.cut().length") and p.evaluate("t.every('#board .card').length") == now, (size, button)
-            p.tap("#fit")
-            p.evaluate("t.still()")
-            assert p.evaluate("!t.cut().length && t.small() >= 11"), size
-            p.tap("#only button")
-            p.evaluate("t.still()")
-            assert p.evaluate("t.every('#board .card').length") == was and p.evaluate("!!document.querySelector('.lit') && t.free(document.querySelector('.card.cur'))"), size
+                was = p.evaluate("(t.walk = t.state().now.shape, t.lit = t.due(), t.every('#board .card').length)")
+                p.tap("#alone")
+                p.evaluate("t.still()")
+                now = p.evaluate("t.every('#board .card').length")
+                wrong = [w for w in p.evaluate("t.several(t.walk) ? t.one(t.walk) : t.alone(t.lit)") if size[1] > 400 or not w.startswith("the name is missing")]      # on its side the names scroll away with the board
+                assert now != was and p.evaluate("t.across()") is several and not wrong, (size, wrong)
+                for button in ("next", "next", "next", "prev"):
+                    p.tap(f"[data-do={button}]")
+                    p.evaluate("t.still()")
+                    assert p.evaluate("t.free(document.querySelector('.card.cur')) && !t.cut().length") and p.evaluate("t.every('#board .card').length") == now, (size, button)
+                if several:                                             # the open points of all three domains unfold the panel, and lead back to the walk
+                    p.tap("#points")
+                    assert p.evaluate("[t.text(document.querySelector('#panel h2')), t.every('#panel [data-at$=\"|points|\"]').filter(e => e.checkVisibility()).length, t.cut().length, document.querySelector('#panel').matches('.peek')]") == ["Open points", 3, 0, False], size
+                    p.tap("#panel [data-do=close]")
+                    assert p.evaluate("t.across() && !!document.querySelector('.card.cur') && document.querySelector('#points').ariaExpanded === 'false'"), size
+                p.tap("#fit")
+                p.evaluate("t.still()")
+                assert p.evaluate("!t.cut().length && t.small() >= 11"), size
+                p.tap("#only button")
+                p.evaluate("t.still()")
+                assert p.evaluate("t.every('#board .card').length === t.state().g.cards.length") and p.evaluate("!!document.querySelector('.lit') && t.free(document.querySelector('.card.cur'))"), size
 
 
 def test_the_keyboard_gets_into_the_panel_and_back():

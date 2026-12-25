@@ -83,6 +83,7 @@ main{flex:1;min-height:0;display:flex}
 .lane{grid-column:1/-1;align-self:start;justify-self:start;margin:1px 0 0 -16px;z-index:4;padding:3px 7px 0;font:500 14px/1 var(--narrow);color:var(--soft);text-shadow:0 0 2px var(--band),0 0 2px var(--band),0 0 3px var(--band),0 0 3px var(--band);pointer-events:none}      /* a halo round the letters, so that no arrow is cut by a box */
 .chapter{align-self:end;padding:14px 0 2px;z-index:1}
 .chapter button{border:0;background:none;padding:4px 0;font:700 22px/1.1 var(--narrow);text-align:start}
+.chapter button small{margin-inline-start:4px;font-weight:500;font-size:14px;color:var(--soft)}      /* over a domain's part of a picture: its workflow */
 .edge{border-inline-start:1.5px solid var(--line);margin-inline-start:-19px;z-index:1;pointer-events:none}#ruler .edge{margin-bottom:-6px}
 .slice{border:0;background:none;padding:4px 0 5px;text-align:start;align-self:end;font:600 14px/1.2 var(--narrow);border-bottom:3px solid var(--line)}
 .slice span{display:block;width:fit-content;max-width:168px;overflow-wrap:anywhere}
@@ -112,6 +113,8 @@ path.miss{stroke-dasharray:5 5}
 .card span{display:block;font-weight:500;font-size:14px;line-height:1.24;margin-top:4px}
 .card u{text-decoration:none;border:1px solid var(--on);border-radius:4px;padding:0 4px}
 .card span.does{margin-top:0}      /* what a person does there stands under the screen's name, not against it */
+/* In a picture of several domains no lane says who uses a screen, so its card does, with the sign that people have on the Landscape. */
+.card span.user{display:flex;align-items:center;gap:5px;color:color-mix(in srgb,currentColor 76%,var(--fill))}
 .card em{display:inline-block;margin:7px 4px 0 0;font-style:normal;font-size:14px;line-height:1.2;background:var(--action);border-radius:15px;padding:3px 10px}
 .question,.problem,.assumption,.accepted{font-weight:500;font-size:14px;line-height:1.35;padding:8px 10px}
 .question{--fill:var(--question)}.problem{--fill:var(--problem)}.assumption{--fill:#d0bfff}.accepted{--fill:#dee2e6}.question,.problem,.assumption,.accepted{background:var(--fill)}
@@ -152,6 +155,10 @@ path.miss{stroke-dasharray:5 5}
 #map.long{padding-bottom:16px}.mapped #map{display:block}.mapped #ruler,.mapped #board{display:none}
 #map p{margin:0;font-size:14px;line-height:1.2;color:var(--soft)}
 #map .chapter{padding:6px 0 4px}#map .chapter small{margin-inline-start:10px;font-size:14px;color:var(--soft)}
+/* A journey through several domains whose parts, a row for each, would be too high for the window: one slice after another, and over them where each part begins. */
+.of{display:none;border:0;background:none;padding:0;margin-bottom:4px;font:700 18px/1.15 var(--narrow);text-align:start;visibility:hidden}
+.mapped #map.flow{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:12px 14px}#map.flow p{grid-column:1/-1;margin-bottom:-6px}#map.flow .chapter{display:none}#map.flow .tiles{display:contents}
+.flow .of{display:block}.first>.of,.again>.of{visibility:visible}.again>.of{font-weight:500;color:var(--soft)}
 .tiles{display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:9px 14px}
 .tile{border-top:3px solid var(--line);padding-top:4px}
 .tile[data-slice]{cursor:pointer}
@@ -183,8 +190,8 @@ path.miss{stroke-dasharray:5 5}
 .box em{margin-top:4px;border-radius:4px;padding:3px 8px;background:var(--problem);color:var(--on);font:600 14px/1.15 var(--narrow)}
 .folk{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .who{position:relative;z-index:1;display:flex;align-items:center;gap:5px;min-height:30px;border:1.5px solid var(--line);border-radius:15px;background:var(--ground);padding:2px 11px 2px 9px;font:500 15px/1.1 var(--narrow);text-align:start}
-.who::before{content:"";flex:none;width:11px;height:12px;color:var(--soft);background:radial-gradient(circle at 50% 27%,currentColor 2.8px,#0000 3.3px),radial-gradient(circle at 50% 107%,currentColor 5.2px,#0000 5.7px)}
-.who::after{content:"";position:absolute;inset:-7px -4px}
+:is(.who,.user)::before{content:"";flex:none;width:11px;height:12px;background:radial-gradient(circle at 50% 27%,currentColor 2.8px,#0000 3.3px),radial-gradient(circle at 50% 107%,currentColor 5.2px,#0000 5.7px)}
+.who::before{color:var(--soft)}.who::after{content:"";position:absolute;inset:-7px -4px}
 .who.late{border-style:dashed}.who.on{background:var(--ink);color:var(--ground)}.who.on:not(.late){border-color:var(--ink)}.who.on::before{color:inherit}
 .sum{position:absolute;z-index:3;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;min-width:25px;min-height:22px;justify-content:center;border:0;border-radius:15px;padding:3px 8px;--fill:var(--event);--edge:var(--sent);background:var(--fill);color:var(--on);box-shadow:0 0 0 2.5px var(--ground);font:600 14px/1.1 var(--narrow);white-space:nowrap}
 .sum.call{--fill:var(--command);--edge:var(--called)}

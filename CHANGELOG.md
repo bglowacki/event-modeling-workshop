@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.63.0: a journey through several domains is one picture
+
+A journey often runs through several domains. *Focus* drew only the part of it that is in one of them, and `→` brought up the next domain's timeline with the next part. So nobody ever saw the whole of it, and an event that goes from one domain to another stood there twice, once on each timeline.
+
+- **In *Focus* such a journey is one picture now:** all of its domains on one line of time, with a swimlane for the events of each, as Event Modeling draws a system. Over each part stands its domain, with the workflow beside it.
+- **An event is one card,** also when another domain takes it in. It stands in the lane of the domain that records it, and what somebody has noted about it in the other domain stands under it. An automation leads straight to the command that it calls there.
+- **A cause stands left of its effect,** and each domain's cards keep their order. Where neither says what comes first, no outline does, and the picture means nothing by it: the domain that is at it goes on. Where a journey comes back to where it was, that arrow is a short one at both ends.
+- **What is drawn stays while one walks.** `←`, `→`, a click on a card and a row of the panel lead to a step, and the name of a domain, a workflow or a slice to the first step there. The panel and the address speak of the domain of the card one is at.
+- **Where a call could lead to several commands,** the one that is picked joins the picture, with all that follows from it.
+- **A screen says who uses it,** because the people of all domains share one lane there.
+- **The header says *3 domains*,** and *open points* lists what is open in these, beside the picture. `Esc`, *Show all* and the button lead to the whole timeline of the domain one is at.
+- **After *Fit*** one sees all of it, or its slices with a row for each part. Where the rows would be too high for the window, one slice follows another, and the domain's name stands where its part begins.
+
+Without *Focus* the walk goes from timeline to timeline as before, and in *Focus* everything that stays in one domain looks and works as it did.
+
+**What it costs:** what stands on one picture is wide. Of the 11 journeys through several domains on the example and the shop, 7 are wider than the board at 1440 × 900 and 6 at 1920 × 1080. In 9 and 10 of them one sees every event without scrolling down, and after *Fit* one sees 10 and 11 of them whole.
+
+### Fixed
+
+- **The board stays where it is** when what one picks is in view already. Where a card stood right at the window's lower edge, the browser's rounding could count it as out of view, and the board moved sideways for nothing. So the timeline didn't always come back from *Focus* as it had stood.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+Everything one can pick on the example, the shop and 28 small boards was drawn alone, 2,313 times, and 672 of these are a journey through several domains. A check of its own compares each such picture with the outlines: every card once, in the order and the lanes above, with all its arrows, nothing over anything else, and marks that add up. On 1,660 steps of walks, 156 of them into another domain, what is drawn stays, and the card one is at is in view. 930 clicks on cards, names and rows lead to their step.
+
+For all 196 such journeys that a card of the example or the shop can bring up, the order is the one that was agreed on before anything was built. 1,000 boards made up at random, full of circles, shared names and calls, gave 62,333 more pictures, and none of them breaks a rule. Chance also clicked, typed and pointed its way through 26 boards, 31,524 times, and the page always agreed with itself.
+
+Everything else stays as it was: in 12,264 states of the two boards, at both sizes, without *Focus* or with it in one domain, the page is the same as in 0.62.0, but for 39 in which the board now stays where it is (*Fixed*). So are the other numbers of `tests/test_page.py`. 123 faults put into the page on purpose were all noticed. In WebKit, Safari's engine, in its version for Linux, all pictures of the example, the shop and one more board are right as well.
+
+**Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one. And no test can tell whether somebody who doesn't know a board sees at once who uses which screen.
+
 ## 0.62.0: a long board is asked, not read
 
 An agent that was to add one line to a domain read all of its outline first: 3,900 tokens with 12 slices, 12,700 with 36, 25,900 with 72. And the overview in the page, from which an agent knows what is open without opening an outline, gave up a domain's steps and open points at once when it ran out of room. Of six domains of the example's size, three still told what is open there, of fifteen none. One domain of 36 slices left four fifths of the room empty.

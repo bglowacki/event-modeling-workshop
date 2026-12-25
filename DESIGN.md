@@ -129,9 +129,11 @@ The columns are there from the first moment, before the outlines have come, so n
 
 A timeline is a grid with a column for each moment and a row for each lane. From the top: workflow names, slice names over a bar as wide as the slice, the lanes of systems and people, commands and views, our events, the events of others, the findings, the specs. The names of workflows and slices stand over the board and stay at the top while it scrolls down. Sideways they slide along until their workflow or slice ends, and the lanes' names all the way. A slice's name is never wider than a column, so all of it can be read up to the slice's last card.
 
+One picture of several domains, in Focus, has fewer lanes than their timelines together: one for the screens and automations of all of them, one for their commands and views, and then one for the events of each domain, in the order in which their first events happen. With lanes for the people of each domain, no journey of the example or the shop would have all its events in view at 1440 × 900. So a screen says itself who uses it.
+
 **The Still Board Rule.** The board moves only to bring something into view: sideways when it isn't, and down only for what doesn't fit from the board's top edge. Whoever goes from card to card shouldn't have to look for their place again.
 
-A slice map has as few columns as fit into the window's height, so that names have room, but none wider than 330 px unless there are no more slices, and none under 160. Each workflow starts a new row.
+A slice map has as few columns as fit into the window's height, so that names have room, but none wider than 330 px unless there are no more slices, and none under 160. Each workflow starts a new row, and so does each part of a journey through several domains. Where that is too high for the window, these slices follow one another without a break, 12 px apart.
 
 The Landscape stands in columns, about as wide as a screen, and is as large as fits the window, but not under 60% unless somebody presses *Fit*.
 
@@ -167,7 +169,7 @@ A sheet with a thin outline: the title, then *Given*, *When* and *Then* as strip
 
 ### Slices on the slice map
 
-A line over each, as under its name on the timeline; dashed and in ink where it isn't built yet. Under it the name (16px), then in one line its status in `ink`, how much is open on the yellow of a question, and how many specs it has in `soft`. Then its cards as strips in the notation's colours, each only as wide as its name (13px). **Lit:** the ring of a card. **Faded:** as a card. The slices' names and marks never fade.
+A line over each, as under its name on the timeline; dashed and in ink where it isn't built yet. Under it the name (16px), then in one line its status in `ink`, how much is open on the yellow of a question, and how many specs it has in `soft`. Then its cards as strips in the notation's colours, each only as wide as its name (13px). **Lit:** the ring of a card. **Faded:** as a card. The slices' names and marks never fade. **A journey through several domains:** over each row the domain's name, with the workflow beside it in `soft`. Where the slices follow one another, the domain's name (18px) stands over the first of its part, and over the first of every other row once more, in 500 and `soft`.
 
 ### Focus
 
@@ -175,10 +177,12 @@ What is picked, drawn as at rest: no rings but the one of the card one is at, an
 
 What is left out has four marks, so that nobody takes a part for the whole. None of them makes the drawing wider:
 
-- **A line over the board,** on `band`: what is drawn, how many cards of how many, where the journey goes on, and *Show all*.
+- **A line over the board,** on `band`: what is drawn, how many cards of how many, in which domains, and *Show all*.
 - **A cut through the lanes** where slices are left out between two columns: 22 px of `ground` in the gap that is there anyway. *5 slices hidden* stands over it in `soft` (13px), in a row of its own above the slices' names.
 - ***1 of 3 cards*** beside the status of a slice that is shown in part, in `ink`.
 - **A stub** for every arrow to a card that isn't drawn, as a far arrow has on the whole timeline.
+
+**One picture of several domains** looks like a timeline. A thin line of `line` stands where another domain's part begins, as between two workflows, and over it the domain's name (22px), with the workflow beside it in `soft` (14px). Under a screen's name stands who uses it, with the sign that people have on the Landscape, and then its fields in one line, so that the card isn't higher than on the timeline. An arrow that would lead back is a stub at both ends.
 
 ### Boxes, people and counts
 
