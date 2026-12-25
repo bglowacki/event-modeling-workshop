@@ -2046,28 +2046,54 @@ def past_the_gate(paths):
             "checked it (GATE.md -> A change past the gate)." for p in paths for r in unsaved(p)]
 
 
-def steps_in(text):
-    """The names in every step that an overview tells of a domain, line by line. One that holds a separator comes in pieces, but so it does before a change and after it."""
+def parts_of(p):
+    """A domain's part of an overview, piece by piece: its index lines, [a block for each workflow with the steps of its slices], what is open, and what changed before the last change. A big board
+    leaves some of these out (fit), and what stands there is whole."""
+    index, *flows = p.rstrip("\n").split("\n\n")
+    before, still = (flows.pop() if flows and flows[-1].startswith(title + "\n") else "" for title in ("Before the last change:", "Open:"))
+    return index, flows, still, before
+
+
+laid = lambda index, flows, still="", before="": "\n\n".join(filter(None, [index, *flows, still, before])) + "\n\n"      # and put together again
+counted = lambda index, what: int((re.search(rf"(\d+) {what}s?\b", re.split(r": (?=\d+ workflows?, )", index.split("\n")[0])[-1]) or [0, 0])[1])      # how many a domain has, by its first line
+
+
+slices_told = lambda index: [n for l in index.splitlines() if l.startswith("  ") for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l))]
+
+
+def steps_in(text, slices=()):
+    """The names in every step that an overview tells of a domain, line by line. One that holds a separator comes in pieces, but so it does before a change and after it. One of these `slices`
+    that comes *again* goes by its own name."""
     lines = re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*)$", text.split("\nOpen:\n")[0], re.M)
-    return [[n.replace("??? ", "", 1) for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) | \u00b7 \d+ specs?$", l) if n] for l in lines]
+    out = [[n.replace("??? ", "", 1) for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) | \u00b7 \d+ specs?$", l) if n] for l in lines]
+    return [[l[0][:-6] if l[0].endswith(" again") and l[0][:-6] in slices else l[0], *l[1:]] for l in out if l]
+
+
+steps_by_slice = lambda lines, slices: {(l[0] in slices and l[0], n) for l in lines for n in l[l[0] in slices:]}      # each step once for every slice it stands in
 
 
 def gone_since(p, m):
     """What a domain's part of an overview still tells and its outline no longer has, as gate.gone gives it: workflows, slices, steps and open notes by name, scenarios by their number,
     and so whatever a big board leaves out of the overview. It is all there is to go by when an outline was changed without a save and nobody has it as it was."""
-    first, *index = p.split("\n\n")[0].splitlines()
-    named, steps, still = [l for l in index if l.startswith("  ")], steps_in("\n\n".join(p.split("\n\n")[1:])), (p.split("\nOpen:\n") + [""])[1].split("\n\n")[0].splitlines()
-    then = lambda what: int((re.search(rf"(\d+) {what}s?\b", first.split("): ", 1)[-1]) or [0, 0])[1])
-    flows, slices, notes, here = [w["name"] for w in m["workflows"]], uniq(k[1] for k in slices_of(m)), m.get("findings", []), {n for l in steps_in("\n".join(told(m))) for n in l}
-    out = [("workflow", l[2:]) for l in [l for l in index if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
-    out += [("slice", n) for l in named for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l)) if not any(n in o for o in slices)]
-    out = [[kind, name, "", []] for kind, name in uniq(out)]
+    (index, told_, still, _), flows, slices, notes = parts_of(p), [w["name"] for w in m["workflows"]], uniq(k[1] for k in slices_of(m)), m.get("findings", [])
+    then, named, still, every = lambda what: counted(index, what), slices_told(index), still.splitlines()[1:], {*slices_told(index), *slices}
+    steps, now_ = (steps_in(text, every) for text in ("\n\n".join(told_), "\n".join(told(m))))
+    here = {n for l in now_ for n in l}
+    out = [("workflow", l[2:]) for l in [l for l in index.splitlines()[1:] if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
+    out = [[kind, name, "", []] for kind, name in uniq(out + [("slice", n) for n in named if not any(n in o for o in slices)])]
+    left = steps_by_slice(now_, every)
+    went = {(sl, n) for sl, n in steps_by_slice(steps, every) - left if n not in here or sl and sl not in slices}      # what is told by its name, or with its slice
     for line in steps:                                                # a slice that is gone took its steps with it
         host = next((t for t in out if t[:2] == ["slice", line[0]]), None)
         lost = [["step", n, "", []] for n in uniq(line) if n not in here and not (host and n == line[0])]
         (host[3] if host else out).extend(lost)
+    for name in uniq(l[0] for l in steps if l[0] in slices):          # one that stands there still, and at fewer places: what it held there is with it, when two of them only moved together
+        was, is_ = ([l for l in lines if l[0] == name] for lines in (steps, now_))
+        if len(was) > len(is_) and any(sum(l.count(n) for l in was) > sum(l.count(n) for l in is_) for l in was for n in l[1:]):
+            out.append(["step", f"{name} again", "", []])
     out += [["note", l.strip(), "", []] for l in still if not any(l.strip().startswith(f["text"]) for f in notes)]
-    now = {"spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}), **({} if still else {k: sum(f.get("kind", "problem") == k for f in notes) for k in ("problem", "question", "assumption")})}
+    now = {"step": len(left) + len(went), "spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}),      # of the steps, those that no name tells of
+           **({} if still else {k: sum(f.get("kind", "problem") == k for f in notes) for k in ("problem", "question", "assumption")})}
     once = [t for i, t in enumerate(out) if t[:2] not in [o[:2] for o in out[:i]]]
     return once + [["count", f"{then(k) - n} of {then(k)} {k}s", "", []] for k, n in now.items() if then(k) > n]
 
@@ -2481,9 +2507,21 @@ def landscape(board, kept=(), unsure=()):
     return "\n".join(out + ([f"- Not checked: {join_list([f'{a} with {b}' for a, b in unsure])}"] if unsure else [])) + "\n\n"
 
 
+def less_steps(p):
+    """A domain's part without its longest workflow's steps. Its status and purpose go with them: a heading with nothing under it would read as an empty workflow. From then on the domain's first
+    line says how many steps it has in all, so that nobody takes what is told for everything, and one that goes without a save is missed (gone_since)."""
+    index, flows, still, before = parts_of(p)
+    if not flows:
+        return p
+    n = 0 if counted(index, "step") else len(steps_by_slice(steps_in("\n\n".join(flows), slices_told(index)), slices_told(index)))
+    flows.remove(max(flows, key=len))
+    return laid(re.sub(r"(: \d+ workflows?, \d+ slices?(?: \([^()]*\))?)", lambda g: f"{g[1]}, {count(n, 'step')}", index, count=1) if n else index, flows, still, before)
+
+
 def fit(pieces, room, mine=None):
-    """On a big board the longest domains lose their slices' steps first, then their slices' names, the one just changed after the others. A workflow's name and what crosses always stay."""
-    for shorter in (lambda p: p.split("\n\n")[0] + "\n\n", lambda p: re.sub(r"\n  .*", "", p)):
+    """On a big board parts go until the rest has room, the least needed first: what changed before the last change, then the steps, one workflow at a time, then what is open in a domain, all of it,
+    then the names of its slices. Each time from the domain whose part is the longest at that moment, and from the one just changed after the others. The workflows' names, the people, what crosses and the numbers always stay."""
+    for shorter in (lambda p: laid(*parts_of(p)[:3]), less_steps, lambda p: laid(*parts_of(p)[:2]), lambda p: re.sub(r"\n  .*", "", p)):
         while sum(map(len, pieces)) > room and (long := [i for i, p in enumerate(pieces) if shorter(p) != p]):
             i = max(long, key=lambda i: (i != mine, len(pieces[i])))
             pieces[i] = shorter(pieces[i])
@@ -2496,7 +2534,7 @@ def head(project, files=True):
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
            "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. " \
            "A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. " \
-           f"What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
+           f"What a big board only counts here (steps, open points, slices) is listed in the domain's file. A list that stands here is complete. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
            " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
 

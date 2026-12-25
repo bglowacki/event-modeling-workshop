@@ -1112,18 +1112,76 @@ def test_a_big_board_stays_cheap_to_open():
             (d / f"{M.slug(name)}.md").write_text(ORDER.replace("# Order\n", f"# {name}\n", 1))
         cli("page", d / f"b{n}", *(d / f"{M.slug(name)}.md" for name in names[:n]))
         return M.overview_beside(d / f"b{n}" / "x")
-    for n in (3, 12, 20):                                               # first the steps go, then the slices' names; the Landscape, the workflows and what crosses never do
+    def told(seen):
+        return [sum(x in p for p in M.cut(seen)[2]) for x in ("[Orders] PlaceOrderCommand", "\nOpen:\n", "  \u25cf Place an order, ")]
+    for n in (3, 6, 12, 20):                                            # first the steps go, then what is open, then the slices' names; the Landscape, the workflows and what crosses never do
         seen = built(n)
         head, land, pieces = M.cut(seen)
         assert len(seen) <= M.LIMIT and f"\n{n} domains: Domain 0, " in land and len(pieces) == n
         assert all("\n- Order a meal and have it delivered\n" in p and "calls Courier: \u2699 Create the shipment\n" in p for p in pieces)
-        steps, slices = sum("[Orders] PlaceOrderCommand" in p for p in pieces), sum("  \u25cf Place an order, " in p for p in pieces)
-        assert (steps == slices == 3) if n == 3 else (0 < steps < slices == 12) if n == 12 else (steps == 0 < slices < 20), (n, steps, slices)
-    f = d / "b12" / "domain-7.md"
-    f.write_text(f.read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
-    cli("save", f, "--was", d / "domain-7.md")
-    head, land, pieces = M.cut(M.overview_beside(f))
-    assert "\u25cb Accept the order: " in next(p for p in pieces if p.startswith("## [Domain 7]")) and len(pieces) == 12       # the domain just changed keeps its details
+        steps, still, slices = told(seen)
+        assert {3: steps == still == slices == 3, 6: 0 < steps < still == slices == 6, 12: 0 == steps < still < slices == 12, 20: 0 == steps == still < slices < 20}[n], (n, steps, still, slices)
+    for n, keeps in ((6, "\u25cb Accept the order: "), (12, "\nOpen:\n")):      # the domain just changed keeps what another has to give up
+        f = d / f"b{n}" / "domain-5.md"
+        f.write_text(f.read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
+        cli("save", f, "--was", d / "domain-5.md")
+        seen = M.overview_beside(f)
+        assert keeps in next(p for p in M.cut(seen)[2] if p.startswith("## [Domain 5]")) and len(M.cut(seen)[2]) == n and len(seen) <= M.LIMIT and told(seen)[1] > (5 if n == 6 else 2)
+
+
+def grown(text, *words):
+    """One domain as it is after a few years: the workflows of this outline again for each of these words, with every name in them another one."""
+    m = M.parse(text)
+    names = M.addressed(m) - {m["region"]} - {t["caller"] for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("caller")}
+    def walk(x, word):
+        if isinstance(x, (dict, list)):
+            return {walk(k, word): walk(v, word) for k, v in x.items()} if isinstance(x, dict) else [walk(v, word) for v in x]
+        return f"{word} {x}" if x in names else x
+    all_ = [m, *(walk(m, word) for word in words)]
+    return M.write({**m, **{k: [x for own in all_ for x in own.get(k, [])] for k in ("workflows", "specs", "findings")}, "fields": {n: ls for own in all_ for n, ls in own["fields"].items()}, "log": []})
+
+
+def test_what_a_big_board_leaves_out_goes_part_by_part():
+    """In a fixed order, whatever room there is, from the longest domain first and from the one just changed last. What stands there is whole, and what doesn't is still counted."""
+    logged = lambda text: text.rstrip("\n") + "\n\n# Log\n" + "".join(f"- 2026-12-2{i} 10:00 ann: ~ something about {'x' * 60}\n" for i in range(4))
+    ms = [M.parse(logged(t)) for t in (grown(ORDER, "Late"), *(f.read_text() for f in SAMPLE[1:]), PAYMENTS)]
+    whole = [M.piece(m, f"{M.slug(m['region'])}.md") for m in ms]
+    kinds = lambda p: (lambda index, flows, still, before: (bool(before), len(flows), bool(still), "\n  " in index))(*M.parts_of(p))
+    assert [kinds(p) for p in whole] == [(True, 2, True, True), (True, 2, True, True), (True, 2, True, True), (True, 1, False, True)] and all(M.laid(*M.parts_of(p)) == p for p in whole)
+    seen = set()
+    for mine in (None, 0, 3):
+        for room in range(0, sum(map(len, whole)) + 100, 100):
+            ps = M.fit(list(whole), room, mine)
+            left = [kinds(p) for p in ps]
+            assert sum(map(len, ps)) <= room or not any(map(any, left)), room      # when not even that is enough, nothing is left that could go
+            gone = [[had and not has if isinstance(had, bool) else has < had for has, had in zip(l, kinds(w))] for l, w in zip(left, whole)]
+            for kind in (1, 2, 3):                                    # nothing goes while something of the kind before it stands anywhere
+                assert not any(g[kind] for g in gone) or not any(l[kind - 1] for l in left), (room, kind, left)
+            for g in gone if mine is not None else []:
+                assert all(not gone[mine][k] or not left[i][k] for i in range(len(ps)) if i != mine for k in range(4)), (room, mine, left)      # the one just changed comes last, kind by kind
+            for p, w in zip(ps, whole):
+                index, flows, still, _ = M.parts_of(p)
+                assert set(flows) <= set(M.parts_of(w)[1]) and still in ("", M.parts_of(w)[2])      # as it stood there, or not at all
+                assert re.sub(r", \d+ steps", "", index.split("\n")[0]) == w.split("\n")[0] and (" steps, " in index.split("\n")[0]) == (len(flows) < len(M.parts_of(w)[1]))
+                assert [l for l in w.split("\n\n")[0].split("\n")[1:] if not l.startswith("  ")] == [l for l in index.split("\n")[1:] if not l.startswith("  ")]      # the workflows, the people, what crosses
+            seen.add(tuple(left))
+    assert len(seen) > 20, len(seen)
+    first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
+    assert first[1:] == whole[1:] and first[0] == whole[0][:whole[0].index("Before the last change:")]
+    then = M.fit(list(whole), sum(len(M.laid(*M.parts_of(p)[:3])) for p in whole) - 1)      # and when that has gone everywhere, the longest workflow of the longest
+    assert [len(M.parts_of(p)[1]) for p in then] == [1, 2, 2, 1] and max(M.parts_of(whole[0])[1], key=len) not in then[0]
+
+
+def test_one_long_domain_uses_the_room_there_is():
+    """One of 36 slices lost everything but its names at once. Now the steps of a workflow go, and the next one when that isn't enough."""
+    text = grown(SAMPLE[1].read_text(), "Lunch", "Dinner")
+    text = re.sub(r"^(### (.*?) \[.*\])$", lambda g: f"{g[1]}\n- ? Is this so for '{g[2]}' on every day, or only when nobody is ill?", text, flags=re.M)
+    m = M.parse(text)
+    seen = M.overview([m], ["restaurant.md"])
+    (index, flows, still, _), every = M.parts_of(M.cut(seen)[2][0]), M.parts_of(M.piece(m, "restaurant.md"))
+    assert len(M.slices_of(m)) == 36 and .8 * M.LIMIT < len(seen) <= M.LIMIT < len(M.piece(m, "restaurant.md")), len(seen)
+    assert still == every[2] and still.count("\n") == len(m["findings"]) > 60 and 0 < len(flows) < len(every[1]) == 6 and set(flows) < set(every[1])
+    assert min(map(len, set(every[1]) - set(flows))) >= max(map(len, flows))      # the longest went first
 
 
 def test_a_kind_goes_before_a_name_in_any_script():
@@ -1899,6 +1957,10 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     beside, inside = on_the_page(js + "for (const o of data) say(saved(o));", [seen, alone])
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
+    many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
+    for n in (5, 9, 18):
+        big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
+        assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])] and len(big) > .9 * M.LIMIT
     broken = demo[0].replace("- given OrderPlacedEvent", "- given OrderPlacdEvent", 1)
     assert broken != demo[0]
     cases = [demo, [broken, *demo[1:]], [broken, demo[1].replace("[done]", "[planned]", 1), demo[2]], [broken, demo[1], None], [demo[0], demo[1], demo[2].replace("- command ", "- comand ", 1)], [t.replace("\n", "\r\n") for t in demo]]

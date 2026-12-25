@@ -139,6 +139,19 @@ def test_every_careless_edit_past_the_save_is_stopped():
     assert n > 1800
 
 
+def test_a_big_board_is_looked_at_like_any_other():
+    """Its overview leaves out steps in one domain, open points in another, names in a third. The trace of each save is there all the same."""
+    text = SAMPLE["order.md"]
+    for n, still in ((6, 6), (12, 4), (18, 0)):
+        files = {f"d{i}.md": text.replace("# Order\n", f"# Domain {i}\n", 1) for i in range(n)}
+        b, was = board(files)
+        assert sum("\nOpen:\n" in p for p in M.cut(M.overview_beside(b / "x"))[2]) == still, n
+        (b / "d1.md").write_text((b / "d1.md").read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
+        assert told(put(b, "d1.md", "index.html")) == [UNSAVED.replace("till.md", "d1.md")]
+        cli("save", b / "d1.md", "--was", was / "d1.md")
+        assert put(b, "d1.md", "index.html") == "" == put(b, *PAGE, *files, slug=None)
+
+
 def test_an_outline_and_its_overview_go_together():
     b, was = board()
     assert told(put(b, "till.md")) == ["index.html is missing. It holds what the save says of till.md, and without it the board would call the outline unchecked."]
