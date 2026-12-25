@@ -1278,6 +1278,29 @@ def test_the_key_says_what_the_colours_stand_for():
         assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? not in code"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
 
 
+def test_the_key_doesnt_jump_when_its_typeface_comes():
+    """In another typeface its lines break elsewhere, and entries would jump from one line to the other. So it keeps its room and isn't seen until its own has come; and if that never does, for two seconds at the most."""
+    if not FONTS or not browser():
+        return
+    for size in SIZES:
+        for comes in (True, False):
+            with chrome().new_context(viewport={"width": size[0], "height": size[1]}, reduced_motion="reduce") as window:
+                held, where = [], (size, "its typeface comes late" if comes else "it never comes")
+                window.route(re.compile(r"^https://fonts\.googleapis\.com/"), lambda r: typefaces(r) if "/css2" in r.request.url else held.append(r))
+                window.add_init_script("""window.stood = []; (function look() { const key = document.querySelector('#key'); if (key?.offsetHeight && getComputedStyle(key).visibility === 'visible') {
+                    const now = [...key.children].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top].map(Math.round); }).join(' '); if (stood.at(-1) !== now) stood.push(now); } requestAnimationFrame(look); })();""")
+                p = window.new_page()
+                p.goto(f"{address()}/example/#order", wait_until="commit")
+                p.wait_for_function("document.querySelector('#board')?.children.length")
+                p.wait_for_timeout(300)
+                assert held and p.evaluate("[stood.length, document.querySelector('#key').offsetHeight > 20]") == [0, True], (where, "it is seen in another typeface, or has no room")
+                for r in held if comes else ():
+                    typefaces(r)
+                p.wait_for_function("stood.length", timeout=3000)
+                p.wait_for_timeout(300)
+                assert p.evaluate("stood.length") == 1, (where, p.evaluate("stood"))
+
+
 def test_the_contents_unfold_with_one_click_and_mark_the_picked_box():
     """On a big board a domain shows only its workflows at first, and doesn't look open. One click brings up its slices, the next one folds it. The domain whose box is picked is marked there, also one without a row of its own."""
     if not browser():

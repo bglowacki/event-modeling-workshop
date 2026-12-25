@@ -201,6 +201,7 @@ main{flex:1;min-height:0;display:flex}
 /* The key of a timeline: what the colours of the cards stand for, as the squares that the panel and the search have; the marks that are the page's own; and the keys. The Landscape has its own; a phone and a low window have no room for it. */
 #key{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:5px 16px;border-top:1px solid var(--rule);font:500 14px/1.5 var(--narrow);color:var(--soft)}
 .land #key,.stage:has(#board:empty) #key{display:none}
+#key:not(.set){visibility:hidden}      /* until its typeface has come: in another one its lines break elsewhere, and its entries would jump */
 #key b{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-inline-end:5px;border-radius:15px;background:var(--question);color:var(--on);font:600 13px/1 var(--narrow)}
 #key b.problem{background:var(--problem);padding:0}#key b.gap{background:#c2121a;color:#fff}#key b.ghost{padding:0 3px;border-radius:4px;background:var(--ghost);outline:1.5px dashed var(--on);outline-offset:-1.5px}
 #key .dot{display:inline-grid;margin-bottom:3px;margin-inline-end:5px;vertical-align:middle}#key>:has(.processor){margin-inline-end:8px}      /* what comes after the automation is the page's own */
@@ -2795,6 +2796,7 @@ async function start() {
   hot?.snapshot?.(() => ({ link: location.hash.slice(1) })); hot?.ready?.(was => { if (land && was?.link) openLink(was.link); });
   const first = now, again = () => { measure(); follow(); reveal(now?.at || now?.sp, { link: linked && now === first }); };      // the Landscape was fitted in another typeface
   document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
+  Promise.race([document.fonts?.ready, new Promise(done => setTimeout(done, 2000))]).then(() => $('#key').classList.add('set'));      // where the key's lines break, too: so it is seen from then on
   if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(again));      // and until then, on a board of one domain, the browser goes to a linked card by itself
 }
 globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, links, otherEnds, needs, brief, slicesIn, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests
