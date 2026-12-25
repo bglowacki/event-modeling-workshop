@@ -159,9 +159,9 @@ def test_show_says_where_it_stands_in_the_file():
             f.write_bytes(now.encode())
             m, lines, top = M.parse(f.read_text()), now.splitlines(), re.split(r"^ *## ", now, maxsplit=1, flags=re.M)[0]
             for kind, name in [("workflow", w["name"]) for w in m["workflows"]] + [("slice", n) for _, n in M.slices_of(m)] + [("spec", s["title"]) for s in m.get("specs", [])]:
-                where = M.stands_in(f, kind, name)
-                assert re.fullmatch(rf"{i}\.md, (line \d+|lines \d+( to \d+)?(, \d+( to \d+)?)*( and \d+( to \d+)?)?)", where), where
-                places = [tuple(map(int, p.split(" to "))) for p in re.findall(r"\d+(?: to \d+)?", where[len(f"{i}.md, line"):])]
+                where = M.for_an_edit(f, m, kind, name).splitlines()[-1]
+                assert re.fullmatch(rf"In the file: {i}\.md, (line \d+|lines \d+( to \d+)?(, \d+( to \d+)?)*( and \d+( to \d+)?)?)\.", where), where
+                places = [tuple(map(int, p.split(" to "))) for p in re.findall(r"\d+(?: to \d+)?", where.split(".md, line")[1])]
                 taken = [lines[p[0] - 1:p[-1]] for p in places]
                 assert all(t[0].strip() and t[-1].strip() for t in taken), (where, taken)      # no blank line at either end
                 alone = M.parse("\n".join([top, *(["## W", "### S"][:M.RANKS[kind] - 2]), *(l for t in taken for l in t)]))
@@ -185,7 +185,7 @@ def test_only_a_file_of_its_own_has_lines_to_name():
     said = cli("show", b, "See the menus").splitlines()
     first = at(restaurant, "### See the menus [done]")
     second = first + at("\n".join(restaurant.splitlines()[first:]), "### See the menus [done]")
-    assert said[-2].startswith("On the timeline: ") and said[-1] == f"In the file: restaurant.md, lines {first} to {first + 4} and {second} to {second + 5}."
+    assert said[-3].startswith("On the timeline: ") and said[-1] == f"In the file: restaurant.md, lines {first} to {first + 4} and {second} to {second + 5}."
     assert cli("show", b / "order.md", "See the menus").splitlines()[-1] == said[-1]      # it stands in another outline than was asked about
     out = cli("show", b, "Take an order", "Accept the order", "OrderPlacedEvent", "An order is rejected while the menu is off")      # each part of an answer names its own
     assert re.findall(r"^In the file: (\S+), lines", out, re.M) == ["restaurant.md", "order.md", "restaurant.md"] and "\n\nIn the file: restaurant.md, lines 114 to 118.\n" in out + "\n", out
@@ -196,6 +196,22 @@ def test_only_a_file_of_its_own_has_lines_to_name():
     cli("page", d / "one.html", *SAMPLE)
     (d / "desk.json").write_text(json.dumps(ODD))
     assert "In the file" not in cli("show", d / "one.html", "See the menus") + cli("show", d / "desk.json", "Take a mail")      # a board in one page, and a model as JSON
+
+
+def test_show_leads_to_what_stands_elsewhere():
+    """Whoever reads only a slice doesn't see the fields of a view that it shows again, for they stand once, at its first place, nor what its workflow says of itself. So `show` names those lines."""
+    b, lines = demo(), SAMPLE[1].read_text().splitlines()
+    more = lambda *args: re.search(r"\nOn the timeline: .*\n((?:.*\n)*)In the file: ", cli("show", *args))[1].splitlines()
+    fields, says = more(b, "See my restaurant orders")
+    line = int(re.search(r"in line (\d+)", fields)[1])
+    assert fields == f"The fields of RestaurantOrderModel stand once, in line {line}: {lines[line - 1].split('RestaurantOrderModel ')[1]}." and lines[line - 1].startswith("- view RestaurantOrderModel {")
+    first, last = map(int, re.fullmatch(r"What its workflow says of itself: lines (\d+) to (\d+)\.", says).groups())
+    assert lines[first - 1] == "## Prepare an order" and lines[last - 1].startswith("> Talks to: ") and lines[last:last + 2] == ["", "### Take an order [done]"]
+    assert len(more(b, "Take an order")) == len(more(b, "See the menus")) == 1      # these have the fields of all that is in them, at one of their places
+    d = folder()
+    (d / "p.md").write_text(PAYMENTS.replace("- status: 5 Identify Outputs\n", "") + "\n## Look back\nOnce a day.\n\n### See them again\n- view Transfers to record\n  - from Transfer arrived\n  - screen Desk\n- event Order paid\n\n### Record a payment [done]\n- event Transfer arrived (Bank)\n")
+    assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "The fields of Order paid stand once, in line 15: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]
+    assert more(d / "p.md", "Record a payment") == ["What its workflow says of itself: lines 17 to 18."]      # the other one has only its name
 
 
 def test_where_fields_come_from():
@@ -1022,7 +1038,7 @@ def test_a_wrong_word_is_told_the_right_one():
 def test_every_command_says_how_it_goes():
     """An agent that asks for help gets it, and so does one that only guesses a command."""
     listed = [l.split()[2] for l in M.__doc__.splitlines() if l.startswith("    python3 model.py ")]
-    assert len(M.uniq(listed)) == 13, listed
+    assert len(M.uniq(listed)) == 14, listed
     for c in M.uniq(listed):
         for ask in ((c, "--help"), (c, "-h"), ("help", c)):
             said = cli(*ask)
