@@ -1223,6 +1223,7 @@ def test_what_is_asked_about_and_what_is_asked():
     for what in ("brief", "check"):                                    # `show` says of a domain that `brief` has it, so its name does there
         assert run(what, b, "Restaurant").stdout == run(what, b, "#restaurant").stdout == run(what, b / "restaurant.md").stdout and run(what, b, "courier", "Order").stdout == run(what, b / "courier.md", b / "order.md").stdout, what
     assert run("find", b, "manifest.json").stdout == "Nothing in Order, Restaurant or Courier holds 'manifest.json'.\n"      # the last is always the text
+    assert run("show", ".", "x").stderr.startswith("There is no outline in this folder. Get index.html and the outlines from the board")
     assert "`find` needs more than that" in run("find", b).stderr and "`show` needs more than that" in run("show", b).stderr
 
 

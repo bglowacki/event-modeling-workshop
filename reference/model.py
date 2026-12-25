@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Read and change an event model without loading all of it. The model is a Markdown outline (MODEL.md).
 
-    python3 model.py brief BOARD                      what is on the board and what is going on: about a page a domain
+    python3 model.py brief BOARD [DOMAIN]...          what is on the board and what is going on, in every domain or in those: about a page each
     python3 model.py find BOARD TEXT                  every line that holds a text, and the slice it stands in
     python3 model.py show BOARD NAME...               one slice, workflow, element or spec, with what it needs from others; by its name, one it had before, or its address on the page
     python3 model.py notes BOARD [KIND]...            what is unsettled. KIND: problem, question, assumption, placeholder or accepted; all of them without one
     python3 model.py fields BOARD [NAME]...           where each field comes from, and which have no source, those on screens too; NAME is an element, a field, a screen or a slice
     python3 model.py template [PATTERN]               what a slice holds, to fill in: state change, state view, automation or translation; without a pattern, which one to take
-    python3 model.py check BOARD [--observe]          warnings against the method's rules, and the ends without a match between the domains; with --observe, what to look into as well
+    python3 model.py check BOARD [DOMAIN]...          warnings against the method's rules, and the ends without a match between the domains; with --observe, what to look into as well
     python3 model.py check FILE --was OLD             what changed in one outline since then, and what would stop a save
     python3 model.py open DIR FILE... [--version V]   a board's files, as they came from the artifact, whatever the copies are called: into DIR, under their own names, to ask them or to change them. A
                               copy of how they were stays with them. When the board has changed meanwhile, the same again: an edit that is in DIR is put on the newer files
