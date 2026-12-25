@@ -18,7 +18,9 @@ By the keyboard alone and on a phone it works as well, and a screen reader hears
 
 ### Checked, and not
 
-@@@
+All that the list offers was done on 33 boards, from the example and the shop down to one with a single slice: by a reader who does just what the words say, with the mouse (333 steps), the keyboard alone (59) and a finger (29), and once by the page itself (198 features). Each time what is to be pressed was in view with the sign on it, and what the words say at the end was so. Of the 33 boards 14 can show five things or more. Chance clicked, typed, pointed and resized its way through it 1,322 times, and the page always agreed with itself.
+
+`tests/test_page.py` has eight new tests for it, and takes five minutes longer. Of 68 faults put into the page on purpose they notice 66, ten of these only since the tests were made sharper. The other two change nothing that anybody could see. All of the page's numbers in `LIMITS` are as they were. On a board of 15 domains and 670 cards the examples are found in under a tenth of a second.
 
 **Not checked:** Safari itself, Firefox, claude.ai's own frame, a screen reader, and a real phone: Chrome played one. And whether somebody who doesn't know a board finds their way with it, and can do the same without it afterwards. No test can tell, it takes people.
 

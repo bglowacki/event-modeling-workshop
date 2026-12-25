@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes, Focus draws just what is picked, a journey through several domains as one picture, and brings back the whole timeline as it was,
-each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
+each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, all that *Try it* offers can be done just as its words say, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
-They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py, and a library with everything rare that a journey through several domains can have. They need Playwright, and its Chromium or another Chrome that CHROME names:
+They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py, a library with everything rare that a journey through several domains can have, and an insurer's claims, where the first example that comes to hand would be a bad one. They need Playwright, and its Chromium or another Chrome that CHROME names:
 
     pip install playwright==1.65.3 && playwright install chromium
 
@@ -3037,9 +3037,64 @@ OFFERED = {  # on the boards that people see: under each name the example that t
 }
 
 
+# Where the first example that comes to hand would be a bad one: the list of claims stands twice on the timeline, and at its first place one value in it is still to come, so its way would run against the time; the domain with the most open points has none that leads
+# anywhere; and each timeline is short enough for Fit to show it as it is.
+CLAIMS = ("""# Claims
+
+- people: Customer, Clerk
+- events: Claims
+- outside: Payouts
+- ? Who pays when two insurers are in it?
+- ? How long is a claim kept?
+
+## Settle a claim
+
+### File a claim [done]
+- command File claim {claim: 17, reason: storm}
+  - screen New claim (Customer)
+  - event Claim filed {claim: 17, reason: storm}
+
+### See the claims [done]
+- view Claims {claim: 17, settledBy: ann}
+  - from Claim filed
+  - screen Claims (Clerk)
+
+### Settle it [done]
+- command Settle claim {claim: 17, settledBy: ann}
+  - screen A claim (Clerk)
+  - event Claim settled {claim: 17, settledBy: ann}
+
+### See the claims [done]
+- view Claims
+  - from Claim settled
+  - screen Claims (Clerk)
+""", """# Payouts
+
+- people: Clerk
+- events: Payouts
+- outside: Claims
+
+## Pay
+
+### Pay it out [planned]
+- ? By when?
+- event Claim settled (Claims) {claim: 17}
+- view Claims to pay
+  - from Claim settled
+- command Pay claim {claim: 17}
+  - processor Pay it out reads Claims to pay
+  - event Claim paid {claim: 17}
+""")
+
+
+@functools.lru_cache(maxsize=None)
+def claims():
+    return written("claims", *map(M.parse, CLAIMS))
+
+
 def small_boards():
     """Every other board of the tests, down to one that has a single slice."""
-    return ["single", "unchecked", bare(), *begun(), library(), *odd()]
+    return ["single", "unchecked", bare(), *begun(), library(), claims(), *odd()]
 
 
 def offers(p):
@@ -3130,8 +3185,44 @@ def test_try_it_offers_what_the_board_has():
             assert here == OFFERED.get(board, here), (board, here)
             some.update([*here])
             few[board] = len(here)
+    with page("example", (390, 844), is_mobile=True, has_touch=True) as p:      # a phone shows no journey whole: there it is the narrowest one that comes to another domain
+        assert offers(p) == OFFERED["example"]
+    with page(claims()) as p:
+        assert offers(p) == {"alone": "Claim settled, in 2 domains", "walk": "The same journey, on into Payouts", "value": "settledBy, in Claims", "find": "In both domains", "open": "Payouts, 1 open point", "copy": "Pay it out, in Payouts"}
+        p.click(".row[data-try=value]")
+        p.evaluate("t.still()")
+        assert p.evaluate("t.state().now.at.id") == "view-claims--see-the-claims--2", "the way of this value would run against the time"
     print(f"     (of {len(few)} boards {sum(n >= 5 for n in few.values())} can show five or more; {', '.join(f'{k} {n}' for k, n in some.items())})")
     assert min(few.values()) >= 1
+
+
+SAYS = {  # what the words say on the example, one step after another, and at the end: as they were settled on
+    "person": ["Click Manager. You get everything this person does, in every domain.",
+               "Manager has 7 screens, in 3 domains. Click one to see it on the timeline."],
+    "alone": ["Click RestaurantOrderRejectedEvent. Its journey lights up: what leads to it, and what follows.",
+              "Press Focus. Everything that isn’t part of the journey disappears.",
+              "7 of 85 cards are left: the whole journey, through Restaurant and Order, on one timeline."],
+    "walk": ["Press → . It leads to the next card, and on into Order.",
+             "Press Esc . The rest of the timeline comes back.",
+             "This is all of Order, with the journey still lit. ← and → go on from here."],
+    "value": ["Click courierId. The board shows the way this value has come.",
+              "It starts on the screen Shipments, where somebody enters it. Its way from there is lit."],
+    "rule": ["Click “An order is rejected while the menu is off”. A spec is a rule, told by an example.",
+             "Press → 3 times: what has happened before, what is asked for now, and what comes of it.",
+             "It ends with RestaurantOrderRejectedEvent. The value that matters hangs under the card."],
+    "fit": ["Press Fit. All of Order comes onto one screen, as its 12 slices: the pieces it is built in.",
+            "Click a slice to see it on the timeline again. A dashed line means that it isn’t built yet.",
+            "Back on the timeline, at “Mark the order as paid”. Press Fit to see the whole again."],
+    "find": ["Press / and type a word, such as “prepared”. It searches names, fields, specs and notes, in every domain.",
+             "19 hits, in 3 domains. Each says what it is and where it stands. Enter goes to the first."],
+    "open": ["Press 11 open points. These are the problems and questions that are still open in Restaurant.",
+             "Click one that ends in ›. The board shows where it belongs.",
+             "Press ‹ to go back to the list.",
+             "The one you came from is marked, so you can go through them one by one."],
+    "copy": ["Click “Take an order”. A slice is a piece of the system that can be built by itself.",
+             "Press Copy for Claude. It copies all that is needed to build the slice, as text.",
+             "Copied: its fields, its 3 specs and what it needs from other slices. Paste it in a chat, and say what to do."],
+}
 
 
 def test_every_feature_can_be_tried():
@@ -3168,11 +3259,16 @@ def test_every_feature_can_be_tried():
                     p.keyboard.press("Enter")
                 p.evaluate("t.still()")
                 words = p.evaluate("t.strip()")
+                assert which != "walk" or p.evaluate("t.text(document.querySelector('#only'))"), (board, size, by, "it begins in Focus")
+                said = [words["says"]]
                 for _ in range(4):
                     if "Show me" not in words["buttons"]:
                         break
                     words = obey(p, press)
+                    said.append(words["says"])
+                    assert by != "mouse" or not p.evaluate("!!document.activeElement.closest('#words')"), (board, size, which, words["says"], "the keyboard’s focus went there, and nobody uses the keyboard")
                     count[by] += 1
+                assert board != "example" or by == "finger" or said == SAYS[which], (size, by, which, said)
                 last = k == len(here) - 1
                 assert words["buttons"] == ([] if last else ["Next one"]) + [f"‹ All {NUMBER[len(here)].lower()}" if len(here) > 2 else "‹ The list", "Close"], (board, size, by, which, words)
                 assert not p.evaluate("t.sign()"), (board, size, by, which, "there is nothing left to press")
@@ -3194,7 +3290,7 @@ def test_play_all_goes_through_the_list_by_itself():
     longest, count = 0, 0
     for board, size in [(b, s) for b in OFFERED for s in SIZES] + [(b, SIZES[0]) for b in small_boards()]:
         with page(board, size, permissions=["clipboard-read", "clipboard-write"]) as p:
-            here, seen, clock = offers(p), [], 0
+            here, seen, clock, typed = offers(p), [], 0, None
             p.evaluate("navigator.clipboard.writeText('mine')")
             p.clock.install()
             p.click("[data-try=play]")
@@ -3209,6 +3305,7 @@ def test_play_all_goes_through_the_list_by_itself():
                         bad = which not in ("find", "copy") and wrong(p, which, here[which], now[0]["says"])
                         assert not bad, (board, size, which, now[0]["says"], bad)
                         count += 1
+                typed = p.input_value("#find") if now[0]["name"].startswith("Find anything") else typed
                 seen[-1]["sign"] = now[1] or seen[-1]["sign"]
                 p.clock.run_for(300)
                 clock += 300
@@ -3216,6 +3313,7 @@ def test_play_all_goes_through_the_list_by_itself():
             assert last["says"].startswith("That was all") and last["buttons"] == ["Play again", f"‹ All {NUMBER[len(here)].lower()}" if len(here) > 2 else "‹ The list", "Close"], (board, last)
             assert p.evaluate("[document.querySelector('#list').checkVisibility(), t.every('.row[data-try] i').some(i => i.innerText), !!document.querySelector('.land,#ruler'), t.sign()]") == [True, False, True, None], (board, size, "at the end")
             assert p.evaluate("navigator.clipboard.readText()") == "mine", (board, size, "the clipboard")
+            assert f"such as “{typed}”" in next(w["says"] for w in all if w["name"].startswith("Find anything")), (board, size, typed, "the word isn’t typed to its end")
             for k, which in enumerate(here):
                 own = [w for w in all if w["name"].endswith(f"{k + 1} of {len(here)}")]
                 assert own and own == all[all.index(own[0]):][:len(own)], (board, size, which, "it was left out, or came twice")
@@ -3329,18 +3427,22 @@ def test_the_board_stays_free_while_the_words_are_there():
 
         choose("open")
         p.click("#points")
-        p.click("#panel ul [data-at] >> nth=0")
-        assert says() == ["Press ‹", "‹"]
-        for q in ("#board .card.event", "#board .card.view"):           # the pointer rests on a card on its way, and the panel says that one for the time
-            at = p.evaluate("q => { const r = t.every(q).map(e => e.getBoundingClientRect()).find(r => t.within(r, t.stage())); return [r.x + 20, r.y + 9]; }", q)
-            p.mouse.move(*at, steps=5)
+        for step in ("Click one that ends in ›.", "Press ‹"):
+            assert says()[0] == step
+            for q in ("#board .card.event", "#board .card.view"):       # the pointer rests on a card on its way, and the panel says that one for the time
+                at = p.evaluate("q => { const r = t.every(q).map(e => e.getBoundingClientRect()).find(r => t.within(r, t.stage())); return [r.x + 20, r.y + 9]; }", q)
+                p.mouse.move(*at, steps=5)
+                p.wait_for_timeout(400)
+                assert p.evaluate("!document.querySelector('#panel [data-do=back], #panel .rows') && t.strip().bold") == step, "the words go on, or back, because of where the pointer is"
+            p.mouse.move(700, 4)
             p.wait_for_timeout(400)
-            assert p.evaluate("!document.querySelector('#panel [data-do=back]') && t.strip().bold") == "Press ‹", "the words go back because of where the pointer is"
-        p.mouse.move(700, 4)
-        p.wait_for_timeout(400)
+            assert says()[0] == step
+            if step != "Press ‹":
+                p.click("#panel ul [data-at] >> nth=0")
         assert says() == ["Press ‹", "‹"]
         p.keyboard.press("Escape")
         assert says()[0] == "Press 11 open points."
+        p.click("#points")
         p.click("#words [data-try=all]")
         assert says() == [None, None] and p.evaluate("[t.state().now, document.querySelector('#panel').innerText, t.every('.row[data-try]').every(e => t.within(e.getBoundingClientRect(), document.querySelector('#list .rows').getBoundingClientRect()))]") == [None, "", True], "the list has the column again"
 
@@ -3350,6 +3452,15 @@ def test_the_board_stays_free_while_the_words_are_there():
         p.wait_for_function("t.strip().bold === 'Press Copy for Claude.'")
         p.click("#words .go")
         p.wait_for_function("t.strip().bold === 'The browser has blocked copying here.'")
+
+    with page("example", SIZES[1]) as p:                               # where the panel has a column of its own, it says what one points at while nothing is picked yet
+        offers(p)
+        p.click(".row[data-try=fit]")
+        p.evaluate("t.still()")
+        p.mouse.move(*p.evaluate("(() => { const r = t.every('#board .card').map(e => e.getBoundingClientRect()).find(r => t.within(r, t.stage())); return [r.x + 20, r.y + 9]; })()"), steps=5)
+        p.wait_for_function("document.querySelector('#panel h2')")
+        p.evaluate("t.still()")
+        assert p.evaluate("t.strip().bold") == "Press Fit.", "the words go on because of where the pointer is"
 
     elsewhere = {"Landscape": "openLand()", "another domain": "openRegion(2); show(null)", "a card in Focus": "openRegion(0); show(views.card(g.cards[3])); turnAlone(true)", "the slice map": "openRegion(0); show(null); fit()", "a closed panel": "openRegion(1); shut = true; show(null)"}
     for size in SIZES:
@@ -3429,6 +3540,9 @@ def test_the_ways_to_try_it():
                 assert p.evaluate(at_rest)[2:4] == ["Workflows", beside], (board, size)
                 offers(p)
                 assert p.evaluate("t.every('.row[data-try]').filter(b => b.querySelector('i').innerText).map(b => b.dataset.try)") == ["find"], (board, size, "its tick")
+                p.goto(f"{address()}/{board}/")
+                drawn(p)
+                assert p.evaluate(at_rest)[2:4] == ["Workflows", beside], (board, size, "also after somebody has opened it by hand")
     with page("example", link="#tour") as p:                            # whoever has closed the Contents finds them closed on the next visit
         p.click("#list .plain")
         p.goto(f"{address()}/example/?again#tour")
@@ -3491,6 +3605,12 @@ def test_the_list_and_the_words_have_their_room():
         with page("example", size, **phone) as p:
             offers(p)
             assert p.evaluate("t.every('.tabs [data-tab]').every(b => b.offsetHeight < 60 && b.scrollWidth <= b.clientWidth) && t.every('.tabs button').every(b => t.within(b.getBoundingClientRect(), document.querySelector('.tabs').getBoundingClientRect()))"), (size, "the tabs")
+            for which in OFFERED["example"]:
+                p.tap(f".row[data-try={which}]")
+                p.evaluate("t.still()")
+                zoom, words = p.evaluate("['.zoom', '#words'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.top, r.bottom]; })")
+                assert zoom[1] <= words[0] and words[1] <= size[1] + 1, (size, which, "the zoom buttons lie over the words", zoom, words)
+                p.tap("#words [data-try=all]")
     look = """() => { const box = document.querySelector('#list .rows').getBoundingClientRect(), all = t.every('.row[data-try]'), seen = e => t.within(e.getBoundingClientRect(), box), on = all.find(e => e.ariaCurrent), two = e => e.querySelector('small').checkVisibility();
       return { rows: all.length, seen: all.filter(seen).length, two: all.filter(two).length, on: !on || seen(on) && two(on), panel: !!document.querySelector('#panel').innerHTML }; }"""
     for size in (*SIZES, (1366, 768), (1280, 720)):
@@ -3539,6 +3659,14 @@ def test_what_to_press_is_said_once():
         assert p.evaluate("heard") == ["Show one journey alone. Click RestaurantOrderRejectedEvent. Its journey lights up: what leads to it, and what follows.",
                                        "Event: RestaurantOrderRejectedEvent, step 3 of 8. Press Focus. Everything that isn’t part of the journey disappears.",
                                        "Event: RestaurantOrderRejectedEvent, step 3 of 7. 7 of 85 cards are left: the whole journey, through Restaurant and Order, on one timeline."]
+        p.click(".row[data-try=fit]")
+        p.evaluate("t.still()")
+        p.click("#fit")
+        p.evaluate("t.still()")
+        assert p.evaluate("heard")[-2:] == ["A long timeline at a glance. Press Fit. All of Order comes onto one screen, as its 12 slices: the pieces it is built in.",
+                                            "Click a slice to see it on the timeline again. A dashed line means that it isn’t built yet."], "no card has changed, so the words come alone"
+        p.click(".row[data-try=alone]")
+        p.evaluate("t.still()")
         tree = p.locator("#list").aria_snapshot()
         assert 'button "tried Show one journey alone RestaurantOrderRejectedEvent, in 2 domains"' in tree and 'button "Play all"' in tree, tree
         assert p.evaluate("t.every('[aria-current]').map(e => e.dataset.try)") == ["alone"]
