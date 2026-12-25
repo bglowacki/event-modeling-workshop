@@ -361,7 +361,7 @@ JS = r"""window.t = {
   /* *Try it*. The words are read as somebody reads them, and the sign is followed to what it points at. */
   strip() {                                                                     // what stands under the board: { name, says, bold: the part one reads first, keys: those it names, buttons, high, size }. null when nothing does
     const w = document.querySelector('#words'); if (!w || w.hidden) return null;
-    const [name, says] = w.firstChild.children, bold = says.querySelector('b'); return { name: t.text(name), says: t.text(says), bold: t.text(bold), keys: [...bold.querySelectorAll('kbd')].map(t.text), buttons: [...w.querySelectorAll('button')].filter(b => b.offsetWidth).map(b => b.ariaLabel ?? t.text(b)), high: w.offsetHeight, size: getComputedStyle(says).fontSize };
+    const [name, says] = w.firstChild.children, bold = says.querySelector('b'); return { name: t.text(name), says: t.text(says), bold: bold ? t.text(bold) : '', keys: [...bold?.querySelectorAll('kbd') ?? []].map(t.text), buttons: [...w.querySelectorAll('button')].filter(b => b.offsetWidth).map(b => b.ariaLabel ?? t.text(b)), high: w.offsetHeight, size: getComputedStyle(says).fontSize };
   },
   sign() {                                                                      // the little sign: { says, x, y: where it points, on: the name of what stands there, whole: whether one sees all of that, but for the corner that the zoom buttons take on a phone, clear: whether the sign leaves the header, the words and what it points at free }
     const h = document.querySelector('#here'); if (!h) return null;
@@ -517,10 +517,11 @@ def folder():
     d = pathlib.Path(tempfile.mkdtemp())
     atexit.register(shutil.rmtree, d, True)
     run = lambda *args: subprocess.run([sys.executable, *map(str, args)], check=True, stdout=subprocess.DEVNULL)
-    for name, domains in (("example", EXAMPLE), ("alone", EXAMPLE[:1])):
+    alone = shutil.copy(EXAMPLE[0], d / "order.md")                    # by itself, away from the tour that lies beside it, whose stops lead into the other two
+    for name, domains in (("example", EXAMPLE), ("alone", [alone])):
         (d / name).mkdir()
         run(ROOT / "reference" / "model.py", "page", d / name / "index.html", *domains)
-    run(ROOT / "reference" / "model.py", "page", d / "single", EXAMPLE[0])
+    run(ROOT / "reference" / "model.py", "page", d / "single", alone)
     run(ROOT / "tests" / "made_up_board.py", d / "shop")
     shutil.copytree(d / "shop", d / "unchecked")                        # the shop after somebody changed Orders without the save that checks it, and lost Support
     (d / "unchecked" / "support.md").unlink()
@@ -547,11 +548,11 @@ def odd():
     return boards
 
 
-def written(board, *read):
-    """These domains as a board of their own, with their outlines beside the page."""
+def written(board, *read, tours=""):
+    """These domains as a board of their own, with their outlines beside the page, and the tours in it."""
     parts, files = {n: (ROOT / "reference" / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}, [f"{i}.md" for i in range(len(read))]
     (folder() / board).mkdir()
-    for name, text in {**parts, "index.html": M.tell(parts["index.html"], M.overview(list(read), files)), **dict(zip(files, map(M.write, read)))}.items():
+    for name, text in {**parts, "index.html": M.with_tours(M.tell(parts["index.html"], M.overview(list(read), files)), tours), **dict(zip(files, map(M.write, read)))}.items():
         (folder() / board / name).write_text(text, encoding="utf-8")
     return board
 
@@ -3203,7 +3204,7 @@ def test_try_it_offers_what_the_board_has():
                 alone: some(g => g.cards.some(n => n.kind === 'event' && !g.outside.has(n.lane) && [n, ...n.over.out].some(o => o.out.some(e => !e.rule)))) }; }""")
             here = offers(p)
             assert [i for i in NINE if i in here] == [*here], (board, here)
-            assert p.inner_text(".tries span") == f"{NUMBER[len(here)]} thing{'s' * (len(here) > 1)} to try", board
+            assert p.inner_text(".tries:has([data-try=play]) span") == f"{NUMBER[len(here)]} thing{'s' * (len(here) > 1)} to try", board
             assert {k: k in here for k in has} == has and ("walk" in here) == ("alone" in here), (board, here, has)
             assert here == OFFERED.get(board, here), (board, here)
             some.update([*here])
@@ -3275,7 +3276,8 @@ def test_every_feature_can_be_tried():
                 elif by == "mouse":
                     p.click(f".row[data-try={which}]")
                 else:                                                   # Next one has the keyboard, but not after a search, where Enter goes to the first hit. From there one gets to the list
-                    keys = ["?"] if not k else ["Escape", "Tab", "?", "Tab"] if p.evaluate("document.activeElement.id") == "find" else []
+                    past = ["Tab", "Tab"] if board == "example" else []      # the example's tour, and *Play all*
+                    keys = ["?", *past] if not k else ["Escape", "Tab", "?", "Tab"] if p.evaluate("document.activeElement.id") == "find" else []
                     for key in keys:
                         p.keyboard.press(key)
                     assert p.evaluate("document.activeElement.dataset.try ?? ''") == (which if keys else "go"), (board, which, keys)
@@ -3310,7 +3312,7 @@ def test_play_all_goes_through_the_list_by_itself():
     Nothing gets a tick, and what the one who presents has in the clipboard stays there. At the end the board and the list are there as before."""
     if not browser():
         return
-    longest, count = 0, 0
+    longest, played = 0, set()
     for board, size in [(b, s) for b in OFFERED for s in SIZES] + [(b, SIZES[0]) for b in small_boards()]:
         with page(board, size, permissions=["clipboard-read", "clipboard-write"]) as p:
             here, seen, clock, typed = offers(p), [], 0, None
@@ -3327,7 +3329,7 @@ def test_play_all_goes_through_the_list_by_itself():
                         which = [*here][int(re.search(r"(\d+) of", now[0]["name"])[1]) - 1]
                         bad = which not in ("find", "copy") and wrong(p, which, here[which], now[0]["says"])
                         assert not bad, (board, size, which, now[0]["says"], bad)
-                        count += 1
+                        played.add((board, size, which))
                 typed = p.input_value("#find") if now[0]["name"].startswith("Find anything") else typed
                 seen[-1]["sign"] = now[1] or seen[-1]["sign"]
                 p.clock.run_for(300)
@@ -3348,7 +3350,7 @@ def test_play_all_goes_through_the_list_by_itself():
                     assert (w["list"], w["panel"], w["size"], w["buttons"]) == (False, which not in ASIDE, "22px", ["Pause", "Close"]), (board, size, which, w)
                     pressed = w["bold"].startswith(("Click", "Press")) and not (w["keys"] == ["→"] and which in ASIDE)      # the button for → stands in the panel
                     assert not pressed or w["sign"] and w["sign"]["whole"] and w["sign"]["clear"] and (asked(w)[0] or "") in w["sign"]["on"], (board, size, which, w)
-    print(f"     ({count} features on {len(OFFERED) + len(small_boards())} boards; the longest words stay for {longest / 1000:.0f} s)")
+    print(f"     ({len(played)} features on {len(OFFERED) + len(small_boards())} boards; the longest words stay for {longest / 1000:.0f} s)")
 
 
 def test_whoever_presents_can_stop_it():
@@ -3518,7 +3520,7 @@ def test_the_ways_to_try_it():
     if not browser():
         return
     at_rest = "[!!t.strip(), !!t.sign(), document.querySelector('.tabs [aria-pressed=true]').innerText, document.querySelector('#list').checkVisibility(), typeof offer.all]"
-    row = "document.activeElement.dataset.try ?? null"
+    row, first = "document.activeElement.dataset.try ?? (document.activeElement.dataset.tour && 'the tour') ?? null", {"example": "the tour", "alone": next(iter(OFFERED["alone"]))}
     phone = {"is_mobile": True, "has_touch": True}
     for size, more in ((SIZES[0], {}), (SIZES[1], {}), ((1100, 800), {}), ((390, 844), phone)):
         beside = size[0] >= 1280
@@ -3533,7 +3535,9 @@ def test_the_ways_to_try_it():
                 p.keyboard.press("Escape")
                 p.evaluate("document.activeElement.blur()")
                 p.keyboard.press("?")
-                assert p.evaluate(at_rest)[2:4] == ["Try it", True] and p.evaluate(row) == next(iter(OFFERED[board])), (board, size)
+                assert p.evaluate(at_rest)[2:4] == ["Try it", True] and p.evaluate(row) == first[board], (board, size)
+                p.keyboard.press("Tab") if first[board] == "the tour" else None
+                p.keyboard.press("Tab") if first[board] == "the tour" else None      # past *Play all*
                 p.keyboard.press("Enter")
                 p.evaluate("t.still()")
                 assert p.evaluate("!!t.strip()") and p.is_visible("#list") == beside, (board, size, "under 1280 px the list makes room for the board")
@@ -3672,9 +3676,8 @@ def test_what_to_press_is_said_once():
         return
     with page("example") as p:
         p.evaluate("window.heard = []; (function look() { requestAnimationFrame(() => setTimeout(() => { const now = document.querySelector('#said').textContent; if (now && now !== heard.at(-1)) heard.push(now); look(); })); })()")      # after each frame, as a screen reader gets it
-        p.keyboard.press("?")
-        p.keyboard.press("Tab")
-        p.keyboard.press("Enter")
+        for key in ("?", "Tab", "Tab", "Tab", "Enter"):                 # past the tour, *Play all* and what one person does
+            p.keyboard.press(key)
         p.evaluate("t.still()")
         for key in ("Enter", "Enter"):
             p.keyboard.press(key)
@@ -3697,6 +3700,212 @@ def test_what_to_press_is_said_once():
         p.click(".row[data-try=walk]")
         p.evaluate("t.still()")
         assert p.evaluate("document.querySelector('#here').ariaHidden") == "true"
+
+
+# ---- A tour that somebody has written ------------------------------------------
+GONE = "This isn’t on the board any more. "
+TOURS = """## How a meal gets to the customer
+- order--screen-orders--place-an-order: It starts with a customer.
+- restaurant--event-restaurantorderpreparedevent: The kitchen is done, and Order hears of it.
+- courier--screen-shipments--assign-the-shipment: A manager picks the courier by hand. Should that stay so?
+
+## Everything a stop can lead to
+- landscape: Three systems, and **what goes on** between them.
+- order: One of them, from its start.
+- order--slice-accept-the-order: A slice.
+- order--event-nobody-knows-it: Something that is gone.
+- restaurant--spec-an-order-is-rejected-while-the-menu-is-off: A rule, with <i>odd</i> text & </script> in it.
+- courier--workflow-deliver-a-shipment: A workflow, and a sentence that is longer than what one line holds, because somebody had a lot to say about it and forgot that other people have to read it, too.
+"""
+
+
+@functools.lru_cache(maxsize=None)
+def toured():
+    """The example with two tours, and Order alone with one."""
+    read = [M.parse(f.read_text(encoding="utf-8")) for f in EXAMPLE]
+    return written("toured", *read, tours=TOURS), written("toured-alone", read[0], tours="## One\n- event-orderacceptedevent: Somewhere.\n- landscape: From the start.\n")
+
+
+def test_a_written_tour_leads_through_its_stops():
+    """Above the nine things stand the tours that somebody has written for this board. Each stop brings what its address leads to into view, with what is to be said about it in the words' place. Next stop and Back lead through it, by mouse, by the keyboard alone and by finger. The board stays free, and nothing of it runs."""
+    if not browser():
+        return
+    phone = {"is_mobile": True, "has_touch": True}
+    at = "[location.hash.slice(1), t.strip().name, t.strip().says, t.strip().buttons, t.state().now?.page ?? null]"
+    want = [["order--screen-orders--place-an-order", "It starts with a customer."], ["restaurant--event-restaurantorderpreparedevent--mark-the-order-as-prepared", "The kitchen is done, and Order hears of it."],
+            ["courier--screen-shipments--assign-the-shipment", "A manager picks the courier by hand. Should that stay so?"]]
+    for size, by, more in ((SIZES[0], "mouse", {}), (SIZES[1], "mouse", {}), ((1100, 800), "mouse", {}), (SIZES[0], "keys", {}), (SIZES[1], "keys", {}), ((390, 844), "finger", phone)):
+        with page("example", size, **more) as p:
+            def press(q):
+                p.tap(q) if by == "finger" else p.click(q) if by == "mouse" else p.keyboard.press("Enter")
+                p.evaluate("t.still()")
+            here = offers(p)
+            assert list(here) == list(NINE) and p.evaluate("t.every('#list .tries span').map(e => t.text(e))")[0] == "A tour of this board", (size, here)
+            assert p.evaluate("t.every('.row[data-tour]').map(t.text)") == ["How a meal gets to the customer 3 stops"]
+            if by == "keys":
+                p.keyboard.press("?")
+                assert p.evaluate("document.activeElement.dataset.tour") == "0"
+            press(".row[data-tour='0']")
+            for k, (link, says) in enumerate(want):
+                buttons = ["Back"] * (k > 0) + ["Next stop"] * (k < 2) + ["‹ The list", "Close"]
+                assert p.evaluate(at) == [link, f"How a meal gets to the customer · {k + 1} of 3", says, buttons, "card"], (size, by, k, p.evaluate(at))
+                assert p.evaluate("t.within(document.querySelector('.card.cur').getBoundingClientRect(), t.stage()) && !t.sign()"), (size, by, k, "one doesn’t see it")
+                heard = p.evaluate("document.querySelector('#said').textContent")
+                assert heard.startswith(("Screen: ", "Event: ")) and heard.endswith(f". {'How a meal gets to the customer. ' * (not k)}{says}") and heard.count("How a meal") == (not k), (size, by, k, heard)
+                if by == "keys":
+                    assert p.evaluate("t.text(document.activeElement)") == ("Next stop" if k < 2 else "‹ The list"), (size, k)
+                if k < 2:
+                    press("#words .go")
+            ran = p.evaluate("async () => { const real = requestAnimationFrame; let n = 0; window.requestAnimationFrame = f => { n++; return real(f); }; await new Promise(done => setTimeout(done, 300)); window.requestAnimationFrame = real; return n; }")
+            assert ran == 0, (size, by, "something runs while nobody does anything")
+            press("#words [data-try=all]")
+            assert p.evaluate("[!!t.strip(), t.state().now, document.querySelector('.tabs [aria-pressed=true]').innerText, t.every('.row[data-tour] i').map(i => i.innerText)]") == [False, None, "Try it", ["✓"]], (size, by)
+            if by != "mouse":
+                continue
+            if size[0] < 1280:                                          # the list lies over the board there, and steps aside again, also for the tour that one is in
+                p.click(".row[data-tour='0']")
+                p.keyboard.press("?")
+                assert p.is_visible("#list")
+                p.click(".row[data-tour='0']")
+                assert not p.is_visible("#list") and p.evaluate("t.strip().says") == want[0][1]
+                p.click("#words [data-try=all]")
+            p.click(".row[data-tour='0']")                               # what one does in between is one's own affair
+            p.click("#words .go")
+            p.click(".card.command >> nth=0")
+            assert p.evaluate("[t.state().now.at.kind, t.strip().says]") == ["command", want[1][1]]
+            p.keyboard.press("Escape")
+            p.keyboard.press("Escape")
+            assert p.evaluate("[t.state().now, t.strip().says]") == [None, want[1][1]]
+            p.click("#words [data-try=back]")
+            p.evaluate("t.still()")
+            assert p.evaluate(at)[:3:2] == want[0]
+            p.click("#words .go")
+            p.click("#words .go")
+            p.click("#words [data-try=end]")
+            assert p.evaluate("[t.strip(), location.hash.slice(1)]") == [None, want[2][0]], "× leaves the board as it is"
+
+
+def test_a_stop_can_lead_to_anything():
+    """The Landscape, a domain, a slice, a spec, a workflow; and what is gone says so, while the board stays. After a tour the nine things look as ever, and the other way round."""
+    if not browser():
+        return
+    board, alone = toured()
+    for size in SIZES:
+        with page(board, size) as p:
+            offers(p)
+            assert p.evaluate("[t.text(document.querySelector('.tries span')), t.every('.row[data-tour] small').map(t.text)]") == ["Tours of this board", ["3 stops", "6 stops"]]
+            p.click(".row[data-try=alone]")
+            p.evaluate("t.still()")
+            assert p.evaluate("!!t.sign() && !t.strip().buttons.includes('Back')")
+            p.mouse.click(*p.evaluate("(s => [s.x, s.y])(t.sign())"))
+            p.evaluate("t.still()")
+            assert p.evaluate("t.strip().bold === 'Press Focus.' && !t.strip().buttons.includes('Back')")
+            p.click(".row[data-tour='1']")
+            seen = []
+            for k in range(6):
+                p.evaluate("t.still()")
+                seen.append(p.evaluate("[!!document.querySelector('.land'), t.state().m?.region, t.state().now?.page ?? null, t.state().now?.slice ?? t.state().now?.sp?.title ?? t.state().now?.chapter?.name ?? null, t.strip().says, !!t.sign(), t.strip().high]"))
+                if k == 1:                                              # from the slice map, a search and *Focus* the next stop leads back to the timeline
+                    p.click("#fit")
+                    p.click("#find")
+                    p.keyboard.type("order")
+                    assert p.evaluate("!!document.querySelector('.mapped') && !document.querySelector('#hits').hidden")
+                if k == 2:
+                    assert p.evaluate("!document.querySelector('.mapped') && document.querySelector('#hits').hidden && t.within(document.querySelector('.slice.on span').getBoundingClientRect(), t.stage())"), size
+                    p.click("#alone")
+                    assert p.evaluate("t.text(document.querySelector('#only'))")
+                if k == 4:
+                    assert not p.evaluate("t.text(document.querySelector('#only'))"), size
+                if p.is_visible("#words .go"):
+                    p.click("#words .go")
+            assert [s[:4] for s in seen] == [[True, seen[0][1], None, None], [False, "Order", None, None], [False, "Order", "slice", "Accept the order"], [False, "Order", "slice", "Accept the order"],
+                                             [False, "Restaurant", "spec", "An order is rejected while the menu is off"], [False, "Courier", "chapter", "Deliver a shipment"]], (size, seen)
+            assert [s[4] for s in seen][:5] == ["Three systems, and what goes on between them.", "One of them, from its start.", "A slice.", GONE + "Something that is gone.", "A rule, with <i>odd</i> text & </script> in it."] and not any(s[5] for s in seen) and seen[5][6] <= 74, (size, seen)
+            assert p.evaluate("t.text(document.querySelector('#words b') ?? document.body)") != "" and p.evaluate("t.every('.row[data-tour] i').map(i => i.innerText)") == ["", "✓"]
+            p.click(".row[data-try=fit]")
+            p.evaluate("t.still()")
+            assert p.evaluate("[t.strip().buttons, t.strip().bold]") == [["Show me", "‹ All nine", "Close"], "Press Fit."]
+            p.click("[data-try=play]")
+            assert p.evaluate("t.strip().buttons") == ["Pause", "Close"]
+            p.click("#words [data-try=end]")
+    with page(alone) as p:                                              # a board of one domain has no Landscape: there it is the start of its timeline
+        offers(p)
+        p.click(".row[data-tour='0']")
+        p.evaluate("t.still()")
+        assert p.evaluate("[t.state().now.at.name, t.strip().says]") == ["OrderAcceptedEvent", "Somewhere."]
+        p.click("#words .go")
+        p.evaluate("t.still()")
+        assert p.evaluate("[t.state().now, t.strip().says, scroll.scrollLeft]") == [None, "From the start.", 0]
+    for none in ("shop", "alone"):
+        with page(none) as p:
+            offers(p)
+            assert not p.query_selector("[data-tour]") and p.evaluate("t.every('.tries').length") == 1, none
+
+
+def test_a_tour_has_an_address():
+    """`#tour--<its title>` begins it, at the start and on an open page; one that isn't there any more leads to the list, and says so. claude.ai loads an open page anew for a new version, and whoever takes a tour stays at its stop."""
+    if not browser():
+        return
+    says = "t.strip()?.says ?? null"
+    for size, more in ((SIZES[0], {}), ((390, 844), {"is_mobile": True, "has_touch": True})):
+        with page("example", size, "#tour--how-a-meal-gets-to-the-customer", **more) as p:
+            p.evaluate("t.still()")
+            assert p.evaluate(says) == "It starts with a customer." and p.evaluate("location.hash") == "#order--screen-orders--place-an-order" and not p.query_selector("#notice p"), size
+            p.evaluate("location.hash = 'tour--a-tour-of-last-year'")
+            p.wait_for_function("document.querySelector('#notice p')")
+            assert "isn’t on this board any more" in p.inner_text("#notice") and p.is_visible(".row[data-tour]"), size
+            p.evaluate("$('#find').focus()")
+            p.keyboard.type("order")
+            assert p.is_visible("#hits button >> nth=0")
+            p.evaluate("location.hash = 'Tour--How-a-meal-gets-to-the-customer'")
+            p.wait_for_function("t.strip()?.says === 'It starts with a customer.' && !document.querySelector('#notice p')")
+            assert not p.is_visible("#hits") and p.input_value("#find") == "", size
+            p.click("#words [data-try=all]")
+            p.click("[data-try=play]")
+            assert p.evaluate("document.body.matches('.playing')")
+            p.evaluate("location.hash = 'tour'")                        # whoever follows the list's address while it plays by itself gets the list, and the board back
+            p.wait_for_function("document.querySelector('#list').checkVisibility()")
+            assert p.evaluate("!document.body.matches('.playing,.bare') && t.strip().buttons.includes('Show me')"), size
+        with page("example", size, "#tour--nothing", **more) as p:
+            assert "isn’t on this board any more" in p.inner_text("#notice") and p.is_visible(".row[data-tour]") and p.evaluate(says) is None, size
+    kept = None
+    for want in ("It starts with a customer.", "The kitchen is done, and Order hears of it."):
+        window = chrome().new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        window.add_init_script(JS + "window.claude = { hot: { snapshot: f => { window.kept = f; }, ready: f => f(" + json.dumps(kept) + ") } };")
+        if FONTS:
+            window.route(re.compile(r"^https://fonts\.googleapis\.com/"), typefaces)
+        p = window.new_page()
+        p.goto(f"{address()}/example/")
+        drawn(p)
+        if not kept:
+            offers(p)
+            p.click(".row[data-tour='0']")
+        p.evaluate("t.still()")
+        assert p.evaluate(says) == want, kept
+        if not kept:
+            p.click("#words .go")
+        kept = json.loads(json.dumps(p.evaluate("window.kept()")))
+        window.close()
+
+
+def test_the_list_has_room_for_a_tour():
+    """At rest the tours and all nine things are in view at 1440 × 900. Beside the panel each has a line, and the tour that one takes keeps both of its own, in view. Its words can be read, and the buttons stand on one line."""
+    if not browser():
+        return
+    for board in ("example", toured()[0]):
+        for size in SIZES:
+            for dark in (False, True):
+                with page(board, size, dark=dark) as p:
+                    offers(p)
+                    assert p.evaluate("t.every('#list .row').every(e => t.within(e.getBoundingClientRect(), document.querySelector('#list .rows').getBoundingClientRect()))"), (board, size, "at rest")
+                    p.click(".row[data-tour='0']")
+                    p.click("#words .go")
+                    p.evaluate("t.still()")
+                    now = p.evaluate("""() => { const box = document.querySelector('#list .rows').getBoundingClientRect(), all = t.every('#list .row'), on = all.filter(e => e.ariaCurrent), two = all.filter(e => e.querySelector('small').checkVisibility());
+                      const back = e => { while (getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)') e = e.parentElement; return t.colour(e, 'backgroundColor'); };
+                      return { on: on.map(t.text), seen: on.every(e => t.within(e.getBoundingClientRect(), box)), two: two.length, all: all.length, lines: new Set(t.every('#words button').map(b => Math.round(b.getBoundingClientRect().top))).size,
+                        faint: t.every('#words small,#words p span,#words button,.tries span').map(e => [t.text(e), t.contrast(t.colour(e), back(e))]).filter(([, c]) => c < 4.5) }; }""")
+                    assert now["on"] == ["How a meal gets to the customer 3 stops"] and now["seen"] and now["lines"] == 1 and not now["faint"] and now["two"] == (1 if size[0] < 1730 else now["all"]), (board, size, dark, now)
 
 
 def test_the_fault_of_0_42_0_is_noticed():

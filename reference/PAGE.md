@@ -4,7 +4,7 @@ One artifact: a page that draws the domains' outlines ([`MODEL.md`](MODEL.md)), 
 
 | File | What it is |
 |---|---|
-| `index.html` | the page. At its top, hidden from people, the **overview** for agents: first the **Landscape** (the domains, the third parties, what isn't modeled here, and every end of what crosses that has no match in the other domain), then every domain, each slice in a line with its status, its people, what crosses its edge, what is open and what changed last, and the **fingerprint** of its outline as the last save left it. So an agent that only opens the link already knows the board |
+| `index.html` | the page, with the tours written for the board (A tour). At its top, hidden from people, the **overview** for agents: first the **Landscape** (the domains, the third parties, what isn't modeled here, and every end of what crosses that has no match in the other domain), then every domain, each slice in a line with its status, its people, what crosses its edge, what is open and what changed last, and the **fingerprint** of its outline as the last save left it. So an agent that only opens the link already knows the board |
 | `<domain>.md` | one domain's outline: the model itself. It keeps its file's name for good, whatever the domain is called later |
 | `page.css`, `page.js` | how the page draws; the same for every project, with nothing about the model in them |
 
@@ -30,6 +30,25 @@ A page names the version of this plugin that made it, in `generator` at the top 
 4. Publish the folder's `index.html`, `page.css` and `page.js` to the same artifact, with the version from step 1 as the base; an outline only when you changed it, or the script said that it did. A page from before 0.46 can't read `third parties:`, so an outline with that line never goes up without these three.
 
 The other way round, the script stops: an older version of the plugin would drop what a newer one has put on the board, so there `save` and `page` change nothing and say so. Update the plugin; don't work around it.
+
+## A tour
+
+A few stops about this very system, for a new colleague, a review or a meeting: each an address on the board, and what to say there. It is no part of the model, and no outline knows of it. People find it above the list *Try it*, where *Next stop* leads through it. Write one when the user asks for it, or when somebody who doesn't know the system is to get the board.
+
+1. **Open the board's files** in a fresh folder (`MODEL.md` → Changing it, step 1). Its tours come out of the page as `tours.md`. Where there is none yet, make that file. A tour is a title, and a line for each stop:
+
+   ```markdown
+   ## How a meal gets to the customer
+   - order--screen-orders--place-an-order: It starts with a customer.
+   - restaurant--event-restaurantorderpreparedevent: The kitchen is done, and Order hears of it.
+   - courier--screen-shipments--assign-the-shipment: A manager picks the courier by hand. Should that stay so?
+   ```
+
+   An address names a domain, or one card, spec, slice or workflow (`READER.md` → Addresses); the link of what one has open does as well. `landscape` is the picture that a board of several domains opens on.
+2. **Say what the board doesn't.** Three to seven stops, in the order of the story, with one or two short sentences each, 150 characters at the most, in the language of those who take it: why one stops here, and what a stranger would get wrong. The first says who it begins with, the last what is still open or where to go on. How the board is used isn't its business: the list below it shows that. What you know from nobody, ask the user.
+3. **Save the folder.** `model.py save` puts the tours into `index.html`, and stops where a stop leads nowhere. Show the user the words, publish what the save names, and give them the link that begins the tour: `<link>#tour--how-a-meal-gets-to-the-customer`, its title in small letters and with hyphens.
+
+A stop stays with what it leads to, also when that gets another name. When it is taken off the board, `save` and `check` name the stop; when its slice has changed, `save` asks whether the words there are still true. A tour goes when its lines are gone from `tours.md`, with `--remove "<its title>"` for the save.
 
 ## Merging domains
 

@@ -21,7 +21,7 @@ The example is a food delivery, modeled from the code of three real systems: [Or
 1. **Make the board.** In a fresh folder, `model.py page demo <the three outlines>`, with [`model.py`](../../reference/model.py) from this plugin. Publish the folder's files as a new artifact, `Event model: Food delivery (demo)`. It is private, and stays so.
 
    Where artifacts can't be published, the folder's files are the board all the same: you open them, change them and save them. What the person sees is a copy in one file, `model.py page demo.html <the board's outlines>`. Say where that is. After each change make it again, and ask them to reload it.
-2. **Hand it over:** `<link>#tour`. It opens on its Landscape, the three systems with who works there and what goes on between them, beside a list of what one can do on the page by oneself (*Try it*). That is worth a few minutes, now or later. Then the first request.
+2. **Hand it over:** `<link>#tour`. It opens on its Landscape, the three systems with who works there and what goes on between them, beside a short tour of them and a list of what one can do on the page by oneself (*Try it*). Both are worth a few minutes, now or later. Then the first request.
 
 ## The five requests
 

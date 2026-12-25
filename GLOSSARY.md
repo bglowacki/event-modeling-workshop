@@ -166,7 +166,11 @@ _Avoid_: index, outline, menu, navigation
 
 **Try it**:
 The list of what one can do on a page, a tab of the Contents: each thing with an example that the page picks from the outlines of the board one has open. One does it oneself, as the words under the board say, or lets the page do all of it (*Play all*).
-_Avoid_: tour (but for the address `#tour`), tutorial, onboarding, help
+_Avoid_: tour (that is one somebody has written, but for the address `#tour`), tutorial, onboarding, help
+
+**Tour**:
+A few stops about one system, written for its board: each an address, and what to say there. It is no part of the model. The page keeps it and shows it above *Try it*; in the folder of an edit it stands in `tours.md` (`reference/PAGE.md` → A tour).
+_Avoid_: walk (that goes along a journey), presentation, walkthrough, demo
 
 **End without a match**:
 One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/GATE.md` → Between domains). Either one outline is wrong, or the systems really don't fit.

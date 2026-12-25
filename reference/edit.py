@@ -4,6 +4,7 @@ claude.ai takes any file, and of a publish it compares nothing but the version n
 what somebody else changed meanwhile, and the board looks whole. So the folder itself knows what it came from:
 
     index.html, <domain>.md        the board as the edit leaves it
+    tours.md                       the tours that the page holds, to be changed like an outline (tours.py). There is none while the board has none
     .before/                       the same files as they came, and `version`: the one they came with
     .before/edit/                  what the last save wrote: the edit, ready to publish
     .before/saves/                 the saves before that one, since the files came: any of them may be on the board by now
@@ -18,7 +19,8 @@ import shutil
 import sys
 import tempfile
 
-from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, listed, parse, save, slices_in, slices_of, slug, summary, told_of, uniq
+import tours as T
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, listed, parse, save, slices_in, slices_of, slots, slug, summary, told_of, uniq, with_tours
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
 LONG = 16000                                                          # characters, some 4,000 tokens: an outline longer than that is cheaper to ask than to read
@@ -83,6 +85,16 @@ def put(where, page, outlines):
         (where / name).write_text(text, encoding="utf-8")
 
 
+def tours_in(where, page):
+    """The tours in an edit's folder: as they stand there, and whether they are others than this page has. Where there is no file of them, nobody has touched them."""
+    text = (where / T.NAME).read_text(encoding="utf-8") if (where / T.NAME).is_file() else None
+    return (T.tidy(held(page, "tours")), False) if text is None else (text, T.parse(text) != T.parse(held(page, "tours")))
+
+
+def put_tours(where, text):
+    (where / T.NAME).write_text(text, encoding="utf-8") if text else (where / T.NAME).unlink(missing_ok=True)
+
+
 def clear(*folders):
     for where in folders:
         if where.is_dir():
@@ -108,6 +120,8 @@ def came(files, known=""):
     if not held(page, "overview"):
         sys.exit(f"{pages[0]} has no overview for agents, so it is from before 0.41, or no board's page. `page` makes a new one from every domain's outline (PAGE.md -> A newer page)")
     for f, text in texts.items():
+        if pathlib.Path(f).name == T.NAME:
+            sys.exit(f"{f} is no file of the board: the page holds its tours. Open the others, then put your {T.NAME} into the folder")
         if not domain_of(text):
             sys.exit(f"{f} is neither the board's page nor an outline")
         name = (PIECE.match(told_of(held(page, "overview"), domain_of(text), pathlib.Path(f).name)) or ["", f"{slug(domain_of(text))}.md"])[1]
@@ -130,7 +144,7 @@ def open_(folder, files=(), version=None, published=None):
     seen, given = held(page, "overview"), [pathlib.Path(f).resolve() for f in files]
     inside = [n for n in outlines if n in here and (not files or (at.path / n).resolve() in given)]
     if at.open and not files and page in (page_before, page_saved):   # these are no new files
-        changed = [n for n, t in here.items() if not same(t, base.get(n, ""))]
+        changed = [n for n, t in here.items() if not same(t, base.get(n, ""))] + [T.NAME] * tours_in(at.path, page_before)[1]
         if version and at.version and version != at.version:
             sys.exit(f"The files in {folder} are still those that came with version {at.version}" + (", and your edit. " if changed else ". ") +
                      f"Another number doesn't make them newer: published over it, they would wipe out what changed meanwhile. {HOW.format(folder)}. After your own publish went through: `open {folder} --published {version}`")
@@ -174,9 +188,19 @@ def open_(folder, files=(), version=None, published=None):
             told += [f"- on the board meanwhile, {n}: {short(base[n], outlines[n])}"] + [f"- {n}: {x}" for x in names]
             clash += [f"- {n}: {x}" for x in places]
         told.append(f"- your edit, {n}: {short(outlines[n], new[n]) if n in base else 'a new domain'}")
-    if mine:
+    theirs = T.parse(held(page, "tours"))[0]
+    saves = [p for p in (page_saved, *(files_in(d)[0] for d in (sorted(at.saves.iterdir()) if at.saves.is_dir() else []))) if p]
+    was_page = page if not at.open or theirs in [T.parse(held(p, "tours"))[0] for p in saves] else page_before      # what the edit of the tours started from; or what a save of this folder has put on the board by now
+    tours, (my_tours, touched) = T.write(theirs), tours_in(at.path, was_page)
+    if touched:
+        joint, both = T.put_on(T.parse(held(was_page, "tours"))[0], T.parse(my_tours)[0], theirs)
+        tours = T.write(joint)
+        told.append(f"- your edit, {T.NAME}: " + ("; ".join(T.changes(theirs, joint)[0]) or "nothing that the board doesn't have"))
+        clash += [f"- {T.NAME}: the tour '{t}'. Yours stands under the board's, with `<<yours: \u2026>>` around its title" for t in both]
+    if mine or touched:
         clear(at.before / "yours")
         put(at.before / "yours", page_here, mine)                     # should the edit look wrong on the newer files, here it is as it was
+        put_tours(at.before / "yours", my_tours)
     for n in base:
         if n not in outlines:                                         # a domain that is off the board by now
             (at.before / n).unlink()
@@ -187,8 +211,9 @@ def open_(folder, files=(), version=None, published=None):
     put(at.before, page, outlines)
     (at.before / "version").write_text((version or "") + "\n", encoding="utf-8")
     put(at.path, page, {**outlines, **new})
+    put_tours(at.path, tours)
     moved = at.open and (page != page_before and not up or any(n in base and not same(t, base[n]) for n, t in outlines.items()))
-    return said_open(folder, seen, outlines, version, moved, told, clash)
+    return said_open(folder, seen, outlines, version, moved, told, clash, theirs)
 
 
 def go_on(at, version):
@@ -204,7 +229,7 @@ def go_on(at, version):
     put(at.before, page_saved, {**base, **saved})
     (at.before / "version").write_text(version + "\n", encoding="utf-8")
     clear(at.edit, at.saves)
-    changed = [n for n, t in files_in(at.path)[1].items() if not same(t, {**base, **saved}.get(n, ""))]
+    changed = [n for n, t in files_in(at.path)[1].items() if not same(t, {**base, **saved}.get(n, ""))] + [T.NAME] * tours_in(at.path, page_saved)[1]
     return [f"{at.path} is as the board is now, version {version}, and ready for the next change." + (f" Changed since that save: {join_list(changed)}." if changed else "")]
 
 
@@ -261,7 +286,7 @@ def indexes(folder, models, outlines):
     return [said[n] for n in said if n in here] + [f"\n{'Also long' if here else 'Long'}, and cheaper to ask than to read: {listed(rest, 'and')}. `brief {folder} <domain>` lists the slices of one."] * bool(rest)
 
 
-def said_open(folder, seen, outlines, version, moved, told, clash):
+def said_open(folder, seen, outlines, version, moved, told, clash, tours=()):
     title, out = (re.match(r"# (.*)", seen) or ["", "The board"])[1], []
     if told:
         out += [("The board has changed. " if moved else "") + f"{folder} has it as it is now" + (f", version {version}," if version else "") + " with your edit on it:", *told]
@@ -273,6 +298,7 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
         out.append(f"{title}" + (f", version {version}," if version else "") + f" is in {folder}:")
         models = {n: read(text) for n, text in outlines.items()}
         out += [f"- {n}: {domain_of(outlines[n])}, " + (summary(m) if m else "which can't be read as it is. `check` says why") for n, m in models.items()]
+        out += [f"- {T.NAME}: {listed([T.told(t) for t in tours], 'and')}. No part of the model (PAGE.md -> A tour)"] if tours else []
         out += indexes(folder, {n: m for n, m in models.items() if m and len(outlines[n]) > LONG}, outlines)
     past = [n for n, t in outlines.items() if as_saved(seen, n, t) is False]
     if past:
@@ -316,8 +342,11 @@ def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False)
     todo = [n for n in uniq(named + sorted(now)) if n in now and (not same(now[n], base.get(n, "")) or n in past and was == UNKNOWN)]
     if [n for n in todo if n in past] and was != UNKNOWN:
         stop(f"{join_list([n for n in todo if n in past])} came otherwise than its last save left it, so somebody changed it on the board without a save. See to that first (GATE.md -> A change past the gate).")
-    if not todo:
+    tours, touched = tours_in(at.path, page)
+    if not todo and not touched:
         return unchanged(folder)
+    if touched and "tours" not in slots(page):
+        stop(f"the board's page is from before 0.66 and has no place for {T.NAME}. Make a newer one first (PAGE.md -> A newer page), then open the board again and write the tour")
     done, stops, spare = [], [], []
     with tempfile.TemporaryDirectory() as t:
         work = pathlib.Path(t)
@@ -333,22 +362,37 @@ def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False)
                 stops.append((n, f"The outline can't be read:\n{advised(str(err))}"))
             spare.append(idle)
         flag = lambda said: said.split('": ')[0]                      # with several outlines in one edit, each flag is meant for one of them
-        idle = [f for f in spare[0] if all(flag(f) in map(flag, s) for s in spare)] if not stops else []
+        had, here = T.parse(held(page, "tours"))[0], [m for n in now for m in [read((work / n).read_text(encoding="utf-8"))] if m]
+        away = [r for r, n in re.findall(r"^## \[(.*)\]\(([^()]+\.md)\)", seen, re.M) if n not in now]
+        why = T.gate(had, tours, here, away, remove) if touched else ""
+        stops += [(T.NAME, why)] if why else []
+        if not todo:
+            spare = [[f'{a} "{x}": there is nothing of that name in the tours that this edit takes off' for a, xs in (("--remove", remove), ("--open", leave)) for x in xs]]
+        off = [f'--remove "{t}"'.lower() for t in T.changes(had, T.parse(tours)[0])[1]] if touched else []
+        idle = [f for f in spare[0] if all(flag(f) in map(flag, s) for s in spare) and f"{flag(f)}\"".lower() not in off] if not stops else []
         if idle:
             stops.append(("", "\n".join(["Named for nothing:", *(f"- {f}" for f in idle), "", "Take that out, and save again."])))
         if stops:
-            sys.exit(("A save would stop here:" if dry else f"Nothing was saved: {folder} and the board stay as they are.") + "\n\n" + "\n\n".join((f"{n}\n" if n and len(todo) > 1 else "") + why for n, why in stops))
+            sys.exit(("A save would stop here:" if dry else f"Nothing was saved: {folder} and the board stay as they are.") + "\n\n" + "\n\n".join((f"{n}\n" if n and len(todo) + touched > 1 else "") + why for n, why in stops))
         out = [report(work / n, gave, n if len(todo) > 1 else "", UNKNOWN if n in past else None) for n, gave in done]
-        strays = [f.name for f in sorted(at.path.glob("*.md")) if not outline_like(f.read_text(encoding="utf-8")) and f.name not in now]
+        new, fresh_page, as_it_was = T.parse(tours)[0], (work / "index.html").read_text(encoding="utf-8"), [m for m in map(read, {**now, **base}.values()) if m]
+        if touched:
+            fresh_page = with_tours(fresh_page, T.write(new))
+            out.append("\n\n".join(filter(None, [f"{T.NAME}:\n" * bool(todo) + "\n".join(T.changes(had, new)[0]), T.lengthy(had, new)])))
+        out += [x for x in [T.outdated(had, new, as_it_was, here)] if x]
+        off = [T.where(at) for at in T.astray(new, here, away)[0] if T.leads(at[2], as_it_was)]
+        out += [f"A tour leads nowhere since this change. That stops no save, but take the stop out, or point it somewhere else, in {T.NAME}:\n" + "\n".join(f"- {x}" for x in off)] if off else []
+        strays = [f.name for f in sorted(at.path.glob("*.md")) if f.name != T.NAME and not outline_like(f.read_text(encoding="utf-8")) and f.name not in now]
         out += [f"No outline, so nobody has looked at it: {join_list(strays)}."] if strays else []
         if dry:
             return ["\n\n".join(out)]
         if at.edit.is_dir():
             at.saves.mkdir(exist_ok=True)
             at.edit.rename(at.saves / f"{len(list(at.saves.iterdir())):04}")
-        put(at.edit, (work / "index.html").read_text(encoding="utf-8"), {n: (work / n).read_text(encoding="utf-8") for n in todo})
+        put(at.edit, fresh_page, {n: (work / n).read_text(encoding="utf-8") for n in todo})
     put(at.path, *files_in(at.edit))
-    return ["\n\n".join(out), "", *to_publish(at, todo, done[0][1][1]["region"])]
+    put_tours(at.path, T.write(new))
+    return ["\n\n".join(out), "", *to_publish(at, todo, done[0][1][1]["region"] if done else "A tour")]
 
 
 def to_publish(at, todo, region):

@@ -1894,6 +1894,7 @@ function wireUp() {
       if (!wide()) showList(false); goTo(b.dataset.at, { lead: true }); if (!e.detail && gone()) focusOn(onBoard());
     }
     else if (b.dataset.try) choose(b.dataset.try);
+    else if (b.dataset.tour) goStop(written[b.dataset.tour], 0, !e.detail);
     else if (b.dataset.tab) { tab = b.dataset.tab; if (tab !== 'try') kept = tab; drawList(); atRest(); remember(); }
     else if (b.matches('summary')) {                                            // of a long list: the first click brings up what is still hidden, the next one folds it
       const part = b.parentNode, brief = part.open && part.matches('.brief');
@@ -1950,7 +1951,7 @@ function wireUp() {
     if (e.key === '/') { e.preventDefault(); box.focus(); }
     if (now?.shape && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(now.i + (e.key === 'ArrowRight' ? 1 : -1)); }
   });
-  addEventListener('hashchange', () => { const link = location.hash.slice(1); if (link !== here() && !openLink(link) && link === TOUR) openTry(); });
+  addEventListener('hashchange', () => { const link = location.hash.slice(1); if (link !== here() && !openLink(link)) byAddress(link); });
   $('#notice').onclick = e => { if (e.target.closest('button')) notice(); };
   $('#title').addEventListener('change', e => { const had = document.activeElement === e.target; openRegion(+e.target.value); show(null); if (had) $('#region').focus(); });
   let was = wide();
@@ -1968,8 +1969,9 @@ function fingerprint(text) {                                                    
   for (const b of new TextEncoder().encode(text.split(/\r?\n/).map(l => l.replace(/[ \t]+$/, '')).filter(Boolean).join('\n'))) { c ^= b; for (let k = 8; k--;) c = c >>> 1 ^ (c & 1 && 0xEDB88320); }
   return ((c ^ -1) >>> 0).toString(16).padStart(8, '0');
 }
+const holds = id => $(id).textContent.replace(/<\\(?=\/|!--)/g, '<').trim();      // what stands in the page as text
 async function read() {                                                         // the regions' outlines: inside this file, or beside it as the overview names them. `lost`: why one can't be had
-  const held = id => $(id).textContent.replace(/<\\(?=\/|!--)/g, '<').trim(), own = held('#model'), told = saved(held('#overview'));
+  const own = holds('#model'), told = saved(holds('#overview'));
   if (own) return own.split(/^(?=# (?!Log\s*$))/m).map(text => ({ ...(told.find(r => text.startsWith(`# ${r.region}\n`)) || { code: told.some(r => r.code) && 'none' }), text }));
   return Promise.all(told.filter(r => r.file).map(async r => { try { const got = await fetch(r.file, { cache: 'no-cache' }); return got.ok ? { ...r, text: await got.text() } : { ...r, lost: `${r.file} can’t be read (${got.status})` }; } catch { return { ...r, lost: `${r.file} can’t be read` }; } }));
 }
@@ -1985,7 +1987,7 @@ async function start() {
   list.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([t, text]) => `<button type="button" data-tab="${t}"${t === 'try' ? ' title="Press ? for this list"' : ''}>${text}</button>`).join('')}<button type="button" class="plain" aria-label="Close">×</button></div><div class="rows"></div>`;
   try {
     const found = await read();
-    regions = assemble(found); missing = found.filter(r => r.lost);
+    written = toursIn(holds('#tours')); regions = assemble(found); missing = found.filter(r => r.lost);
     loose = looseEnds(regions.map(r => r.e));
     if (!regions.length) throw new Error(missing.map(r => r.lost).join('. ') || 'the overview in the page names no outline');
     if (alarm(found)) $('main').insertAdjacentHTML('beforebegin', `<p id="alarm" role="alert">${esc(alarm(found))}</p>`);
@@ -1997,11 +1999,11 @@ async function start() {
   const link = location.hash.slice(1), linked = openLink(link) || !land && openLink(old.link, true);      // only a link goes past the Landscape
   if (!linked && land) openLand();
   else if (!linked) { openRegion(0); show(null); }
-  if (!linked && link === TOUR) openTry();
   notice(whereTo(link, regions, missing)?.said);
+  if (!linked) byAddress(link);
   const hot = globalThis.claude?.hot;                                           // claude.ai reloads an open page for a new version: whoever is on a card stays there, and whoever tries something out begins that anew. That is no new visit
-  hot?.snapshot?.(() => ({ link: location.hash.slice(1), try: tab === 'try' && !list.hidden, tour: tour?.f.x && (tour.plays || !tour.end) && { id: tour.f.id, plays: tour.plays } }));
-  hot?.ready?.(was => { if (land && was?.link) openLink(was.link); if (was?.try) openTry(); const f = was?.tour && offered().find(f => f.id === was.tour.id); if (f) tryOut(f, was.tour.plays); });
+  hot?.snapshot?.(() => ({ link: location.hash.slice(1), try: tab === 'try' && !list.hidden, tour: tour?.f.stops ? { id: tour.f.id, at: tour.at } : tour?.f.x && (tour.plays || !tour.end) && { id: tour.f.id, plays: tour.plays } }));
+  hot?.ready?.(was => { if (land && was?.link) openLink(was.link); if (was?.try) openTry(); if (!was?.tour) return; const f = written.find(f => f.id === was.tour.id); if (f) return goStop(f, Math.min(was.tour.at, f.stops.length - 1)); const own = offered().find(f => f.id === was.tour.id); if (own) tryOut(own, was.tour.plays); });
   const first = now, again = () => { measure(); follow(); reveal(now?.at || now?.sp, { link: linked && now === first }); };      // the Landscape was fitted in another typeface
   document.fonts?.ready.then(again);                                            // the typefaces change how tall everything is
   Promise.race([document.fonts?.ready, new Promise(done => setTimeout(done, 2000))]).then(() => $('#key').classList.add('set'));      // where the key's lines break, too: so it is seen from then on
@@ -2110,28 +2112,51 @@ const TRY = [
     } },
 ];
 
+/* Tours that somebody has written for this board (tours.py): a few stops, each an address and what to say there. They stand above the list, and `#tour--<title>` begins one. They ask for nothing, so nothing waits: *Next stop* goes on. */
+const TOUR = 'tour'; let written = [];                                           // written: [{ id, name, stops: [{ link, says }] }]
+const toursIn = text => text.split(/^## /m).slice(1).map(part => {
+  const [title, ...lines] = part.split('\n').map(l => l.trim());
+  return { id: `${TOUR}:${slug(title)}`, name: title, stops: lines.flatMap(l => { const [, link, says] = l.match(/^- (\S+?): (.+)$/) || []; return link ? [{ link, says }] : []; }) };
+}).filter(f => f.stops.length);
+function goStop(f, k, keys) {                                                   // to one of its stops: the board goes where the address leads, and the words come up under it
+  const { link, says } = f.stops[k], begins = tour?.f !== f;
+  makeWay(); panel.classList.toggle('peek', innerWidth <= 820);
+  const there = link === 'landscape' ? (land ? openLand() : anew(0), true) : openLink(link, true);
+  tour = { f, at: k, end: true, says: (there ? '' : '<b>This isn’t on the board any more.</b> ') + wire(says) };
+  if (k === f.stops.length - 1) { tried.add(f.id); remember(); }
+  sayWords(); hear(`${begins ? `${f.name}. ` : ''}${strip.firstChild.lastChild.textContent}`); if (tab === 'try') markTry();
+  if (keys) focusOn(strip.querySelector(k < f.stops.length - 1 ? '.go' : '[data-try=all]'));
+}
+function byAddress(address) {                                                   // one that is no card's: a tour, or the list
+  const link = address.toLowerCase(), f = written.find(f => link === `${TOUR}--${slug(f.name)}`); if (f) return goStop(f, 0);
+  if (link !== TOUR && !link.startsWith(`${TOUR}--`)) return;
+  openTry(); if (link !== TOUR) notice('The tour that this link leads to isn’t on this board any more.');
+}
+
 /* The words under the board, and what goes on while they are there. A tour is one feature at a time. Each frame asks whether its step has happened by now (look), so nothing in the page has to say so, whichever way it came about. */
 const strip = $('#words'), tag = globalThis.document?.createElement('div'), tried = new Set();      // tag: the little sign on what to press. tried: the features that somebody has come to the end of. The browser keeps them; when they are gone, nothing is lost
-let tour = null, offer = {}, copied = null, byKeys = false, hadList = false;       // tour: { f: the feature, with its example x; at: which of its steps; says: the words; end: whether they are its last; plays: whether the page goes through the list by itself; paused; wait, act: what the page does next, and in how many ms }. copied: the slice that was copied last, and whether the browser let it. byKeys: whether somebody uses the keyboard. hadList: whether the Contents stood there before it played
-const TOUR = 'tour', NUMBER = 'No One Two Three Four Five Six Seven Eight Nine'.split(' '), allOf = () => offered().length > 2 ? `all ${NUMBER[offered().length].toLowerCase()}` : 'all';
+let tour = null, offer = {}, copied = null, byKeys = false, hadList = false;       // tour: { f: the feature, with its example x, or a tour that somebody has written, with its stops; at: which of its steps, or stops; says: the words; end: whether they are its last; plays: whether the page goes through the list by itself; paused; wait, act: what the page does next, and in how many ms }. copied: the slice that was copied last, and whether the browser let it. byKeys: whether somebody uses the keyboard. hadList: whether the Contents stood there before it played
+const NUMBER = 'No One Two Three Four Five Six Seven Eight Nine'.split(' '), allOf = () => offered().length > 2 ? `all ${NUMBER[offered().length].toLowerCase()}` : 'all';
 function offered() {                                                            // what this board can show, each with its example. Only two of them depend on the window: the journey, and the timeline that Fit shows as a slice map
   const room = innerWidth - (innerWidth > 1729 ? 664 : innerWidth > 820 ? 372 : 0), key = `${innerWidth} ${near}`;      // room: for the board, beside the Contents and the panel (page.css)
   if (offer.key !== key) { const way = aJourney(room); offer = { key, all: TRY.map(f => ({ ...f, x: f.wide ? f.find(way) : (f.once ??= [f.find()])[0] })).filter(f => f.x) }; }
   return offer.all;
 }
 function drawTry() {
-  const all = offered();
-  list.lastChild.innerHTML = `<div class="tries"><span>${NUMBER[all.length]} thing${all.length > 1 ? 's' : ''} to try</span><button type="button" data-try="play"><span aria-hidden="true">▶</span> Play all</button></div><ul>${all.map(f => `<li><button type="button" class="row" data-try="${f.id}"><i></i><span>${f.name}<small>${name(f.on(f.x))}</small></span></button></li>`).join('')}</ul>`;
+  const all = offered(), row = (what, title, small) => `<li><button type="button" class="row" ${what}><i></i><span>${title}<small>${small}</small></span></button></li>`;
+  list.lastChild.innerHTML = (written.length ? `<div class="tries"><span>${written.length > 1 ? 'Tours' : 'A tour'} of this board</span></div><ul>${written.map((f, k) => row(`data-tour="${k}"`, name(f.name), count(f.stops.length, 'stop'))).join('')}</ul>` : '') +
+    `<div class="tries"><span>${NUMBER[all.length]} thing${all.length > 1 ? 's' : ''} to try</span><button type="button" data-try="play"><span aria-hidden="true">▶</span> Play all</button></div><ul>${all.map(f => row(`data-try="${f.id}"`, f.name, name(f.on(f.x)))).join('')}</ul>`;
   markTry();
 }
 function markTry() {                                                            // which of them one is at, and which ones one has been through
-  for (const b of list.querySelectorAll('.row[data-try]')) {
-    const f = b.dataset.try, i = b.firstChild, had = tried.has(f), here = tour?.f.id === f;
+  for (const b of list.querySelectorAll('.row:is([data-try],[data-tour])')) {
+    const f = b.dataset.try || written[b.dataset.tour].id, i = b.firstChild, had = tried.has(f), here = tour?.f.id === f;
     i.textContent = had ? '✓' : ''; i.role = had ? 'img' : null; i.ariaLabel = had ? 'tried' : null;
     if (here) { b.setAttribute('aria-current', 'true'); if (!list.hidden) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current');
   }
 }
 function openTry(keys) {                                                        // the list, by the key ?, the address #tour, and *‹ All nine*
+  if (tour?.plays) handOver();
   tab = 'try'; drawList(); showList(true);
   if (keys) focusOn(list.querySelector('.row[aria-current]') || list.querySelector('.row'));
 }
@@ -2141,9 +2166,12 @@ function columns(plays, f) {                                                    
   still(() => { document.body.classList.toggle('playing', plays); document.body.classList.toggle('bare', plays && !f.panel); });
   showList(!plays && hadList && wide());
 }
-function tryOut(f, plays = false) {                                             // the board goes to the example, and the words come up under it
+function makeWay(plays = false, f) {                                            // whatever was going on before is over: there is room for the words, and for the board
   tour = copied = null; tag.remove(); $('#hits').hidden = true; $('#find').value = $('#said').textContent = ''; $('#find').blur();
   still(() => { strip.hidden = false; }); columns(plays, f); if (!wide()) showList(false);
+}
+function tryOut(f, plays = false) {                                             // the board goes to the example, and the words come up under it
+  makeWay(plays, f);
   if (f.begin) { panel.classList.toggle('peek', innerWidth <= 820 && !f.whole); f.begin(f.x); }
   const me = tour = { f, at: 0, plays, says: '' }; let last;
   hear(`${f.name}. ${look()}`); if (tab === 'try') markTry();
@@ -2170,11 +2198,12 @@ function finish() {
 const hear = words => { if (!words) return; const said = $('#said'), card = tour.heard === said.textContent ? '' : said.textContent; said.textContent = tour.heard = [card, words].filter(Boolean).join('. '); };      // for a screen reader: together with the card, if that has changed as well
 const nextOne = () => { const all = offered(), k = all.findIndex(f => f.id === tour.f.id) + 1; return [...all.slice(k), ...all.slice(0, k)].find(f => !tried.has(f.id)); };
 function sayWords() {
-  const { f, plays, paused, end, says } = tour, all = offered(), last = end && f.x && !plays && !nextOne(), more = plays ? `${all.findIndex(o => o.id === f.id) + 1} of ${all.length}` : last ? `That was ${allOf()}` : '';
-  strip.innerHTML ||= '<p></p><div><button type="button" class="go" data-try="go"></button><button type="button" data-try="all"></button><button type="button" class="plain" data-try="end" aria-label="Close">×</button></div>';
-  const p = strip.firstChild, [go, back] = strip.lastChild.children;            // the buttons stay, or the keyboard's focus would go with them
-  p.innerHTML = `<small>${f.name}${more && ` · ${more}`}</small><span>${says}</span>`;
-  go.textContent = plays ? paused ? 'Go on' : 'Pause' : !end ? 'Show me' : f.x ? 'Next one' : 'Play again'; go.hidden = !!last;
+  const { f, plays, paused, end, says, at } = tour, stops = f.stops?.length, all = stops ? [] : offered(), last = stops ? at === stops - 1 : end && f.x && !plays && !nextOne(), more = stops ? `${at + 1} of ${stops}` : plays ? `${all.findIndex(o => o.id === f.id) + 1} of ${all.length}` : last ? `That was ${allOf()}` : '';
+  strip.innerHTML ||= '<p></p><div><button type="button" data-try="back">Back</button><button type="button" class="go" data-try="go"></button><button type="button" data-try="all"></button><button type="button" class="plain" data-try="end" aria-label="Close">×</button></div>';
+  const p = strip.firstChild, [before, go, back] = strip.lastChild.children;    // the buttons stay, or the keyboard's focus would go with them
+  p.innerHTML = `<small>${name(f.name)}${more && ` · ${more}`}</small><span>${says}</span>`;
+  before.hidden = !stops || !at;
+  go.textContent = stops ? 'Next stop' : plays ? paused ? 'Go on' : 'Pause' : !end ? 'Show me' : f.x ? 'Next one' : 'Play again'; go.hidden = !!last;
   back.textContent = all.length > 2 ? `‹ ${capital(allOf())}` : '‹ The list'; back.hidden = plays;
   $('.stage').style.setProperty('--words', strip.offsetHeight + 'px');           // on a phone the zoom buttons stand over them
 }
@@ -2236,10 +2265,11 @@ function wireTry() {
   strip.addEventListener('click', e => {
     const what = e.target.closest('button')?.dataset.try;
     if (what === 'end') endTour();
+    else if (what === 'back' || what === 'go' && tour.f.stops) goStop(tour.f, tour.at + (what === 'go' ? 1 : -1), !e.detail);
     else if (what === 'all') { endTour(); show(null); openTry(!e.detail); }
     else if (what) tour.plays ? pause() : !tour.end ? showMe() : tour.f.x ? tryOut(nextOne()) : choose('play');
   });
-  const own = e => tour && e.isTrusted && !e.target.closest?.('#words,[data-try]'), take = () => { if (tour.plays) handOver(); else tour.act = null; };      // own: somebody has pressed something on the board, and not here
+  const own = e => tour && e.isTrusted && !e.target.closest?.('#words,[data-try],[data-tour]'), take = () => { if (tour.plays) handOver(); else tour.act = null; };      // own: somebody has pressed something on the board, and not here
   addEventListener('click', e => { if (own(e)) take(); });
   addEventListener('click', e => { if (e.isTrusted && !e.detail) byKeys = true; }, true);      // a screen reader presses without a key
   addEventListener('pointerdown', () => { byKeys = false; }, true);
@@ -2253,5 +2283,5 @@ function wireTry() {
   });
 }
 
-globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, links, otherEnds, needs, brief, slicesIn, screensOf, lay, place, says, named, saved, fingerprint, alarm, journey, journeysOf, through, picture, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests
+globalThis.eventModel = { parse, build, trail, ends, strangers, looseEnds, arrows, assemble, links, otherEnds, needs, brief, slicesIn, screensOf, lay, place, says, named, saved, fingerprint, alarm, toursIn, journey, journeysOf, through, picture, story, fieldPath, area, whereTo, state: () => ({ m, g, T, now, regions }) };      // for tests
 if (globalThis.document) start();

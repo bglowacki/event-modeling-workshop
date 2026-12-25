@@ -1165,7 +1165,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "dd6c6bbbd66a" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "d83fcc67aa44" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -1631,7 +1631,7 @@ def test_a_board_in_one_file_gives_its_outlines_back():
     assert cli("convert", d / "one.html") == ORDER and cli("brief", d / "one.html").startswith("# Event model: ") and "Accept the order" in cli("show", d / "one.html", "Accept the order")
     cli("page", d / "two.html", d / "payments.md", d / "order.md")
     html = (d / "two.html").read_text()
-    assert html.count("</script>") == 3 and "](payments.md)" not in html  # overview, outlines, code: nothing ends early, and no file is promised
+    assert html.count("</script>") == 4 and "](payments.md)" not in html  # overview, outlines, code: nothing ends early, and no file is promised
     assert cli("convert", d / "two.html") == M.write(M.parse(nasty)) + "\n" + ORDER
     assert "Payments \u203a Take a payment \u203a Record a payment" in cli("find", d / "two.html", "(Bank)")
     assert cli("show", d / "two.html", "Order paid").startswith("# Payments\nevent Order paid {ref: o-1}\n") and "holds several domains: Payments, Order" in cli("json", d / "two.html", ok=False)      # what takes several outlines takes them in one file
