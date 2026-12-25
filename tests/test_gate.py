@@ -1102,6 +1102,9 @@ def test_what_is_told_of_some_steps_only():
     assert [says(p, text.replace(later, "\n")) for p in (whole, half, bare)] == [["step See the menus again"], ["count 3 of 48 steps"], ["count 3 of 48 steps"]]      # one of its two places
     both = text.replace("command MarkRestaurantOrderAsPreparedCommand", "command MarkItReady").replace(slice_("Change the menu"), "")
     assert says(half, both)[:2] == ["slice Change the menu", "step MarkRestaurantOrderAsPreparedCommand"] and "count 2 of 48 steps" in says(half, both), says(half, both)      # each loss once: by its name, or in the number
+    mine = slice_("See my restaurant orders")                          # in the workflow whose steps are told, and all that it reads and shows stands elsewhere too: gone, it needs no number beside its name; without one arrow, nothing but the number tells it
+    assert [s for s in says(half, text.replace(mine, "")) if not s.startswith("note")] == ["slice See my restaurant orders"]
+    assert says(half, text.replace(mine, mine.replace("  - from RestaurantOrderPreparedEvent\n", ""))) == ["count 1 of 48 steps"]
 
 
 def test_nothing_is_called_gone_that_stands_there():
