@@ -153,7 +153,7 @@ What *Fit* shows on a page when a timeline is too long to be read as a whole: it
 _Avoid_: overview (that is the text for agents), storyboard, board
 
 **Focus**:
-A switch on a page. While it is on, only what is picked is drawn, a journey for example, without the slices, lanes and cards that have nothing to do with it, and with marks that say what is left out. Ours, like the slice map: the timeline is the model.
+A switch on a page. While it is on, only what is picked is drawn, a journey for example, without the slices, lanes and cards that have nothing to do with it, and with marks that say what is left out. A journey through several domains is one picture then, with all of these domains on it. Ours, like the slice map: the timeline is the model.
 _Avoid_: filter, zoom, highlight (without Focus, what is picked is lit and the rest fades), the keyboard's focus
 
 **Journey**:
