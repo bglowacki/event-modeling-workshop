@@ -15,7 +15,7 @@ import re
 from collections import Counter
 from difflib import SequenceMatcher
 
-from layout import Region, step_of
+from layout import Region, kept, only_shown, step_of
 from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
     usual_fields, with_name, words_of, Writer
 
@@ -490,11 +490,7 @@ def leaves(old, new, board=(), remove=(), told=()):
     out["two states"] = [f"Two states for one slice: {join_list(mixed)}. Give it the same at every place"] if mixed else []
     tried = {plain(x["name"]) for s in new.get("specs", []) for x in s["when"]} | {plain(x["name"]) for s in new.get("specs", []) if not s["when"] for x in s["then"]}
     lists = {s["slice"] for s in new.get("specs", []) if not s["when"]}      # a view whose only spec ends with nothing
-    worked = {(mo.get("trigger") or {}).get("reads") for _, mo in moments} | {mo["view"] for _, mo in moments if mo.get("view") and (mo.get("reader") or {}).get("processor")}
-    shown, ext = {}, {plain(e["name"]) for _, mo in moments for e in mo.get("events", [])} - ours
-    for _, mo in moments:
-        shown.setdefault(mo.get("view"), set()).update(map(plain, mo.get("fed_by", [])))
-    simple = {v for v, es in shown.items() if v and es and es <= ext and v not in worked}      # it only shows what another system says, and needs no scenario (CHECKLIST.md -> Missing spec)
+    simple = only_shown(new)
     bare_ = uniq(n for w, mo in moments if step_of(w) >= 7 for kind, n in elements(mo) if kind != "event" and n not in had and n not in tried and n not in simple and not (kind == "view" and mo.get("slice") in lists))
     out["no spec"] = [f"No spec yet: {join_list(names)}"] if (names := [n for n in bare_ if n not in told]) else []
     given = {(plain(x["name"]), n) for s in new.get("specs", []) if not s["when"] for x in s["given"] for n in [plain(y["name"]) for y in s["then"]] or [s["slice"]]}
@@ -503,7 +499,7 @@ def leaves(old, new, board=(), remove=(), told=()):
     silent = uniq(f"'{e}' to '{v}'" for e, v, sl in feeds(new) if (e, v) not in fed and v not in bare_ and v not in simple and not {(e, v), (e, sl)} & given)
     out["feeds"] = [f"No spec says what an event does to the view it feeds: {join_list(silent)}"] if silent else []
     we = ends(new)["names"]                                           # once: a long board has thousands of crossings
-    read = {plain(e) for _, mo in moments for e in mo.get("fed_by", [])} | {plain(x["name"]) for s in new.get("specs", []) for x in s["given"]} | {plain(x[2]) for e in board if e["model"] is not new for x in e["crosses"] if x[1] in we}
+    read = {plain(e) for _, mo in moments for e in mo.get("fed_by", [])} | {plain(x["name"]) for s in new.get("specs", []) for x in s["given"]} | {plain(x[2]) for e in board if e["model"] is not new for x in e["crosses"] if x[1] in we} | kept(new)
     idle = uniq(n for w, mo in moments if step_of(w) >= 5 for kind, n in elements(mo) if kind == "event" and n in ours and n not in had and n not in read and n not in told)
     out["nothing reads"] = [f"Nothing reads it yet, no view, no scenario's `given` and no other domain: {join_list(idle)}"] if idle else []
     seen_by = {mo["view"] for _, mo in moments if mo.get("view") and mo.get("reader")} | {(mo.get("trigger") or {}).get("reads") for _, mo in moments}
