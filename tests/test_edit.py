@@ -690,18 +690,20 @@ def test_a_scenario_that_two_slices_have():
     d = start(told)[1]
     out, changed = renamed(d, "It goes well")
     ways = [f'`rename {d} "payments--spec-it-goes-well--{sl}" "{NEW}"`' for sl in ("pay-an-order", "give-it-back")]
-    assert out == f"STOP Nothing was changed. 'It goes well' is a scenario of the slice 'Pay an order' in Payments and a scenario of the slice 'Give it back' in Payments. Say which one is meant: {ways[0]} or {ways[1]}." and not changed, out
+    assert out == f"STOP Nothing was changed. 'It goes well' is a spec of the slice 'Pay an order' in Payments and a spec of the slice 'Give it back' in Payments. Say which one is meant: {ways[0]} or {ways[1]}." and not changed, out
     place = next(l for l in cli("find", d, "spec It goes well").splitlines() if "Give it back" in l and " \u203a spec " in l)
     for name in ("payments--spec-it-goes-well--give-it-back", place):
         d = start(told)[1]
         out, changed = renamed(d, name)
         text = on_board(d)["telling.md"]
         assert changed == {"telling.md": 1} and text.count("- spec It goes well\n") == 1 and text.index(f"- spec {NEW}\n") > text.index("### Give it back") and "To publish" in saved(d, who="me"), (name, out)
+        show = lambda at: cli("show", d, f"payments--spec-it-goes-well--{at}").split("\n", 1)[1]      # a link from before leads to the one that stood there, whatever it is called now
+        assert show("give-it-back").startswith(f"'It goes well' is called '{NEW}' now.\n\nslice Give it back\n") and show("pay-an-order").startswith("slice Pay an order\n- spec It goes well\n")
     for name in ("payments--spec-it-goes-well--pay-an-order", "Nobody pays"):      # a title that its slice has already would be two of one name there
         d = start(told)[1]
         new = "Nobody pays" if name != "Nobody pays" else "It goes well"
-        assert renamed(d, name, new) == (f"STOP Nothing was changed. telling.md: the slice 'Pay an order' has a scenario '{new}' already", {})
-    assert "has a scenario 'It goes well' already" in cli("rename", d / "telling.md", "Nobody pays", "It goes well", ok=False)
+        assert renamed(d, name, new) == (f"STOP Nothing was changed. telling.md: the slice 'Pay an order' has a spec '{new}' already", {})
+    assert "has a spec 'It goes well' already" in cli("rename", d / "telling.md", "Nobody pays", "It goes well", ok=False)
 
 
 def test_a_new_name_is_written_as_it_reads():
@@ -725,7 +727,7 @@ def test_a_new_name_is_written_as_it_reads():
 def test_the_name_of_a_part_and_of_a_field():
     """A part's name stands as `Ledger (from code)` in its own outline and as `Ledger` in the others. A field of an event that crosses stands at both ends."""
     parts = {"pay.md": M.write(M.parse(PAY)), "floor.md": M.write(M.parse(FLOOR))}
-    for old, new in (("Ledger", "Books"), ("Ledger (from code)", "Books (from code)")):
+    for old, new in (("Ledger", "Books"), ("Ledger (from code)", "Books (from code)"), ("Ledger", "Books (from code)"), ("Ledger (from code)", "Books")):      # one part, however it is written
         d = start(parts)[1]
         out, changed = renamed(d, old, new)
         text = on_board(d)
@@ -754,6 +756,9 @@ def test_a_rename_is_all_or_nothing():
     assert renamed(d, "ShipmentAssignedEvent", " ") == ("STOP Nothing was changed. ' ' can't be a name.", {}) and renamed(d, "ShipmentAssignedEvent", "??? given") == ("STOP Nothing was changed. '??? given' can't be a name: `???` marks what has none yet.", {})
     for name in ("nothing", "refused: no", '"'):                       # words and marks that mean something else there
         assert renamed(d, "ShipmentAssignedEvent", name) == (f"STOP Nothing was changed. '{name}' can't be a name: in an outline it would read as something else.", {}), name
+    e = start(SAMPLE)[1]                                               # by the name it had before this edit
+    renamed(e, "OrderPlacedEvent", "Order placed")
+    assert renamed(e, "OrderPlacedEvent") == ("STOP Nothing was changed. 'OrderPlacedEvent' is called 'Order placed' now.", {})
     assert renamed(d, "zebra") == ("STOP Nothing was changed. Nothing in Order, Restaurant or Courier is called 'zebra'.", {})
     assert "is called 'OrderPlacdEvent'; did you mean 'OrderPlacedEvent'?" in renamed(d, "OrderPlacdEvent")[0]
     text = (d / "restaurant.md").read_text()
@@ -794,6 +799,22 @@ def test_a_rename_asks_for_the_file_that_is_not_here():
     assert without("courier.md", "MenuModel")[1] == ["restaurant.md"] and without("courier.md", "RestaurantOrderPreparedEvent")[1] == ["order.md", "restaurant.md"]      # which Courier has no part in
     assert without("courier.md", "courier--event-shipmentassignedevent") == ("STOP Nothing was changed. 'courier--event-shipmentassignedevent' leads into Courier, and courier.md isn't here. Get it from the board, and ask again.", [])
     assert without("restaurant.md", "RestaurantCreatedEvent") == ("STOP Nothing was changed. Nothing in Order or Courier is called 'RestaurantCreatedEvent'. Not looked into, because it isn't here: restaurant.md.", [])
+
+
+def test_an_outline_that_comes_later_belongs_to_the_same_version():
+    """As the refusal of a rename advises: get the file that is missing, put it beside the others, and go on. The next publish still goes over the version that the page came with."""
+    files, _ = start(SAMPLE)
+    late = lambda n, t=None: came({n: t or files[n]})
+    d = pathlib.Path(tempfile.mkdtemp()) / "mine"
+    opened(d, came({n: t for n, t in files.items() if n != "courier.md"}), V1)
+    assert "`open " in renamed(d, "ShipmentAssignedEvent")[0]
+    out = opened(d, late("courier.md"))
+    assert f", version {V1}, is in " in out and "first, so that no publish goes over a newer board" not in out and list(renamed(d, "ShipmentAssignedEvent")[1]) == ["courier.md", "order.md"]
+    assert f"- base version: {V1}\n" in saved(d, who="me")
+    d = pathlib.Path(tempfile.mkdtemp()) / "mine"                     # one that the page doesn't have so is from another version, and nobody knows which
+    opened(d, came({n: t for n, t in files.items() if n != "courier.md"}), V1)
+    opened(d, late("courier.md", files["courier.md"].replace("a shipment cancelled", "a shipment called off")))
+    assert (d / ".before" / "version").read_text().strip() == ""
 
 
 def test_a_rename_says_where_the_old_name_is_left():

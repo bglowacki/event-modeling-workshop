@@ -1204,6 +1204,9 @@ def test_what_could_not_be_looked_into_is_named():
         assert cli(what, b, name, ok=False) == f"'{name}' is the whole domain, Courier, and courier.md isn't here. Get it from the board, and ask again.\n", name
     assert cli("check", b).endswith("\n\nNot checked, because they aren't here: restaurant.md, courier.md.\n") and cli("check", b).startswith("Order: no warnings.\n") and "Every end matches" not in cli("check", b)
     assert cli("find", demo("courier") / "order.md", "never answers").splitlines()[-1] == "None in Restaurant. Not looked into, because it isn't here: courier.md."      # so nobody can say "nowhere else"
+    b = demo()                                                         # and a line from an outline that nobody has checked since it was changed
+    (b / "courier.md").write_text((b / "courier.md").read_text().replace("a shipment cancelled", "a zebra cancelled"))
+    assert "\ncourier.md isn't as its last save left it." in cli("find", b / "order.md", "zebra") and "last save" not in cli("find", b / "order.md", "never answers")
     asked = demo("restaurant") / "order.md"                           # that Order reads a view of Restaurant's directly, only Restaurant's outline tells, and the page's Landscape
     asked.with_name("courier.md").unlink()
     assert "- Direct read: Order reads 'MenuModel' straight from Restaurant; by the book" in cli("check", asked) and "Every end matches" not in cli("check", asked) and "Not checked against Restaurant (restaurant.md isn't beside this file)" in cli("check", asked)
@@ -1340,9 +1343,14 @@ def test_a_name_that_no_card_has_is_no_part_of_another():
     assert cli("show", b / "order.md", "courier", ok=False) == f"'courier' is the whole domain, Courier. `brief {b / 'courier.md'}` says what is in it. 'courier' is a person in Courier: `find` with '(courier)' lists what they do.\n"
     out = cli("show", b, "Order")                                      # here it is the caller of two others, too
     assert out.startswith("# Restaurant\ncaller Order\n") and "\n# Courier\ncaller Order\n" in out and out.endswith(f"\n\n'Order' is the whole domain, Order. `brief {b / 'order.md'}` says what is in it.\n")
+    out = cli("show", b / "order.md", "Order")                         # the domain that was asked about: it isn't missing there
+    assert out.startswith(f"'Order' is the whole domain, Order. `brief {b / 'order.md'}` says what is in it. Restaurant and Courier have:\n\n# Restaurant\ncaller Order\n") and "has no 'Order'" not in out
     d = folder()
     (d / "p.md").write_text(PAYMENTS)
     assert cli("show", d / "p.md", "Bank", ok=False) == "'Bank' is another system for Payments: `find` lists where it stands.\n"
+    (d / "p.md").write_text(PAYMENTS.replace("- events: Payments", "- events: Payments, Ledger (from code)"))
+    (d / "s.md").write_text(SHOP.replace("- outside: ", "- outside: Ledger, ", 1))
+    assert cli("show", d / "p.md", d / "s.md", "Ledger", ok=False) == "'Ledger' is a part of Payments: `find` lists where it stands.\n"
 
 
 def test_an_outline_alone_says_what_it_cannot_know():
@@ -1687,6 +1695,11 @@ def test_a_former_name_and_an_address_lead_to_the_thing():
     for address in ("payments--event-order-paid--record-a-payment", "#event-order-paid", "#payments--event-order-paid-2"):
         assert show(address) == paid, address
     assert show("#payments--event-bill-paid--record-a-payment") == show("bill paid")
+    (d / "o.md").write_text(ORDER)                                     # one that took over a name: the slice in the address tells the two apart, as on the page
+    cli("rename", d / "o.md", "OrderAcceptedEvent", "Order taken")
+    cli("rename", d / "o.md", "OrderPreparedEvent", "OrderAcceptedEvent")
+    for at, name in (("accept-the-order", "Order taken"), ("mark-the-order-as-prepared", "OrderAcceptedEvent")):
+        assert f"event {name} {{orderId" in cli("show", d / "o.md", f"order--event-orderacceptedevent--{at}"), at
     assert "'Record it' could be: Record a payment (slice); Record payment (command)" in cli("show", d / "p.md", "Record it", ok=False)
     assert "### Record a payment" in show("payments--slice-record-a-payment") and "\ncommand Record payment" in show("payments--command-record-it--record-a-payment")
     assert cli("fields", d / "p.md", "Bill paid").startswith("'Bill paid' is called 'Order paid' now.\nOrder paid\n- ref: ")

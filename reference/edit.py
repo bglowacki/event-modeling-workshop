@@ -179,6 +179,8 @@ def open_(folder, files=(), version=None, published=None):
         if n not in outlines:                                         # a domain that is off the board by now
             (at.before / n).unlink()
             (at.path / n).unlink(missing_ok=True)
+    if at.open and page == page_before and all(map(as_board, outlines)):
+        version = version or at.version                               # an outline that came later, and by the page's fingerprint belongs to it
     clear(at.edit, at.saves)
     put(at.before, page, outlines)
     (at.before / "version").write_text((version or "") + "\n", encoding="utf-8")
