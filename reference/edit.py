@@ -18,9 +18,10 @@ import shutil
 import sys
 import tempfile
 
-from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slices_of, slug, summary, told_of, uniq
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slices_in, slices_of, slug, summary, told_of, uniq
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
+LONG = 16000                                                          # characters, some 4,000 tokens: an outline longer than that is cheaper to ask than to read
 outline_like = lambda text: bool(domain_of(text) and (FRAME.search(text) or STEPS.search(text)))
 
 
@@ -253,11 +254,11 @@ def said_open(folder, seen, outlines, version, moved, told, clash):
         out += ["", "Read what came meanwhile, and whether your edit still says what it should."] if moved else []
     else:
         out.append(f"{title}" + (f", version {version}," if version else "") + f" is in {folder}:")
-        for n, text in outlines.items():
-            try:
-                out.append(f"- {n}: {domain_of(text)}, {summary(parse(text))}")
-            except Bad:
-                out.append(f"- {n}: {domain_of(text)}, which can't be read as it is. `check` says why")
+        models = {n: read(text) for n, text in outlines.items()}
+        out += [f"- {n}: {domain_of(outlines[n])}, " + (summary(m) if m else "which can't be read as it is. `check` says why") for n, m in models.items()]
+        for n, m in [(n, m) for n, m in models.items() if m and len(outlines[n]) > LONG]:
+            out += ["", f"{n} has some {round(len(outlines[n]) / 4, -2):,.0f} tokens, so it is cheaper to ask than to read. Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):",
+                    *(f"- {w['name']}" + f": {slices_in(m, w)}" * bool(slices_in(m, w)) for w in m["workflows"])]
     past = [n for n, t in outlines.items() if as_saved(seen, n, t) is False]
     if past:
         out += ["", f"{join_list(past)} {'is not' if len(past) == 1 else 'are not'} as the last save left {'it' if len(past) == 1 else 'them'}. Did you write the file out by hand, or change it already? Then get it from the board "

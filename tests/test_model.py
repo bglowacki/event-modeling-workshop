@@ -141,6 +141,63 @@ def test_a_slice_comes_with_what_it_needs_and_who_uses_it():
     assert "stored by: MarkOrderAsPreparedCommand (slice Mark the order as prepared)" in out and "read by: Prepared orders awaiting a shipment" in out
 
 
+def untidy(text):
+    """The same outline as somebody leaves it who edits by hand: blank lines where none were, tabs, headings and lines with spaces around them, Windows line ends."""
+    out = []
+    for i, line in enumerate(text.splitlines()):
+        deep = len(line) - len(line.lstrip())
+        out += [""] * (i % 3 == 0) + ["  " * line.startswith("##") + "\t" * (deep // 2) + line.lstrip() + " " * (i % 4)] + ["   "] * (i % 5 == 0 and not line.startswith("- spec"))
+    return "\r\n".join(out) + "\r\n\r\n"
+
+
+def test_show_says_where_it_stands_in_the_file():
+    """So that an agent reads and changes just those lines. Whoever takes them out of the file has all of the slice, the workflow or the spec, and nothing else, also when somebody has edited it by hand."""
+    d, tried, several_ = folder(), 0, 0
+    for text in (*(f.read_text() for f in SAMPLE), PLANS, AGAIN, ONCE, grown(ORDER, "Late")):
+        for i, now in enumerate((text, untidy(text))):
+            f = d / f"{i}.md"
+            f.write_bytes(now.encode())
+            m, lines, top = M.parse(f.read_text()), now.splitlines(), re.split(r"^ *## ", now, maxsplit=1, flags=re.M)[0]
+            for kind, name in [("workflow", w["name"]) for w in m["workflows"]] + [("slice", n) for _, n in M.slices_of(m)] + [("spec", s["title"]) for s in m.get("specs", [])]:
+                where = M.stands_in(f, kind, name)
+                assert re.fullmatch(rf"{i}\.md, (line \d+|lines \d+( to \d+)?(, \d+( to \d+)?)*( and \d+( to \d+)?)?)", where), where
+                places = [tuple(map(int, p.split(" to "))) for p in re.findall(r"\d+(?: to \d+)?", where[len(f"{i}.md, line"):])]
+                taken = [lines[p[0] - 1:p[-1]] for p in places]
+                assert all(t[0].strip() and t[-1].strip() for t in taken), (where, taken)      # no blank line at either end
+                alone = M.parse("\n".join([top, *(["## W", "### S"][:M.RANKS[kind] - 2]), *(l for t in taken for l in t)]))
+                if kind == "workflow":
+                    assert [w["name"] for w in alone["workflows"]] == [name] and M.write({**alone, "log": [], "formerly": {}}).split("\n## ", 1)[1].rstrip() in M.write(m)
+                elif kind == "slice":
+                    whole = [mo for (_, n), s in M.slices_of(m).items() if n == name for r in s["runs"] for mo in r]
+                    assert [mo for w in alone["workflows"] for mo in w["moments"] if mo.get("slice") != "S"] == whole and len(places) >= len(M.slices_of(alone)) == 1, (where, name)
+                    assert [s["title"] for s in alone.get("specs", [])] == [s["title"] for s in m.get("specs", []) if s["slice"] == name]
+                    several_ += len(places) > 1
+                else:
+                    held = lambda own: [(s["title"], [x["name"] for part in ("given", "when", "then") for x in s[part]], s.get("refused")) for s in own["specs"] if s["title"] == name]
+                    assert held(alone) == held(m)[:1] and len(alone["specs"]) == 1, where
+                tried += 1
+    assert tried > 200 and several_ > 20, (tried, several_)
+
+
+def test_only_a_file_of_its_own_has_lines_to_name():
+    b, restaurant = demo(), SAMPLE[1].read_text()
+    at = lambda text, first: text.splitlines().index(first) + 1
+    said = cli("show", b, "See the menus").splitlines()
+    first = at(restaurant, "### See the menus [done]")
+    second = first + at("\n".join(restaurant.splitlines()[first:]), "### See the menus [done]")
+    assert said[-2].startswith("On the timeline: ") and said[-1] == f"In the file: restaurant.md, lines {first} to {first + 4} and {second} to {second + 5}."
+    assert cli("show", b / "order.md", "See the menus").splitlines()[-1] == said[-1]      # it stands in another outline than was asked about
+    out = cli("show", b, "Take an order", "Accept the order", "OrderPlacedEvent", "An order is rejected while the menu is off")      # each part of an answer names its own
+    assert re.findall(r"^In the file: (\S+), lines", out, re.M) == ["restaurant.md", "order.md", "restaurant.md"] and "\n\nIn the file: restaurant.md, lines 114 to 118.\n" in out + "\n", out
+    f = b / "restaurant.md"
+    f.write_text(f.read_text().replace("## Open a restaurant and keep its menu\n", "\n\n## Open a restaurant and keep its menu\n"))      # nobody has saved that yet
+    assert f"restaurant.md, lines {first + 2} to {first + 6} and " in cli("show", b, "See the menus")
+    d = folder()
+    cli("page", d / "one.html", *SAMPLE)
+    (d / "desk.json").write_text(json.dumps(ODD))
+    assert "In the file" not in cli("show", d / "one.html", "See the menus") + cli("show", d / "desk.json", "Take a mail")      # a board in one page, and a model as JSON
+
+
 def test_where_fields_come_from():
     t = M.Trail(M.parse(M.write(ODD)))
     assert t.of("Ticket opened (by mail)", "from") == "Open ticket.from"

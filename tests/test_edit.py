@@ -18,6 +18,7 @@ import merge as J  # noqa: E402
 import model as M  # noqa: E402
 from gate import other_names  # noqa: E402
 from test_gate import MADE_UP, SAMPLE, SHOP, board, cli  # noqa: E402
+from test_model import grown  # noqa: E402
 
 V1, V2, V3 = "1798000001-aaaa", "1798000002-bbbb", "1798000003-cccc"
 own = lambda text: E.parts(text)[0]
@@ -367,6 +368,35 @@ def test_files_may_have_any_name():
     assert "- till.md: Till" in opened(where, [], V1) and on_board(where / ".before") == files
     d = d.parent / "looks"
     assert "index.html, page.css" not in opened(d, [*came(files), ROOT / "reference/page/page.css", ROOT / "reference/page/page.js"], V1) and on_board(d) == files
+
+
+def test_a_long_outline_is_asked_and_not_read():
+    """`open` says how long it is, and lists its workflows with their slices and states. Of a short one it says what it always did."""
+    long_ = M.write(M.parse(grown(SAMPLE["restaurant.md"], "Lunch", "Dinner").replace("### Lunch Take an order [done]", "### Lunch Take an order [planned]").replace("### Dinner Choose a restaurant [done]", "### Dinner Choose a restaurant")
+                            + "\n## Close for good\n"))
+    files = on_board(board({**SAMPLE, "restaurant.md": long_})[0])
+    top, index, last = opened(pathlib.Path(tempfile.mkdtemp()) / "mine", came(files), V1).split("\n\n")
+    first, *lines = index.splitlines()
+    assert len(long_) > E.LONG > 2 * max(len(files["order.md"]), len(files["courier.md"])) and "tokens" not in top + last and last.startswith("Ask it: `show`, `find`, `notes`. ")
+    assert first == f"restaurant.md has some {round(len(long_) / 4, -2):,.0f} tokens, so it is cheaper to ask than to read. Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):", first
+    want, flow = {}, None
+    for line in long_.split("\n# Log")[0].splitlines():              # each slice once in its workflow, in the outline's order
+        if line.startswith("## "):
+            flow = want.setdefault(line[3:], [])
+        elif line.startswith("### "):
+            name, state = re.match(r"### (.*?)(?: \[(.*)\])?$", line).groups()
+            flow += [f"{M.MARK[state]} {name}" if state else name] * (name not in " ".join(flow))
+    assert lines == [f"- {w}: {', '.join(names)}" if names else f"- {w}" for w, names in want.items()] and len(lines) == 7 and lines[-1] == "- Close for good", lines
+    assert "\u25cb Lunch Take an order," in index and ", Dinner Choose a restaurant," in index
+    for name, text in (("order.md", files["order.md"]), ("restaurant.md", long_)):      # by itself, too; and both when both are long
+        few = {n: t for n, t in files.items() if n in ("index.html", name)}
+        assert opened(pathlib.Path(tempfile.mkdtemp()) / "one", came(few), V1).count(" tokens, so it is cheaper to ask than to read.") == (len(text) > E.LONG), name
+    short = E.LONG
+    try:
+        E.LONG = 6000
+        assert re.findall(r"^(\S+) has some [\d,]+ tokens", opened(pathlib.Path(tempfile.mkdtemp()) / "all", came(files), V1), re.M) == ["order.md", "restaurant.md"]      # courier.md has 5,200 characters
+    finally:
+        E.LONG = short
 
 
 def test_what_cannot_be_opened():

@@ -200,6 +200,9 @@ MISREAD = {                                                           # a readin
 }
 
 
+RANKS = {"workflow": 2, "slice": 3, "spec": 4}                        # what stands in the file in one piece, up to the next line of its rank or a higher one; 1 is the domain and its Log
+
+
 def advised(said):
     """A reading error with what to write instead under its lines. The page complains in the same words as `parse` (page.js), and only the script adds this."""
     def instead(line):
@@ -215,15 +218,17 @@ def advised(said):
     return "\n".join(l for line in said.splitlines() for l in (line, "    " + instead(line)) if l.strip())
 
 
-def parse(text, slips=None):
+def parse(text, slips=None, at=None):
     """The model as layout.py takes it: workflows of moments, specs with their fields in full, findings; and `fields`, each element's usual ones, and `log`. Into `slips` goes, as
-    (line, what), whatever the text says and the model can't hold or takes for something else: written back, the outline would have lost or changed it."""
+    (line, what), whatever the text says and the model can't hold or takes for something else: written back, the outline would have lost or changed it. Into `at`, as (line, rank, name),
+    where things stand (RANKS): each heading, and each line at the margin, which has a name only when it is a spec."""
     m = {"region": "", "lanes": {"roles": [], "events": [], "external": []}, "workflows": [], "specs": [], "findings": [], "fields": {}, "log": [], "formerly": {}}
     wf = sl = moment = spec = actor = None
     level_of, bad, where, in_log = [], [], None, False
     lanes = m["lanes"]
     known = {"people": "roles", "events": "events", "outside": "external", "third parties": "third"}
     slip = lambda why, line=None: slips is not None and slips.append((line or n, why))
+    stands = lambda rank, name=None: at is not None and at.append((n, rank, name))
 
     def braces(s):
         quoted = re.match(r'(?:(?:event|command|view) )?"(?:[^"\\]|\\.)*"', s)
@@ -310,6 +315,7 @@ def parse(text, slips=None):
             continue
         try:
             if line.startswith("# "):
+                stands(1)
                 in_log = line == "# Log" and bool(m["region"])
                 if not in_log and m["region"]:
                     raise Bad("a file holds one domain, and here starts another")
@@ -332,6 +338,7 @@ def parse(text, slips=None):
                 continue
             if line.startswith("## "):
                 wf = {"name": line[3:].strip(), "moments": []}
+                stands(RANKS["workflow"], wf["name"])
                 m["workflows"].append(wf)
                 sl = moment = spec = where = None
                 continue
@@ -340,6 +347,7 @@ def parse(text, slips=None):
                 if wf is None:
                     raise Bad("a slice (###) stands in a workflow (##)")
                 sl, moment, spec, where = None if got.group(1) == LOOSE else {"slice": got.group(1).strip(), **({"status": got.group(2)} if got.group(2) else {})}, None, None, None
+                stands(RANKS["slice"], sl and sl["slice"])
                 if sl:
                     wf["moments"].append(dict(sl))                    # planned by name alone: a moment with nothing in it, until something stands there
                 continue
@@ -356,6 +364,8 @@ def parse(text, slips=None):
                 level_of.pop()
             depth = len(level_of)
             level_of.append(indent)
+            if not depth:
+                stands(RANKS["spec"], body[5:] if body.startswith("spec ") else None)
 
             kind = next((k for p, k in NOTES.items() if body.startswith(p)), None)
             if kind:                                                  # a note is about the line it stands under
@@ -1053,6 +1063,11 @@ def slices_of(m):
     return out
 
 
+def slices_in(m, w):
+    """The slices of a workflow with their states, in a line."""
+    return ", ".join(f"{MARK.get(v['status'], '')} {name}".strip() for (wf, name), v in slices_of(m).items() if wf == w["name"])
+
+
 def summary(m):
     sl = slices_of(m)
     states = [f"{n} {s}" for s in ("done", "in progress", "planned") if (n := sum(1 for v in {k[1]: x["status"] for k, x in sl.items()}.values() if v == s))]
@@ -1624,6 +1639,23 @@ def shown(m, kind, name, board):
                 where.setdefault(part, {}).setdefault(s["slice"], []).append(s["title"])
     out += [f"{part} in specs of: " + "; ".join(f"{sl} ({len(t)})" for sl, t in by.items()) for part, by in where.items()]
     return "\n".join(uniq(out) + [f"note: {f['text']}" for f in m.get("findings", []) if f.get("on") == name])
+
+
+def stands_in(path, kind, name):
+    """Where a workflow, a slice or a spec stands in an outline's file, as the file is now, in words: `order.md, lines 88 to 104 and 131 to 134`. Empty for anything else, and where there is no such file: a board
+    in one page, or a model kept as JSON."""
+    if kind not in RANKS or str(path).endswith(".html") or is_json(path):
+        return ""
+    at, lines, places = [], pathlib.Path(path).read_text(encoding="utf-8").splitlines(), []
+    parse("\n".join(lines), at=at)
+    for i, (first, rank, called) in enumerate(at):
+        if (rank, called) == (RANKS[kind], name):
+            last = next((n for n, r, _ in at[i + 1:] if r <= rank), len(lines) + 1) - 1
+            while not lines[last - 1].strip():
+                last -= 1
+            places.append(f"{first} to {last}" if last > first else str(first))
+    places = places[:1] if kind == "spec" else places                 # of two with one title, `show` tells the first
+    return f"{pathlib.Path(path).name}, line{'s' * (len(places) > 1 or ' ' in places[0])} {listed(places, 'and')}"
 
 
 def show_spec(m, title, wanted=""):
@@ -2466,8 +2498,7 @@ def piece(m, file=None, known=(), left=None):
     e, off = ends(m), uniq(f"{n} ({rule})" for rule, n, _ in adrift(m, known))
     out = [f"## [{m['region']}]({file}): {summary(m)}" if file else f"## {m['region']}: {summary(m)}"]
     for w in m["workflows"]:
-        own = {name: v["status"] for (wf, name), v in slices_of(m).items() if wf == w["name"]}
-        out += [f"- {w['name']}"] + (["  " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items())] if own else [])
+        out += [f"- {w['name']}"] + [f"  {slices_in(m, w)}"] * bool(slices_in(m, w))
     out += [f"- people: {folk(e)}"] if e["people"] else []
     out += [f"- parts: {join_list(e['names'][1:])}"] if e["names"][1:] else []
     out += [f"- third parties: {join_list(e['third'])}"] if e["third"] else []
@@ -2708,7 +2739,9 @@ def answer(what, args):
     if what == "notes":
         said = [notes(models, kinds, around.several)]
     elif question:
-        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found), reading) if what == "show" else (fields_of, field_reading)
+        file = lambda m: next(f for f, x in (*around.mine, *around.rest) if x is m)
+        where = lambda m, kind, name: "".join(f"{chr(10) * (1 + (kind != 'slice'))}In the file: {place}." for place in [stands_in(file(m), kind, name)] if place)
+        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found) + where(m, *found), reading) if what == "show" else (fields_of, field_reading)
         said, found, lost = each(around, question, tell, look)
         files = uniq(files + [f for f, *_ in found])
         if what == "show" and around.alone and any(at_the_edge(*x[1:]) for x in found):
