@@ -1370,14 +1370,12 @@ KINDS = ("event", "command", "view", "screen", "caller", "processor", "spec", "s
 PARTLY = 6                                                            # from here on, a part of a name is enough: as it is, or by its letters
 
 
-def reading(m, wanted, kinds=KINDS):
+def reading(m, wanted):
     """What a name leads to in an outline, as (the way it was read, [(kind, name)]), by the strictest way that leads anywhere: exactly the name (0), one it had before (1), an address off the page
-    or the same letters with the words split or joined (2 to 5), or a part of the name (PARTLY, and then by its letters). An address: `order--event-order-placed--place-an-order` (page.js: whereTo).
-    `kinds`: where only some will do."""
+    or the same letters with the words split or joined (2 to 5), or a part of the name (PARTLY, and then by its letters). An address: `order--event-order-placed--place-an-order` (page.js: whereTo)."""
     triggers = [t for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t]
     everything = uniq([("slice", k[1]) for k in slices_of(m)] + [("workflow", w["name"]) for w in m["workflows"]] + [(k, n) for n, k in kinds_in(m).items()] +
                       [("screen" if k == "placeholder" else k, t[k]) for t in triggers for k in ("screen", "caller", "processor", "placeholder") if t.get(k)] + [("spec", s["title"]) for s in m.get("specs", [])])
-    everything = [e for e in everything if e[0] in kinds]
     low, called = plain(wanted).lower(), {e: [e[1], *(a for a, bs in m.get("formerly", {}).items() if e[1] in bs)] for e in everything}      # its name, then those it had
     ways = [lambda e: e[1].lower() == low, lambda e: low in map(str.lower, called[e]), *(lambda e, way=way: any(means(wanted, e[0], n, *way) for n in called[e]) for way in readings(wanted)), lambda e: low in e[1].lower(),
             lambda e: len(bare(low)) > 3 and bare(low) in bare(e[1])]
@@ -2131,7 +2129,7 @@ counted = lambda index, what: int((re.search(rf"(\d+) {what}s?\b", re.split(r": 
 
 
 slices_told = lambda index: [n for l in index.splitlines() if l.startswith("  ") for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l))]
-lines_told = lambda text: [l.replace("??? ", "") for l in re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*?)(?: \u00b7 \d+ specs?)?$", text.split("\nOpen:\n")[0], re.M)]      # each slice's steps, without its state and how many specs it has
+lines_told = lambda text: [l.replace("??? ", "") for l in re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*?)(?: \u00b7 \d+ specs?)?$", text, re.M)]      # each slice's steps, without its state and how many specs it has
 names_told = lambda line: [n for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) ", line) if n]      # one that holds a separator comes in pieces, but so it does before a change and after it
 itself = lambda name: re.sub(r"( again| \u00b7 \d+ specs?)+$", "", name)      # without what stands behind it in some places only
 

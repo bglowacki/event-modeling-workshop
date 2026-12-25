@@ -250,7 +250,7 @@ def indexes(folder, models, outlines):
     how long they are, and what to ask."""
     long, said = {n: f"{round(len(outlines[n]) / 4, -2):,.0f} tokens" for n in models}, {}
     for n, m in models.items():
-        top = [l.strip() for l in outlines[n].split("\n## ")[0].splitlines() if re.match(r"\s*- (?:people:|outside:|third parties:|[?!] |Assumed:|Accepted:)", l)]
+        top = [l.strip() for l in re.split(r"^\s*## ", outlines[n], maxsplit=1, flags=re.M)[0].splitlines() if re.match(r"\s*- (?:people:|outside:|third parties:|[?!] |Assumed:|Accepted:)", l)]
         said[n] = "\n".join([f"\n{n} has some {long[n]}, so it is cheaper to ask than to read." + " At its top stands:" * bool(top), *top, "Its slices, workflow by workflow (\u25cf done, \u25d0 in progress, \u25cb planned):",
                              *(f"- {w['name']}" + f": {slices_in(m, w)}" * bool(slices_in(m, w)) for w in m["workflows"])])
     here, room = [], INDEX - 40 * len(said)                           # each may have to be named among the others

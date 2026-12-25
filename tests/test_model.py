@@ -239,7 +239,7 @@ def test_show_names_the_scenarios_that_rest_on_a_slice():
     assert rests(b, "Open a restaurant") == ["RestaurantCreatedEvent in Take the menu off, Put the menu back on, Change the menu and Take an order"] and "RestaurantCreatedEvent in " not in cli("show", b, "Take an order")
     assert not rests(b, "RestaurantCreatedEvent") and "Given in scenarios" not in M.show(order, "Reject the order")      # it says so itself, and the page's copy has only the slice
     d = folder()
-    (d / "a.md").write_text("# Till\n- events: Till\n## Sell\n### Take money\n- command Take money\n  - event Money taken\n  - event Till opened\n### Close\n- command Close\n  - event Till closed\n- spec Not today\n  - given Till opened\n  - when Close\n  - then refused: it was opened today\n")
+    (d / "a.md").write_text("# Till\n- events: Till\n## Sell\n### Take money\n- command Take money\n  - event Money taken\n  - event Till opened\n- spec Not twice\n  - given Money taken\n  - when Take money\n  - then refused: it is paid\n### Close\n- command Close\n  - event Till closed\n- spec Not today\n  - given Till opened\n  - when Close\n  - then refused: it was opened today\n")
     (d / "b.md").write_text("# Books\n- events: Books\n- outside: Till\n## Keep\n### See the money\n- event Money taken (Till)\n- view Money\n  - from Money taken\n### Close the year\n- command Close the year\n  - event Year closed\n- spec Too early\n  - given Money taken\n  - when Close the year\n  - then refused: there is more to come\n")
     cli("page", d / "p", d / "a.md", d / "b.md")
     assert rests(d / "p", "Take money") == ["Money taken in Close the year (Books); Till opened in Close"]      # in another domain that takes it in, too
@@ -1287,6 +1287,10 @@ def test_what_a_big_board_leaves_out_goes_part_by_part():
     whole, had = boards[0], list(map(M.parts_of, boards[0]))
     first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
     assert first[1:] == whole[1:] and first[0] == whole[0][:whole[0].index("Before the last change:")]
+    half = M.laid(had[1][0], had[1][1][:1])                            # steps are missing, and nothing says how many there were: then no number is made of the others
+    assert " steps, " not in M.fit([half, whole[2]], len(half) + len(whole[2]) - 1)[0].split("\n")[0]
+    names = M.piece(M.parse("# Desk\n## Look\n### Look\n- view Seen\n  - from Done\n## Do\n" + "".join(f"### Do the thing with number {i} [planned]\n" for i in range(40))), "desk.md")
+    assert M.parts_of(M.fit([names], 400)[0])[1] == [] != M.parts_of(M.fit([names], len(names) - 1)[0])[1]      # no steps where the slices have no names, though these would have room
     then = M.fit(list(whole), sum(len(M.laid(*h[:3])) for h in had) - 1)      # and when that has gone everywhere, the longest workflow of the longest
     assert [len(M.parts_of(p)[1]) for p in then] == [1, 2, 2, 1] and max(had[0][1], key=len) not in then[0]
 

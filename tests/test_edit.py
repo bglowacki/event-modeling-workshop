@@ -1015,7 +1015,7 @@ def test_mark_finds_a_slice_as_show_does():
     assert two == "'Mark the order as prepared' is a slice in Order and Restaurant. Say which one is meant: `order--slice-mark-the-order-as-prepared` or `restaurant--slice-mark-the-order-as-prepared`."
     for way in re.findall(r"`(.*?)`", two):                            # and that works as it stands there
         assert list(marked(d, way, "planned")[1]) == [f"{way.split('--')[0]}.md"] and "To publish" in saved(d)
-    assert says("menu").startswith("'menu' could be, in Restaurant: See the menus (slice); Take the menu off (slice); ") and says("See the menu s").startswith("See the menus: done already")
+    assert says("menu").startswith("'menu' could be, in Restaurant: See the menus (slice); Take the menu off (slice); ") and "(view)" not in says("menu") and says("See the menu s").startswith("See the menus: done already")
     assert says("ay ye") == "'ay ye' is only a part of a name: 'Say yes' in Order. To change something, give all of it." and says("Take an").startswith("'Take an' is only a part of a name: 'Take an order' in Restaurant.")
     assert says("Take the menus off") == "Nothing in Order, Restaurant or Courier is called 'Take the menus off'; did you mean 'Take the menu off'? `brief` lists the names."
     for name, what in (("PlaceOrderCommand", "a command in Order, and only a slice has a state. Its slice: Place an order."), ("place order", "the command PlaceOrderCommand in Order, and only a slice has a state. Its slice: Place an order."),
@@ -1036,12 +1036,13 @@ def test_mark_finds_a_slice_as_show_does():
 def test_mark_does_not_guess():
     """A name that something else has is no slice's, though it may be a part of one. A slice that has it all is meant, whatever else is called so."""
     d = pathlib.Path(tempfile.mkdtemp()) / "mine"
-    opened(d, came(on_board(board({"till.md": M.write(M.parse(TILL.replace("### Take the money [done]", "### Take the money at the Counter [done]").replace("### See the sales of a day [done]", "### Sales [done]"))), "books.md": SHOP["books.md"]})[0])), V1)
+    opened(d, came(on_board(board({"till.md": M.write(M.parse(TILL.replace("### Take the money [done]", "### Take the money at the Counter [done]").replace("### See the sales of a day [done]", "### Sales [done]"))), "books.md": SHOP["books.md"].replace("### See what was sold [", "### Sell something [")})[0])), V1)
     says = lambda *words, **more: marked(d, *words, **more)[0].replace("STOP Nothing was changed. ", "", 1)
-    for name, what in (("Counter", "a screen in Till, and only a slice has a state. Its slice: Take the money at the Counter."), ("counter", "a screen in Till, "), ("Money taken", "an event in Till, "), ("Sell something", "a workflow in Till, and only a slice has a state. Its slices: "),
+    for name, what in (("Counter", "a screen in Till, and only a slice has a state. Its slice: Take the money at the Counter."), ("counter", "a screen in Till, "), ("Money taken", "an event in Till, "), 
                        ("till--screen-counter", "the screen Counter in Till, "), ("Bring money", "a command in Till, and only a slice has a state. Its slice: Bring the money to the bank."), ("Clerk", "a person in Till: "), ("Bank", "another system for Till: ")):
         assert says(name, "planned").startswith(f"'{name}' is {what}"), (name, says(name, "planned"))
     assert says("Sales", "planned").startswith("Sales: done \u2192 planned, 1 place in till.md.")      # a screen is called so, too
+    assert says("Sell something", "in progress").endswith(" \u2192 in progress, 1 place in books.md.\n" + f"`save {d} --by <skill>` checks that and says what to publish.")      # and a workflow, in the other outline
     d = start(SAMPLE)[1]
     out, changed = marked(d, "Restaurant orders", "planned")           # a part of `See my restaurant orders`, on which that screen doesn't stand
     assert not changed and out.endswith("'Restaurant orders' is a screen in Restaurant, and only a slice has a state. Its slices: See the orders, Mark the order as prepared.")

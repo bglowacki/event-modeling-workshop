@@ -108,6 +108,7 @@ def careful(text):
         yield "workflows swapped", put([*flows[:i], flows[i + 1], flows[i], *flows[i + 2:]])
     yield "every state another", re.sub(r"^(### .*) \[(planned|in progress|done)\]$", lambda g: f"{g[1]} [{'done' if g[2] == 'planned' else 'planned'}]", text, flags=re.M)
     yield "no states", re.sub(r"^(### .*[^\]]) \[(planned|in progress|done)\]$", r"\1", text, flags=re.M)
+    yield "every placeholder settled", re.sub(r"^(\s*- \w+ )\?\?\? ", r"\1", text, flags=re.M)
     yield "no purposes", re.sub(r"^(## .*\n)\w.*\n", r"\1", text, flags=re.M)
     for w, flow in enumerate(flows):
         here = lambda *blocks: put([*flows[:w], [flow[0], *blocks], *flows[w + 1:]])

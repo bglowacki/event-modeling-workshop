@@ -1074,7 +1074,7 @@ def test_a_big_board_remembers_by_numbers():
 
 def cuts(p):
     """All that a big board can leave of a domain's part of the overview, by how much room there is (model.fit): from the barest to the whole."""
-    return M.uniq(M.fit([p], room)[0] for room in range(0, len(p) + 1, 5))
+    return M.uniq(M.fit([p], room)[0] for room in [*range(0, len(p), 5), len(p)])
 
 
 def test_what_is_told_of_some_steps_only():
@@ -1087,6 +1087,10 @@ def test_what_is_told_of_some_steps_only():
     assert ["28 steps, " in l for l in first] == [False, True] * 3 + [True, False] and ["\n  \u25cf Open a restaurant, " in p for p in parts] == [False] * 2 + [True] * 6 and ["\nOpen:\n" in p for p in parts] == [False] * 4 + [True] * 4
     assert "\nPrepare an order (" in parts[6] and "\nOpen a restaurant and keep its menu (" not in parts[6]      # the longer one of its two workflows comes last
 
+    odd = text.replace("# Restaurant\n", "# 3 steps to a pizza, 9 specs\n", 1)      # numbers in its name count nothing
+    named = cuts(M.piece(M.parse(odd), "restaurant.md"))
+    assert ["28 steps, " in p.split("\n")[0] for p in named] == [False, True] * 3 + [True, False] and says(odd, named) == [[]] * 8
+
     problem, off, spec, step = "count 1 of 8 problems", "slice Take the menu off", "count 1 of 10 specs", "count 2 of 28 steps"      # from its screen to the command, and on to the event
     assert says(text.replace(slice_("Take the menu off"), "")) == [[spec, "count 1 of 12 slices", problem], [step, spec, "count 1 of 12 slices", problem], [off, spec, problem], [off, step, spec, problem],
                                                                    [off, spec], [off, step, spec], [off, step, spec], [off + " with 1", spec]]
@@ -1095,6 +1099,9 @@ def test_what_is_told_of_some_steps_only():
     again = slice_("Take an order", 1)                                 # the screen and the command stand elsewhere as well, but not one before the other
     assert says(text.replace(again, re.sub(r"  - screen .*\n", "", again)), parts[4:]) == [[], ["count 1 of 28 steps"], [], []]
     assert says(text.replace(slice_("See the menus", 1), "\n"), parts[5:]) == [[], [], ["step See the menus again"]]      # one of its two places, and all that it shows stands elsewhere too
+    assert says(text.replace(again, ""), parts[7:]) == [["step RestaurantOrderRejectedEvent"]]
+    nothing = re.sub(r"^- (?:command|view|event|spec) .*\n(?:  .*\n)*", "", text, flags=re.M)
+    assert [s[0] for s in says(nothing, parts[1:6:2])] == ["count 28 of 28 steps"] * 3 and says(text.replace("### Take the menu off [", "### Take the menu off \u2192 now ["), parts[5:6]) == [[]]      # with such a name nobody can count them
 
 
 def styled(text, how):
@@ -1105,19 +1112,46 @@ def styled(text, how):
     return M.write(walk(m))
 
 
+WATCH = """# Desk
+- people: Clerk
+- events: Desk
+- outside: Bank
+## Watch the bank
+### Keep an eye on it [done]
+- event Money arrived (Bank)
+- command Ring a bell
+  - event Bell rung
+### Open the door [done]
+- view Bells to answer
+  - from Bell rung
+- command Open the door
+  - processor Keep an eye on it reads Bells to answer
+  - event Door opened
+### Keep an eye on it [done]
+- view What came
+  - from Money arrived
+  - screen Desk (Clerk)
+### Keep an eye on it again [planned]
+- view What came
+  - from Door opened
+  - screen Desk (Clerk)
+"""                                                                   # an event told with the view it feeds, once they stand together; a processor called like the slice beside it; and a slice like the second place of another
+
+
 def test_what_only_stands_elsewhere_now_is_not_gone():
     """A save stops at what is called gone. So nothing is that somebody only moved, parted, brought together or added to, in any part of an overview that a big board can leave, whatever is in the names:
     an overview puts them side by side with commas, colons and arrows of its own."""
-    seen = 0
-    for name, hows in (("order.md", ("{}", "{}, for now")), ("restaurant.md", ("{}", "{}, for now", "{}: at night", "x: {}", "{}; or not", "{} \u2192 done", "[{}] list", "{} again", "{} \u00b7 2 specs"))):
-        for how in hows:
-            text = styled(SAMPLE[name], how)
-            parts = cuts(M.piece(M.parse(text), name))
-            assert how in ("{}", "x: {}") or how[3:] in parts[-1] and M.write(M.parse(text)) == text
-            for what, new in careful(text):
-                m = M.parse(new)
-                assert not any(M.gone_since(p, m) for p in (parts if how == "{}" else parts[-3:])), (how, name, what, [M.gone_since(p, m) for p in parts])
-                seen += 1
+    seen, restaurant = 0, SAMPLE["restaurant.md"]
+    texts = {"as it is": restaurant, "with \u2699": SAMPLE["order.md"], "\u2699, for now": styled(SAMPLE["order.md"], "{}, for now"), "names that look alike": M.write(M.parse(WATCH)),
+             "slices: at night": re.sub(r"^(### .*) \[", r"\1: at night [", restaurant, flags=re.M), "one name begins with another": restaurant.replace("### See the orders [", "### Take an order: the list ["),
+             "a number of specs of its own": styled(SAMPLE["courier.md"], "{} \u00b7 2 specs")}
+    for what, text in {**texts, **{how: styled(restaurant, how) for how in ("{}, for now", "{}: at night", "x: {}", "{}; or not", "{} \u2192 done", "[{}] list", "{} again")}}.items():
+        parts = cuts(M.piece(M.parse(text), "x.md"))
+        assert M.write(M.parse(text)) == text, what
+        for edit, new in careful(text):
+            m = M.parse(new)
+            assert not any(M.gone_since(p, m) for p in (parts if what in texts else parts[-3:])), (what, edit, [M.gone_since(p, m) for p in parts])
+            seen += 1
     assert seen > 900, seen
 
 
