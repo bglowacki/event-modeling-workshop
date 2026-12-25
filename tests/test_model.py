@@ -3,6 +3,8 @@
 import hashlib
 import json
 import pathlib
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1225,6 +1227,23 @@ def test_what_is_asked_about_and_what_is_asked():
     assert run("find", b, "manifest.json").stdout == "Nothing in Order, Restaurant or Courier holds 'manifest.json'.\n"      # the last is always the text
     assert run("show", ".", "x").stderr.startswith("There is no outline in this folder. Get index.html and the outlines from the board")
     assert "`find` needs more than that" in run("find", b).stderr and "`show` needs more than that" in run("show", b).stderr
+
+
+def test_the_query_skill_works_as_it_is_written():
+    """An agent reads nothing else for a question, so every command in it does as it stands there."""
+    d = folder()
+    cli("page", d / "src", *SAMPLE)
+    fill = {"<the files>": " ".join(str(f) for f in sorted((d / "src").iterdir())), "<all of it>": "order--event-orderplacedevent--place-an-order", "<text>": "never answers", "<person>": "Customer", "<slice>": "Place an order",
+            "<name>": "OrderPlacedEvent", "<element>": "OrderPlacedEvent", "<field>": "orderId", "<file>": "order.md", "<copy>": str(SAMPLE[0])}
+    lines = re.findall(r"`model\.py ((?:open|brief|find|show|notes|fields|check) [^`]*)`", (ROOT / "skills" / "event-model-board-query" / "SKILL.md").read_text())
+    assert {l.split()[0] for l in lines} == {"open", "brief", "find", "show", "notes", "fields", "check"}
+    for line in sorted(lines, key=lambda l: not l.startswith("open ")):      # step 1 has a question already, and step 3 the folder to ask
+        base, _, some = line.partition(" [")
+        for one in [base] + [f"{base} {x}" for x in re.split(r" or | \\\| ", some.rstrip("]")) if x]:      # `[a \| b]`: without it, and with each
+            for blank, value in fill.items():
+                one = one.replace(blank, value)
+            got = subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), *shlex.split(one)], capture_output=True, text=True, cwd=d)
+            assert not re.search("<|>", one.replace("-->", "")) and got.returncode == 0 and got.stdout.strip() and "Nothing in Order" not in got.stdout, (one, got)
 
 
 def test_a_name_counts_as_strictly_as_any_domain_has_it():
