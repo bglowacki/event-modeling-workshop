@@ -1239,6 +1239,7 @@ def test_what_a_big_board_leaves_out_goes_part_by_part():
                 assert set(flows) <= set(M.parts_of(w)[1]) and still in ("", M.parts_of(w)[2])      # as it stood there, or not at all
                 assert re.sub(r", \d+ steps", "", index.split("\n")[0]) == w.split("\n")[0] and (" steps, " in index.split("\n")[0]) == (len(flows) < len(M.parts_of(w)[1]))
                 assert [l for l in w.split("\n\n")[0].split("\n")[1:] if not l.startswith("  ")] == [l for l in index.split("\n")[1:] if not l.startswith("  ")]      # the workflows, the people, what crosses
+                assert M.told_ends(p) == M.told_ends(w) and M.told_print(p) == M.told_print(w) != "" and M.cut("# x\n\n" + p)[2] == [p]      # and all that a save or a check takes from here
             seen.add(tuple(left))
     assert len(seen) > 20, len(seen)
     first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
@@ -2033,9 +2034,10 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
     many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
-    for n in (5, 9, 18):
+    for n, still in ((5, 5), (9, 6), (18, 0)):
         big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
-        assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])] and len(big) > .9 * M.LIMIT
+        assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])]
+        assert big.count("\nOpen:\n") == still and big.count(" steps, ") > n / 2 and len(big) > .9 * M.LIMIT, (n, big.count("\nOpen:\n"), big.count(" steps, "))
     broken = demo[0].replace("- given OrderPlacedEvent", "- given OrderPlacdEvent", 1)
     assert broken != demo[0]
     cases = [demo, [broken, *demo[1:]], [broken, demo[1].replace("[done]", "[planned]", 1), demo[2]], [broken, demo[1], None], [demo[0], demo[1], demo[2].replace("- command ", "- comand ", 1)], [t.replace("\n", "\r\n") for t in demo]]
