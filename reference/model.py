@@ -3,14 +3,15 @@
 
     python3 model.py brief BOARD [DOMAIN]...          what is on the board and what is going on, in every domain or in those: about a page each
     python3 model.py find BOARD TEXT                  every line that holds a text, and the slice it stands in
-    python3 model.py show BOARD NAME...               one slice, workflow, element or spec, with what it needs from others; by its name, one it had before, or its address on the page
+    python3 model.py show BOARD NAME...               one slice, workflow, element or spec, with what it needs from others and its lines in the file; by its name, one it had before, or its address on the page
     python3 model.py notes BOARD [KIND]...            what is unsettled. KIND: problem, question, assumption, placeholder or accepted; all of them without one
     python3 model.py fields BOARD [NAME]...           where each field comes from, and which have no source, those on screens too; NAME is an element, a field, a screen or a slice
     python3 model.py template [PATTERN]               what a slice holds, to fill in: state change, state view, automation or translation; without a pattern, which one to take
     python3 model.py check BOARD [DOMAIN]...          warnings against the method's rules, and the ends without a match between the domains; with --observe, what to look into as well
     python3 model.py check FILE --was OLD             what changed in one outline since then, and what would stop a save
     python3 model.py open DIR FILE... [--version V]   a board's files, as they came from the artifact, whatever the copies are called: into DIR, under their own names, to ask them or to change them. A
-                              copy of how they were stays with them. When the board has changed meanwhile, the same again: an edit that is in DIR is put on the newer files
+                              copy of how they were stays with them. Of a long outline, cheaper to ask than to read, it lists the slices. When the board has changed meanwhile, the same again: an edit that is
+                              in DIR is put on the newer files
     python3 model.py open DIR --published V           after a publish went through: what was saved in DIR is what the board has now, as version V
     python3 model.py check DIR                        of a DIR that `open` made: what a save of the edit in it would say; with no edit in it, what `check` says of any BOARD
     python3 model.py save DIR [--by WHO]              all outlines changed in DIR, or none of them, and what to publish then, over which version; --remove and --open as below
@@ -202,7 +203,8 @@ MISREAD = {                                                           # a readin
 
 
 SLICE = re.compile(r"### (.*?)(?: \[(planned|in progress|done|[^\[\]]*)\])?$")      # a slice's heading: its name, its state
-RANKS = {"head": 0, "workflow": 2, "slice": 3, "spec": 4, "fields": 5}      # what stands in the file in one piece, up to the next line of its rank or a higher one. 1 is the domain and its Log, a head what a workflow says before its slices
+# What stands in the file in one piece, up to the next line of its rank or a higher one. A head is what a workflow says of itself, before its slices; 1 is the domain's name and its Log.
+RANKS = {"head": 0, "workflow": 2, "slice": 3, "spec": 4, "fields": 5}
 
 
 def advised(said):
@@ -2634,7 +2636,8 @@ def less_steps(p):
 
 def fit(pieces, room, mine=None):
     """On a big board parts go until the rest has room, the least needed first: what changed before the last change, then the steps, one workflow at a time, then what is open in a domain, all of it,
-    then the names of its slices. Each time from the domain whose part is the longest at that moment, and from the one just changed after the others. The workflows' names, the people, what crosses and the numbers always stay."""
+    then the names of its slices. Each time from the domain whose part is the longest at that moment, and from the one just changed after the others. The workflows' names, the people, what crosses
+    and the numbers always stay."""
     for shorter in (lambda p: laid(*parts_of(p)[:3]), less_steps, lambda p: laid(*parts_of(p)[:2]), lambda p: re.sub(r"\n  .*", "", p)):
         while sum(map(len, pieces)) > room and (long := [i for i, p in enumerate(pieces) if shorter(p) != p]):
             i = max(long, key=lambda i: (i != mine, len(pieces[i])))

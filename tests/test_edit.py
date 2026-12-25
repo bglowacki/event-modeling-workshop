@@ -5,7 +5,9 @@ import collections
 import pathlib
 import random
 import re
+import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -528,6 +530,43 @@ def test_one_command_line_does_it():
     assert ", and ready for the next change." in cli("open", fresh, "--published", now())
     assert "Nothing in" in cli("save", fresh)
     assert "Nobody has opened" in cli("save", pathlib.Path(tempfile.mkdtemp()), ok=False)
+
+
+# ---- as the edit skill says ----------------------------------------------
+def test_the_edit_skill_works_as_it_is_written():
+    """An agent reads nothing else for a request, so every command in it does as it stands there, one after the other."""
+    files = start(SAMPLE)[0]
+    d = pathlib.Path(tempfile.mkdtemp())
+    fill = {"<the files>": " ".join(map(str, came(files))), "<that version>": V1, "<slice>": "Accept the order", "<old>": "OrderPlacedEvent", "<new>": "Order placed", "<text>": "never answers", "<name>": "Order placed", "<pattern>": "automation"}
+    lines = re.findall(r"`model\.py ([a-z][^`]*)`", (ROOT / "skills" / "event-model-edit" / "SKILL.md").read_text())
+    assert [l.split()[0] for l in lines] == ["open", "mark", "rename", "find", "show", "template", "template", "save", "open"], lines
+    for line in lines:
+        for blank, value in {**fill, "<the new version>": now()}.items():
+            line = line.replace(blank, value)
+        got = subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), *shlex.split(line)], capture_output=True, text=True, cwd=d)
+        assert not re.search("<|>", line) and got.returncode == 0 and got.stdout.strip(), (line, got)
+    text = (d / "board" / "order.md").read_text()
+    assert "### Accept the order [done]" in text and "- event Order placed {" in text and "- formerly OrderPlacedEvent \u2192 Order placed" in text
+
+
+def test_a_rule_in_a_long_domain_needs_no_reading_of_it():
+    """36 slices, some 11,000 tokens. What the skill's steps print of it are 2,000 at most, and whoever changes just the lines that `show` names gets through the save, led to all that the change touches."""
+    text = re.sub(r"^- spec (.*)\n((?:  - .*\n)+)", lambda g: g[0] + "".join(f"- spec {g[1]}, {when}\n{g[2]}" for when in ("on a holiday", "late at night", "for two tables at once", "after a long wait")), grown(SAMPLE["restaurant.md"], "Lunch", "Dinner"), flags=re.M)
+    text = re.sub(r"menuItems: [^,}]+", "menuItems: Margherita at 9.50 and Quattro Formaggi at 12.00 and Calzone at 11.00", text)
+    files = on_board(board({"restaurant.md": M.write(M.parse(text)), "order.md": SAMPLE["order.md"]})[0])
+    d = pathlib.Path(tempfile.mkdtemp()) / "board"
+    said_ = [opened(d, came(files), V1), cli("show", d, "Take an order"), cli("show", d, "RestaurantMenuChangedEvent")]
+    assert len({n for _, n in M.slices_of(M.parse(files["restaurant.md"]))}) == 36 and len(files["restaurant.md"]) // 4 > 10000 and sum(map(len, said_)) // 4 < 2000, (len(files["restaurant.md"]) // 4, [len(s) // 4 for s in said_])
+    places = [tuple(map(int, p)) for p in re.findall(r"(\d+) to (\d+)", said_[1].splitlines()[-1])]
+    lines = (d / "restaurant.md").read_text().splitlines()
+    assert len(places) == 2 and all(lines[first - 1] == "### Take an order [done]" for first, _ in places)      # the slice stands at two places, and its specs at the first
+    lines[places[0][1]:places[0][1]] = ["- spec An order for what has just come off the menu", "  - given RestaurantCreatedEvent", "  - given RestaurantMenuChangedEvent", "  - when PlaceRestaurantOrderCommand", "  - then refused: the menu has changed"]
+    (d / "restaurant.md").write_text("\n".join(lines) + "\n")
+    out = saved(d, who="event-model-edit")
+    assert "+ spec Take an order: An order for what has just come off the menu" in out and "- Does something else now, and still done: Take an order." in out and "To publish" in out, out
+    assert "2 places in restaurant.md" in cli("mark", d, "Take an order", "planned")
+    out = saved(d, who="event-model-edit")
+    assert "~ slice Take an order: done \u2192 planned" in out and "still done" not in out and "Two states" not in out and "To publish" in out, out
 
 
 # ---- a name on the whole board -------------------------------------------
