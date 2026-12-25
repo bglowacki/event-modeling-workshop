@@ -1666,11 +1666,13 @@ def lines_said(places):
     return f"line{'s' * (len(said) > 1 or ' ' in said[0])} {listed(said, 'and')}"
 
 
-def for_an_edit(path, m, kind, name):
+def for_an_edit(path, m, wanted, kind, name):
     """What `show` adds for whoever changes what it has told, who then needn't read the file for it: the lines to read and to change. For a slice also where the fields stand of what it shows again, for they stand
     only once, and what its workflow says of itself, which may no longer be true."""
     places = places_in(path)
-    mine = [p for p in places if p[:2] == (RANKS.get(kind), name)][:1 if kind == "spec" else None]      # of two specs with one title, `show` tells the first
+    mine = [p for p in places if p[:2] == (RANKS.get(kind), name)]
+    if kind == "spec":                                                # two slices can each have one of that title, as show_spec has it
+        mine = [p for p in mine if any(r == RANKS["slice"] and first <= p[2] <= last and told_in(wanted, sl or "") for r, sl, first, last in places)] or mine
     if not mine:
         return ""
     here, more = lambda line: any(first <= line <= last for *_, first, last in mine), []
@@ -2525,8 +2527,7 @@ def slice_named(around, wanted):
             sys.exit(why)
         if no_card(wanted, [*around.mine, *around.rest], around.away):
             sys.exit(why)
-        inside = lambda w, mo: w["name"] == name if kind == "workflow" else name in names_of(mo)
-        own = uniq(s["slice"] for s in m.get("specs", []) if s["title"] == name) if kind == "spec" else uniq(mo["slice"] for w in m["workflows"] for mo in w["moments"] if mo.get("slice") and inside(w, mo))
+        own = uniq(sl for w, sl in slices_of(m) if w == name) if kind == "workflow" else uniq(stands_in(m, kind, name))
         what = f"a{'n' * (kind == 'event')} {kind}" if name.lower() == wanted.lower() else f"the {kind} {name}"
         sys.exit(f"'{wanted}' is {what} in {m['region']}, and only a slice has a state." + f" Its slice{'s' * (len(own) > 1)}: {join_list(own)}." * bool(own))
     asked = [x for x in found if any(x[1] is m for _, m in around.mine)]
@@ -2832,7 +2833,7 @@ def answer(what, args):
         said = [notes(models, kinds, around.several)]
     elif question:
         file = lambda m: next(f for f, x in (*around.mine, *around.rest) if x is m)
-        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found) + for_an_edit(file(m), m, *found), reading) if what == "show" else (fields_of, field_reading)
+        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found) + for_an_edit(file(m), m, wanted, *found), reading) if what == "show" else (fields_of, field_reading)
         said, found, lost = each(around, question, tell, look)
         files = uniq(files + [f for f, *_ in found])
         if what == "show" and around.alone and any(at_the_edge(*x[1:]) for x in found):

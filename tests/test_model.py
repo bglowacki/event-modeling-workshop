@@ -159,7 +159,7 @@ def test_show_says_where_it_stands_in_the_file():
             f.write_bytes(now.encode())
             m, lines, top = M.parse(f.read_text()), now.splitlines(), re.split(r"^ *## ", now, maxsplit=1, flags=re.M)[0]
             for kind, name in [("workflow", w["name"]) for w in m["workflows"]] + [("slice", n) for _, n in M.slices_of(m)] + [("spec", s["title"]) for s in m.get("specs", [])]:
-                where = M.for_an_edit(f, m, kind, name).splitlines()[-1]
+                where = M.for_an_edit(f, m, name, kind, name).splitlines()[-1]
                 assert re.fullmatch(rf"In the file: {i}\.md, (line \d+|lines \d+( to \d+)?(, \d+( to \d+)?)*( and \d+( to \d+)?)?)\.", where), where
                 places = [tuple(map(int, p.split(" to "))) for p in re.findall(r"\d+(?: to \d+)?", where.split(".md, line")[1])]
                 taken = [lines[p[0] - 1:p[-1]] for p in places]
@@ -174,7 +174,7 @@ def test_show_says_where_it_stands_in_the_file():
                     several_ += len(places) > 1
                 else:
                     held = lambda own: [(s["title"], [x["name"] for part in ("given", "when", "then") for x in s[part]], s.get("refused")) for s in own["specs"] if s["title"] == name]
-                    assert held(alone) == held(m)[:1] and len(alone["specs"]) == 1, where
+                    assert held(alone) == held(m) and len(alone["specs"]) == len(places), where
                 tried += 1
     assert tried > 200 and several_ > 20, (tried, several_)
 
@@ -192,6 +192,11 @@ def test_only_a_file_of_its_own_has_lines_to_name():
     f = b / "restaurant.md"
     f.write_text(f.read_text().replace("## Open a restaurant and keep its menu\n", "\n\n## Open a restaurant and keep its menu\n"))      # nobody has saved that yet
     assert f"restaurant.md, lines {first + 2} to {first + 6} and " in cli("show", b, "See the menus")
+    f.write_text(f.read_text().replace("- spec A menu is put on\n", "- spec A menu is taken off\n"))      # two slices have a scenario of that title: both are told, or the one in the slice that is named
+    off, on = (at(f.read_text(), f"### {name} [done]") for name in ("Take the menu off", "Put the menu back on"))
+    for name, lines in (("A menu is taken off", f"lines {off + 5} to {off + 8} and {on + 4} to {on + 7}"), ("restaurant--spec-a-menu-is-taken-off--put-the-menu-back-on", f"lines {on + 4} to {on + 7}")):
+        out = cli("show", b, name)
+        assert f"\n\nIn the file: restaurant.md, {lines}.\n" in out and out.count("- spec A menu is taken off\n") == lines.count(" to "), out
     d = folder()
     cli("page", d / "one.html", *SAMPLE)
     (d / "desk.json").write_text(json.dumps(ODD))
