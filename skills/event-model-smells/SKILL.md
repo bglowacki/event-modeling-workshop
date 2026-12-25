@@ -10,6 +10,14 @@ Find what a domain's event model reveals about its design, and raise it as quest
 
 This is different from `event-model-review`. The review checks what the model itself shows (is it drawn and connected as the method requires, does every fact have an origin and a reader) and fixes it. This skill starts from a correct drawing and asks whether the design behind it is sound. It changes nothing in the model, and raises nothing the review already covers.
 
+**Read first:** [`SMELLS.md`](../../reference/SMELLS.md) (the catalogue: each smell's signal, what to check before flagging, when it's legitimate, the question it becomes, and where it comes from), [`BOARD.md`](../../reference/BOARD.md) (how a board is found, and what it has to say), [`OUTLINE.md`](../../reference/OUTLINE.md) (how a model is written) and [`MODEL.md`](../../reference/MODEL.md) (how it is read, changed and checked). What you still have from earlier in this conversation needn't be read again.
+
+**Only when needed:**
+
+- [`GATE.md`](../../reference/GATE.md): an outline was changed without a save, or a message that stops a save or a publish isn't clear from its own words.
+- [`PATTERNS.md`](../../reference/PATTERNS.md): a smell turns on what the method itself allows, and the catalogue doesn't settle it.
+- [`WHITEBOARD.md`](../../reference/WHITEBOARD.md): the board is a Whiteboard.
+
 ## Input
 
 `$ARGUMENTS` is `<domain> [workflow] [category | smell name]`:
@@ -17,11 +25,6 @@ This is different from `event-model-review`. The review checks what the model it
 - **domain:** the region to look at.
 - **workflow:** one workflow of it; without one, all of them.
 - **category or smell name:** from the catalogue (`commands`, `events`, `views`, `automations`, `between`, `specs`, or one smell); without one, every smell that applies to the steps modeled so far.
-
-## Shared reference
-
-- [`SMELLS.md`](../../reference/SMELLS.md): the catalogue: each smell's signal, what to check before flagging, when it's legitimate, the question it becomes, and where it comes from.
-- [`PATTERNS.md`](../../reference/PATTERNS.md), [`BOARD.md`](../../reference/BOARD.md), [`MODEL.md`](../../reference/MODEL.md): the method, the board, and how its model is read and findings are written to it.
 
 ## How a smell is judged
 
@@ -37,7 +40,7 @@ A model extracted from code shows the system as it is. There, a standing smell i
 
 ## Run
 
-1. **Locate.** Find the project board (`BOARD.md` → Finding it) and read the domain's brief live (`MODEL.md` → Reading it cheaply): its workflows, the steps modeled so far, its slices and existing findings; then, for the scope asked, each slice with `model.py show`. On a board of several domains, save the outlines of those it talks to as well (the overview's lines under it name them): the smells `between` domains need both ends. Read `SMELLS.md`.
+1. **Locate.** Find the project board (`BOARD.md` → Finding it) and read the domain's brief live (`MODEL.md` → Reading it cheaply): its workflows, the steps modeled so far, its slices and existing findings; then, for the scope asked, each slice with `model.py show`. On a board of several domains, save the outlines of those it talks to as well (the overview's lines under it name them): the smells `between` domains need both ends.
    *Done when:* you know the region, the steps modeled, and whether a repository is available to investigate in.
 2. **Scope by step.** Only smells whose elements exist yet apply: event and naming smells from Brainstorming on; command smells from Identify Inputs; view and automation smells from Identify Outputs; smells between parts from Apply Conway's Law; spec and field smells from Elaborate Scenarios. Run alone on a finished model, everything applies.
 3. **Collect candidates** by signal, for the scope asked. `model.py check --observe` lists several kinds (`MODEL.md` → Checks). Count the outcomes that only scenarios show as well: since alternative outcomes left the timeline, a command's events are its moments' and its specs' together. For `between`, go through everything that crosses, at both ends: what the overview's lines under the domain name, with `model.py show` on it in either outline. An end without a match is for the review, not a smell.

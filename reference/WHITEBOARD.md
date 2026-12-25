@@ -41,14 +41,14 @@ The title, header line, legend and Landscape, once each, clear of the regions. R
 
 - **Header line,** under the title: the implementation language, and the title of any board it replaces.
 - **Status strip,** above each region: one light-grey row per workflow: one pill with its name, purpose and owning parts, then one pill with its status. **Summary card:** a white card with the workflow's summary, beside its row, or, on a region of one workflow or of blocks, under the workflow's heading.
-- **Landscape** (`BOARD.md` → Landscape): one small region at the top of the project board, above every domain's, titled **Landscape**. One swimlane per domain and per outside system; inside each domain's lane, one empty frame per workflow, named after it; between the lanes, only the crossing events (orange cards under their owner's name, a placeholder as its `???` card), each with an arrow from the sending lane to the workflow that receives it through its translation. A domain that crosses to nothing still gets its lane and frames, and says so in one line (`No crossings found`). No commands, screens, views or specs. When a domain has a board of its own (after a split), that board's header line links here and draws none, and its lane stays. Whenever a workflow is extracted or a session settles its translations, its frames and crossing events are added or updated here.
+- **Landscape** (`PICTURE.md` → Landscape): one small region at the top of the project board, above every domain's, titled **Landscape**. One swimlane per domain and per outside system; inside each domain's lane, one empty frame per workflow, named after it; between the lanes, only the crossing events (orange cards under their owner's name, a placeholder as its `???` card), each with an arrow from the sending lane to the workflow that receives it through its translation. A domain that crosses to nothing still gets its lane and frames, and says so in one line (`No crossings found`). No commands, screens, views or specs. When a domain has a board of its own (after a split), that board's header line links here and draws none, and its lane stays. Whenever a workflow is extracted or a session settles its translations, its frames and crossing events are added or updated here.
 - **Legend:** one small legend under the board's title, two rows, the second below the first, in a frame that holds both with a margin:
   - **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI, plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
   - **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder, action pill and status strip (and reference copy, on a board that has any), side by side, each with its name underneath.
 
 ## How each mark is drawn
 
-What the marks mean is in `BOARD.md` → Notation; the script draws them, and this is what they are as elements:
+What the marks mean is in `PICTURE.md` → Notation; the script draws them, and this is what they are as elements:
 
 | Mark | Whiteboard element |
 |---|---|
@@ -88,7 +88,7 @@ A filtered read is for answering and judging, never the basis for a write: `layo
 ## Hygiene
 
 - **The saved model.** Every `layout.py` run writes the region's model to the board's own database, at `event-models/<group id>`, and the next run starts from it. If the board refuses the document, carry on and say so in the report: the region is then read back from its elements each time. An outline read back lacks what a Whiteboard never shows: `project:` and `language:`, fields that no spec uses, the fields of a screen that has a picture. A note about one card comes back on its slice.
-- **Merging regions.** Draw the merged model (`BOARD.md` → Hygiene) with `--retire "<old region name>"` for each region that went into it, which removes that region's drawing, and delete its saved model.
+- **Merging regions.** Draw the merged model (`PAGE.md` → Merging domains) with `--retire "<old region name>"` for each region that went into it, which removes that region's drawing, and delete its saved model.
 - **Element budget:** a Whiteboard holds at most 3,000 elements, over all its pages. When a board passes 2,400, the next run proposes a split: a region onto its own board, `Event model: <project> · <domain>`, linked from the project board's header line.
 - **Pages:** a big page is slow to move around long before the budget is reached. A region can move to a page of its own and stay on the one project board: make the page as the Whiteboard's instructions say, name it after the domain, and put its id in the outline's `page:`. A region a person moved to a page stays there. Splits and pages are made only with the user's agreement.
 - **Snapshot before any rebuild or migration:** a board keeps no earlier versions, and a person's undo doesn't reach your edits. Save the full listing of `elements` and `board/meta` to a file and send it to the user before changing anything; they can also keep a copy with *Duplicate* in the menu on the board's title.
@@ -97,3 +97,12 @@ A filtered read is for answering and judging, never the basis for a write: `layo
 - After every edit to hand-placed elements, containers hold their contents and nothing overlaps.
 - **Format facts,** for what you place by hand: `x`, `y` are an element's top-left corner; the page draws a container at most about 8,000 wide, so wider frames are cut into segments of at most 6,400; a container's title stands 28 above its box; a card shows only the lines that fit in 88% of its height, at 18.9 a line in the small size, and cuts off the rest.
 - **Many marks, on purpose:** the Whiteboard's own guidance asks for at most four marks per board; an event model needs the notation above, which the user asked for, so the notation wins.
+
+## Board tooling (extension)
+
+- **Hand-placed layout:** on a Whiteboard, a region's elements not placed by `layout.py` (moved by hand, or drawn without it); fixed by running the script on the domain's outline. Fields on blueprint cards and notes on the blueprint are fixed the same way.
+- **Unreadable board:** only for what a Whiteboard has placed by hand (title, legend, Landscape): overlaps, a container not holding its contents, arrows that can't be followed.
+- **Hand-drawn copy:** another workflow's event drawn as a full event card, or a reference copy drawn or edited by hand; reference copies come only from `layout.py`.
+- **Blocks unasked:** a region drawn as a block per workflow though the user didn't ask for it; the method tells one story on one timeline.
+
+What a review looks at besides these: no marks or colors outside `PICTURE.md` → Notation; notes stand in the findings band under the slice they concern, never in the blueprint; each crossing event also appears in the Landscape, and every Landscape event of this domain exists here (a missing or stale one is *fixable*). A region whose elements don't carry the layout script's group or sit where it wouldn't put them is a hand-placed layout. Placement the script produced is never a violation: if it reads badly, say so once under *decision* as a note for the plugin's maintainer, not as something to move.

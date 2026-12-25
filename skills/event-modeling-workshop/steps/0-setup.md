@@ -1,0 +1,5 @@
+# Step 0: Setup
+
+Scope, the people and outside systems that interact with it (a person whom another domain on the board has too keeps that name; ask which of the systems somebody else runs and which are parts of the user's own, `CHECKLIST.md` → Unexplained name), goal, collaboration mode, and where the record lives. Names are the domain's language. Find the project board (`BOARD.md` → Finding it) and work in this domain's region, adding one if needed (`PAGE.md` → Making it). Work one workflow at a time; when the region's status strip lists workflows (from `inverse-event-modeling`'s survey), pick the session's workflow from it, otherwise agree the domain's workflows first (`BOARD.md` → What a workflow is). If the strip shows extracted steps, build on them: question findings become open questions, drift findings go on the agenda, and the roadmap can interleave the two (extract a step, then review it here). Show the roadmap.
+
+**Done when:** the project board has this domain's region, the log exists, scope and out-of-scope are written down, and the user has seen the roadmap with its estimate.

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.61.2: each skill reads what it needs
+
+An agent reads the files that a skill names, and it reads them whole. So a workshop session began with 28,700 tokens of this plugin's texts, and every pass of the reviewer with 19,400. Among them was how the page works with a mouse, how each mark of a Whiteboard looks, and what to do when a save is stopped, whether one was or not. That much isn't needed: since 0.55.0 an agent that only adds something to a board reads one short page, some 4,000 tokens where it was 30,000, and what it writes is as good.
+
+- **The texts are cut by who needs them.** What moved kept its words. `MODEL.md` has how a model is read, changed and checked. How one is written is in `OUTLINE.md` now, and what to do when something is stopped in `GATE.md`. How a board is drawn went from `BOARD.md` to `PICTURE.md`, what people can do on a page from `PAGE.md` to `READER.md`, and the rules for a model from code from `CHECKLIST.md` to `EXTRACTION.md`. What an ordinary change to a page takes, from getting the files to what comes after the publish, stands in `MODEL.md` alone; it was in two files.
+- **Each skill says at its start what to read first,** and what only when it is needed, with the occasion. The workshop has a file for each of its steps, and extraction one each for the survey and for a drift run.
+- **The reviewer starts from the script.** `model.py check` names what breaks most of the method's rules. The reviewer sorts that, and looks itself only for what takes a reader: whether something really happened or was only looked at, names, a field on a screen that no view shows, one person under two names. Its report now also says what each workflow alone produces, and which part owns each event lane. One that leaves this out goes back.
+- **A full extraction is reviewed three times** instead of seven. `inverse-event-modeling … all` runs the review and the smells after The Story Board, Identify Outputs and Elaborate Scenarios, and after its last step. Each step still ends with the script's check. A run of one step is reviewed as before.
+- **Step 5 of an extraction writes no scenarios.** A sentence there read as if it did, and they are step 7's work.
+
+| What an agent reads of these texts for | Before | Now |
+|---|---|---|
+| a workshop session | 28,700 | 15,500 |
+| one step of an extraction | 29,300 | 17,700 |
+| a review, the agent that runs it | 25,900 | 9,400 |
+| a review, each pass of the reviewer | 19,400 | 9,100, or 10,000 for a model from code |
+| a look for smells | 25,800 | 13,600 |
+
+### On an existing board
+
+Nothing has to be done. The page stays as it is, and so does what a board holds.
+
+### Checked, and not
+
+**Sentence by sentence.** When texts were shortened for 0.55.0, a rule got lost, and agents broke it in 17 of 48 notes. So this time a script looked for each sentence, row and heading of the old texts in the new ones. Of 2,850, all but 74 stand there word for word, 532 of them in another file. The 74 are the old lists of what to read, the reviewer's list, the steps of a change that two files told, extraction's table of steps, and a few headings and single sentences.
+
+**New: `tests/test_texts.py`.** It follows every pointer in the texts, the hook and the scripts' messages, 178 of them. It adds up what each job reads, and fails when that is more than the job's limit. It sees that each of the 67 rules stands in one file, and that every rule a message names is there. 46 faults put into the texts on purpose are all noticed. Two slipped through at first, and showed a hole in the test each.
+
+<<agent runs>>
+
+**Not checked:** a Whiteboard with a real agent, and smaller models.
+
 ## 0.61.1: answers one can trust
 
 Once a board held several domains, an agent that asked it could get nothing, or something wrong, without a word of warning. `find` said *Nothing on the board holds …* of an event that stood in the file next door. `notes` with two files printed nothing at all. `check` said *No warnings* and kept to itself that a button sends no command. Whoever asks now gets an answer for all that was asked about, or is told what wasn't looked into.

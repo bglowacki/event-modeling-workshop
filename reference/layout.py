@@ -12,7 +12,7 @@ views in the middle, events at the bottom, in swimlanes) the same way each time.
     python3 layout.py --group "<region name>"      print the region's group id (WHITEBOARD.md -> Reading it cheaply)
     python3 layout.py --merge MODEL MODEL [--region NAME]        print one model (as JSON) made of several regions' models
 
-MODEL         a region's outline, `<domain>.md` (MODEL.md), or the same model as JSON (`model.py json` prints it).
+MODEL         a region's outline, `<domain>.md` (OUTLINE.md), or the same model as JSON (`model.py json` prints it).
 --live FILE.. the live board, as the artifact server saves it to a file (one JSON object per line:
               id, data, version): all of `elements`, `board/meta`, and the saved model if there is one.
               A folder with one JSON file a document, or {"<id>": {element}, ...}, works too, without the
@@ -94,7 +94,7 @@ def card_h(text, room, minimum=0):
 
 
 def side_of(sp):
-    """Which side a spec is about, in the words the board uses (BOARD.md). A view's is `view` in an outline, and `query` in a model saved before there were outlines."""
+    """Which side a spec is about, in the words the board uses (PICTURE.md -> Specs). A view's is `view` in an outline, and `query` in a model saved before there were outlines."""
     return "command" if sp.get("side", "command") == "command" else "query"
 
 

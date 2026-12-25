@@ -1,0 +1,19 @@
+# Extraction
+
+The rules for a model that `inverse-event-modeling` builds from specs and code. They are ours, not Event Modeling's ([`CHECKLIST.md`](CHECKLIST.md) → Extension).
+
+- **Drift:** an element in only one of spec and code, or in a pending change. It is filed as a drift note in the findings and in the report, never as a mark on the element.
+- **As-is fact without a class:** something that **happens** in the code and that the business or a user would notice or care about (a reply cancelled, a reply that failed, a message refused as too large, settings discarded), with no event class for it. The method counts it as an event, stored or not [TS]; in a code base that does record events, the missing class is worth seeing. So it is drawn as a `???` card named in business terms, at the point of the story where it happens, with one note saying how the code treats it:
+  - `! Naming: recorded, but without an event class` when the code stores it (a row, a flag, a deletion);
+  - `! Gap: happens, but nothing records it` when it ends in a log line, a metric or an error response only. This is a finding about the system, not a reason to leave the fact off the board.
+- **A system with no events at all** (it stores state) has every fact without a class, so a mark on each would say nothing. Draw the facts it stores as plain events, named in business terms [TS], and say once, in a note about the whole domain, that the system keeps state and not events. `???` stays for what nothing stores.
+- **Not drawn:** technical steps and bookkeeping nobody outside the code would name (a cache refreshed, a retry attempted, a counter or timestamp updated, a token total), and an event class nothing ever raises (it doesn't happen: one note says so).
+- **Gap:** something a source says must exist (a spec, a requirement, a screen that shows it) but the code doesn't do: a `???` card where it belongs, plus a note.
+- **Candidates:** outcomes that don't happen in the code and that no source asks for, which only *could* be facts, go into one question per workflow listing them all, never a card each.
+- **Speculative placeholder:** a `???` card for something that neither happens in the code nor is asked for by a source; it belongs in the candidates question.
+- **Endpoint as screen:** a wireframe drawn for an API endpoint or a dialog instead of the page that offers it. An API that outside software calls is a trigger of its own, shown with its route [CS].
+- **Code name:** a deliberate deviation from the method's naming rule ([CS]: business-meaningful names). The as-is model names events, commands and views as the code's classes, because it records the system as it is, choosing a business name is a decision extraction doesn't make, and reruns and drift match elements by name. A code name that isn't business language gets a naming note (`! Naming: technical name; business name to settle`) that proposes, never decides. Business names are settled in the workshop, which then renames the card.
+- **Same name across regions:** another region's event, shown in this one's lane, carries exactly the name it has in its own region and nothing more; notes about it belong there.
+- **Code part lanes:** an as-is model shows the code's parts as `(from code)` event lanes until Apply Conway's Law confirms or corrects them; a mismatch between code parts and event clusters is a finding.
+- **Settling names:** when reviewing an extracted step, each naming note is settled with the user; the card takes the business name, and the glossary (via `domain-modeling`) records which code class it corresponds to, so later extraction runs still match it.
+- **Draft specs:** extracted Given/When/Then specs are drafts until the workshop has reviewed them together with the user, as the method writes specs collaboratively [WEM: 7].

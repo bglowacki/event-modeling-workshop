@@ -1,5 +1,5 @@
 """Careless edits, for the tests of the gate: every place in an outline where one slip breaks it or takes something out of it, one slip at a time. And whether an edit did harm,
-worked out from the texts alone: this file knows how an outline is written (reference/MODEL.md) and nothing of the plugin's code, so the two can't be wrong in the same way.
+worked out from the texts alone: this file knows how an outline is written (reference/OUTLINE.md) and nothing of the plugin's code, so the two can't be wrong in the same way.
 """
 import functools
 import re

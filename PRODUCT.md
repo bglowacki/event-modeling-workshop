@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-The page that draws an event model board (`reference/page/`), for whoever changes how it looks or works. **Read *Capabilities and Constraints* first:** it says what a change leaves alone, and it wins over the rules of any design tool. How the page looks is in `DESIGN.md`, what a reader can do on it in `reference/PAGE.md`, and the skills around it in `README.md`.
+The page that draws an event model board (`reference/page/`), for whoever changes how it looks or works. **Read *Capabilities and Constraints* first:** it says what a change leaves alone, and it wins over the rules of any design tool. How the page looks is in `DESIGN.md`, what a reader can do on it in `reference/READER.md`, and the skills around it in `README.md`.
 
 ## Platform
 
@@ -43,7 +43,7 @@ What a change to the page leaves alone, whatever a design tool's own rules say:
 1. **The method.** Time runs left to right, the lanes keep their order, and the card colours are the notation's. What is ours stays marked as an extension (`reference/CHECKLIST.md` → Extension).
 2. **The look.** It is refined, not redesigned.
 3. **The outlines,** and what agents read. The page still places everything itself.
-4. **What readers can do today** (`reference/PAGE.md` → What a reader gets). The Landscape comes first, panels stay closed once closed, the Contents stand beside the board, and every card, spec, slice and workflow has an address that lasts.
+4. **What readers can do today** (`reference/READER.md` → What a reader gets). The Landscape comes first, panels stay closed once closed, the Contents stand beside the board, and every card, spec, slice and workflow has an address that lasts.
 5. **A computer's screen comes first.** Every change is checked at 1440 × 900 and 1920 × 1080, in light and dark. A phone must keep working, but nothing is designed for it.
 
 How far cards fade around a lit journey (only their fill, never a name) and where the Contents and the panel stand were settled on pictures of both versions (`DESIGN.md` → Components, Layout).

@@ -8,7 +8,7 @@ they are a graph. It is worked out from the text each time and stored nowhere, s
 - every slice it brings holds what its pattern needs, once its workflow has come to that step (layout.py has the rules, as `breaks`),
 - nothing is gone that the edit doesn't name.
 
-What was so before the edit stops nobody. MODEL.md -> The save gate says how to go on when it stops you; tests/test_gate.py has the careless edits it was made for.
+What was so before the edit stops nobody. GATE.md -> The save gate says how to go on when it stops you; tests/test_gate.py has the careless edits it was made for.
 """
 import json
 import re
@@ -322,7 +322,7 @@ def told_apart(names, before, new, pairs):
 
 def gone(old, new, names, remove=()):
     """What an edit took away, as [[kind, name, where, what went with it]], and what came in the place of something of its kind: as {old name: new name}, and as in_its_place has it.
-    Neither is an event lost that its slice's scenarios still tell: an alternative outcome belongs there and not on the timeline (BOARD.md -> Blueprint). `old` and `names` are what
+    Neither is an event lost that its slice's scenarios still tell: an alternative outcome belongs there and not on the timeline (BOARD.md -> Scenarios). `old` and `names` are what
     `renamed` gives."""
     b, (lost, pairs, home) = things(new), in_its_place(old, new, remove)
     now = {t[1]: c[1] for t, c in pairs if t[1] not in all_names(new)}       # else only one of its places changed

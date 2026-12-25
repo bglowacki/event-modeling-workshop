@@ -10,7 +10,7 @@ Three systems from three repositories, a well-known Event Modeling demo by frakt
 | `restaurant.md` | [restaurant-demo](https://github.com/fraktalio/restaurant-demo) (Kotlin) at `dec6c3e` | two workflows, 12 slices: a restaurant and its menu, and the orders its kitchen prepares |
 | `courier.md` | [courier-demo](https://github.com/fraktalio/courier-demo) (Java) at `40215f4` | two workflows, 9 slices: couriers, and the shipments they deliver |
 
-Each is an outline (`reference/MODEL.md`) on one timeline, with specs and findings. Try `python3 reference/model.py brief examples/order-demo/order.md`, or `show … "Accept the order"`.
+Each is an outline (`reference/OUTLINE.md`) on one timeline, with specs and findings. Try `python3 reference/model.py brief examples/order-demo/order.md`, or `show … "Accept the order"`.
 
 `board.html` is their board as one page; open it in a browser. It starts on the Landscape: Order beside the other two, a call to each of the other two, and three events back from each. One of Courier's carries a red `!`, and Order has a `! Gap`: the two ends without a match below. Each box names its people: tap *Manager*, who is on all three, for every screen a manager has. On Order the name is dashed, because the page there still says TODO. For a walk through all three, open Restaurant's timeline, find `RestaurantOrderPreparedEvent` and press `→`: it goes on through Order into Courier, and ends on the screens there, where a manager assigns the shipment. Rebuild the page with
 `python3 reference/model.py page examples/order-demo/board.html examples/order-demo/order.md examples/order-demo/restaurant.md examples/order-demo/courier.md`.

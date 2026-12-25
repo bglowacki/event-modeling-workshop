@@ -69,11 +69,11 @@ One domain's part of the project board, labelled with the domain name alone (**S
 _Avoid_: section, area, sub-board
 
 **Notation**:
-The fixed look of every mark on the board, defined once in `reference/BOARD.md`: the method's building blocks in Event Modeling's colors, and, kept apart, the extension marks.
+The fixed look of every mark on the board, defined once in `reference/PICTURE.md` → Notation: the method's building blocks in Event Modeling's colors, and, kept apart, the extension marks.
 _Avoid_: color scheme, style
 
 **Legend**:
-On a Whiteboard, the one key under its title showing every mark in the notation, method marks and extension marks under separate headings. A page draws a key of its own under each timeline (`reference/PAGE.md` → What a reader gets).
+On a Whiteboard, the one key under its title showing every mark in the notation, method marks and extension marks under separate headings. A page draws a key of its own under each timeline (`reference/READER.md` → What a reader gets).
 _Avoid_: key, caption
 
 **Problem**:
@@ -105,7 +105,7 @@ The rule that extracting a step starts only after the step before it was reviewe
 _Avoid_: checkpoint, approval
 
 **Save gate**:
-What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, every slice it brings holds what its pattern needs, and whatever is gone was named (`reference/MODEL.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts. In Claude Code and Cowork a hook asks before every publish whether an outline has been through it.
+What a changed outline has to get through before `model.py save` writes anything: every line comes through, every name leads somewhere and means one thing, every slice it brings holds what its pattern needs, and whatever is gone was named (`reference/GATE.md` → The save gate). The outline from before and the changed one are compared, so only what the change did counts. In Claude Code and Cowork a hook asks before every publish whether an outline has been through it.
 _Avoid_: validation, lint, gate alone (the review gate is another one)
 
 **Opened folder**:
@@ -117,11 +117,11 @@ What a slice of one pattern holds, with a `<<blank>>` for each thing to fill in 
 _Avoid_: contract (what a slice shares with its neighbours), schema, form
 
 **Fingerprint**:
-A short code worked out from an outline's text, which every save leaves in the page's overview. An outline with another one was changed without a save, so nothing has checked that change; the page calls it *unchecked* (`reference/MODEL.md` → A change past the gate). It says that something changed, not what or by whom.
+A short code worked out from an outline's text, which every save leaves in the page's overview. An outline with another one was changed without a save, so nothing has checked that change; the page calls it *unchecked* (`reference/GATE.md` → A change past the gate). It says that something changed, not what or by whom.
 _Avoid_: checksum, hash, signature, version
 
 **Address**:
-What stands after the `#` in the URL of a page: where on the board to go. It is made of names (the domain, what the thing is and its own name, the slice it stands in), so it goes on leading there while the board changes around it (`reference/PAGE.md` → Addresses).
+What stands after the `#` in the URL of a page: where on the board to go. It is made of names (the domain, what the thing is and its own name, the slice it stands in), so it goes on leading there while the board changes around it (`reference/READER.md` → Addresses).
 _Avoid_: anchor, permalink, deep link, id
 
 **Former name**:
@@ -165,7 +165,7 @@ The list beside a page's board: its workflows with their slices, its journeys by
 _Avoid_: index, outline, menu, navigation
 
 **End without a match**:
-One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/CHECKLIST.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
+One end of something that crosses, which the outline at the other end doesn't confirm: an event nobody sends, a call nobody takes, a view read directly (`reference/GATE.md` → Between domains). Either one outline is wrong, or the systems really don't fit.
 _Avoid_: broken link, mismatch, dangling reference
 
 **Summary card**:
@@ -173,7 +173,7 @@ The summary of a workflow in 3-5 lines: what starts it, what it produces, who ow
 _Avoid_: description, abstract
 
 **Outline**:
-The Markdown file that is one domain's model (`reference/MODEL.md`): what agents read and change, and what every kind of board is drawn from.
+The Markdown file that is one domain's model (`reference/OUTLINE.md`): what agents read and change, and what every kind of board is drawn from.
 _Avoid_: export, model.json, notes
 
 **Brief**:

@@ -17,6 +17,7 @@ jobs:
       - run: python3 tests/test_edit.py
       - run: python3 tests/test_publish.py
       - run: python3 tests/test_links.py
+      - run: python3 tests/test_texts.py
   page:                                                               # in a browser. The limits in test_page.py were measured with these versions; with others, some numbers differ a little
     runs-on: ubuntu-24.04
     timeout-minutes: 15
