@@ -174,7 +174,7 @@ def other_fields(old, new):
 
 def with_field(m, el, old, new):
     try:
-        return (rename_field(m, f"{el}.{old}" if el else old, new) or (m,))[0]
+        return rename_field(m, f"{el}.{old}" if el else old, new) or m
     except SystemExit:                                                # there is one of that name already, and the lines will tell
         return m
 
@@ -190,7 +190,7 @@ def carry(base, mine, theirs):
     for kind, a, c in board:
         if c in all_names(m) and c not in all_names(b) and not any(x[1:] == (a, c) for x in ours):
             marks += [two.yours("#", f"another '{c}'", f"'{a}' is called '{c}' on the board by now, and your edit brings a '{c}' of its own. Under one name they are one thing: give yours another")]
-        b, m = with_name(b, a, c, kind or None)[0], with_name(m, a, c, kind or None)[0]
+        b, m = with_name(b, a, c, kind or None), with_name(m, a, c, kind or None)
     for kind, a, c in ours:
         now = next((d for k, x, d in board if x == a and fits(kind, k)), None)
         if now is None and c in all_names(t) and c not in all_names(b):
@@ -199,9 +199,9 @@ def carry(base, mine, theirs):
         elif now not in (None, c):
             told.append(f"'{a}' is called '{now}' on the board by now, and '{c}' in your edit. The board's name stands")
         if now is None:
-            b, t = with_name(b, a, c, kind or None)[0], with_name(t, a, c, kind or None)[0]
+            b, t = with_name(b, a, c, kind or None), with_name(t, a, c, kind or None)
         elif now != c:
-            m = with_name(m, c, now, kind or None)[0]
+            m = with_name(m, c, now, kind or None)
     ours, board = other_fields(b, m), other_fields(b, t)
     differs = lambda one, others: any(one[1] == k and one[2] != c and (None in (one[0], el) or one[0] == el) for el, k, c in others)      # then their lines differ, and somebody has to settle it
     for f in [f for f in board if not differs(f, ours)]:

@@ -198,11 +198,11 @@ def renamed(old, new, remove=()):
     names, had, has = {}, addressed(old), addressed(new)
     for a, b in [(a, b) for a, bs in new.get("formerly", {}).items() for b in bs if b not in old.get("formerly", {}).get(a, [])]:
         if a in had and a not in {*has, *names} and b in has and b not in had and not meant_by(remove, "", a):
-            names[a], old = b, with_name(old, a, b)[0]
+            names[a], old = b, with_name(old, a, b)
     kinds = kinds_in(old), kinds_in(new)
     for a in [n for n in kinds[0] if n not in kinds[1] and not meant_by(remove, "", n)]:
         for b in [n for n in kinds[1] if n not in kinds[0] and kinds[1][n] == kinds[0][a]]:
-            as_new = with_name(old, a, b, kinds[0][a])[0]
+            as_new = with_name(old, a, b, kinds[0][a])
             if flows(as_new, b) == flows(new, b):
                 names[a], old = b, as_new
                 break
@@ -312,7 +312,7 @@ def told_apart(names, before, new, pairs):
     for (kind, a, _), (other, b, _) in pairs:
         if kind in ("workflow", "slice", "spec", *ELEMENTS, *ACTORS) and (kin(kind), a) not in still:
             one = kind in ("workflow", "slice", "spec") or (kind == other or "placeholder" in (kind, other)) and (
-                alike(bare(a), bare(b)) > .5 or fields(before, a) and fields(before, a) == fields(new, b) or reads(with_name(before, a, b, kind)[0], b) == reads(new, b))
+                alike(bare(a), bare(b)) > .5 or fields(before, a) and fields(before, a) == fields(new, b) or reads(with_name(before, a, b, kind), b) == reads(new, b))
             (sure if one else unsure).append((kind, a, b))
     return uniq(sure), uniq(unsure)
 

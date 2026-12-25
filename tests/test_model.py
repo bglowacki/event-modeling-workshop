@@ -229,6 +229,10 @@ def test_rename_reaches_every_place_and_no_other_name():
     title = next(s["title"] for s in M.parse(ORDER)["specs"])
     cli("rename", d, title, "It goes well")                           # a scenario's title too
     assert f"- spec {title}\n" not in d.read_text() and "- spec It goes well\n" in d.read_text() and f"- formerly {title} \u2192 It goes well\n" in d.read_text()
+    for old, new in (("Accept the order", "Take it on"), ("Order a meal and have it delivered", "Have a meal"), ("Order (from code)", "Orders (from code)"), ("OrderPlacedEvent.orderId", "number"), ("orderId", "number"), ("Orders", "My orders")):
+        d.write_text(ORDER)                                            # how many places: what stands in the text, not how often the model says it
+        many = int(cli("rename", d, old, new).split(f"{old} \u2192 {new}: ")[1].split(" place")[0])
+        assert many == sum(a != b for a, b in zip(ORDER.splitlines(), d.read_text().split("\n# Log")[0].splitlines())), old
 
 
 def test_rename_reaches_a_field_wherever_it_is_told():
@@ -1142,12 +1146,15 @@ def test_what_could_not_be_looked_into_is_named():
     assert cli("notes", b, "question").startswith("2 questions in 1 domain.\n\n# Order\nQuestions: 2\n") and cli("show", b, "ShipmentAssignedEvent").startswith("# Order\nevent ")      # somebody asked about the board, and this is Order's part of it
     for args in (("notes", b / "order.md"), ("fields", b / "order.md"), ("brief", b / "order.md"), ("show", b / "order.md", "ShipmentAssignedEvent")):
         assert "Not looked into" not in cli(*args) and "# Order" not in cli(*args), args      # but nobody asked for more than this one
+    for what, name in (("show", "#courier"), ("show", "Courier"), ("fields", "courier")):      # a domain that is known by the page alone
+        assert cli(what, b, name, ok=False) == f"'{name}' is the whole domain, Courier, and courier.md isn't here. Get it from the board, and ask again.\n", name
     assert cli("check", b).endswith("\n\nNot checked, because they aren't here: restaurant.md, courier.md.\n") and cli("check", b).startswith("Order: no warnings.\n") and "Every end matches" not in cli("check", b)
     b = demo("restaurant", courier=(ROOT / "examples" / "order-demo" / "courier.md").read_text().replace("### Create a shipment", "#### Create a shipment", 1))
     left = "Not looked into, because it isn't here: restaurant.md. Not looked into, because it can't be read (`check` says why): courier.md."
     assert cli("find", b, "zebra") == f"Nothing in Order holds 'zebra'. {left}\n" and cli("find", b / "order.md", "never answers").splitlines()[-1] == left
     said = subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), "check", str(b)], capture_output=True, text=True)
     assert said.returncode and said.stdout.startswith("Order: no warnings.\n") and "\ncourier.md can't be read:\nline 47: a spec stands in a slice (###)" in "\n" + said.stderr
+    assert cli("show", b, "#courier", ok=False) == "'#courier' is the whole domain, Courier, and courier.md can't be read. `check` says why.\n"
     (b / "order.md").unlink()                                          # nothing else is here
     assert cli("find", b, "zebra", ok=False).startswith("The outline can't be read:\ncourier.md, line 47: ")
 
@@ -1243,7 +1250,7 @@ def test_an_outline_alone_says_what_it_cannot_know():
     b, alone = demo(), folder() / "alone.md"
     shutil.copy(b / "restaurant.md", alone)
     for name in ("RestaurantOrderPreparedEvent", "MarkRestaurantOrderAsPreparedCommand", "MenuModel", "Take an order"):
-        assert cli("show", alone, name).endswith(f"\n\n{ALONE}\n") and ALONE not in cli("show", b / "restaurant.md", name) and ALONE not in cli("show", alone, SAMPLE[0], name), name
+        assert cli("show", alone, name).endswith(f"\n{ALONE}\n") and "\n\n" + ALONE not in cli("show", alone, name) and ALONE not in cli("show", b / "restaurant.md", name) and ALONE not in cli("show", alone, SAMPLE[0], name), name
     assert cli("show", alone, "MenuModel", "Take an order").count(ALONE) == 1
     text = PAYMENTS + "\n### Look back [planned]\n\n### Show a page\n- screen Page\n"
     alone.write_text(text)

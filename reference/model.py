@@ -1322,6 +1322,11 @@ def areas(m):
     return [re.sub("^(?=comment-)", "the-", in_address(n)) for n in (m["region"], *(a for a, bs in m.get("formerly", {}).items() if m["region"] in bs))]
 
 
+def not_here(region, file, why):
+    """The end of a sentence on something in a domain whose outline nobody can look into."""
+    return f"{region}, and {file} " + ("can't be read. `check` says why." if why.startswith("can't") else "isn't here. Get it from the board, and ask again.")
+
+
 def at_home(wanted, mine, rest, away):
     """An address off the page names its domain first, and so does a place as `find` prints it. Either goes to that domain, whatever outline was asked about: the outlines to look into, the others,
     and what is left to look for."""
@@ -1339,17 +1344,18 @@ def at_home(wanted, mine, rest, away):
             return home, [x for x in everywhere if x[1] is not home[0][1]], "--".join(more)
         for region, (file, why) in away.items():
             if like(first) == like(in_address(region)):
-                sys.exit(f"'{wanted}' leads into {region}, and {file} " + ("can't be read. `check` says why." if why.startswith("can't") else "isn't here. Get it from the board, and ask again."))
+                sys.exit(f"'{wanted}' leads into {not_here(region, file, why)}")
     return mine, rest, wanted
 
 
-def no_card(wanted, models):
+def no_card(wanted, models, away):
     """What to say of a name that stands on the board and on no card: a domain's, a person's or another system's. Empty when nobody has it."""
     low = plain(wanted).lower()
-    whole = next((m["region"] for m in models if m["region"].lower() == low or wanted.startswith("#") and low[1:] in areas(m)), None)
+    whole = next((f"{m['region']}. `brief` says what is in it." for m in models if m["region"].lower() == low or wanted.startswith("#") and low[1:] in areas(m)), None) or \
+        next((not_here(r, *gone) for r, gone in away.items() if r.lower() == low or wanted.startswith("#") and low[1:] == in_address(r)), None)
     people = [m["region"] for m in models if low in map(str.lower, m["lanes"].get("roles", []))]
     systems = [m["region"] for m in models if not whole and low in map(str.lower, [*m["lanes"].get("external", []), *(x[1] for x in ends(m)["crosses"])])]
-    return " ".join([f"'{wanted}' is the whole domain, {whole}. `brief` says what is in it."] * bool(whole) + [f"'{wanted}' is a person in {listed(people, 'and')}: `find` with '({wanted})' lists what they do."] * bool(people) +
+    return " ".join([f"'{wanted}' is the whole domain, {whole}"] * bool(whole) + [f"'{wanted}' is a person in {listed(people, 'and')}: `find` with '({wanted})' lists what they do."] * bool(people) +
                     [f"'{wanted}' is another system for {listed(systems, 'and')}: `find` lists where it stands."] * bool(systems))
 
 
@@ -1357,7 +1363,7 @@ def where_is(wanted, mine, rest=(), away=None, look=reading):
     """What a name stands for in the outlines asked about, `mine`, or else in the `rest` of the board: [(file, model, kind, name)], an event's owner before those who take it in. The strictest
     reading counts that any of them has, and everyone who has it that way is there. A part of a name does only when nobody has it better. It says so when that is nothing, or several things in
     one outline."""
-    whole = no_card(wanted, [m for _, m in (*mine, *rest)])           # nothing that a card says
+    whole = no_card(wanted, [m for _, m in (*mine, *rest)], away or {})      # nothing that a card says
     if whole and wanted.startswith("#") and wanted[1:].split("-")[0].lower() not in KINDS:
         sys.exit(whole)
     asked, (mine, rest, name) = wanted, at_home(wanted, mine, rest, away or {})
@@ -1449,7 +1455,7 @@ def each(around, names, tell, look=reading):
             said = str(err)
             lost.append(said + ("." * (said[-1] not in ".?") + f" {left}") * bool(left and not any(file in said for file, _ in around.away.values())))
             continue
-        away, too = not any(m is x for _, m, *_ in found for x in mine), no_card(wanted, mine) if around.several else ""
+        away, too = not any(m is x for _, m, *_ in found for x in mine), no_card(wanted, mine, around.away) if around.several else ""
         if away and "--" not in wanted and " \u203a " not in wanted:   # an address says itself where it leads
             partly = uniq(n for m in mine for _, n in look(m, wanted)[1])
             out.append(f"{has(mine)} no '{wanted}'" + f", only {join_list(partly[:3])}" * bool(partly) + f". {has([m for _, m, *_ in found])}:")
@@ -1791,7 +1797,7 @@ def changes(old, new, drawn=False, remove=()):
     first, names, (strict, old) = old, [] if drawn else other_names(old, new, remove)[0], renamed(old, new, remove)
     out = [f"renamed {a} \u2192 {b}" for a, b in strict.items()]
     for kind, a, b in [t for t in names if t[0]]:
-        old = with_name(old, a, b, None if kind == "domain" and a not in all_names(new) else kind)[0]
+        old = with_name(old, a, b, None if kind == "domain" and a not in all_names(new) else kind)
         out += [f"renamed {kind + ' ' if kind not in (*ELEMENTS, *ACTORS) else ''}{a} \u2192 {b}"] * (strict.get(a) != b)      # a slice changed together with its command is told once
     texts = lambda m: [*m["workflows"], *m.get("findings", [])]
     kept = {x[k] for x in texts(new) for k in PROSE if x.get(k)}
@@ -2021,12 +2027,11 @@ AS = {"domain": ("region", "events", "lane"), "person": ("roles", "role", "calle
 
 
 def with_name(m, old, new, kind=None):
-    """A model in which something goes by another name, wherever it is used, in notes and in written sources too; and in how many places. `kind`: only what is of that kind, where
-    something else may have the name as well. A slice mostly shares one with its processor, and often with its command. One of `AS`: only what the name stands for there, and no
+    """A model in which something goes by another name, wherever it is used, in notes and in written sources too. `kind`: only what is of that kind, where something else may have the name as well. A slice mostly shares one with its processor, and often with its command. One of `AS`: only what the name stands for there, and no
     sentence, because nobody can tell which of the two that means."""
     longer = sorted((n for n in all_names(m) if old in n and n != old), key=len, reverse=True)
     whole = re.compile("|".join([re.escape(n) for n in longer] + [rf"(?<!\w){re.escape(old)}(?!\w)"]))
-    source, done, keys, card = re.compile(rf"( \u2190 ){re.escape(old)}(?=\.|$)"), [0], kind if isinstance(kind, tuple) else HOLDS_NAME.get(kind), kind in (None, AS["card"], *ELEMENTS)
+    source, keys, card = re.compile(rf"( \u2190 ){re.escape(old)}(?=\.|$)"), kind if isinstance(kind, tuple) else HOLDS_NAME.get(kind), kind in (None, AS["card"], *ELEMENTS)
     def walk(x, key=None):
         if isinstance(x, dict):                                       # a workflow's own name stands under the same key as an event's
             return {(new if k == old and key == "fields" and card else k): walk(v, "workflow" if k == "name" and "moments" in x else k) for k, v in x.items()}
@@ -2034,11 +2039,9 @@ def with_name(m, old, new, kind=None):
             return [walk(v, key) for v in x]
         if isinstance(x, str) and key != "log":
             y = source.sub(lambda g: g[1] + new, x) if card else x
-            y = whole.sub(lambda g: new if g.group() == old else g.group(), x) if key in PROSE and not isinstance(kind, tuple) else y if keys and key not in keys else new if x == old else "??? " + new if x == "??? " + old else y
-            done[0] += y != x
-            return y
+            return whole.sub(lambda g: new if g.group() == old else g.group(), x) if key in PROSE and not isinstance(kind, tuple) else y if keys and key not in keys else new if x == old else "??? " + new if x == "??? " + old else y
         return x
-    return walk(m), done[0]
+    return walk(m)
 
 
 KEPT = 100                                                            # so many former names an outline keeps, the newest
@@ -2075,18 +2078,23 @@ def perhaps(unsure):
     return ["Something else stands in the place of what is gone here, so a link to that says it is gone. If one is only called otherwise now, put its line at the end of the file, under `# Log`, and save again:\n" + "\n".join(lines)] if lines else []
 
 
+def places(old, new):
+    """In how many lines of an outline a name changed, without the old one that is written down under `# Log`. A model has some names more than once where the outline has them once."""
+    return sum(a != b for a, b in zip(*(write({**m, "log": [], "formerly": {}}).splitlines() for m in (old, new))))
+
+
 def rename(m, old, new):
-    """A name, everywhere it is used: elements, slices, workflows, lanes, specs, notes and sources. Or a spec's title, or a field's: `Order placed.address` on that element, `address` on all that have it."""
+    """A name, everywhere it is used: elements, slices, workflows, lanes, specs, notes and sources. Or a spec's title, or a field's: `Order placed.address` on that element, `address` on all that have it.
+    And in how many places."""
     names, titles = all_names(m) | {x[1] for x in ends(m)["crosses"]}, {s["title"] for s in m.get("specs", [])}      # a system may stand after `calls` alone
-    if old not in names and old in titles:
-        m, done = with_name(m, old, new, "spec")
-        return {**m, "formerly": former(m, [(old, new)])}, done
-    if old not in names:
-        return rename_field(m, old, new) or sys.exit(f"Nothing is called '{old}'" + "".join(f"; did you mean '{n}'?" for n in sorted(names | titles) if old.lower() in n.lower())[:300])
-    if new in names:
+    if old not in names | titles:
+        now = rename_field(m, old, new) or sys.exit(f"Nothing is called '{old}'" + "".join(f"; did you mean '{n}'?" for n in sorted(names | titles) if old.lower() in n.lower())[:300])
+    elif old in names and new in names:
         sys.exit(f"'{new}' is already a name in this model; two things under one name would become one")
-    linked, (m, done) = old in addressed(m), with_name(m, old, new)
-    return {**m, "formerly": former(m, [(old, new)])} if linked else m, done
+    else:
+        now = with_name(m, old, new, None if old in names else "spec")
+        now = {**now, "formerly": former(now, [(old, new)])} if old in addressed(m) else now
+    return now, places(m, now)
 
 
 told_fields = lambda m: [(plain(x["name"]), x["fields"]) for s in m.get("specs", []) for part in ("given", "when", "then") for x in s[part] if x.get("fields")]
@@ -2115,13 +2123,12 @@ def rename_field(m, old, new):
     for n, lines in told:
         if n in own and not has(n, k) and k in map(key_of, lines):    # what the scenario gives stands beside the card's usual value, and takes its place now
             lines[:] = [l for l in lines if key_of(l) != new or l not in usual[n]]
-    done, sources = 0, {f"{n}.{k}": f"{n}.{new}" for n in own} | ({} if el else {k: new})
+    sources = {f"{n}.{k}": f"{n}.{new}" for n in own} | ({} if el else {k: new})
     for n, lines in [*m.get("fields", {}).items(), *told]:
         for i, l in enumerate(lines):
             value, arrow, src = (re.sub(rf"^{re.escape(k)}(?=:)", new, l) if n in own else l).partition(" \u2190 ")
             lines[i] = value + arrow + sources.get(src, src)
-            done += lines[i] != l
-    return m, done
+    return m
 
 
 def bearers(models, board, name):
@@ -2181,7 +2188,7 @@ def thing_named(around, old):
         name, every = rest, bearers(models, around.board, rest)
         found = [x for x in every if x["kind"] == word]
     elif not every and (old.startswith("#") or "--" in old or word in KINDS and rest):
-        domain = next((m["region"] for m in models if old.lstrip("#").lower() in areas(m)), None)
+        domain = next((r for r, names in [*((m["region"], areas(m)) for m in models), *((r, [in_address(r)]) for r in around.away)] if old.lstrip("#").lower() in names), None)
         at, name = (domain, domain) if domain else [(m["region"], n) for _, m, _, n in where_is(old, around.mine, (), around.away)][0]
         every = bearers(models, around.board, name)
         found = [x for x in every if (x["kind"] == "system" if domain else x["at"].get(at) == "card")]
@@ -2204,7 +2211,10 @@ def rename_all(folder, old, new):
         sys.exit(no_outline(folder))
     if around.lost:
         stop(f"{join_list(pathlib.Path(f).name for f in around.lost)} can't be read, so nobody knows whether '{old}' stands there too. `check {folder}` says why.")
-    name, every, found = thing_named(around, old)
+    try:
+        name, every, found = thing_named(around, old)
+    except SystemExit as err:
+        stop(err)
     new = new[:-len(CODE)] if old == name + CODE and new.endswith(CODE) else new
     if len(found) > 1:
         ways = [f'`rename {folder} "{x["call"]}" "{new}"`' if x["call"] else f'`rename {files[x["of"]]} "{name}" "{new}"`' for x in found]
@@ -2247,8 +2257,9 @@ def rename_one(m, old, new, as_):
     """The same as `rename` for one of two things that have the name in this outline: only where it stands for that one (AS), and in no sentence."""
     if new in all_names(m):
         sys.exit(f"'{new}' is already a name in this model; two things under one name would become one")
-    m, done = with_name(m, old, new, AS[as_])
-    return {**m, "formerly": former(m, [(old, new)])} if new in addressed(m) and old not in addressed(m) else m, done
+    now = with_name(m, old, new, AS[as_])
+    now = {**now, "formerly": former(now, [(old, new)])} if new in addressed(now) and old not in addressed(now) else now
+    return now, places(m, now)
 
 
 # ---- the board as a page -------------------------------------------------
@@ -2497,7 +2508,7 @@ def answer(what, args):
         said, found, lost = each(around, question, tell, look)
         files = uniq(files + [f for f, *_ in found])
         if what == "show" and around.alone and any(at_the_edge(*x[1:]) for x in found):
-            said.append("The board's index.html isn't beside it, so nobody can tell from here which other domains take it in, send it or call it.")
+            said[-1] += "\nThe board's index.html isn't beside it, so nobody can tell from here which other domains take it in, send it or call it."
     else:
         said = ["\n\n".join(f"{m['region']}: " * around.several + fields(m) for m in models)]
     return "\n\n".join(said + [around.unread()] * bool(said and around.folder and around.unread())), files, lost

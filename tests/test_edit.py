@@ -192,7 +192,7 @@ def test_both_edits_stay_and_nothing_else_changes():
             models = [M.parse(t) for t in (base, mine, theirs)]
             for i, j in ((2, 1), (1, 2)):                             # a name that one side changed is changed in the other's words
                 for kind, old, new in other_names(models[0], models[i])[0]:
-                    models[0], models[j] = (M.with_name(models[k], old, new, kind or None)[0] for k in (0, j))
+                    models[0], models[j] = (M.with_name(models[k], old, new, kind or None) for k in (0, j))
             was, his, my, got = (M.write({**m, "log": [], "formerly": {}}) for m in (models[0], models[2], models[1], M.parse(text)))
             w, h, m, g = map(tells, (was, his, my, got))
             for x in {*w, *h, *m, *g}:
@@ -498,6 +498,234 @@ def test_one_command_line_does_it():
     assert ", and ready for the next change." in cli("open", fresh, "--published", now())
     assert "Nothing in" in cli("save", fresh)
     assert "Nobody has opened" in cli("save", pathlib.Path(tempfile.mkdtemp()), ok=False)
+
+
+# ---- a name on the whole board -------------------------------------------
+NEW = "Something else"
+PAY = """# Payments
+- project: Shop
+- people: Clerk
+- events: Payments, Ledger (from code)
+- outside: Bank
+## Take a payment
+- status: 5 Identify Outputs
+### Pay an order [done]
+- command Pay order {ref: o-1}
+  - screen Pay (Clerk): ref [Pay]
+  - event Order paid (Ledger (from code)) {ref: o-1}
+### See the payments [done]
+- view Payments of today {ref: o-1}
+  - from Order paid
+  - screen Payments today (Clerk): ref
+"""
+FLOOR = """# Floor
+- project: Shop
+- people: Clerk
+- events: Floor
+- outside: Ledger
+## Hand over an order
+- status: 5 Identify Outputs
+### See paid orders [planned]
+- event Order paid (Ledger) {ref: o-1}
+- view Paid orders {ref: o-1}
+  - from Order paid
+  - screen Counter (Clerk): ref
+"""
+WASH = """# Wash
+- project: Shop
+- people: Clerk
+- events: Wash
+## Wash a car
+- status: 5 Identify Outputs
+### Pay the wash [done]
+- command Pay the wash
+  - screen Pay the wash (Clerk) [Pay]
+  - event Order paid
+### See the washes [done]
+- view Washes
+  - from Order paid
+  - screen Washes (Clerk): washes
+"""
+
+
+def renamed(folder, old, new=NEW):
+    """What the command prints, and in how many lines it changed which outlines, the Log aside."""
+    now = lambda: {f.name: f.read_text() for f in sorted(folder.glob("*.md"))}
+    before = now()
+    out = said(lambda: [M.rename_all(str(folder), old, new)])
+    return out, {n: sum(a != b for a, b in zip(*(x.split("\n# Log")[0].splitlines() for x in (before[n], t)))) for n, t in now().items() if t != before[n]}
+
+
+def test_what_crosses_is_renamed_at_both_ends():
+    """And a save goes through at once: for every event that crosses between the examples, each of their people and each domain. File by file, the save in between is refused."""
+    files, _ = start(SAMPLE)
+    has = lambda name: sorted(n for n, t in files.items() if n != "index.html" and re.search(rf"^\s*- .*\b{name}\b", t.split("\n# Log")[0], re.M))
+    loose = lambda folder: sorted(M.says(x) for x in M.loose_ends([M.ends(M.parse(t)) for n, t in on_board(folder).items() if n != "index.html"]))
+    stood = loose(start(SAMPLE)[1])
+    crossing = [x[2] for x in M.ends(M.parse(files["order.md"]))["crosses"] if x[0] == "event"]
+    assert len(crossing) == 6 and [e for e in crossing if len(has(e)) != 2] == ["ShipmentExpiredEvent"]      # which Courier doesn't have yet (its `! Gap`)
+    everyone = ["courier.md", "order.md", "restaurant.md"]
+    for call, name, where in [(e, e, has(e)) for e in crossing] + [("Customer", "Customer", everyone[1:]), ("Manager", "Manager", everyone), ("person Courier", "Courier", everyone[:1]), ("#courier", "Courier", everyone[:2]),
+                                                                  ("Order", "Order", everyone), ("restaurant", "Restaurant", None)]:
+        d = start(SAMPLE)[1]
+        out, changed = renamed(d, call)
+        if where is None:                                              # a name counts as it is written
+            assert out == "STOP Nothing was changed. Nothing in Order, Restaurant or Courier is called 'restaurant'; did you mean 'Restaurant'?" and not changed, out
+            continue
+        assert out.startswith(f"{name} \u2192 {NEW}: ") and {n: int(k) for k, n in re.findall(r"(\d+) places? in (\w+\.md)", out)} == changed and list(changed) == where, (call, out, changed)
+        out = saved(d, who="me")
+        assert "To publish" in out and all(f"\n- {n}: " in out for n in where) and sorted(l.replace(NEW, name) for l in loose(d)) == stood, (call, out)
+        assert call != "ShipmentAssignedEvent" or "- formerly ShipmentAssignedEvent \u2192 Something else" in on_board(d)["order.md"] and "- formerly ShipmentAssignedEvent \u2192 Something else" in on_board(d)["courier.md"]
+    d = start(SAMPLE)[1]
+    cli("rename", d / "courier.md", "ShipmentAssignedEvent", NEW)
+    assert "- Event nobody sends: Order takes in 'ShipmentAssignedEvent' in slice 'Mark the order as collected', but Courier doesn't record it" in saved(d)
+
+
+def test_what_is_a_domains_own_is_renamed_where_it_stands():
+    """When several have one of that name, nothing is changed, and what the answer offers does it for the one that is meant."""
+    files, d = start(SAMPLE)
+    out, changed = renamed(d, "Mark the order as prepared")
+    ways = [f'`rename {d} "{r}--slice-mark-the-order-as-prepared" "{NEW}"`' for r in ("order", "restaurant")]
+    assert out == f"STOP Nothing was changed. 'Mark the order as prepared' is a slice and a processor in Order and a slice in Restaurant. Say which one is meant: {ways[0]} or {ways[1]}." and not changed, out
+    fields, changed = renamed(d, "restaurantId")
+    assert f'Say which one is meant: `rename {d / "order.md"} "restaurantId" "{NEW}"` or `rename {d / "restaurant.md"} "restaurantId" "{NEW}"`.' in fields and not changed
+    for way, name in zip(ways, ("order.md", "restaurant.md")):
+        d = start(SAMPLE)[1]
+        assert list(renamed(d, re.search(r'"(.*?)"', way)[1])[1]) == [name] and "To publish" in saved(d, who="me") and f"### {NEW} [" in on_board(d)[name]
+    for call, name, many in (("MenuModel", "restaurant.md", 3), ("Orders awaiting a restaurant order", "order.md", 1), ("A placed order is accepted", "order.md", 1), ("Prepare an order", "restaurant.md", 1), ("Order a meal and have it delivered", "order.md", 1),
+                             ("order--event-orderplacedevent--place-an-order", "order.md", 12), ("orderId", "order.md", 25), ("OrderPlacedEvent.orderId", "order.md", 9)):
+        d = start(SAMPLE)[1]
+        out, changed = renamed(d, call, "order_id" if call.endswith("Id") else NEW)
+        assert changed == {name: many} and f": {many} place{'s' * (many > 1)} in {name}." in out and "To publish" in saved(d, who="me"), (call, out, changed)
+
+
+def test_a_name_that_several_things_have():
+    files, d = start(SAMPLE)
+    out, changed = renamed(d, "Courier")
+    assert out == f'STOP Nothing was changed. \'Courier\' is the domain Courier and a person in Courier. Say which one is meant: `rename {d} "#courier" "{NEW}"` or `rename {d} "person Courier" "{NEW}"`.' and not changed, out
+    out, changed = renamed(d, "person Courier")
+    assert "'Courier' goes on being the domain Courier, so sentences there that say it are as they were: they may mean either." in out and list(changed) == ["courier.md"]
+    text = on_board(d)["courier.md"]
+    assert text.startswith("# Courier\n") and f"- people: {NEW}, Manager\n" in text and f"screen Courier shipments ({NEW})" in text and "- events: Courier (from code)\n" in text
+    d = start(SAMPLE)[1]
+    assert list(renamed(d, "#courier")[1]) == ["courier.md", "order.md"]
+    text, order = on_board(d)["courier.md"], on_board(d)["order.md"]
+    assert text.startswith(f"# {NEW}\n") and "- people: Courier, Manager\n" in text and "screen Courier shipments (Courier)" in text and f"- outside: Restaurant, {NEW}\n" in order and f"calls {NEW}\n" in order and f"- event ShipmentAssignedEvent ({NEW})" in order
+
+
+def test_the_name_of_a_part_and_of_a_field():
+    """A part's name stands as `Ledger (from code)` in its own outline and as `Ledger` in the others. A field of an event that crosses stands at both ends."""
+    parts = {"pay.md": M.write(M.parse(PAY)), "floor.md": M.write(M.parse(FLOOR))}
+    for old, new in (("Ledger", "Books"), ("Ledger (from code)", "Books (from code)")):
+        d = start(parts)[1]
+        out, changed = renamed(d, old, new)
+        text = on_board(d)
+        assert out == "Ledger \u2192 Books: 2 places in pay.md, 2 places in floor.md." and "- events: Payments, Books (from code)\n" in text["pay.md"] and "- event Order paid (Books (from code)) {" in text["pay.md"], (out, text["pay.md"])
+        assert "- outside: Books\n" in text["floor.md"] and "- event Order paid (Books) {" in text["floor.md"] and "To publish" in saved(d, who="me")
+    d = start(parts)[1]
+    out, changed = renamed(d, "Order paid.ref", "number")
+    assert out == "Order paid.ref \u2192 number: 1 place in pay.md, 1 place in floor.md." and all(re.search(r"- event Order paid \(.*\) \{number: o-1\}", on_board(d)[n]) for n in parts), out
+    out, changed = renamed(d, "ref", "number")
+    assert "'ref' is a field in Payments and a field in Floor. Say which one is meant: " in out and not changed
+    assert "'a name' can't be a field's name" in renamed(d, "Order paid.number", "a name")[0]
+
+
+def test_a_rename_is_all_or_nothing():
+    files, d = start(SAMPLE)
+    out, changed = renamed(d, "ShipmentAssignedEvent", "OrderAcceptedEvent")      # free in Courier, and taken in Order
+    assert out == "STOP Nothing was changed. order.md: 'OrderAcceptedEvent' is already a name in this model; two things under one name would become one" and not changed, out
+    assert renamed(d, "Order", "Courier") == ("STOP Nothing was changed. 'Courier' is a name of the domain Courier already.", {})
+    assert renamed(d, "zebra") == ("STOP Nothing was changed. Nothing in Order, Restaurant or Courier is called 'zebra'.", {})
+    assert "is called 'OrderPlacdEvent'; did you mean 'OrderPlacedEvent'?" in renamed(d, "OrderPlacdEvent")[0]
+    text = (d / "restaurant.md").read_text()
+    (d / "restaurant.md").write_text(text.rstrip("\n") + "\n\n# Log\n- formerly known as nothing\n")      # a line that would be lost
+    for name in ("Manager", "RestaurantOrderPreparedEvent"):
+        out, changed = renamed(d, name)
+        assert out == f"STOP Nothing was changed. restaurant.md has lines that wouldn't come through. `check {d}` says which." and not changed, out
+    assert list(renamed(d, "ShipmentAssignedEvent")[1]) == ["courier.md", "order.md"]      # which that outline has no part in
+    (d / "restaurant.md").write_text("## No heading\n")
+    out, changed = renamed(d, "Customer")
+    assert out == f"STOP Nothing was changed. restaurant.md can't be read, so nobody knows whether 'Customer' stands there too. `check {d}` says why." and not changed, out
+    pay = {"payday.md": M.write(M.parse(PAY)), "wash.md": M.write(M.parse(WASH)), "ground.md": M.write(M.parse(FLOOR.replace("- outside: Ledger", "- outside: Ledger, Wash").replace("### See paid orders", "### See paid washes [planned]\n- event Order paid (Wash)\n- view Paid washes\n  - from Order paid\n  - screen Washes there (Clerk): washes\n### See paid orders")))}
+    d = start(pay)[1]
+    out, changed = renamed(d, "Order paid")
+    assert f'an event of Payments (taken in by Floor) and an event of Wash (taken in by Floor). Say which one is meant: `rename {d} "payments--event-order-paid" "{NEW}"` or `rename {d} "wash--event-order-paid" "{NEW}"`.' in out and not changed, out
+    out, changed = renamed(d, "wash--event-order-paid")                # one outline has both, and there nobody can tell which of them its view is fed by
+    assert out.startswith("STOP Nothing was changed. Floor has two events called 'Order paid', ") and "Change that outline by hand" in out and not changed, out
+
+
+def test_a_rename_asks_for_the_file_that_is_not_here():
+    """The page says which domains have the name too."""
+    files, _ = start(SAMPLE)
+    def without(name, old):
+        d = pathlib.Path(tempfile.mkdtemp()) / "mine"
+        opened(d, came({n: t for n, t in files.items() if n != name}), V1)
+        out, changed = renamed(d, old)
+        return out.replace(str(d), "DIR"), list(changed)
+    get = "STOP Nothing was changed. By the page, {} has '{}' too, and isn't here. Get it from the board, `open DIR FILE...` puts it beside the others, and do this again.".format
+    for name, old in (("order.md", "ShipmentAssignedEvent"), ("courier.md", "ShipmentAssignedEvent"), ("courier.md", "Manager"), ("order.md", "Restaurant"), ("courier.md", "Order"), ("restaurant.md", "Customer"), ("courier.md", "#courier")):
+        assert without(name, old) == (get(name, "Courier" if old == "#courier" else old), []), (name, old)
+    assert without("courier.md", "MenuModel")[1] == ["restaurant.md"] and without("courier.md", "RestaurantOrderPreparedEvent")[1] == ["order.md", "restaurant.md"]      # which Courier has no part in
+    assert without("courier.md", "courier--event-shipmentassignedevent") == ("STOP Nothing was changed. 'courier--event-shipmentassignedevent' leads into Courier, and courier.md isn't here. Get it from the board, and ask again.", [])
+    assert without("restaurant.md", "RestaurantCreatedEvent") == ("STOP Nothing was changed. Nothing in Order or Courier is called 'RestaurantCreatedEvent'. Not looked into, because it isn't here: restaurant.md.", [])
+
+
+def test_a_rename_says_where_the_old_name_is_left():
+    d = start(MADE_UP)[1]
+    out, changed = renamed(d, "Customer")
+    assert re.fullmatch(rf"Customer \u2192 {NEW}: \d+ places in \w+\.md, \d+ places in \w+\.md, \d+ places in \w+\.md\. It is left in (\d+) lines, in a sentence or another name: `find {d} \"Customer\"`\.", out), out
+    lines = [l for n in changed for l in on_board(d)[n].split("\n# Log")[0].splitlines() if re.search(r"\bCustomer\b", l)]
+    assert len(changed) == 3 and lines and not any(re.search(r"\((Customer)\)|^- people:.*Customer", l) for l in lines)
+    assert "To publish" in saved(d, who="me")
+    out, changed = renamed(start(MADE_UP)[1], "Order placed")
+    assert list(changed) == ["orders.md", "payments.md", "reports.md"] and "It is left" not in out, out
+
+
+def test_a_folder_that_is_no_board_has_no_names():
+    d = pathlib.Path(tempfile.mkdtemp())
+    assert renamed(d, "a")[0].startswith(f"STOP There is no outline in {d}. Get index.html and the outlines from the board") and "`rename` needs more than that:" in cli("rename", d, "a", ok=False)
+    cli("page", d / "b", *(ROOT / "examples" / "order-demo" / n for n in SAMPLE))
+    assert "2 places in order.md" in cli("rename", d / "b", "ShipmentAssignedEvent", NEW)      # and a folder that nobody opened is a board too
+    lying = pathlib.Path(tempfile.mkdtemp())
+    for n, t in SAMPLE.items():
+        (lying / n).write_text(t)
+    assert list(renamed(lying, "ShipmentAssignedEvent")[1]) == ["courier.md", "order.md"]
+
+
+# ---- asking and checking it ----------------------------------------------
+def test_check_of_a_folder():
+    """Of one that `open` made: what a save would say. When there is nothing to save, and of any other folder: what `check` says of the outlines in it, as one board."""
+    files, d = start()
+    whole_ = "Till: no warnings.\nBooks: no warnings.\nMore to know: 2 things to look into (`--observe`: Till 2).\n\nEvery end matches.\n"
+    assert cli("check", d) == f"Nothing in {d} has changed since its files came.\n\n{whole_}"
+    assert cli("check", d / "books.md") == f"Nothing in {d / 'books.md'} has changed since it came.\n\nNo warnings.\n\nEvery end matches.\n"
+    out = cli("check", d, "--observe")
+    facts = "\n\nTo look into, not errors:\n- No scenario yet in 'Sell something': Money to bring, Counted money\n- No view and no scenario's given reads: Money brought\n"
+    assert out.startswith("Nothing in ") and f"\nTill: no warnings.{facts}\nBooks: no warnings.\n" in out and "More to know" not in out, out
+    change(d, "till.md", ("- ? Does a tip count?", "- ? Does a tip count? And who gets it?"))
+    out = cli("check", d)
+    assert out.startswith("- note ? Does a tip count?\n+ note ? Does a tip count? And who gets it?\n") and "Nothing more to look at." in out and "Books" not in out and "More to know" not in out and "as it is now" not in out      # only what the change brought
+    assert cli("check", d, "--observe").startswith(out + "\nThe whole of it, as it is now:\n\nTill: no warnings." + facts)
+    assert "+ note ? Does a tip count? And who gets it?" in cli("check", d / "till.md") and "Nothing in" in cli("check", d / "books.md")
+    b = board(SHOP)[0]
+    assert cli("check", b) == whole_
+    (b / "books.md").unlink()
+    assert cli("check", b) == "Till: no warnings.\nMore to know: 2 things to look into (`--observe`).\n\nNot checked, because it isn't here: books.md.\n"
+    assert "Only Till" not in cli("check", b / "till.md")              # the page beside it knows the others
+    (b / "books.md").write_text("## No heading\n")
+    err = cli("check", b, ok=False)
+    assert "books.md can't be read:\n" in err
+
+
+def test_open_says_how_to_go_on():
+    """Asking needs no version, and a change does."""
+    files, d = start()
+    last = lambda out: out.splitlines()[-1]
+    out, where = opened(d.parent / "a", came(files), V1), d.parent / "a"
+    assert last(out) == f"Ask it: `show`, `find`, `notes`. Or change its outlines: `save {where} --by <skill>` checks that and says what to publish."
+    out, where = opened(d.parent / "b", came(files)), d.parent / "b"
+    assert last(out) == f"Ask it: `show`, `find`, `notes`. Or change its outlines: `open {where} --version <theirs>` first, so that no publish goes over a newer board, then `save {where} --by <skill>` says what to publish."
+    assert "Ask it" not in opened(where, [], V1)                       # who names it has asked, and changes something
 
 
 # ---- when the board has changed meanwhile --------------------------------
