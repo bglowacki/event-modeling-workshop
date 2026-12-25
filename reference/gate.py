@@ -196,9 +196,11 @@ def renamed(old, new, remove=()):
     """The names an edit only changed, {from: to}: what its Log says, as `rename` writes it down, and one that went and one that came in the same places. And the older model as it
     reads with them. Never one that `--remove` names: that is gone, whatever came in its place."""
     names, had, has = {}, addressed(old), addressed(new)
-    for a, b in [(a, b) for a, bs in new.get("formerly", {}).items() for b in bs if b not in old.get("formerly", {}).get(a, [])]:
-        if a in had and a not in {*has, *names} and b in has and b not in had and not meant_by(remove, "", a):
-            names[a], old = b, with_name(old, a, b)
+    told = [(a, b) for a, bs in new.get("formerly", {}).items() for b in bs if b not in old.get("formerly", {}).get(a, []) and not meant_by(remove, "", a)]
+    fits = lambda a, b: a in had and a not in names and (a not in has or a in [y for x, y in told if x != a]) and b in has and b not in had
+    while step := next((t for t in told if fits(*t)), None):          # whichever is free by now: a name that one thing gave up may be another's in the same edit
+        names[step[0]], old = step[1], with_name(old, *step)
+        had = addressed(old)
     kinds = kinds_in(old), kinds_in(new)
     for a in [n for n in kinds[0] if n not in kinds[1] and not meant_by(remove, "", n)]:
         for b in [n for n in kinds[1] if n not in kinds[0] and kinds[1][n] == kinds[0][a]]:
@@ -286,10 +288,11 @@ def in_its_place(old, new, remove=()):
     was, is_ = ({(s["title"], s["slice"]): w.spec(s)[1:] for s in m.get("specs", [])} for m in (old, new) for w in [Writer(m)])
     word_for_word = lambda t, c: t[0] == "spec" and was[t[1:]] == is_[c[1:]]      # when one scenario became two, this tells which of them it was
     lost, came, home = less(a, b), less(b, a), lambda t: next((now[k, t[2]] for k in within(t[0]) if (k, t[2]) in now), t[2])
+    said = lambda t, c: c[1] in new.get("formerly", {}).get(t[1], []) and c[1] not in old.get("formerly", {}).get(t[1], [])      # the Log of this edit says so (`rename`)
     for t in [t for t in lost if not meant_by(remove, *t[:2])]:
-        like = [c for c in came if kin(c[0]) == kin(t[0]) and c[2] == home(t) and (word_for_word(t, c) or stands_for(old, t, new, c))]
+        like = [c for c in came if kin(c[0]) == kin(t[0]) and c[2] == home(t) and (said(t, c) or word_for_word(t, c) or stands_for(old, t, new, c))]
         if like:
-            c = max(like, key=lambda c: (word_for_word(t, c), alike(t[1], c[1])))
+            c = max(like, key=lambda c: (said(t, c), word_for_word(t, c), alike(t[1], c[1])))
             lost.remove(t)
             came.remove(c)
             now[t[0] if t[0] in PLACES else "card", t[1]] = c[1]
@@ -326,7 +329,7 @@ def gone(old, new, names, remove=()):
     outcomes = {(plain(x["name"]), s["slice"]) for s in new.get("specs", []) if s["when"] for x in s["then"]}
     fields = {f"{n}.{k}" for n, ls in usual_fields({**new, "fields": {}}).items() for k in keys(ls)}
     lost = [t for t in lost if not (t[0] == "event" and (t[1], home(t)) in outcomes or t[0] == "field" and t[1] in fields)]
-    fed, still = links(old)[1], {names.get(e, e) for e in links(new)[1]}
+    fed, still = links(old)[1], {n for e in links(new)[1] for n in (e, names.get(e, e))}
     lost += [("arrow", f"{e} \u21d2 {views[0][0]}", views[0][0]) for e, views in fed.items() if e not in still and kinds_in(new).get(e) == "event"]      # nothing reads the event any more
     lost = [t for t in lost if t[0] != "slice" or t[1] not in [x[1] for x in b if x[0] == "slice"] or any(x[2] == t[1] for x in lost)]      # a slice that comes again may stand beside itself now
     out = []

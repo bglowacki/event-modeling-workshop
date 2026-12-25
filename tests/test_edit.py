@@ -601,6 +601,22 @@ def test_an_end_that_was_open_before_holds_up_no_new_name():
         assert out.startswith("STOP") and ("Field nobody sends: Reports knows 'Payment taken.order'" in out if "." in old else "Event nobody sends: Payments takes in 'Order placed'" in out) and "stock.md" not in out, out
 
 
+def test_a_name_that_is_handed_on_within_one_edit():
+    """One thing gives up its name, and another gets it. The save said that the other one was gone, and advised `--remove`, which would have cut its links."""
+    d = start(SAMPLE)[1]
+    renamed(d, "OrderAcceptedEvent", "Order taken")
+    renamed(d, "OrderPreparedEvent", "OrderAcceptedEvent")
+    out = saved(d, who="me")
+    assert out.startswith("renamed OrderAcceptedEvent \u2192 Order taken\nrenamed OrderPreparedEvent \u2192 OrderAcceptedEvent\n\nNo warnings.") and "Nothing more to look at." in out and "To publish" in out, out
+    text = on_board(d)["order.md"]
+    assert "- formerly OrderAcceptedEvent \u2192 Order taken\n" in text and "- formerly OrderPreparedEvent \u2192 OrderAcceptedEvent\n" in text and text.count("- formerly ") == 2      # each by its own, and none leads to both
+    d = start(MADE_UP)[1]                                             # a workflow without slices has nothing but its name, and the Log tells that it is the same one
+    (d / "extra.md").write_text("# Extra\n\n- events: Extra\n\n## Extra\n\n- status: 1 Brainstorming\n")
+    assert "To publish" in saved(d, who="me")
+    opened(d, published=now())
+    assert list(renamed(d, "extra--workflow-extra")[1]) == ["extra.md"] and "To publish" in saved(d, who="me")
+
+
 def test_who_has_another_name_does_what_they_did():
     """The save said that every slice with that person does something else now, and is no longer done."""
     for old, new in (("Manager", "Boss"), ("person Courier", "Rider"), ("#courier", "Delivery")):
@@ -692,6 +708,8 @@ def test_a_scenario_that_two_slices_have():
     ways = [f'`rename {d} "payments--spec-it-goes-well--{sl}" "{NEW}"`' for sl in ("pay-an-order", "give-it-back")]
     assert out == f"STOP Nothing was changed. 'It goes well' is a spec of the slice 'Pay an order' in Payments and a spec of the slice 'Give it back' in Payments. Say which one is meant: {ways[0]} or {ways[1]}." and not changed, out
     place = next(l for l in cli("find", d, "spec It goes well").splitlines() if "Give it back" in l and " \u203a spec " in l)
+    alone = start({"pays.md": told["telling.md"].replace("# Payments\n", "# It goes well\n")})[1]      # a domain that is called like the spec keeps its name in the answer, too
+    assert "in It goes well, so sentences" in renamed(alone, "it-goes-well--spec-it-goes-well--give-it-back")[0]
     for name in ("payments--spec-it-goes-well--give-it-back", place):
         d = start(told)[1]
         out, changed = renamed(d, name)

@@ -2174,8 +2174,9 @@ def former(m, names=(), old=None, forget=()):
     known = addressed(old) | {b for bs in old.get("formerly", {}).values() for b in bs} if old else set()
     for a, b in names:
         now.setdefault(a, []).append(b)
-    for a, b in [*names, *((a, b) for x in (m, old or {}) for a, bs in x.get("formerly", {}).items() for b in bs)]:
-        for b in ([b] if b in here else []) + now.get(b, []) or [b]:       # its name may have changed again, for one of the things that had it or for all
+    before = [(a, b) for x in (m, old or {}) for a, bs in x.get("formerly", {}).items() for b in bs]
+    for a, b in [*names, *before]:
+        for b in ([b] if b in here else []) + (now.get(b, []) if (a, b) not in names or b not in here else []) or [b]:       # its name may have changed again, for one of the things that had it or for all; or it was free for this one
             if a != b and a not in forget and (b in here or b not in known) and b not in out.get(a, []) and sum(map(len, out.values())) < KEPT:      # a name that nobody knows stays, for the gate to tell
                 out.setdefault(a, []).append(b)
     return out
@@ -2407,7 +2408,7 @@ def rename_all(folder, old, new):
         put(files[r], m)
     said = [f"{name} \u2192 {new}: " + ", ".join(f"{count(n, 'place')} in {files[r].name}" for r, (_, n) in changed.items()) + "."]
     said += [f"'{new}' was {has[0][1]}. They are one from now on, and no rename can part them again."] if has else []
-    since = lambda x: x["is"].replace(f" in {name}", f" in {new}") if thing["of"] == name else x["is"]      # the domain that the others are in has the new name as well
+    since = lambda x: x["is"].replace(f" in {name}", f" in {new}") if thing["kind"] == "system" and thing["of"] == name else x["is"]      # the domain that the others are in has the new name as well
     too = [since(x) for x in every if x is not thing and x["at"].keys() & thing["at"].keys()] if thing["kind"] != "field" else []
     if too:
         said.append(f"'{name}' goes on being {listed(too, 'and')}, so sentences there that say it are as they were: they may mean either.")
@@ -2423,7 +2424,7 @@ def rename_one(m, old, new, as_):
     if new in all_names(m):
         sys.exit(f"'{new}' is already a name in this model; two things under one name would become one")
     now = with_name(m, old, new, AS[as_])
-    now = {**now, "formerly": former(now, [(old, new)])} if new in addressed(now) and old not in addressed(now) else now
+    now = {**now, "formerly": former(now, [(old, new)])} if new in addressed(now) and (as_ == "card" or old not in addressed(now)) else now
     return now, places(m, now)
 
 
