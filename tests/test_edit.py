@@ -709,6 +709,7 @@ def test_check_of_a_folder():
     assert out.startswith("- note ? Does a tip count?\n+ note ? Does a tip count? And who gets it?\n") and "Nothing more to look at." in out and "Books" not in out and "More to know" not in out and "as it is now" not in out      # only what the change brought
     assert cli("check", d, "--observe").startswith(out + "\nThe whole of it, as it is now:\n\nTill: no warnings." + facts)
     assert "+ note ? Does a tip count? And who gets it?" in cli("check", d / "till.md") and "Nothing in" in cli("check", d / "books.md")
+    assert cli("check", d, "Till") == cli("check", d / "till.md") and cli("check", d, "books") == cli("check", d / "books.md")      # one domain of it, by its name
     b = board(SHOP)[0]
     assert cli("check", b) == whole_
     (b / "books.md").unlink()

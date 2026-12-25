@@ -213,6 +213,8 @@ def test_fields_answer_for_a_screen_a_slice_and_any_spelling():
     assert [l for l in cli("fields", order, "Place an order").splitlines() if not l.startswith("- ")] == ["PlaceOrderCommand", "OrderPlacedEvent", "Orders"] and "my orders" not in cli("fields", order, "Place an order")
     every = cli("fields", restaurant, "menu_items")
     assert "- RestaurantModel.menuItems: " in every and "- menu items on Menus (See the menus): MenuModel.menuItems\n" in every and every == cli("fields", restaurant, "menuItems")
+    both = cli("fields", order, "delivery address")                    # a screen says it for people, and that leads to the field in the code
+    assert both == cli("fields", order, "deliveryAddress") and "- PlaceOrderCommand.deliveryAddress: " in both and both.endswith("- delivery address on Orders (Place an order): PlaceOrderCommand.deliveryAddress\n")
     assert cli("fields", restaurant, "MenuModel.menuItems").count("\n") == 1 and cli("fields", order, "Place the restaurant order") == "Place the restaurant order\nno fields yet\n"
     assert cli("fields", order, "A placed order is accepted") == "A placed order is accepted\na spec has no fields of its own; `show` tells what is in it\n"
     assert cli("fields", order, "OrderPlacedEvent", "Orders") == cli("fields", order, "OrderPlacedEvent") + "\n" + cli("fields", order, "Orders")      # each of several names
@@ -1097,7 +1099,9 @@ def test_text_is_found_wherever_it_stands():
     assert out.splitlines()[0].endswith("lines with 'deliveryaddress':") and "Order \u203a Order a meal and have it delivered \u203a Place an order" in out and "Payments" not in out
     assert "Payments \u203a Take a payment \u203a Record a payment" in cli("find", d / "payments.md", "record a payment")
     assert cli("find", d / "order.md", "zebra") == "Nothing in Order holds 'zebra'.\n"      # and not "on the board": nobody knows here what else is on it
-    assert "`find` looks in fields" in cli("show", d / "order.md", "zebra", ok=False)
+    assert cli("find", d / "order.md", "Order placed").splitlines()[-1] == "Spelled `OrderPlaced`: 14 lines more."      # a person writes a name otherwise than the code
+    assert "Spelled" not in cli("find", d / "order.md", "OrderPlacedEvent") + cli("find", d / "order.md", "(Customer)") + cli("find", d / "payments.md", "Order paid") and cli("find", d / "order.md", "order_i_d") == "Nothing in Order holds 'order_i_d'. Spelled `orderId`: 25 lines more.\n"
+    assert cli("find", d / "order.md", "usto mer") == "Nothing in Order holds 'usto mer'.\n"      # and half a word is no name
 
 
 # ---- a whole board, and what of it was not looked into -------------------
@@ -1126,12 +1130,17 @@ def test_what_one_outline_lacks_is_looked_for_in_the_others():
     assert cli("find", b / "order.md", "never answers").splitlines()[-1] == "Nowhere else on the board."
     assert cli("find", b / "order.md", "zebra") == "Nothing in Order, Restaurant or Courier holds 'zebra'.\n"
     err = cli("show", b / "order.md", "OrderPlacdEvent", ok=False)
-    assert err == "Nothing in Order, Restaurant or Courier is called 'OrderPlacdEvent'; did you mean 'OrderPlacedEvent'? `brief` lists the names; `find` looks in fields, specs and notes too.\n"
+    assert err == "Nothing in Order, Restaurant or Courier is called 'OrderPlacdEvent'; did you mean 'OrderPlacedEvent'? `brief` lists the names.\n"
+    none = "Nothing in Order, Restaurant or Courier is called '{}'".format
+    for name, said in (("zebra", ", and no line holds it. `brief` lists the names."), ("lineItems", ". It is a field in Order and Restaurant: `fields` tells where that comes from and goes."), ("Create order", ". But 1 line holds it: `find` tells where."),
+                       ("order--event-zebra", ". `brief` lists the names.")):
+        assert cli("show", b, name, ok=False) == none(name) + said + "\n", name      # what is known of it beside the cards
+    assert cli("fields", b, "Create order", ok=False) == none("Create order") + ". But 1 line holds it: `find` tells where.\n"
     out = cli("show", b / "restaurant.md", "OrderPlacedEvent")         # a part of a name is no answer while another domain has exactly this one
     assert out.startswith("Restaurant has no 'OrderPlacedEvent', only RestaurantOrderPlacedEvent. Order has:\n\n# Order\nevent OrderPlacedEvent {orderId: o-17,")
     assert cli("show", b / "restaurant.md", "OrderPlacedEv").startswith("event RestaurantOrderPlacedEvent")      # and when nobody has it better, it goes by the outline that was asked about
     out = cli("show", b / "order.md", "OrderPlacedEvent", "zebra", "ShipmentCreatedEvent", ok=False)
-    assert out.startswith("Nothing in Order, Restaurant or Courier is called 'zebra'.")      # each name gets its answer
+    assert out.startswith("Nothing in Order, Restaurant or Courier is called 'zebra', and no line holds it.")      # each name gets its answer
 
 
 def test_what_could_not_be_looked_into_is_named():
@@ -1207,9 +1216,12 @@ def test_what_is_asked_about_and_what_is_asked():
     assert run("show", b, "orders").stdout.startswith("# Order\nscreen Orders\n") and run("fields", b, "orders").stdout.startswith("# Order\nOrders\n- menus (Place an order): ")
     assert run("find", b, "zebra").stdout == "Nothing in Order, Restaurant or Courier holds 'zebra'.\n"
     assert run("find", b, "delivery", "address").stdout.startswith("1 line with 'delivery address':")      # a text without quotes
-    for args, said in ((("find", b / "order.md", "nowhere.md", "x"), "There is no nowhere.md"), (("notes", b, "nowhere.json"), "There is no nowhere.json"), (("fields", "nowhere.html"), "There is no nowhere.html"), (("show", "nowhere", "x"), "There is no nowhere"),
-                       (("check", b, "Order"), "There is no Order"), (("brief", b, "Order"), "There is no Order")):
+    for args, said in ((("find", b / "order.md", "nowhere.md", "x"), "There is no nowhere.md"), (("notes", b, "nowhere.json"), "There is no nowhere.json"), (("fields", "nowhere.html"), "There is no nowhere.html"), (("brief", b / "Order.md"), f"There is no {b / 'Order.md'}"),
+                       (("show", "nowhere", "x"), "There is no file or folder 'nowhere' here. First comes the board's folder or an outline, then what is asked."), (("brief", "Order"), "There is no file or folder 'Order' here. First comes the board's folder or an outline, then what is asked."),
+                       (("check", b, "Payments"), f"'Payments' is no domain in {b}. There are: Order, Restaurant, Courier."), (("brief", b, "Order", "here"), f"'here' is no domain in {b}. There are: Order, Restaurant, Courier.")):
         assert run(*args).stderr == said + "\n", (args, run(*args))
+    for what in ("brief", "check"):                                    # `show` says of a domain that `brief` has it, so its name does there
+        assert run(what, b, "Restaurant").stdout == run(what, b, "#restaurant").stdout == run(what, b / "restaurant.md").stdout and run(what, b, "courier", "Order").stdout == run(what, b / "courier.md", b / "order.md").stdout, what
     assert run("find", b, "manifest.json").stdout == "Nothing in Order, Restaurant or Courier holds 'manifest.json'.\n"      # the last is always the text
     assert "`find` needs more than that" in run("find", b).stderr and "`show` needs more than that" in run("show", b).stderr
 
@@ -1221,6 +1233,7 @@ def test_a_name_counts_as_strictly_as_any_domain_has_it():
     both = show("Mark the order as prepared")
     assert parts(both) == ["Order", "Restaurant"] and both.count("### Mark the order as prepared [done]") == 2      # two domains have a slice of that name
     assert parts(show("ShipmentAssignedEvent")) == ["Courier", "Order"] and "\ntaken in by another domain: Order\n" in show("ShipmentAssignedEvent")      # whoever records it comes before who takes it in
+    assert show("place order") == show("PlaceOrder") == show("PlaceOrderCommand") and "\nOrders\n" not in show("place order")      # a part of a name, by its letters
     assert parts(show("OrderPlacedEvent")) == ["Order"] and parts(show("order placed event")) == ["Order"]      # RestaurantOrderPlacedEvent only holds it
     assert parts(show("courier--event-shipmentassignedevent")) == ["Courier"] and parts(show("#order--event-shipmentassignedevent--mark-the-order-as-collected")) == ["Order"]      # an address goes to its own domain
     assert cli("show", b / "order.md", "restaurant--event-restaurantorderplacedevent--take-an-order").startswith("# Restaurant\nevent RestaurantOrderPlacedEvent {restaurantOrderId: ro-5,")      # also when another was asked about that has such an event
@@ -1238,10 +1251,10 @@ def test_a_name_that_no_card_has_is_no_part_of_another():
     """Who asks for the Manager gets no screen called `Orders (manager)`, and who asks for a domain no list of all that holds its name."""
     b = demo()
     assert cli("show", b, "Manager", ok=False) == "'Manager' is a person in Order, Restaurant and Courier: `find` with '(Manager)' lists what they do.\n" == cli("fields", b / "order.md", "Manager", ok=False)
-    assert cli("show", b, "#order", ok=False) == "'#order' is the whole domain, Order. `brief` says what is in it.\n"
-    assert cli("show", b / "order.md", "courier", ok=False) == "'courier' is the whole domain, Courier. `brief` says what is in it. 'courier' is a person in Courier: `find` with '(courier)' lists what they do.\n"
+    assert cli("show", b, "#order", ok=False) == f"'#order' is the whole domain, Order. `brief {b / 'order.md'}` says what is in it.\n"
+    assert cli("show", b / "order.md", "courier", ok=False) == f"'courier' is the whole domain, Courier. `brief {b / 'courier.md'}` says what is in it. 'courier' is a person in Courier: `find` with '(courier)' lists what they do.\n"
     out = cli("show", b, "Order")                                      # here it is the caller of two others, too
-    assert out.startswith("# Restaurant\ncaller Order\n") and "\n# Courier\ncaller Order\n" in out and out.endswith("\n\n'Order' is the whole domain, Order. `brief` says what is in it.\n")
+    assert out.startswith("# Restaurant\ncaller Order\n") and "\n# Courier\ncaller Order\n" in out and out.endswith(f"\n\n'Order' is the whole domain, Order. `brief {b / 'order.md'}` says what is in it.\n")
     d = folder()
     (d / "p.md").write_text(PAYMENTS)
     assert cli("show", d / "p.md", "Bank", ok=False) == "'Bank' is another system for Payments: `find` lists where it stands.\n"
