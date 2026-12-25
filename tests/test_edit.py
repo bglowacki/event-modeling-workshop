@@ -603,10 +603,12 @@ def test_a_name_that_several_things_have():
     files, d = start(SAMPLE)
     out, changed = renamed(d, "Courier")
     assert out == f'STOP Nothing was changed. \'Courier\' is the domain Courier and a person in Courier. Say which one is meant: `rename {d} "#courier" "{NEW}"` or `rename {d} "person Courier" "{NEW}"`.' and not changed, out
+    change(d, "courier.md", ("\n- ! Gap: a shipment should", "\n- ? Does Courier wait for a meal, and does a Manager know?\n- ! Gap: a shipment should"))
     out, changed = renamed(d, "person Courier")
     assert "'Courier' goes on being the domain Courier, so sentences there that say it are as they were: they may mean either." in out and list(changed) == ["courier.md"]
     text = on_board(d)["courier.md"]
     assert text.startswith("# Courier\n") and f"- people: {NEW}, Manager\n" in text and f"screen Courier shipments ({NEW})" in text and "- events: Courier (from code)\n" in text
+    assert "- ? Does Courier wait for a meal, and" in text and list(renamed(d, "Manager", "Boss")[1]) == ["courier.md", "order.md", "restaurant.md"] and "- ? Does Courier wait for a meal, and does a Boss know?" in on_board(d)["courier.md"]      # only one thing is called so
     d = start(SAMPLE)[1]
     assert list(renamed(d, "#courier")[1]) == ["courier.md", "order.md"]
     text, order = on_board(d)["courier.md"], on_board(d)["order.md"]

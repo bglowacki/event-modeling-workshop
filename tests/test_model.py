@@ -1149,6 +1149,7 @@ def test_what_could_not_be_looked_into_is_named():
     for what, name in (("show", "#courier"), ("show", "Courier"), ("fields", "courier")):      # a domain that is known by the page alone
         assert cli(what, b, name, ok=False) == f"'{name}' is the whole domain, Courier, and courier.md isn't here. Get it from the board, and ask again.\n", name
     assert cli("check", b).endswith("\n\nNot checked, because they aren't here: restaurant.md, courier.md.\n") and cli("check", b).startswith("Order: no warnings.\n") and "Every end matches" not in cli("check", b)
+    assert cli("find", demo("courier") / "order.md", "never answers").splitlines()[-1] == "None in Restaurant. Not looked into, because it isn't here: courier.md."      # so nobody can say "nowhere else"
     b = demo("restaurant", courier=(ROOT / "examples" / "order-demo" / "courier.md").read_text().replace("### Create a shipment", "#### Create a shipment", 1))
     left = "Not looked into, because it isn't here: restaurant.md. Not looked into, because it can't be read (`check` says why): courier.md."
     assert cli("find", b, "zebra") == f"Nothing in Order holds 'zebra'. {left}\n" and cli("find", b / "order.md", "never answers").splitlines()[-1] == left
