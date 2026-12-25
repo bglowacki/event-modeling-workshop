@@ -4,13 +4,13 @@
     "name": "Bartosz Glowacki"
   },
   "metadata": {
-    "description": "Event Modeling skills for Claude: a workshop, an as-is model from specs and code, a review, a smell detector, an edit for one request and a board query."
+    "description": "Event Modeling skills for Claude: a workshop, an as-is model from specs and code, a review, a smell detector, an edit for one request, a board query, and a demo of all that."
   },
   "plugins": [
     {
       "name": "event-modeling-workshop",
       "source": "./",
-      "description": "Event Modeling for real systems: a step-by-step workshop on one shared board, an as-is model built from OpenSpec specs and code, a review against the method's rules, a smell detector, an edit that brings one request onto the board, and a query that lets any agent ask the board without loading it.",
+      "description": "Event Modeling for real systems: a step-by-step workshop on one shared board, an as-is model built from OpenSpec specs and code, a review against the method's rules, a smell detector, an edit that brings one request onto the board, a query that lets any agent ask the board without loading it, and a demo of all that on an example.",
       "category": "engineering",
       "keywords": ["event-modeling", "event-sourcing", "cqrs", "ddd", "workshop", "openspec"]
     }

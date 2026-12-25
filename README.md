@@ -2,7 +2,9 @@
 
 **[Open an example board](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html#tour)** in your browser: a food delivery, modeled as three systems and what goes on between them. The list beside it has nine things to try, and *Play all* shows them one after another. There is nothing to install.
 
-Six Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
+To see the skills at work on it, [add the plugin](#install-claude-code) and start `/event-modeling-workshop:demo`: five requests, one after another, on a private board made from this example.
+
+Seven Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
 
 | Skill | What it does |
 |---|---|
@@ -12,6 +14,7 @@ Six Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmode
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
 | `event-model-edit <what to add, change or take off>` | Claude brings one request onto the board: a feature, a rule, a field, a new name, or what is built by now. It reads one short skill and a template, asks the script for the slices that the request touches, and the script stops what breaks the method's rules. |
 | `event-model-board-query [domain] [slice \| element \| workflow] [question]` | Any agent asks the board without loading it: what is on it and what is going on, one slice with its specs and contracts (enough to build it), who stores or reads an event, where a field comes from, what is open, what changed. Read-only. |
+| `/event-modeling-workshop:demo` | Shows what the others do. Claude makes a private board from the example, and you ask five things of it: what doesn't match between two systems, a new feature in one sentence, a careless deletion, whether the design smells, and what somebody needs to build that feature. Then the board can go. Only you can start it, so it takes no room in other sessions. |
 
 They work together, step by step: extract a step (which reviews and fixes itself), review it with the user in the matching workshop step, then extract the next.
 
@@ -57,7 +60,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page, `board.html`. GitHub Pages serves it from `main`, so [the link](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html) always leads to the newest one. `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, when what *Try it* offers can't be done just as its words say, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page, `board.html`. GitHub Pages serves it from `main`, so [the link](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html) always leads to the newest one. `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_demo.py` goes through the demo's five requests with the script, so that what the demo promises does happen. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, when what *Try it* offers can't be done just as its words say, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
 
 ## Install (Claude Code)
 
@@ -138,6 +141,7 @@ skills/event-model-review/SKILL.md
 skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
 skills/event-model-edit/SKILL.md
+skills/demo/SKILL.md                    five requests on a board made from the example
 agents/event-model-reviewer.md         the independent reviewer; none of its tools reaches a board
 hooks/          looks at a publish before it happens (Claude Code and Cowork)
 reference/      shared by all skills, and cut by who needs what: each skill says at its start which of these to read first, and which only when they are needed
@@ -151,7 +155,7 @@ reference/      shared by all skills, and cut by who needs what: each skill says
   WHITEBOARD    the board as a Whiteboard, with layout.py, which draws it, and read_back.py, which gets a model out of a drawing
   PICTURE       how a board is drawn, and what each mark means
 examples/       a complete model of a demo project and its board
-tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script and the texts
+tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script, the texts and the demo
 scripts/        packages single skills for claude.ai
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 PRODUCT.md      the page that draws a board: who reads it, what they come to ask, and what a change leaves alone

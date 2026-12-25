@@ -154,7 +154,7 @@ def test_what_to_read_stands_in_one_place():
     wrong = []
     for file in [*sorted(SKILLS.glob("*/SKILL.md")), REVIEWER]:
         text, first, needed = read(file), said(file, "Read first"), said(file, "Only when needed")
-        if not first and file.parent.name in ("event-model-edit", "event-model-board-query"):      # these stand by themselves
+        if not first and file.parent.name in ("event-model-edit", "event-model-board-query", "demo"):      # these stand by themselves
             continue
         named, start = set().union(*(files_named(read(f)) for f in [file, *steps(file)])), text.find("\n## ")
         both, neither = files_named(first) & files_named(needed), named - files_named(first) - files_named(needed)
@@ -229,7 +229,7 @@ def test_the_packages_for_claude_ai_hold_all_they_link_to():
         return print("     (no zip here: the packages weren't built)")
     with tempfile.TemporaryDirectory() as d:
         there = pathlib.Path(d)
-        for name in ("agents", "reference", "scripts", "skills"):
+        for name in ("agents", "examples", "reference", "scripts", "skills"):
             shutil.copytree(ROOT / name, there / name)
         subprocess.run(["bash", str(there / "scripts" / "build-claude-ai-zips.sh")], check=True, capture_output=True)
         dead, packages = [], sorted((there / "dist").glob("*.zip"))
