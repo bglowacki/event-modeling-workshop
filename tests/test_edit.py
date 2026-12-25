@@ -587,6 +587,9 @@ def test_an_end_that_was_open_before_holds_up_no_new_name():
     assert renamed(d, "Payment taken", "Payment received")[1] == {"orders.md": 2, "payments.md": 1, "reports.md": 2}
     out = saved(d, who="me")                                          # Reports knows a field of it that nobody sends, and always did
     assert "To publish" in out and "- Field nobody sends: Reports knows 'Payment received.fee'" in out, out
+    d = start(MADE_UP)[1]                                             # both the event and the slice at the other end
+    renamed(d, "Payment taken", "Payment received")
+    assert list(renamed(d, "See the money of a day", "See the takings")[1]) == ["reports.md"] and "To publish" in saved(d, who="me")
     d = start(MADE_UP)[1]
     renamed(d, "Start a return for a customer", "Help with a return")      # Support's slice, with a call that nobody in Returns takes
     renamed(d, "Catalog", "Assortment")
