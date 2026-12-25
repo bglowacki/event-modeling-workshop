@@ -16,7 +16,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from layout import Region, step_of
-from model import ACTORS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
+from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
     usual_fields, with_name, words_of, Writer
 
 UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name")      # the rules about a name that leads somewhere, only not to one thing
@@ -473,6 +473,10 @@ def to_look_into(m, board, region):
 def leaves(old, new, board=(), remove=(), told=()):
     """What an edit leaves to look at, as {what it is about: [in words]}. `told`: the names of what was called without a spec, or read by nothing, already."""
     before = renamed(old, new, remove)[1] if old else {"workflows": [], "lanes": {}}
+    for key, as_ in (("roles", "person"), ("external", "system")):    # under another name, a person or a system still does what it did
+        was_, is_ = (x["lanes"].get(key, []) for x in (before, new))
+        for a, b in [(a, b) for a, b in zip(was_, is_) if len(was_) == len(is_) and a not in is_ and b not in was_]:
+            before = with_name(before, a, b, AS[as_])
     moments, had = [(w, mo) for w in new["workflows"] for mo in w["moments"]], kinds_in(before)
     ours = {plain(e["name"]) for _, mo in moments for e in mo.get("events", []) if e["lane"] not in new["lanes"].get("external", [])}
     status = lambda m: {sl: uniq(mo.get("status") for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == sl and mo.get("status")) for _, sl in slices_of(m) if sl}
@@ -495,7 +499,8 @@ def leaves(old, new, board=(), remove=(), told=()):
     fed = {f[:2] for f in feeds(before)}
     silent = uniq(f"'{e}' to '{v}'" for e, v, sl in feeds(new) if (e, v) not in fed and v not in bare_ and v not in simple and not {(e, v), (e, sl)} & given)
     out["feeds"] = [f"No spec says what an event does to the view it feeds: {join_list(silent)}"] if silent else []
-    read = {plain(e) for _, mo in moments for e in mo.get("fed_by", [])} | {plain(x["name"]) for s in new.get("specs", []) for x in s["given"]} | {plain(x[2]) for e in board if e["model"] is not new for x in e["crosses"] if x[1] in ends(new)["names"]}
+    we = ends(new)["names"]                                           # once: a long board has thousands of crossings
+    read = {plain(e) for _, mo in moments for e in mo.get("fed_by", [])} | {plain(x["name"]) for s in new.get("specs", []) for x in s["given"]} | {plain(x[2]) for e in board if e["model"] is not new for x in e["crosses"] if x[1] in we}
     idle = uniq(n for w, mo in moments if step_of(w) >= 5 for kind, n in elements(mo) if kind == "event" and n in ours and n not in had and n not in read and n not in told)
     out["nothing reads"] = [f"Nothing reads it yet, no view, no scenario's `given` and no other domain: {join_list(idle)}"] if idle else []
     seen_by = {mo["view"] for _, mo in moments if mo.get("view") and mo.get("reader")} | {(mo.get("trigger") or {}).get("reads") for _, mo in moments}
@@ -532,17 +537,20 @@ def left_behind(old, new, board):
 
 
 def opened(old, new, board, slices, came=None):
-    """The ends without a match that are open since an edit, as ([the names they go by], in words). `slices`: those it gave another name, {from: to}. `came`: when a domain got another name in the
-    same edit, what the other outlines it changed showed at their edge before, {what each domain is called now: its edge}. What was open then is found only with the names of then."""
-    came, now = came or {}, {old["region"]: new["region"], **{e["region"]: region for region, e in (came or {}).items()}}
-    me, name = lambda region: now.get(region, region), lambda what: plain(what.replace("\u2699 ", "", 1))
-    between = lambda x: (x["rule"], me(x.get("from")), me(x.get("to")))
-    key = lambda x: (*between(x), name(x["what"]) if "what" in x else tuple(sorted(x["names"])))
-    before, after, left = loose_ends([ends(old) if e["model"] is new else came.get(e["region"], e) for e in board]), loose_ends(board), left_behind(old, new, board)
-    known, still = set(map(key, before)), set(map(key, after))
-    closed = [(*between(x), slices.get(x.get("slice"), x.get("slice"))) for x in before if key(x) not in still]
+    """The ends of this domain without a match that are open since an edit, as ([the names they go by], in words). `slices`: those it gave another name, {from: to}. `came`: what the same edit
+    changed besides, as {what the domain is called now: (its edge as it came, its slices with another name)}: what was open then is found only with the names of then."""
+    came = {**(came or {}), new["region"]: (ends(old), slices)}
+    now, name = {e["region"]: region for region, (e, _) in came.items()}, lambda what: plain(what.replace("\u2699 ", "", 1))
+    between = lambda x, called={}: (x["rule"], *(called.get(x.get(end), x.get(end)) for end in ("from", "to")))
+    key = lambda x, called={}: (*between(x, called), name(x["what"]) if "what" in x else tuple(sorted(x["names"])))
+    before, after, left = loose_ends([came[e["region"]][0] if e["region"] in came else e for e in board]), loose_ends(board), left_behind(old, new, board)
+    known, still = {key(x, now) for x in before}, set(map(key, after))
+    told_by = lambda x: came.get(between(x, now)[1 if x["rule"] == "Call nobody takes" else 2], ({}, {}))[1]      # whose slice it is said to stand in
+    closed = [(*between(x, now), told_by(x).get(x.get("slice"), x.get("slice"))) for x in before if key(x, now) not in still]
     out, off = [([n], f"'{n}' is no name here any more, but {join_list(who)} still {'use' if len(who) > 1 else 'uses'} it: `outside:`, `calls` or `caller`") for n, who in left], {e for _, who in left for e in who}
     for x in after:
+        if new["region"] not in (x.get("from"), x.get("to"), *(r for by in x.get("names", {}).values() for r in by)):
+            continue                                                  # between two others, who are asked themselves when the edit changed them
         at = (*between(x), x.get("slice"))
         if at in closed and key(x) not in known:                      # the end that was open there, under another name
             closed.remove(at)

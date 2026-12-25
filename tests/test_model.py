@@ -199,7 +199,7 @@ def test_fields_look_at_screens_too():
     out = said(("{price: 5}\n  - screen Till", "{price: 5, at: 09:00}\n  - screen Till"), ("event Sold {price: 5}", "event Sold {price: 5, sale: s-1}"))
     assert "Every field" not in out and "Values that start inside the system (1): fine for an id or a time, otherwise a source is missing\n- Sold.sale by Sell\nEvery other field has a source.\n" in out      # a source may be missing there
     out = said(("- view Sales {price: 5}", "- view Sales"))
-    assert out == "2 fields on 2 elements, and 2 fields on 2 screens.\nNot compared: 1 field on 1 screen. Sales has no fields here yet.\nEvery other field has a source.\n", out
+    assert out == "2 fields on 2 elements, and 2 fields on 2 screens.\nNot compared: 1 field on 1 screen. 'Sales' has no fields here yet.\nEvery other field has a source.\n", out
     f.write_text(SKETCH)
     assert cli("fields", f) == "0 fields on 0 elements, and 2 fields on 1 screen.\nNot compared: 2 fields on 1 screen. No view or command stands there yet.\n"
     f.write_text("# R\n- events: E\n## W\n- event E\n")
@@ -210,7 +210,7 @@ def test_fields_answer_for_a_screen_a_slice_and_any_spelling():
     """These said "no fields yet", or that nothing is called so."""
     order, restaurant = SAMPLE[:2]
     assert cli("fields", order, "Orders").splitlines() == ["Orders", "- menus (Place an order): like no field of what it shows or sends there", "- line items (Place an order): PlaceOrderCommand.lineItems",
-        "- delivery address (Place an order): PlaceOrderCommand.deliveryAddress", "- my orders and their state (See my orders): can't be compared, OrderModel has no fields here yet"]
+        "- delivery address (Place an order): PlaceOrderCommand.deliveryAddress", "- my orders and their state (See my orders): can't be compared, 'OrderModel' has no fields here yet"]
     assert [l for l in cli("fields", order, "Accept the order").splitlines() if not l.startswith("- ")] == ["AcceptOrderCommand", "OrderAcceptedEvent"]
     assert [l for l in cli("fields", order, "Place an order").splitlines() if not l.startswith("- ")] == ["PlaceOrderCommand", "OrderPlacedEvent", "Orders"] and "my orders" not in cli("fields", order, "Place an order")
     every = cli("fields", restaurant, "menu_items")
@@ -221,6 +221,39 @@ def test_fields_answer_for_a_screen_a_slice_and_any_spelling():
     assert cli("fields", order, "A placed order is accepted") == "A placed order is accepted\na spec has no fields of its own; `show` tells what is in it\n"
     assert cli("fields", order, "OrderPlacedEvent", "Orders") == cli("fields", order, "OrderPlacedEvent") + "\n" + cli("fields", order, "Orders")      # each of several names
     assert cli("fields", *SAMPLE[:2], "restaurantId").count("# ") == 2 and cli("fields", *SAMPLE).startswith("Order: 26 fields on 14 elements, and 5 fields on 2 screens.\n") and "\n\nCourier: 32 fields on 12 elements, " in cli("fields", *SAMPLE)
+
+
+def test_every_field_has_a_source_only_where_that_is_so():
+    """The trail puts down what feeds a view, or what sends a command, when no example shows more. That is no source where nothing feeds it, nothing records what does, or what sends it doesn't have the field."""
+    f = folder() / "t.md"
+    def said(slices, name=None, step="7 Elaborate Scenarios", head="- people: Clerk\n- events: Till\n- outside: Shop\n"):
+        f.write_text(f"# Till\n{head}## Work\n- status: {step}\n{slices}")
+        return cli("fields", f, *([name] if name else [])).splitlines()
+    paint, see = "### Paint\n- command Paint {{tone: red{}}}\n  - {}\n  - event Painted {{tone: red{}}}\n".format, lambda fed: f"### See\n- view Wall {{colour: blue}}\n{fed}  - screen Shop (Clerk): colour\n"
+    shop, last = "screen Shop (Clerk): tone [Paint]", "Every field has a source."
+    assert said(paint("", shop, "")) == ["2 fields on 2 elements, and 1 field on 1 screen.", last]
+    loose, hint = see(""), "Not shown by the examples (1); write where they come from as `field: value \u2190 source`:"
+    assert said(loose) == ["1 field on 1 element, and 1 field on 1 screen.", "Untraced field (1):", "- Wall.colour: nothing feeds it.", "Every other field has a source."] and said(loose, "Wall") == ["Wall", "- colour: blue \u2190 ? nothing feeds it"]
+    lost = see("  - from Painted\n")
+    assert "- Wall.colour: nothing records 'Painted', which feeds it." in said(lost) and last not in said(lost) and said(lost, "Wall")[1] == "- colour: blue \u2190 ? nothing records 'Painted', which feeds it"
+    for step in ("4 Identify Inputs", "7 Elaborate Scenarios"):       # the gate waits for the step, and what is so doesn't
+        out = said(paint("", shop, "") + lost, step=step)
+        assert out[1:3] == ["Only guessed (1): no example shows where the view has it from. Write it down, as `field: value \u2190 source`:", "- Wall.colour: worked out from Painted"] and last not in out, step
+    out = said(paint(", size: 5", shop, ", size: 5"))
+    assert out[1:] == [hint, "- Paint.size: not on 'Shop'", "Every other field has a source."] and said(paint(", size: 5", shop, ", size: 5"), "Paint")[1:] == ["- tone: red \u2190 Shop \u2192 Painted.tone", "- size: 5 \u2190 ? not on 'Shop' \u2192 Painted.size"]
+    todo = "### Paint\n- event Asked (Shop) {tone: red}\n- view To paint {tone: red}\n  - from Asked\n" + paint(", size: 5", "processor Painter reads To paint", ", size: 5").split("\n", 1)[1]
+    assert said(todo)[1:3] == [hint, "- Paint.size: not in 'To paint'"] and said(todo.replace(", size: 5", ""))[-1] == last
+    bare = todo.replace(", size: 5", "").replace("view To paint {tone: red}", "view To paint").replace(" {tone: red}\n- view", "\n- view")
+    assert said(bare)[1:] == ["Not compared: 1 field of 1 command. 'To paint' has no fields here yet.", "Every other field has a source."] and said(bare, "Paint")[1].startswith("- tone: red \u2190 Painter, but 'To paint' has no fields here yet")
+    assert said(paint(", size: 5", "caller Shop: POST /paint", ", size: 5"))[-1] == last      # a caller sends what it likes
+    said(paint(", size: 5", shop, ", size: 5"))
+    assert "1 field without a known source (`fields`)" in cli("check", f)
+
+
+def test_an_element_comes_before_a_slice_of_its_name():
+    f = folder() / "till.md"
+    f.write_text("# Till\n- people: Clerk\n- events: Till\n## Refund\n- status: 5 Identify Outputs\n### Refund\n- command Pay back {sum: 5}\n  - screen Till (Clerk): sum [Back]\n  - event Paid back {sum: 5}\n### See\n- view Refund {total: 5}\n  - from Paid back\n  - screen Till (Clerk): total\n")
+    assert cli("fields", f, "Refund") == "Refund\n- total: 5 \u2190 Paid back.sum\n" and cli("show", f, "Refund").startswith("## Refund\n### Refund\n") and cli("fields", f, "See").startswith("Refund\n- total: 5")
 
 
 def test_rename_reaches_every_place_and_no_other_name():
@@ -376,7 +409,7 @@ def loose(*texts):
 
 def test_the_sample_has_two_ends_without_a_match_and_no_other():
     assert cli("check", *SAMPLE).splitlines() == ["Order: no warnings.", "Restaurant: no warnings.", "Courier: no warnings.",
-        "More to know: 17 things to look into (`--observe`: Order 5, Restaurant 7, Courier 5), 6 fields without a known source (`fields`: Order 1, Restaurant 3, Courier 2).", "", "2 ends without a match in the other domain:",
+        "More to know: 17 things to look into (`--observe`: Order 5, Restaurant 7, Courier 5), 7 fields without a known source (`fields`: Order 2, Restaurant 3, Courier 2).", "", "2 ends without a match in the other domain:",
         "- Event nobody sends: Order takes in 'ShipmentExpiredEvent' in slice 'Mark the order as expired', but Courier doesn't record it",
         "- Direct read: Order reads 'MenuModel' straight from Restaurant in slice 'Let Order show the menus'; by the book, it would have a view of its own, fed by events from Restaurant"]
     d = folder()
@@ -1093,6 +1126,16 @@ def test_a_big_board_stays_cheap_to_open():
     assert "\u25cb Accept the order: " in next(p for p in pieces if p.startswith("## [Domain 7]")) and len(pieces) == 12       # the domain just changed keeps its details
 
 
+def test_a_kind_goes_before_a_name_in_any_script():
+    """`event Order placed`, as an outline writes it, and so does what `find` prints."""
+    f = folder() / "g.md"
+    f.write_text("# T\n- events: T\n## S\n- status: 5 Identify Outputs\n### Gr\u00f6\u00dfe \u00e4ndern\n- event Gr\u00f6\u00dfe ge\u00e4ndert\n- view V\n  - from Gr\u00f6\u00dfe ge\u00e4ndert\n- spec \u0417\u0430\u043a\u0430\u0437: null\n  - given Gr\u00f6\u00dfe ge\u00e4ndert\n  - then V\n")
+    place = next(l for l in cli("find", f, "null").splitlines() if " \u203a spec " in l)
+    for name, head in (("event Gr\u00f6\u00dfe ge\u00e4ndert", "event Gr\u00f6\u00dfe"), ("slice gr\u00f6\u00dfe \u00e4ndern", "## S\n### Gr"), ("spec \u0417\u0430\u043a\u0430\u0437: null", "slice Gr"), (place, "slice Gr")):
+        assert cli("show", f, name).startswith(head), name
+    assert "Nothing in T is called 'view Gr\u00f6\u00dfe ge\u00e4ndert'" in cli("show", f, "view Gr\u00f6\u00dfe ge\u00e4ndert", ok=False)
+
+
 def test_text_is_found_wherever_it_stands():
     d = folder()
     for name, text in (("payments", PAYMENTS), ("order", ORDER)):
@@ -1161,6 +1204,9 @@ def test_what_could_not_be_looked_into_is_named():
         assert cli(what, b, name, ok=False) == f"'{name}' is the whole domain, Courier, and courier.md isn't here. Get it from the board, and ask again.\n", name
     assert cli("check", b).endswith("\n\nNot checked, because they aren't here: restaurant.md, courier.md.\n") and cli("check", b).startswith("Order: no warnings.\n") and "Every end matches" not in cli("check", b)
     assert cli("find", demo("courier") / "order.md", "never answers").splitlines()[-1] == "None in Restaurant. Not looked into, because it isn't here: courier.md."      # so nobody can say "nowhere else"
+    asked = demo("restaurant") / "order.md"                           # that Order reads a view of Restaurant's directly, only Restaurant's outline tells, and the page's Landscape
+    asked.with_name("courier.md").unlink()
+    assert "- Direct read: Order reads 'MenuModel' straight from Restaurant; by the book" in cli("check", asked) and "Every end matches" not in cli("check", asked) and "Not checked against Restaurant (restaurant.md isn't beside this file)" in cli("check", asked)
     b = demo("restaurant", courier=(ROOT / "examples" / "order-demo" / "courier.md").read_text().replace("### Create a shipment", "#### Create a shipment", 1))
     left = "Not looked into, because it isn't here: restaurant.md. Not looked into, because it can't be read (`check` says why): courier.md."
     assert cli("find", b, "zebra") == f"Nothing in Order holds 'zebra'. {left}\n" and cli("find", b / "order.md", "never answers").splitlines()[-1] == left
@@ -1209,6 +1255,23 @@ def test_a_folder_without_an_outline_says_what_to_do():
     assert cli("brief", bare / "odd.md", ok=False) == "One of these files is no text in UTF-8, so it can't be an outline or a page.\n"
 
 
+TWO_TELL = PAYMENTS + "- spec It goes well\n  - given Transfers to record\n  - when Record payment\n  - then Order paid\n\n### Send a receipt [planned]\n- view Receipts to send\n  - from Order paid\n- spec It goes well\n  - given Order paid\n  - then Receipts to send\n"
+
+
+def test_a_scenario_is_meant_by_its_slice():
+    """Two slices can each have one of the same title. Its address on the page and the place that `find` prints say which; the title alone means both."""
+    f = folder() / "p.md"
+    f.write_text(TWO_TELL)
+    first, second = ("payments--spec-it-goes-well--record-a-payment", "slice Record a payment\n- spec It goes well\n  - given Transfers to record\n"), ("payments--spec-it-goes-well--send-a-receipt", "slice Send a receipt\n- spec It goes well\n  - given Order paid\n")
+    places = [l for l in cli("find", f, "spec It goes well").splitlines() if " \u203a spec " in l]
+    assert len(places) == 2
+    for (address, own), place in zip((first, second), places):
+        for name in (address, "#" + address.split("--", 1)[1], place):
+            assert cli("show", f, name).startswith(own) and cli("show", f, name).count("- spec It goes well") == 1, name
+    both = cli("show", f, "It goes well")
+    assert both.startswith(first[1]) and "\n\n" + second[1] in both and both.count("\nFields:\n") == 2
+
+
 def test_what_is_asked_about_and_what_is_asked():
     """The arguments at the start that are files or folders, and the rest. Somebody asks for `orders` in a project that has a folder of that name."""
     b, here = demo(), folder()
@@ -1222,7 +1285,9 @@ def test_what_is_asked_about_and_what_is_asked():
                        (("show", "nowhere", "x"), "There is no file or folder 'nowhere' here. First comes the board's folder or an outline, then what is asked."), (("brief", "Order"), "There is no file or folder 'Order' here. First comes the board's folder or an outline, then what is asked."),
                        (("check", b, "Payments"), f"'Payments' is no domain in {b}. There are: Order, Restaurant, Courier."), (("brief", b, "Order", "here"), f"'here' is no domain in {b}. There are: Order, Restaurant, Courier.")):
         assert run(*args).stderr == said + "\n", (args, run(*args))
+    (here / "order").mkdir()                                           # the code of that domain, and no board
     for what in ("brief", "check"):                                    # `show` says of a domain that `brief` has it, so its name does there
+        assert run(what, b, "order").stdout == run(what, b, "Order").stdout != "" and "is no domain in" in run(what, b, "orders").stderr, what
         assert run(what, b, "Restaurant").stdout == run(what, b, "#restaurant").stdout == run(what, b / "restaurant.md").stdout and run(what, b, "courier", "Order").stdout == run(what, b / "courier.md", b / "order.md").stdout, what
     assert run("find", b, "manifest.json").stdout == "Nothing in Order, Restaurant or Courier holds 'manifest.json'.\n"      # the last is always the text
     assert run("show", ".", "x").stderr.startswith("There is no outline in this folder. Get index.html and the outlines from the board")
@@ -1334,10 +1399,10 @@ def test_notes_say_how_much_is_open_and_where():
 def test_check_says_what_else_the_script_knows():
     """Of a whole outline: how much there is to look into, and how many fields without a source. A clean one gets no such line, and neither does a change."""
     b, d = demo(), folder()
-    assert cli("check", b / "order.md").splitlines()[:3] == ["No warnings.", "More to know: 5 things to look into (`--observe`), 1 field without a known source (`fields`).", ""]
+    assert cli("check", b / "order.md").splitlines()[:3] == ["No warnings.", "More to know: 5 things to look into (`--observe`), 2 fields without a known source (`fields`).", ""]
     seen = cli("check", b / "order.md", "--observe")
     listed = [l for l in seen.split("To look into, not errors:\n")[1].split("\n\n")[0].splitlines()]
-    assert len(listed) == 5 and all(l.startswith("- ") for l in listed) and "\n\nMore to know: 1 field without a known source (`fields`).\n" in seen
+    assert len(listed) == 5 and all(l.startswith("- ") for l in listed) and "\n\nMore to know: 2 fields without a known source (`fields`).\n" in seen
     assert "- No spec says what an event does to the view it feeds: 'OrderAcceptedEvent' to 'OrderModel'," in seen and "- A note of 19 words, and it has at most 15: '! Naming: what waits for the\u2026'" in seen
     assert "- Nobody reads the view: CourierProjection. Add the screen, the caller or the processor under it" in cli("check", b, "--observe")
     clean = "# Till\n\n- people: Clerk\n- events: Till\n\n## Sell something\n\n- status: 7 Elaborate Scenarios\n\n### Sell it [done]\n- command Sell {price: 5}\n  - screen Till (Clerk): price [Sell]\n  - event Sold {price: 5}\n- spec A clerk sells something\n  - when Sell\n  - then Sold\n" \
@@ -1363,6 +1428,14 @@ def test_a_board_in_one_file_gives_its_outlines_back():
     for name, text in (("payments", nasty), ("order", ORDER)):
         (d / f"{name}.md").write_text(text)
     cli("page", d / "one.html", d / "order.md")
+    cli("page", d / "all.html", *SAMPLE)                               # one domain of several in a file
+    (d / "all.json").write_text(json.dumps([{"id": f.stem, "data": M.parse(f.read_text())} for f in SAMPLE]))
+    for held in ("all.html", "all.json"):
+        assert cli("brief", d / held, "Courier") == cli("brief", SAMPLE[2]) and cli("brief", d / held, "courier", "#order").count("People: ") == 2, held
+        out = cli("check", d / held, "Courier")
+        assert out.startswith("No warnings.\nMore to know: 5 things") and "Restaurant" not in out and "but Courier doesn't record it" in out and "Only Courier" not in out, (held, out)
+        assert "'Payments' is no domain in" in cli("brief", d / held, "Payments", ok=False)
+    assert cli("brief", d / "all.html").startswith("# Event model: Food delivery\n")
     assert cli("convert", d / "one.html") == ORDER and cli("brief", d / "one.html").startswith("# Event model: ") and "Accept the order" in cli("show", d / "one.html", "Accept the order")
     cli("page", d / "two.html", d / "payments.md", d / "order.md")
     html = (d / "two.html").read_text()

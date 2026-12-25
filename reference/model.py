@@ -934,19 +934,21 @@ def convert(paths):
 # ---- what a command is asked about ---------------------------------------
 def question_in(args, needs=False):
     """What a command is asked about, and its question: the arguments at the start that are files or folders here, and the rest. `needs`: there is always a question, so the last argument is
-    one, whatever has its name here; None: there is never one, and a domain's name after its folder stands for its outline. Where there may be one, a folder without an outline is no board,
-    but a name: somebody asks for `orders`, and here lies the code of that."""
+    one, whatever has its name here; None: there is never one, and what follows are domains of that board, so the files are only theirs. A folder without an outline that comes after something
+    else is no board, but a name: somebody asks for `orders`, and here lies the code of that."""
     from edit import board_in
     n, last = next((i for i, a in enumerate(args) if not os.path.exists(a)), len(args)), len(args) - 1
     if 0 < last < n and (needs or needs is not None and os.path.isdir(args[last]) and not board_in(pathlib.Path(args[last]))[0]):
         n = last
+    while needs is None and n > 1 and os.path.isdir(args[n - 1]) and not board_in(pathlib.Path(args[n - 1]))[0]:
+        n -= 1
     file_like = [a for a in args[n:len(args) - (needs or 0)] if re.search(r"\.(md|html|json)$", a)]
     if needs is None and 0 < n < len(args) and not file_like:
         here = Around(args[:n]).mine
-        named = {a: next((f for f, m in here if a.lower().lstrip("#") in [m["region"].lower(), *areas(m)]), None) for a in args[n:]}
+        named = {a: next(((f, m["region"]) for f, m in here if a.lower().lstrip("#") in [m["region"].lower(), *areas(m)]), None) for a in args[n:]}
         if all(named.values()):
-            return uniq(named.values()), []
-        sys.exit(f"'{next(a for a, f in named.items() if not f)}' is no domain in {join_list(args[:n])}. There are: {join_list(m['region'] for _, m in here)}.")
+            return uniq(f for f, _ in named.values()), uniq(r for _, r in named.values())
+        sys.exit(f"'{next(a for a, x in named.items() if not x)}' is no domain in {join_list(args[:n])}. There are: {join_list(m['region'] for _, m in here)}.")
     if n == 0 and not re.search(r"[./\\]", args[0]):
         sys.exit(f"There is no file or folder '{args[0]}' here. First comes the board's folder or an outline, then what is asked.")
     if file_like or n == 0:
@@ -966,7 +968,7 @@ class Around:
     several   it was asked about more than one domain, even when only one of them is here: so each part of the answer says which domain it is about
     """
 
-    def __init__(self, paths, slips=None):
+    def __init__(self, paths, slips=None, only=()):
         from edit import board_in
         self.mine, self.copies, self.lost, self.folder = [], [], {}, any(map(os.path.isdir, paths))
         for path in map(str, paths):
@@ -981,6 +983,9 @@ class Around:
             raise Bad("\n".join(f"{pathlib.Path(f).name}, " * (self.folder or len(self.lost) > 1) + l for f, err in self.lost.items() for l in str(err).splitlines()))
         together([m for _, m in self.mine])
         self.rest, self.board, self.away, self.alone = beside(self.mine)
+        if only:                                                      # of a file that holds several
+            self.mine, others = ([x for x in self.mine if (x[1]["region"] in only) == asked] for asked in (True, False))
+            self.rest += others
         for f in map(pathlib.Path, self.lost):                        # one that no page names
             if f.name not in [file for file, _ in self.away.values()]:
                 self.away[domain_of(f.read_text(encoding="utf-8")) or f.name] = (f.name, "can't be read")
@@ -1080,6 +1085,11 @@ AHEAD = {"planned": "\u25cb ", "in progress": "\u25d0 "}               # before 
 ARROW_RULES = {"event": ("Event nobody sends", "Field nobody sends"), "call": ("Call nobody takes", "Call nobody makes")}      # the ends without a match that an arrow carries
 
 
+def by_hand(m, t):
+    """Who calls here, when that is one of `people:`, and so no system, whatever else has the name."""
+    return next((n for n in (t.get("role"), t.get("caller")) if n in m["lanes"].get("roles", [])), None)
+
+
 def ends(m):
     """What a domain shows at its edge. `names`: what others may call it, its own name first, then its parts'. `records`: the events it stores, those that only a
     scenario's outcome tells included, with the names of their fields; `stored`: where, as (slice, workflow, mark). `crosses`: (kind, the other's name, what, its fields'
@@ -1104,7 +1114,7 @@ def ends(m):
                 if t.get("calls"):
                     crosses.append(("calls", t["calls"], "\u2699 " + (t.get("processor") or "?"), [], *at))
                 if t.get("caller"):                                   # before there are commands, its route has to do
-                    kind, person = "view" if mo.get("view") else "command", next((n for n in (t.get("role"), t["caller"]) if n in m["lanes"].get("roles", [])), None)
+                    kind, person = "view" if mo.get("view") else "command", by_hand(m, t)
                     what = mo.get(kind) or (t.get("fields") or ["?"])[0]
                     if person:                                        # who calls by hand is no system
                         people[person].append((what, *at))
@@ -1469,9 +1479,16 @@ def overview_beside(path):
     return held(html.read_text(encoding="utf-8"), "overview") or None if html.exists() else None
 
 
+def told_in(wanted, at):
+    """Whether an address off the page, or a place as `find` prints it, says that something stands in this slice."""
+    path, parts = wanted.split(" \u203a "), wanted.lower().lstrip("#").split("--")
+    said = in_address(re.sub(rf" \[({'|'.join(MARK)})\]$", "", path[-2])) if len(path) > 2 else next((b for a, b in zip(parts, parts[1:]) if a.startswith("spec-")), "")
+    return bool(said) and any(like(said) == like(in_address(at)) for like in (str, letters))
+
+
 def show(m, wanted, board=(), found=None):
     kind, name = found or match(m, wanted)
-    return "\n\n".join(since_called(m, wanted, kind, name) + [shown(m, kind, name, board)])
+    return "\n\n".join(since_called(m, wanted, kind, name) + [shown(m, kind, name, board) if kind != "spec" else show_spec(m, name, wanted)])
 
 
 def each(around, names, tell, look=reading):
@@ -1515,7 +1532,7 @@ letters = lambda a: re.sub(r"(\d)-(?=\d)", r"\1.", a).replace("-", "")      # an
 def readings(wanted):
     """The ways to take a name, or an address off the page, the strictest first: [(its parts, whether they count as they are)]. Without the number that tells two alike apart, too; and by the
     letters alone, because somebody who writes a name by hand may split `OrderPlaced`, or join what stands apart here (page.js: COMPARE)."""
-    parts = [in_address(p) for p in wanted.lower().lstrip("#").split("--")]      # `event Order placed`, as an outline writes it, does for `event-order-placed`
+    parts = [in_address(p) for p in wanted.lower().lstrip("#").split("--")]
     bare = [re.sub(r"-\d+$", "", p) for p in parts]
     return [(parts, True), (bare, True), (parts, False), (bare, False)]
 
@@ -1523,9 +1540,10 @@ def readings(wanted):
 def means(wanted, kind, name, parts, exactly):
     """Whether that name is meant, taken this way."""
     own, low = in_address(name), plain(wanted).lower()
+    lows = [low] + [plain(low[len(kind) + 1:])] * low.startswith(f"{kind} ")      # `event Order placed`, as an outline writes it, does as well
     if exactly:
-        return name.lower() == low or bool(own) and f"{kind}-{own}" in parts
-    return bool(own) and (letters(in_address(low)) == letters(own) or letters(f"{kind}-{own}") in map(letters, parts))
+        return name.lower() in lows or bool(own) and f"{kind}-{own}" in parts
+    return bool(own) and (letters(own) in [letters(in_address(l)) for l in lows] or letters(f"{kind}-{own}") in map(letters, parts))
 
 
 def since_called(m, wanted, kind, name):
@@ -1572,8 +1590,6 @@ def shown(m, kind, name, board):
             out += ["", "Used by:"] + sorted(used) if used else []
             out += ["", f"On the timeline: after {order[i - 1] if i else 'the start'}, before {next((n for n in order[i + 1:] if n != name), 'the end')}."]
         return "\n".join(out)
-    if kind == "spec":
-        return show_spec(m, name)
     out = [f"{kind} {'??? ' if any(e.get('placeholder') for _, _, e in stored.get(name, [])) else ''}{name}{differ([], fields[name]) if fields.get(name) else ''}"]
     if kind == "event":
         out.append("lane: " + ", ".join(uniq(e.get("lane", "") for _, _, e in stored.get(name, []))))
@@ -1593,11 +1609,13 @@ def shown(m, kind, name, board):
     return "\n".join(uniq(out) + [f"note: {f['text']}" for f in m.get("findings", []) if f.get("on") == name])
 
 
-def show_spec(m, title):
-    w = Writer(m)
-    s = next(s for s in m["specs"] if s["title"] == title)
-    used = uniq(plain(x["name"]) for part in ("given", "when", "then") for x in s.get(part, []))
-    return "\n".join([f"slice {s['slice']}"] + w.spec(s) + ["", "Fields:"] + [f"- {n}{differ([], w.fields[n])}" for n in used if w.fields.get(n)])
+def show_spec(m, title, wanted=""):
+    """A scenario, with the usual fields of what is in it. Two slices can each have one of that title: then the one that was asked for by its place, or both."""
+    w, titled, out = Writer(m), [s for s in m["specs"] if s["title"] == title], []
+    for s in [s for s in titled if told_in(wanted, s["slice"])] or titled:
+        used = uniq(plain(x["name"]) for part in ("given", "when", "then") for x in s.get(part, []))
+        out.append("\n".join([f"slice {s['slice']}"] + w.spec(s) + ["", "Fields:"] + [f"- {n}{differ([], w.fields[n])}" for n in used if w.fields.get(n)]))
+    return "\n\n".join(out)
 
 
 NOTED = {"problem": "Problems", "question": "Questions", "assumption": "Assumptions", "placeholder": "Placeholders (???)", "accepted": "Accepted smells"}
@@ -1649,9 +1667,9 @@ class Trail:
     the field: `enabled_by: anna \u2190 signed-in user` (from outside the model), `branch: main \u2190 Repository added.default_branch`, `\u2190 ?` (nobody knows)."""
 
     def __init__(self, m):
-        self.m, self.kinds, self.usual = m, kinds_in(m), {}
+        self.m, self.kinds, self.usual, every = m, kinds_in(m), {}, usual_fields(m)
         parse = lambda l: (key_of(l), *(FIELD.match(l).group(2).split(" \u2190 ", 1) + [None])[:2]) if key_of(l) else None
-        for n, lines in usual_fields(m).items():
+        for n, lines in every.items():
             self.usual[n] = {k: v for k, v, _ in filter(None, map(parse, lines))}
         self.outside = {plain(e["name"]): e["lane"] for w in m["workflows"] for mo in w["moments"] for e in mo.get("events", []) if e.get("lane") in m["lanes"].get("external", [])}
         self.asked, stores = {}, {}                                   # command -> what sends it, and the events it stores
@@ -1663,7 +1681,7 @@ class Trail:
         self.source, self.born, found = {}, {}, set()
         told = {plain(x["name"]) for s in m.get("specs", []) for x in s["then"]}
         items = lambda xs: [(plain(x["name"]), [f for f in map(parse, x.get("fields", [])) if f and (f[0] in self.usual.get(plain(x["name"]), {}) or f[2])]) for x in xs]
-        own = lambda n: (n, [f for f in map(parse, usual_fields(m).get(n, [])) if f])
+        own = lambda n: (n, [f for f in map(parse, every.get(n, [])) if f])
         tales = [(items(s["given"]), items(s["when"]), items(s["then"]), False) for s in m.get("specs", [])]
         for w in m["workflows"]:                                      # what no spec tells yet, as the timeline has it
             for mo in w["moments"]:
@@ -1738,35 +1756,68 @@ class Trail:
         return uniq(f"{e}.{f}" for (e, f), src in self.source.items() for s in src if s.replace("part of ", "") in (f"{el}.{k}", el))
 
 
+GUESS = "worked out from "                                             # how the trail puts it when it only guesses
+no_fields = lambda names: listed([f"'{n}'" for n in names], "and") + (" has" if len(names) == 1 else " have") + " no fields here yet"
+
+
+def doubts(m, t):
+    """What the trail takes for granted and nothing shows, as {(element, field): why}: a view's field, when nothing feeds the view or nothing records what does; and a command's, when no event
+    before it has it, nor what sends it. A caller sends what it likes. And {(element, field): [what sends it]}, where that has no fields to compare with yet."""
+    from gate import in_quotes, keys, spoken
+    moments, why, blind = [mo for w in m["workflows"] for mo in w["moments"]], {}, {}
+    there, feeds, senders = {plain(e["name"]) for mo in moments for e in mo.get("events", [])}, {}, {}
+    for mo in moments:
+        feeds.setdefault(mo.get("view"), []).extend(map(plain, mo.get("fed_by", [])))
+        senders.setdefault(mo.get("command"), []).extend(filter(None, [mo.get("trigger")]))
+    for el, k in [(el, k) for el, by in t.usual.items() for k in by]:
+        source, kind, by = t.source.get((el, k), []), t.kinds.get(el), senders.get(el, [])
+        if kind == "view" and source and all(s.startswith(GUESS) for s in source):
+            lost = uniq(e for e in feeds.get(el, []) if e not in there)
+            why.update({(el, k): f"nothing records {in_quotes(lost)}, which {'feeds' if len(lost) == 1 else 'feed'} it" if lost else "nothing feeds it"} if lost or source == [GUESS] else {})
+        elif kind == "command" and not source and by and not any(s.get("caller") for s in by):
+            screens, lists = uniq(s.get("screen") or s.get("placeholder") for s in by if not s.get("processor")), uniq(s["reads"] for s in by if s.get("reads"))
+            has = [f.partition(": ")[0] for s in by for f in s.get("fields", [])] + [f for v in lists for f in t.usual.get(v, {})]
+            if not has:
+                blind[el, k] = screens + lists or [t.of(el, k)]
+            elif not any(x and (x <= spoken(k) or spoken(k) <= x) for x in map(spoken, has)):
+                why[el, k] = " and ".join([f"not on {in_quotes(screens)}"] * bool(screens) + [f"not in {in_quotes(lists)}"] * bool(lists))
+    return why, blind
+
+
 def unsourced(m, t):
     """The fields without a known source, a line for each, by what is wrong with them: nobody knows where they come from; it is only guessed; no example shows it; or they stand on a screen, and what that shows
     or sends has none like them. `fields` lists them, `check` says how many there are."""
-    from gate import unlike, untraced
-    every, on = [(el, k) for el, by in t.usual.items() for k in by], {}
+    from gate import unlike
+    every, on, (why, _) = [(el, k) for el, by in t.usual.items() for k in by], {}, doubts(m, t)
     for name, at, f in unlike(m):
         on.setdefault((name, f), []).append(at)
-    return ([f"- {el}.{k}: {t.of(el, k)[2:]}" for el, k in every if t.of(el, k).startswith("? ")], [f"- {el}.{k}: {t.of(el, k)}" for el, k, _ in untraced(m)],
-            [f"- {el}.{k}" for el, k in every if t.of(el, k) == "not traced"], [f"- {name}: {f} ({', '.join(uniq(at))})" for (name, f), at in on.items()])
+    view = lambda el: t.kinds.get(el) == "view"
+    none = [f"- {el}.{k}: {why[el, k] + '.' if (el, k) in why else t.of(el, k)[2:]}" for el, k in every if t.of(el, k).startswith("? ") or view(el) and (el, k) in why]
+    guessed = [f"- {el}.{k}: {t.of(el, k)}" for el, k in every if view(el) and (el, k) not in why and (s := t.source.get((el, k))) and all(x.startswith(GUESS) for x in s)]
+    loose = [f"- {el}.{k}" + (f": {why[el, k]}" if (el, k) in why else "") for el, k in every if t.of(el, k) == "not traced" or not view(el) and (el, k) in why]
+    return none, guessed, loose, [f"- {name}: {f} ({', '.join(uniq(at))})" for (name, f), at in on.items()]
 
 
 def fields(m):
     """The fields whose source isn't known, and what was looked at for that."""
     from gate import on_screens
     t = Trail(m)
-    (none, guessed, loose, strange), shown = unsourced(m, t), on_screens(m)
+    (none, guessed, loose, strange), shown, (_, unsaid) = unsourced(m, t), on_screens(m), doubts(m, t)
     each_, blind = uniq(x[:1] + x[2:3] for x in shown), uniq(x[:1] + x[2:3] for x in shown if x[3] is None)
-    n, screens, bare_ = sum(map(len, t.usual.values())), lambda fs: f"{count(len(fs), 'field')} on {count(len({name for name, _ in fs}), 'screen')}", uniq(el for x in shown if x[3] is None for el in x[4])
+    n, some = sum(map(len, t.usual.values())), lambda fs, what: f"{count(len(fs), 'field')} {'of' if what == 'command' else 'on'} {count(len({name for name, _ in fs}), what)}"
+    bare_ = uniq([el for x in shown if x[3] is None for el in x[4]] + [n for names in unsaid.values() for n in names])
     if not n and not each_:
         return "No fields yet."
-    out = [f"{count(n, 'field')} on {count(len(t.usual), 'element')}" + f", and {screens(each_)}" * bool(each_) + "."]
+    out = [f"{count(n, 'field')} on {count(len(t.usual), 'element')}" + f", and {some(each_, 'screen')}" * bool(each_) + "."]
     out += [f"Untraced field ({len(none)}):"] + none if none else []
     out += [f"Only guessed ({len(guessed)}): no example shows where the view has it from. Write it down, as `field: value \u2190 source`:"] + guessed if guessed else []
     out += [f"Not shown by the examples ({len(loose)}); write where they come from as `field: value \u2190 source`:"] + loose if loose else []
     out += [f"On a screen, and like no field of what it shows or sends there ({len(strange)}). Some may only have another name. What is missing belongs in the view or the command, "
             "or in a question under it:"] + strange if strange else []
     out += [f"Values that start inside the system ({len(t.born)}): fine for an id or a time, otherwise a source is missing"] + [f"- {el}.{k}" + (f" by {by}" if by else "") for (el, k), by in t.born.items()] if t.born else []
-    out += [f"Not compared: {screens(blind)}. " + (f"{listed(bare_, 'and')} {'has' if len(bare_) == 1 else 'have'} no fields here yet." if bare_ else "No view or command stands there yet.")] if blind else []
-    told = len(none + guessed + loose + strange + blind) + len(t.born)
+    out += [f"Not compared: {', and '.join([some(blind, 'screen')] * bool(blind) + [some(unsaid, 'command')] * bool(unsaid))}. " +
+            (f"{no_fields(bare_)}." if bare_ else "No view or command stands there yet.")] if blind or unsaid else []
+    told = len(none + guessed + loose + strange + blind) + len(unsaid) + len(t.born)
     return "\n".join(out + ["Every field has a source."] * (not told) + ["Every other field has a source."] * (0 < told < n + len(each_)))
 
 
@@ -1782,6 +1833,7 @@ def having(m, wanted):
 def field_reading(m, wanted):
     """The same as `reading`, for `fields`: a name can be a field's as well, alone or as `Order placed.address`. An element of exactly that name comes first."""
     way, hits = reading(m, wanted)
+    hits = sorted(hits, key=lambda h: h[0] not in ELEMENTS)           # a slice or a workflow may have the name as well
     if hits and way == 0 and hits[0][0] in ELEMENTS:
         return way, hits
     there = having(m, wanted)
@@ -1792,8 +1844,10 @@ def fields_of(m, wanted, found):
     """Where the fields come from and go that one name leads to: an element's, those of all that stands in a slice or a workflow, a screen's, or every field of that name."""
     from gate import on_screens
     (kind, name), t, shown = found, Trail(m), on_screens(m)
-    row = lambda el, k, called: f"- {called}: {t.usual[el][k]} \u2190 {t.of(el, k)}" + (f" \u2192 {', '.join(t.goes(el, k))}" if t.goes(el, k) else "")
-    bare_ = lambda els: f"can't be compared, {listed(els, 'and')} {'has' if len(els) == 1 else 'have'} no fields here yet" if els else "no view or command stands there yet"
+    why, blind = doubts(m, t)
+    source = lambda el, k: f"? {why[el, k]}" if (el, k) in why else t.of(el, k) + (f", but {no_fields(blind[el, k])}" if (el, k) in blind else "")
+    row = lambda el, k, called: f"- {called}: {t.usual[el][k]} \u2190 {source(el, k)}" + (f" \u2192 {', '.join(t.goes(el, k))}" if t.goes(el, k) else "")
+    bare_ = lambda els: f"can't be compared, {no_fields(els)}" if els else "no view or command stands there yet"
     on = lambda x, called: f"- {called} ({x[1]}): " + (x[3] or ("like no field of what it shows or sends there" if x[3] == "" else bare_(x[4])))
     if kind == "field":
         _, there, seen = having(m, name)
@@ -1892,13 +1946,17 @@ def changes(old, new, drawn=False, remove=()):
     return out
 
 
+DIRECT = r"^- ! Direct read \((.+?) \u2192 (.+?)\): (.*)$"            # in a Landscape: only the outline with the view tells of it (crossings), so without that nothing else does
+
+
 def beside(mine):
     """What lies around these outlines, [(file, model)], as far as their folder holds it: the others on their board, [(file, model)], which the page beside them names; the edge of every domain, in the board's
     order, from its outline where that lies there under the name the overview gives it, else from what the overview tells; why an outline couldn't be read, {domain: (its file, the reason)}; and whether
     nothing there tells what else is on the board."""
     rest, board, away, known = [], [], {}, str(mine[0][0]).endswith(".html") or len(mine) > 1
     for where in uniq(pathlib.Path(f).parent for f, _ in mine):
-        pieces, there = cut(overview_beside(where / "index.html") or "")[2], {m["region"] for f, m in mine if pathlib.Path(f).parent != where} | {e["region"] for e in board}      # one board may lie in several folders
+        _, land, pieces = cut(overview_beside(where / "index.html") or "")
+        there = {m["region"] for f, m in mine if pathlib.Path(f).parent != where} | {e["region"] for e in board}      # one board may lie in several folders
         at = {place(pieces, m, pathlib.Path(f).name)[0]: m for f, m in mine if pathlib.Path(f).parent == where}
         for i, p in enumerate(pieces):
             file = PIECE.match(p)
@@ -1910,7 +1968,9 @@ def beside(mine):
                     board.append(ends(rest[-1][1]))
                 except (OSError, Bad) as err:
                     board.append(told_ends(p))
-                    away[board[-1]["region"]] = (file[1], "can't be read" if isinstance(err, Bad) else "isn't beside this file")
+                    here = board[-1]["region"]
+                    board[-1]["crosses"] += [("view", a, what, [], None, "", "") for a, b, names in re.findall(DIRECT, land, re.M) if b == here for what in split_list(names)]
+                    away[here] = (file[1], "can't be read" if isinstance(err, Bad) else "isn't beside this file")
         known = known or bool(pieces)
     return rest, board + [ends(m) for _, m in mine if not any(e["model"] is m for e in board)], away, not known
 
@@ -2068,7 +2128,8 @@ def with_name(m, old, new, kind=None):
     source, keys, card = re.compile(rf"( \u2190 ){re.escape(old)}(?=\.|$)"), kind if isinstance(kind, tuple) else HOLDS_NAME.get(kind), kind in (None, AS["card"], *ELEMENTS)
     def walk(x, key=None):
         if isinstance(x, dict):                                       # a workflow's own name stands under the same key as an event's
-            return {(new if k == old and key == "fields" and card else k): walk(v, "workflow" if k == "name" and "moments" in x else k) for k, v in x.items()}
+            theirs = kind == AS["system"] and by_hand(m, x)
+            return {(new if k == old and key == "fields" and card else k): v if theirs and k == "caller" else walk(v, "workflow" if k == "name" and "moments" in x else k) for k, v in x.items()}
         if isinstance(x, list):
             return [walk(v, key) for v in x]
         if isinstance(x, str) and key != "log":
@@ -2119,6 +2180,12 @@ def places(old, new):
     return sum(a != b for a, b in zip(*(write({**m, "log": [], "formerly": {}}).splitlines() for m in (old, new))))
 
 
+def told_already(m, old, new, at=None):
+    """That a slice, `at` or any with a scenario of the old title, has one of the new title; empty when none does."""
+    titled = lambda title: [s["slice"] for s in m.get("specs", []) if s["title"] == title and at in (None, s["slice"])]
+    return "".join(f"the slice '{sl}' has a scenario '{new}' already" for sl in [sl for sl in titled(old) if sl in titled(new)][:1])
+
+
 def rename(m, old, new):
     """A name, everywhere it is used: elements, slices, workflows, lanes, specs, notes and sources. Or a spec's title, or a field's: `Order placed.address` on that element, `address` on all that have it.
     And in how many places."""
@@ -2127,6 +2194,8 @@ def rename(m, old, new):
         now = rename_field(m, old, new) or sys.exit(f"Nothing is called '{old}'" + "".join(f"; did you mean '{n}'?" for n in sorted(names | titles) if old.lower() in n.lower())[:300])
     elif old in names and new in names:
         sys.exit(f"'{new}' is already a name in this model; two things under one name would become one")
+    elif old not in names and told_already(m, old, new):
+        sys.exit(told_already(m, old, new))
     else:
         now = with_name(m, old, new, None if old in names else "spec")
         now = {**now, "formerly": former(now, [(old, new)])} if old in addressed(m) else now
@@ -2143,6 +2212,12 @@ def field_in(m, name):
     el = max((n for n in usual if name.startswith(n + ".") and uses(n, name[len(n) + 1:])), key=len, default=None)
     k = name[len(el) + 1:] if el else name
     return el, [el] if el else [n for n in usual if uses(n, k)], k
+
+
+def rename_spec(m, old, new, at):
+    """The same for the scenario of one slice, where another slice has one of that title as well."""
+    now = {**m, "specs": [{**s, "title": new} if s["title"] == old and s["slice"] == at else s for s in m["specs"]]}
+    return {**now, "formerly": former(now, [(old, new)])}, places(m, now)
 
 
 def rename_field(m, old, new):
@@ -2191,23 +2266,25 @@ def bearers(models, board, name):
     for m in models:                                                  # what else has it in one outline is one thing there: a slice mostly shares its name with its processor
         r = m["region"]
         kinds = uniq(k for k, n, _ in things(m) if n == name and k in KINDS and not (k == "caller" and r in using + people))
-        if not any(x["at"].get(r) == "card" for x in out) and (kinds or name in all_names(m) and not any(r in x["at"] for x in out)):
+        slices = uniq(s["slice"] for s in m.get("specs", []) if s["title"] == name)
+        if kinds == ["spec"] and len(slices) > 1:                     # each slice's scenario is one of its own
+            out += [{"is": f"a scenario of the slice '{sl}' in {r}", "call": f"{link(r, 'spec')}--{in_address(sl)}", "kind": "spec", "of": r, "in": sl, "at": {r: "card"}} for sl in slices]
+        elif not any(x["at"].get(r) == "card" for x in out) and (kinds or name in all_names(m) and not any(r in x["at"] for x in out)):
             out.append({"is": f"{them([f'a {k}' for k in kinds]) or 'a name'} in {r}", "call": link(r, kinds[0]) if kinds else "", "kind": "card", "of": r, "at": {r: "card"}})
     return out
 
 
 def fields_named(models, board, name):
-    """The same for a field: one thing in each outline that has it, or, on an event that crosses, in all that have the event."""
-    out = []
-    for m in models:
-        el, own, _ = field_in(m, name)
-        same_ = next((x for x in out if el and m["region"] in x["with"]), None)
-        if own and same_:
-            same_["at"][m["region"]] = "field"
-        elif own:
-            crossing = next((x["at"] for x in bearers(models, board, el) if x["kind"] == "event" and m["region"] in x["at"]), {}) if el else {}
-            out.append({"is": f"a field in {m['region']}", "call": "", "kind": "field", "of": m["region"], "at": {m["region"]: "field"}, "with": crossing})
-    return out
+    """The same for a field: one thing on an event that crosses, in all that have the event, and else one in each outline that has it."""
+    out, left, has = [], {}, {m["region"]: field_in(m, name) for m in models}
+    for r, (_, own, k) in has.items():
+        for el in own:
+            ends_ = [x for x in next((x["at"] for x in bearers(models, board, el) if x["kind"] == "event" and r in x["at"]), {}) if el in has[x][1]]
+            if len(ends_) < 2:
+                left[r] = "field"
+            elif not any(x["call"] == f"{el}.{k}" and r in x["at"] for x in out):
+                out.append({"is": f"a field of the event '{el}' in {listed(ends_, 'and')}", "call": f"{el}.{k}", "kind": "field", "of": r, "at": dict.fromkeys(ends_, "field")})
+    return out + [{"is": f"a field in {r}" + " beside that" * any(r in x["at"] for x in out), "call": "", "kind": "field", "of": r, "at": {r: "field"}} for r in left]
 
 
 CODE = " (from code)"                                                  # after a part's name, as the code has it: other outlines leave that out
@@ -2223,11 +2300,12 @@ def thing_named(around, old):
     elif not every and word in ("person", "system") and rest:
         name, every = rest, bearers(models, around.board, rest)
         found = [x for x in every if x["kind"] == word]
-    elif not every and (old.startswith("#") or "--" in old or word in KINDS and rest):
+    elif not every and (old.startswith("#") or "--" in old or " \u203a " in old or word in KINDS and rest):
         domain = next((r for r, names in [*((m["region"], areas(m)) for m in models), *((r, [in_address(r)]) for r in around.away)] if old.lstrip("#").lower() in names), None)
         at, name = (domain, domain) if domain else [(m["region"], n) for _, m, _, n in where_is(old, around.mine, (), around.away)][0]
         every = bearers(models, around.board, name)
         found = [x for x in every if (x["kind"] == "system" if domain else x["at"].get(at) == "card")]
+        found = [x for x in found if x["kind"] == "spec" and told_in(old, x["in"])] or found
     return name, every, found or fields_named(models, around.board, name)
 
 
@@ -2238,6 +2316,24 @@ def on_the_page(e, name, thing, home):
     return kind in ("person", None) and name in e["people"] or kind in ("system", "event", None) and (e["region"] == thing["of"] or name in e["names"] + e["third"] or any(of_it(*x) for x in e["crosses"]))
 
 
+def whose(board, name):
+    """Who goes by a name on a board, as [(what, in words)]: a domain or a part of one, another system, a person. As far as the page knows, also where an outline isn't here."""
+    owner, lanes = homes(board).get(name, {}).get("region"), lambda e, key: e["model"]["lanes"].get(key, []) if e["model"] else []
+    using = [e["region"] for e in board if not owner and (any(x[1] == name for x in e["crosses"]) or name in [*e["third"], *lanes(e, "external")])]
+    people = [e["region"] for e in board if name in [*e["people"], *lanes(e, "roles")]]
+    return [("domain", f"a name of the domain {owner}")] * bool(owner) + [("system", f"another system for {listed(using, 'and')}")] * bool(using) + [("person", f"a person in {listed(people, 'and')}")] * bool(people)
+
+
+def new_name(new):
+    """A new name as it goes into an outline, or why it can't be one."""
+    if not new.strip() or new.strip().startswith("???"):
+        sys.exit(f"'{new}' can't be a name" + ": `???` marks what has none yet" * bool(new.strip()) + ".")
+    return new.strip()
+
+
+NO_NAME = "'{}' can't be a name: in an outline it would read as something else.".format
+
+
 def rename_all(folder, old, new):
     """The same as `rename` in the outlines of a whole board, wherever the thing stands or nowhere. In words: what was changed, or what stands in the way."""
     slips, stop = {}, lambda why: sys.exit(f"Nothing was changed. {why}")
@@ -2245,12 +2341,10 @@ def rename_all(folder, old, new):
     files, models, home = {m["region"]: pathlib.Path(f) for f, m in around.mine}, {m["region"]: m for _, m in around.mine}, homes(around.board)
     if not all(f.suffix == ".md" for f in files.values()):
         sys.exit(no_outline(folder))
-    if not new.strip() or new.startswith("???"):
-        stop(f"'{new}' can't be a name" + ": `???` marks what has none yet" * bool(new.strip()) + ".")
     if around.lost:
         stop(f"{join_list(pathlib.Path(f).name for f in around.lost)} can't be read, so nobody knows whether '{old}' stands there too. `check {folder}` says why.")
     try:
-        name, every, found = thing_named(around, old)
+        new, (name, every, found) = new_name(new), thing_named(around, old)
     except SystemExit as err:
         stop(err)
     new = new[:-len(CODE)] if old == name + CODE and new.endswith(CODE) else new
@@ -2266,32 +2360,39 @@ def rename_all(folder, old, new):
         names = sorted({n for m in models.values() for n in all_names(m) | {s["title"] for s in m.get("specs", [])}})
         like = meant(old, names) or "".join(f"; did you mean '{n}'?" for n in names if old.lower() in n.lower())[:300]
         stop(f"Nothing in {listed(list(models))} is called '{old}'{like or '.'}" + f" {around.unread()}" * bool(around.away))
-    if thing["kind"] == "system" and thing["of"] and home.get(new, {}).get("region", thing["of"]) != thing["of"]:
-        stop(f"'{new}' is a name of the domain {home[new]['region']} already.")
+    what = "domain" if thing["kind"] == "system" and thing["of"] else thing["kind"]
+    has = whose(around.board, new) if what in ("domain", "system", "person") else []
+    if [k for k, _ in has] not in ([], [what]) or what == "domain" and has:      # two people, or two other systems, may turn out to be one; nothing else does
+        stop(f"'{new}' is {listed([said for _, said in has], 'and')} already.")
     changed = {}
     for r, as_ in thing["at"].items():
         m, here = models[r], [x for x in every if r in x["at"]]
-        if [x["at"][r] for x in here].count("card") > 1:
+        if [x["kind"] for x in here].count("event") > 1:
             stop(f"{r} has two events called '{name}', {listed([x['is'] for x in here], 'and')}, and no line says which of them a view or a scenario means. Change that outline by hand, and the others with `rename FILE`.")
         lane = next((l for l in m["lanes"].get("events", []) if l == name + CODE and as_ == "domain" and thing["of"] != name), name)
         try:
-            changed[r] = (rename_one if len({x["at"][r] for x in here}) > 1 else lambda m, a, b, _: rename(m, a, b))(m, lane, new + CODE * (lane != name), as_)
+            if thing["kind"] == "spec" and told_already(m, name, new, thing["in"]):
+                sys.exit(told_already(m, name, new, thing["in"]))
+            changed[r] = rename_spec(m, name, new, thing["in"]) if thing["kind"] == "spec" else rename_one(m, lane, new + CODE * (lane != name), as_) if len({x["at"][r] for x in here}) > 1 else rename(m, lane, new + CODE * (lane != name))
         except SystemExit as err:
             stop(f"{files[r].name}: {err}")
         if slips[str(files[r])]:
             stop(f"{files[r].name} has lines that wouldn't come through. `check {folder}` says which.")
         if not holds(changed[r][0]):
-            stop(f"'{new}' can't be a name: in an outline it would read as something else.")
+            stop(NO_NAME(new))
     for r, (m, _) in changed.items():
         put(files[r], m)
-    said = f"{name} \u2192 {new}: " + ", ".join(f"{count(n, 'place')} in {files[r].name}" for r, (_, n) in changed.items()) + "."
-    whose = lambda x: x["is"].replace(f" in {name}", f" in {new}") if thing["of"] == name else x["is"]      # the domain that the others are in has the new name as well
-    too = [whose(x) for x in every if x is not thing and x["at"].keys() & thing["at"].keys()] if thing["kind"] != "field" else []
+    said = [f"{name} \u2192 {new}: " + ", ".join(f"{count(n, 'place')} in {files[r].name}" for r, (_, n) in changed.items()) + "."]
+    said += [f"'{new}' was {has[0][1]}. They are one from now on, and no rename can part them again."] if has else []
+    now = lambda x: x["is"].replace(f" in {name}", f" in {new}") if thing["of"] == name else x["is"]      # the domain that the others are in has the new name as well
+    too = [now(x) for x in every if x is not thing and x["at"].keys() & thing["at"].keys()] if thing["kind"] != "field" else []
     if too:
-        return f"{said} '{name}' goes on being {listed(too, 'and')}, so sentences there that say it are as they were: they may mean either."
-    rest = [(changed.get(r) or [m])[0] for r, m in models.items() if thing["kind"] != "field" and not any(r in x["at"] for x in every if x is not thing)]
-    left = [l for m in rest for l in write({**m, "log": [], "formerly": {}}).splitlines() if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", l)]
-    return said + f' It is left in {count(len(left), "line")}, in a sentence or another name: `find {folder} "{name}"`.' * bool(left)
+        said.append(f"'{name}' goes on being {listed(too, 'and')}, so sentences there that say it are as they were: they may mean either.")
+    else:
+        rest = [(changed.get(r) or [m])[0] for r, m in models.items() if thing["kind"] != "field" and not any(r in x["at"] for x in every if x is not thing)]
+        left = [l for m in rest for l in write({**m, "log": [], "formerly": {}}).splitlines() if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", l)]
+        said += [f'It is left in {count(len(left), "line")}, in a sentence or another name: `find {folder} "{name}"`.'] if left else []
+    return " ".join([*said, around.unread()]).strip()
 
 
 def rename_one(m, old, new, as_):
@@ -2528,12 +2629,12 @@ def answer(what, args):
     if what == "brief":
         said, files = [], []
         for p in paths:
-            if p.endswith(".html"):
+            if p.endswith(".html") and not question:
                 said.append(held(pathlib.Path(p).read_text(encoding="utf-8"), "overview") or f"{p} has no overview for agents: it is no board's page, or one from before 0.41.")
                 files += drawn_by(p)
                 continue
             around = Around([p]) if os.path.isdir(p) else None
-            for f, m in around.mine if around else [(p, m) for m in load_all(p)]:
+            for f, m in [(f, m) for f, m in (around.mine if around else [(p, m) for m in load_all(p)]) if not question or m["region"] in question]:
                 said.append(brief(m, not files))
                 files.append(f)
             said += [around.unread()] * bool(around and around.unread()) if around else []
@@ -2555,11 +2656,11 @@ def answer(what, args):
     return "\n\n".join(said + [around.unread()] * bool(said and around.folder and around.unread())), files, lost
 
 
-def checked(paths, was=None, remove=(), leave=(), observe=False):
-    """What `check` says of these outlines as they are or, with `was`, of what changed in one since then; their files; and those that can't be read."""
+def checked(paths, was=None, remove=(), leave=(), observe=False, only=()):
+    """What `check` says of these outlines (`only` of these domains, when a file holds more) as they are or, with `was`, of what changed in one since then; their files; and those that can't be read."""
     from gate import gate, other_names, to_settle
     slips = {}
-    around = Around(paths, slips)
+    around = Around(paths, slips, only)
     models, board, first = [m for _, m in around.mine], around.board, around.mine[0][0]
     if was and len(models) > 1:
         sys.exit("--was goes with one domain")
@@ -2633,7 +2734,7 @@ def main(argv):
         print(said, end="\n" * bool(said), flush=True)
     elif what == "check":
         from edit import same, save_all, unchanged
-        paths, _ = question_in(argv[2:], None)
+        paths, only = question_in(argv[2:], None)
         path = paths[0]
         if opened_ and paths == argv[2:3]:                            # what a save of that edit would say; and when there is none, what `check` says of any other folder
             said, was = save_all(path, said_of, who, remove, leave, was, True), None
@@ -2647,7 +2748,7 @@ def main(argv):
                 print(*unchanged(path), end="\n\n")
             else:
                 was = str(came)
-        said, read, problems = checked(paths, was, remove, leave, observe)
+        said, read, problems = checked(paths, was, remove, leave, observe, only)
         print(said, end="", flush=True)
     elif what == "save":
         print(said_of(path, save(path, was, who, remove, leave), "", was))
@@ -2655,9 +2756,12 @@ def main(argv):
         print(rename_all(path, *rest))
     elif what == "rename" and len(rest) == 2:
         whole([changeable(path)])
-        m, n = rename(load(path), *rest)
+        old, new = rest[0], new_name(rest[1])
+        m, n = rename(load(path), old, new)
+        if not holds(m):
+            sys.exit(NO_NAME(new))
         put(path, m)
-        print(f"{rest[0]} \u2192 {rest[1]}: {count(n, 'place')}")
+        print(f"{old} \u2192 {new}: {count(n, 'place')}")
     elif what == "convert":
         found, notes_ = convert(argv[2:])
         together([m for m, _ in found])

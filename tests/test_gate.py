@@ -610,6 +610,24 @@ def test_a_whole_outline_says_each_thing_once():
     assert seen(till.replace("? Does a tip count?", "? Does a tip count, and if it does, who gets it: the clerk who took the money, or all?"), books) == [bare, idle, "A note of 19 words, and it has at most 15: '? Does a tip count, and\u2026'"]
 
 
+def test_a_long_board_is_not_gone_through_for_each_thing_on_it():
+    """What is the same for a whole outline is worked out once, not for each step or each thing that crosses. A board of 20 domains with 70 slices each took 9 seconds to check."""
+    def asked(n):
+        ours = "# Till\n- people: Clerk\n- events: Till\n## Sell\n- status: 7 Elaborate Scenarios\n" + "".join(f"### Sell {i} [done]\n- command Sell {i} {{sum: {i}}}\n  - screen Till (Clerk): sum [Sell]\n  - event Sold {i} {{sum: {i}}}\n- view Sales {i} {{sum: {i}}}\n  - from Sold {i}\n  - screen Sales (Clerk): sum\n" for i in range(n))
+        theirs = "# Books\n- events: Books\n- outside: Till\n## Keep\n- status: 5 Identify Outputs\n" + "".join(f"### Keep {i} [done]\n- event Sold {i} (Till)\n- view Income {i}\n  - from Sold {i}\n" for i in range(n))
+        board_, seen, real = [ends_of(ours), ends_of(theirs)], collections.Counter(), {(mod, name): getattr(mod, name) for mod, name in ((G, "ends"), (M, "ends"), (M, "usual_fields"))}
+        for (mod, name), f in real.items():
+            setattr(mod, name, lambda *a, f=f, name=name: (seen.update([name]), f(*a))[1])
+        try:
+            M.check(board_[0]["model"], board_)
+            M.fields(board_[0]["model"])
+        finally:
+            for (mod, name), f in real.items():
+                setattr(mod, name, f)
+        return seen
+    assert asked(3) == asked(12), (asked(3), asked(12))
+
+
 def test_what_an_edit_took_out_of_the_rest():
     """One request changes a scenario, and by mistake something beside it. It is said by name, not only somewhere in the list of what changed."""
     for swaps, said in (([("  - given Money taken {amount: 20}\n", "  - given Money brought\n")], "'One sale' is no longer given 'Money taken', but 'Money brought'"),

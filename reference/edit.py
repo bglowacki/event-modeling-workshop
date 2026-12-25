@@ -18,7 +18,7 @@ import shutil
 import sys
 import tempfile
 
-from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slug, summary, told_of, uniq
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, parse, save, slices_of, slug, summary, told_of, uniq
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
 outline_like = lambda text: bool(domain_of(text) and (FRAME.search(text) or STEPS.search(text)))
@@ -225,6 +225,13 @@ def read(text):
         return None
 
 
+def slices_since(old, new, remove=()):
+    """The slices that an edit gave another name, {from: to}."""
+    from gate import other_names
+    here = {n for _, n in slices_of(new)}
+    return {a: b for kind, a, b in other_names(old, new, remove)[0] if kind in ("", "slice") and a not in here and b in here}
+
+
 def short(a, b, most=5):
     """What changed from one outline to another, in a line."""
     try:
@@ -297,10 +304,9 @@ def save_all(folder, report, who=None, remove=(), leave=(), was=None, dry=False)
     with tempfile.TemporaryDirectory() as t:
         work = pathlib.Path(t)
         put(work, page, {n: text if n in past or n not in todo else fresh(text, base.get(n, ""), saved.get(n, "")) for n, text in now.items()})
-        edges = {n: es for n in todo if n in base for es in [[ends(m) for m in map(read, (base[n], now[n])) if m]] if len(es) == 2}
-        called = any(was_["names"] != is_["names"] for was_, is_ in edges.values())      # a domain has another name since, in its own outline and in those that name it
+        came = {n: (is_["region"], (ends(was_), slices_since(was_, is_, remove))) for n in todo if n in base for was_, is_ in [map(read, (base[n], now[n]))] if was_ and is_}
         for n in todo:
-            idle, others = [], {is_["region"]: was_ for k, (was_, is_) in edges.items() if called and k != n}
+            idle, others = [], dict(at_edge for k, at_edge in came.items() if k != n)
             try:
                 done.append((n, save(work / n, UNKNOWN if n in past else str(at.before / n) if n in base else None, who, remove, leave, idle, others)))
             except SystemExit as err:
