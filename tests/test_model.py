@@ -214,15 +214,37 @@ def test_show_leads_to_what_stands_elsewhere():
     assert fields == f"The fields of RestaurantOrderModel stand once, in line {line}: {lines[line - 1].split('RestaurantOrderModel ')[1]}." and lines[line - 1].startswith("- view RestaurantOrderModel {")
     first, last = map(int, re.fullmatch(r"What its workflow says of itself: lines (\d+) to (\d+)\.", says).groups())
     assert lines[first - 1] == "## Prepare an order" and lines[last - 1].startswith("> Talks to: ") and lines[last:last + 2] == ["", "### Take an order [done]"]
-    assert len(more(b, "Take an order")) == len(more(b, "See the menus")) == 1      # these have the fields of all that is in them, at one of their places
+    assert [len(more(b, name)) for name in ("Take an order", "See the menus")] == [2, 1] and more(b, "Take an order")[0].startswith("Given in scenarios of other slices: ")      # these have the fields of all that is in them, at one of their places
     d = folder()
     (d / "p.md").write_text(PAYMENTS.replace("- status: 5 Identify Outputs\n", "") + "\n## Look back\nOnce a day.\n\n### See them again\n- view Transfers to record\n  - from Transfer arrived\n  - screen Desk\n- event Order paid\n\n### Record a payment [done]\n- event Transfer arrived (Bank)\n")
     assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "The fields of Order paid stand once, in line 15: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]
     assert more(d / "p.md", "Record a payment") == ["What its workflow says of itself: lines 17 to 18."]      # the other one has only its name
     (d / "p.md").write_text((d / "p.md").read_text().replace("  - screen Desk\n", "  - screen Order paid\n").replace("  - screen Desk", "").replace("- event Order paid\n", "", 1))
     assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]      # a screen may well have an event's name
+    (d / "p.md").write_text((d / "p.md").read_text().replace("- view Transfers to record {ref: o-1}", "- view Transfers to record {}"))
+    assert more(d / "p.md", "See them again") == ["What its workflow says of itself: lines 17 to 18."]      # nothing stands in those braces
     (d / "p.md").write_text("# Till\n## Sell\n### Take money\n- command Take money\n")      # a workflow that says nothing of itself yet
     assert more(d / "p.md", "Take money") == [] and "\nIn the file: p.md, lines 3 to 4.\n" in cli("show", d / "p.md", "Take money")
+
+
+def test_show_names_the_scenarios_that_rest_on_a_slice():
+    """A rule of another slice may rest on what this one stores: whoever changes that has to know, and no view tells it."""
+    b = demo()
+    rests = lambda *args: re.findall(r"^Given in scenarios of other slices: (.*)\.$", cli("show", *args), re.M)
+    assert rests(b, "Reject the order") == ["OrderRejectedEvent in Accept the order"] and rests(b, "See my orders") == []
+    order, stored = M.parse(ORDER), "OrderPlacedEvent"
+    found = re.fullmatch(r"OrderPlacedEvent in (.*)", rests(b, "Place an order")[0])[1].replace(" and ", ", ").split(", ")
+    known = {l for l in cli("show", b, stored).splitlines() if l.startswith("given in specs of: ")}.pop()
+    assert found == [n for n in M.uniq(s["slice"] for s in order["specs"]) if f" {n} (" in known and n != "See my orders"] and len(found) == 6      # the slice of a view that reads it stands under Used by
+    assert rests(b, "Open a restaurant") == ["RestaurantCreatedEvent in Take the menu off, Put the menu back on, Change the menu and Take an order"] and "RestaurantCreatedEvent in " not in cli("show", b, "Take an order")
+    assert not rests(b, "RestaurantCreatedEvent") and "Given in scenarios" not in M.show(order, "Reject the order")      # it says so itself, and the page's copy has only the slice
+    d = folder()
+    (d / "a.md").write_text("# Till\n- events: Till\n## Sell\n### Take money\n- command Take money\n  - event Money taken\n  - event Till opened\n### Close\n- command Close\n  - event Till closed\n- spec Not today\n  - given Till opened\n  - when Close\n  - then refused: it was opened today\n")
+    (d / "b.md").write_text("# Books\n- events: Books\n- outside: Till\n## Keep\n### See the money\n- event Money taken (Till)\n- view Money\n  - from Money taken\n### Close the year\n- command Close the year\n  - event Year closed\n- spec Too early\n  - given Money taken\n  - when Close the year\n  - then refused: there is more to come\n")
+    cli("page", d / "p", d / "a.md", d / "b.md")
+    assert rests(d / "p", "Take money") == ["Money taken in Close the year (Books); Till opened in Close"]      # in another domain that takes it in, too
+    (d / "p" / "b.md").write_text((d / "p" / "b.md").read_text().replace("- event Money taken (Till)\n", "").replace("  - from Money taken\n", ""))
+    assert rests(d / "p", "Take money") == ["Till opened in Close"]     # one that only has that name is another event
 
 
 def test_where_fields_come_from():

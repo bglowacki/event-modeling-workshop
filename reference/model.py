@@ -1668,9 +1668,18 @@ def lines_said(places):
     return f"line{'s' * (len(said) > 1 or ' ' in said[0])} {listed(said, 'and')}"
 
 
-def for_an_edit(path, m, wanted, kind, name):
-    """What `show` adds for whoever changes what it has told, who then needn't read the file for it: the lines to read and to change. For a slice also where the fields stand of what it shows again, for they stand
-    only once, and what its workflow says of itself, which may no longer be true."""
+def rests_on(m, name, board):
+    """The scenarios that begin with an event of this slice, in other slices than those that read it: [(event, [slice])]. In another domain that takes it in too, with that domain's name."""
+    moments = lambda o: [mo for w in o["workflows"] for mo in w["moments"]]
+    given = lambda o, e: uniq(s["slice"] for s in o.get("specs", []) if e in [plain(x["name"]) for x in s.get("given", [])] and not any(mo.get("slice") == s["slice"] and e in map(plain, mo.get("fed_by", [])) for mo in moments(o)))
+    events, away = uniq(plain(e["name"]) for mo in moments(m) if mo.get("slice") == name for e in mo.get("events", [])), taken(m, board)
+    found = [(e, [n for n in given(m, e) if n != name] + [f"{n} ({o['region']})" for o in board if o["model"] and (e, o["region"]) in away for n in given(o["model"], e)]) for e in events]
+    return [(e, names) for e, names in found if names]
+
+
+def for_an_edit(path, m, wanted, kind, name, board=()):
+    """What `show` adds for whoever changes what it has told, who then needn't read the file for it: the lines to read and to change. For a slice also whose scenarios rest on it, where the fields stand of what it
+    shows again, for they stand only once, and what its workflow says of itself, which may no longer be true."""
     places = places_in(path)
     mine = [p for p in places if p[:2] == (RANKS.get(kind), name)]
     if kind == "spec":                                                # two slices can each have one of that title, as show_spec has it
@@ -1679,8 +1688,10 @@ def for_an_edit(path, m, wanted, kind, name):
         return ""
     here, more = lambda line: any(first <= line <= last for *_, first, last in mine), []
     if kind == "slice":
+        rests = "; ".join(f"{e} in {listed(names, 'and')}" for e, names in rests_on(m, name, board))
+        more += [f"Given in scenarios of other slices: {rests}."] * bool(rests)
         own, usual = uniq(n for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == name for n in names_of({k: v for k, v in mo.items() if k in ("command", "view", "events")})), usual_fields(m)
-        more += [f"The fields of {n} stand once, in line {line}:{differ([], usual[n])}." for rank, n, line, _ in places if rank == RANKS["fields"] and n in own and not here(line)]
+        more += [f"The fields of {n} stand once, in line {line}:{differ([], usual[n])}." for rank, n, line, _ in places if rank == RANKS["fields"] and n in own and not here(line) and usual.get(n)]
         around = [line for rank, _, line, last in places if rank == RANKS["workflow"] and any(line < first <= last for *_, first, _ in mine)]
         heads = [p for p in places if p[0] == RANKS["head"] and p[2] in around and p[3] > p[2]]
         more += [f"What its workflow says of itself: {lines_said(heads)}."] if heads else []
@@ -2873,7 +2884,7 @@ def answer(what, args):
         said = [notes(models, kinds, around.several)]
     elif question:
         file = lambda m: next(f for f, x in (*around.mine, *around.rest) if x is m)
-        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found) + for_an_edit(file(m), m, wanted, *found), reading) if what == "show" else (fields_of, field_reading)
+        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found) + for_an_edit(file(m), m, wanted, *found, around.board), reading) if what == "show" else (fields_of, field_reading)
         said, found, lost = each(around, question, tell, look)
         files = uniq(files + [f for f, *_ in found])
         if what == "show" and around.alone and any(at_the_edge(*x[1:]) for x in found):
