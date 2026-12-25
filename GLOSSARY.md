@@ -209,7 +209,7 @@ A smell the user called intentional, recorded so later runs don't raise it again
 _Avoid_: suppression, ignore rule
 
 **Slice status**:
-Whether a slice is planned, in progress or done, shown under its name; set from evidence by extraction and kept in step by the workshop's code step.
+Whether a slice is planned, in progress or done, shown under its name; set from evidence by extraction and kept in step by whoever builds it, with `model.py mark`.
 _Avoid_: ticket state, progress bar
 
 **Reference copy**:

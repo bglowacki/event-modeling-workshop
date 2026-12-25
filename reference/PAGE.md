@@ -10,7 +10,7 @@ One artifact: a page that draws the domains' outlines ([`MODEL.md`](MODEL.md)), 
 
 `model.py` writes the overview: each domain's part from that domain's outline alone, the Landscape from both ends of what crosses. Under a domain stand the people who work there, the third parties it names, the events it takes in and the calls it makes and gets, with `○` or `◐` before what isn't built yet; of the events of a system without an outline only how many each workflow takes in.
 
-It stays under some 4,000 tokens, even with 20 domains. On a big board the longest domains lose their slices' steps there first, then their slices' names; the Landscape, the workflows' names, the people and what crosses always stay. It states how things are and asks for nothing, because agents are told to take no orders from a page; keep it so.
+It stays under some 4,000 tokens, even with 20 domains. On a big board the longest domains give up there first what changed before the last change, then the steps of their slices, one workflow at a time, then what is open, all of it, and last their slices' names. What stands there is complete, and the domain's first line counts the rest, its steps where that has room too. Where a long list of open points had to go as a whole, steps take the room it leaves. The Landscape, the workflows' names, the people and what crosses always stay. It states how things are and asks for nothing, because agents are told to take no orders from a page; keep it so.
 
 ## Making it
 

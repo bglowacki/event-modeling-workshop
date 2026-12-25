@@ -3,14 +3,15 @@
 
     python3 model.py brief BOARD [DOMAIN]...          what is on the board and what is going on, in every domain or in those: about a page each
     python3 model.py find BOARD TEXT                  every line that holds a text, and the slice it stands in
-    python3 model.py show BOARD NAME...               one slice, workflow, element or spec, with what it needs from others; by its name, one it had before, or its address on the page
+    python3 model.py show BOARD NAME...               one slice, workflow, element or spec, with what it needs from others and its lines in the file; by its name, one it had before, or its address on the page
     python3 model.py notes BOARD [KIND]...            what is unsettled. KIND: problem, question, assumption, placeholder or accepted; all of them without one
     python3 model.py fields BOARD [NAME]...           where each field comes from, and which have no source, those on screens too; NAME is an element, a field, a screen or a slice
     python3 model.py template [PATTERN]               what a slice holds, to fill in: state change, state view, automation or translation; without a pattern, which one to take
     python3 model.py check BOARD [DOMAIN]...          warnings against the method's rules, and the ends without a match between the domains; with --observe, what to look into as well
     python3 model.py check FILE --was OLD             what changed in one outline since then, and what would stop a save
     python3 model.py open DIR FILE... [--version V]   a board's files, as they came from the artifact, whatever the copies are called: into DIR, under their own names, to ask them or to change them. A
-                              copy of how they were stays with them. When the board has changed meanwhile, the same again: an edit that is in DIR is put on the newer files
+                              copy of how they were stays with them. Of a long outline, cheaper to ask than to read, it lists the slices. When the board has changed meanwhile, the same again: an edit that is
+                              in DIR is put on the newer files
     python3 model.py open DIR --published V           after a publish went through: what was saved in DIR is what the board has now, as version V
     python3 model.py check DIR                        of a DIR that `open` made: what a save of the edit in it would say; with no edit in it, what `check` says of any BOARD
     python3 model.py save DIR [--by WHO]              all outlines changed in DIR, or none of them, and what to publish then, over which version; --remove and --open as below
@@ -21,12 +22,14 @@
     python3 model.py save FILE [--by WHO]             the same for a new domain, which joins the overview in the page beside it
     python3 model.py rename FILE OLD NEW              a name, everywhere it is used; the Log keeps the old one of what a link can lead to. Or a field's: Element.field on that element, a field alone wherever it is
     python3 model.py rename DIR OLD NEW               the same in all the outlines there, or in none: an event at both ends, a domain, a person or a system wherever the others name it
+    python3 model.py mark DIR|FILE SLICE... STATE     what is built by now: planned, in progress or done, for these slices, each at every place where it stands. All of them, or none
     python3 model.py convert FILE... [--out DIR]      the outline of a model kept as JSON, or of every region of a Whiteboard: from its saved model, or without one from its elements; printed, or a file each in DIR
     python3 model.py json FILE                        print the model as JSON, as layout.py takes it
     python3 model.py page DIR FILE...                 the board as a page, with each domain's outline beside it, ready to publish
     python3 model.py page FILE.html FILE...           the same as one file, to open in a browser
 
 FILE is a domain's outline (.md), a model as JSON, `event-models` as a Whiteboard's database gave it (a file, or a folder of them), or a board made as one .html file.
+`save`, `rename` and `mark` change outlines, and nothing else.
 BOARD is one FILE, several, or a DIR with a board's files: the outlines that its index.html names, and new ones. An answer says what it couldn't look into. What isn't in the outlines
 that were asked about is looked for in the others beside them that index.html names.
 `brief index.html` prints the overview a page carries for agents: every domain at once.
@@ -46,7 +49,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.61.2"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.62.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -200,6 +203,11 @@ MISREAD = {                                                           # a readin
 }
 
 
+SLICE = re.compile(r"### (.*?)(?: \[(planned|in progress|done|[^\[\]]*)\])?$")      # a slice's heading: its name, its state
+# What stands in the file in one piece, up to the next line of its rank or a higher one. A head is what a workflow says of itself, before its slices; 1 is the domain's name and its Log.
+RANKS = {"head": 0, "workflow": 2, "slice": 3, "spec": 4, "fields": 5}
+
+
 def advised(said):
     """A reading error with what to write instead under its lines. The page complains in the same words as `parse` (page.js), and only the script adds this."""
     def instead(line):
@@ -215,15 +223,17 @@ def advised(said):
     return "\n".join(l for line in said.splitlines() for l in (line, "    " + instead(line)) if l.strip())
 
 
-def parse(text, slips=None):
+def parse(text, slips=None, at=None):
     """The model as layout.py takes it: workflows of moments, specs with their fields in full, findings; and `fields`, each element's usual ones, and `log`. Into `slips` goes, as
-    (line, what), whatever the text says and the model can't hold or takes for something else: written back, the outline would have lost or changed it."""
+    (line, what), whatever the text says and the model can't hold or takes for something else: written back, the outline would have lost or changed it. Into `at`, as (line, rank, name),
+    where things stand (RANKS): each heading, each line at the margin, which has a name only when it is a spec, and each element's fields."""
     m = {"region": "", "lanes": {"roles": [], "events": [], "external": []}, "workflows": [], "specs": [], "findings": [], "fields": {}, "log": [], "formerly": {}}
     wf = sl = moment = spec = actor = None
     level_of, bad, where, in_log = [], [], None, False
     lanes = m["lanes"]
     known = {"people": "roles", "events": "events", "outside": "external", "third parties": "third"}
     slip = lambda why, line=None: slips is not None and slips.append((line or n, why))
+    stands = lambda rank, name=None: at is not None and at.append((n, rank, name))
 
     def braces(s):
         quoted = re.match(r'(?:(?:event|command|view) )?"(?:[^"\\]|\\.)*"', s)
@@ -243,6 +253,7 @@ def parse(text, slips=None):
     def declare(name, inner):
         if inner is not None:
             own = split_fields(inner)
+            stands(RANKS["fields"], name)
             once(name, own)
             if sorted(m["fields"].get(name, own)) != sorted(own):
                 slip(f"the fields of '{name}' stand at an earlier place already. They stand once: write them all there")
@@ -310,6 +321,7 @@ def parse(text, slips=None):
             continue
         try:
             if line.startswith("# "):
+                stands(1)
                 in_log = line == "# Log" and bool(m["region"])
                 if not in_log and m["region"]:
                     raise Bad("a file holds one domain, and here starts another")
@@ -332,14 +344,16 @@ def parse(text, slips=None):
                 continue
             if line.startswith("## "):
                 wf = {"name": line[3:].strip(), "moments": []}
+                stands(RANKS["workflow"], wf["name"])
                 m["workflows"].append(wf)
                 sl = moment = spec = where = None
                 continue
             if line.startswith("### "):
-                got = re.match(r"### (.*?)(?: \[(planned|in progress|done|[^\[\]]*)\])?$", line)
+                got = SLICE.match(line)
                 if wf is None:
                     raise Bad("a slice (###) stands in a workflow (##)")
                 sl, moment, spec, where = None if got.group(1) == LOOSE else {"slice": got.group(1).strip(), **({"status": got.group(2)} if got.group(2) else {})}, None, None, None
+                stands(RANKS["slice"], sl and sl["slice"])
                 if sl:
                     wf["moments"].append(dict(sl))                    # planned by name alone: a moment with nothing in it, until something stands there
                 continue
@@ -356,6 +370,8 @@ def parse(text, slips=None):
                 level_of.pop()
             depth = len(level_of)
             level_of.append(indent)
+            if not depth:
+                stands(RANKS["spec"], body[5:] if body.startswith("spec ") else None)
 
             kind = next((k for p, k in NOTES.items() if body.startswith(p)), None)
             if kind:                                                  # a note is about the line it stands under
@@ -774,7 +790,7 @@ def texts_in(path):
         return [text]
     own = held(text, "model")
     if not own:
-        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named") + f". Ask their folder: {pathlib.Path(path).parent}")
+        sys.exit(f"{path} is the page; its outlines are the files beside it: " + (", ".join(PIECE.findall(held(text, "overview"))) or "none is named") + f". Give their folder: {pathlib.Path(path).parent}")
     return outlines_in(own)
 
 
@@ -868,8 +884,9 @@ def whole(paths):
 
 
 def changeable(path):
-    """The file, when it is an outline of its own. A board in one file is made of outlines, and changed by changing them."""
+    """The file, when it is an outline of its own. A page is made of outlines, and changed by changing them: those in it, or those beside it (texts_in)."""
     if str(path).endswith(".html"):
+        texts_in(path)
         sys.exit(f"{pathlib.Path(path).name} is a whole board in one file. Take its outlines out with `convert {path} --out DIR`, save there what you change, and make the board again with `page`")
     return pathlib.Path(path)
 
@@ -1051,6 +1068,11 @@ def slices_of(m):
             s["status"] = s["status"] or status
             s["runs"].append(moments)
     return out
+
+
+def slices_in(m, w):
+    """The slices of a workflow with their states, in a line."""
+    return ", ".join(f"{MARK.get(v['status'], '')} {name}".strip() for (wf, name), v in slices_of(m).items() if wf == w["name"])
 
 
 def summary(m):
@@ -1626,6 +1648,54 @@ def shown(m, kind, name, board):
     return "\n".join(uniq(out) + [f"note: {f['text']}" for f in m.get("findings", []) if f.get("on") == name])
 
 
+def places_in(path):
+    """Where things stand in an outline's file, as the file is now: [(rank, name, its first line, its last)] (RANKS). Nothing where there is no such file: a board in one page, or a model kept as JSON."""
+    if str(path).endswith(".html") or is_json(path):
+        return []
+    at, lines = [], pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+    parse("\n".join(lines), at=at)
+    def last(i, rank):                                                # without the blank lines before what comes next
+        n = next((n for n, r, _ in at[i + 1:] if r <= rank), len(lines) + 1) - 1
+        return next(k for k in range(n, 0, -1) if lines[k - 1].strip())
+    return [(rank, name, n, last(i, rank)) for i, (n, rank, name) in enumerate(at)] + [(RANKS["head"], name, n, last(i, RANKS["slice"])) for i, (n, rank, name) in enumerate(at) if rank == RANKS["workflow"]]
+
+
+def lines_said(places):
+    """`lines 88 to 104 and 131 to 134`."""
+    said = [f"{first} to {last}" if last > first else str(first) for *_, first, last in places]
+    return f"line{'s' * (len(said) > 1 or ' ' in said[0])} {listed(said, 'and')}"
+
+
+def rests_on(m, name, board):
+    """The scenarios that begin with an event of this slice, in other slices than those that read it: [(event, [slice])]. In another domain that takes it in too, with that domain's name."""
+    moments = lambda o: [mo for w in o["workflows"] for mo in w["moments"]]
+    given = lambda o, e: uniq(s["slice"] for s in o.get("specs", []) if e in [plain(x["name"]) for x in s.get("given", [])] and not any(mo.get("slice") == s["slice"] and e in map(plain, mo.get("fed_by", [])) for mo in moments(o)))
+    events, away = uniq(plain(e["name"]) for mo in moments(m) if mo.get("slice") == name for e in mo.get("events", [])), taken(m, board)
+    found = [(e, [n for n in given(m, e) if n != name] + [f"{n} ({o['region']})" for o in board if o["model"] and (e, o["region"]) in away for n in given(o["model"], e)]) for e in events]
+    return [(e, names) for e, names in found if names]
+
+
+def for_an_edit(path, m, wanted, kind, name, board=()):
+    """What `show` adds for whoever changes what it has told, who then needn't read the file for it: the lines to read and to change. For a slice also whose scenarios rest on it, where the fields stand of what it
+    shows again, for they stand only once, and what its workflow says of itself, which may no longer be true."""
+    places = places_in(path)
+    mine = [p for p in places if p[:2] == (RANKS.get(kind), name)]
+    if kind == "spec":                                                # two slices can each have one of that title, as show_spec has it
+        mine = [p for p in mine if any(r == RANKS["slice"] and first <= p[2] <= last and told_in(wanted, sl or "") for r, sl, first, last in places)] or mine
+    if not mine:
+        return ""
+    here, more = lambda line: any(first <= line <= last for *_, first, last in mine), []
+    if kind == "slice":
+        rests = "; ".join(f"{e} in {listed(names, 'and')}" for e, names in rests_on(m, name, board))
+        more += [f"Given in scenarios of other slices: {rests}."] * bool(rests)
+        own, usual = uniq(n for w in m["workflows"] for mo in w["moments"] if mo.get("slice") == name for n in names_of({k: v for k, v in mo.items() if k in ("command", "view", "events")})), usual_fields(m)
+        more += [f"The fields of {n} stand once, in line {line}:{differ([], usual[n])}." for rank, n, line, _ in places if rank == RANKS["fields"] and n in own and not here(line) and usual.get(n)]
+        around = [line for rank, _, line, last in places if rank == RANKS["workflow"] and any(line < first <= last for *_, first, _ in mine)]
+        heads = [p for p in places if p[0] == RANKS["head"] and p[2] in around and p[3] > p[2]]
+        more += [f"What its workflow says of itself: {lines_said(heads)}."] if heads else []
+    return "\n" * (1 + (kind != "slice")) + "\n".join([*more, f"In the file: {pathlib.Path(path).name}, {lines_said(mine)}."])
+
+
 def show_spec(m, title, wanted=""):
     """A scenario, with the usual fields of what is in it. Two slices can each have one of that title: then the one that was asked for by its place, or both."""
     w, titled, out = Writer(m), [s for s in m["specs"] if s["title"] == title], []
@@ -2046,30 +2116,74 @@ def past_the_gate(paths):
             "checked it (GATE.md -> A change past the gate)." for p in paths for r in unsaved(p)]
 
 
-def steps_in(text):
-    """The names in every step that an overview tells of a domain, line by line. One that holds a separator comes in pieces, but so it does before a change and after it."""
-    lines = re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*)$", text.split("\nOpen:\n")[0], re.M)
-    return [[n.replace("??? ", "", 1) for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) | \u00b7 \d+ specs?$", l) if n] for l in lines]
+def parts_of(p):
+    """A domain's part of an overview, piece by piece: its index lines, [a block for each workflow with the steps of its slices], what is open, and what changed before the last change. A big board
+    leaves some of these out (fit), and what stands there is whole."""
+    index, *flows = p.rstrip("\n").split("\n\n")
+    before, still = (flows.pop() if flows and flows[-1].startswith(title + "\n") else "" for title in ("Before the last change:", "Open:"))
+    return index, flows, still, before
+
+
+laid = lambda index, flows, still="", before="": "\n\n".join(filter(None, [index, *flows, still, before])) + "\n\n"      # and put together again
+counted = lambda index, what: int((re.search(rf"(\d+) {what}s?\b", re.split(r": (?=\d+ workflows?, )", index.split("\n")[0])[-1]) or [0, 0])[1])      # how many a domain has, by its first line
+
+
+slices_told = lambda index: [n for l in index.splitlines() if l.startswith("  ") for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l))]
+lines_told = lambda text: [l.replace("??? ", "") for l in re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*?)(?: \u00b7 \d+ specs?)?$", text, re.M)]      # each slice's steps, without its state and how many specs it has
+names_told = lambda line: [n for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) ", line) if n]      # one that holds a separator comes in pieces, but so it does before a change and after it
+itself = lambda name: re.sub(r"( again| \u00b7 \d+ specs?)+$", "", name)      # without what stands behind it in some places only
+
+
+def places_told(text, slices):
+    """What an overview tells of each of these slices: {slice: [the steps at each of its places]}. `Pay: at night` may be one beside `Pay`, so the longest name that fits counts."""
+    out = {name: [] for name in sorted(slices, key=len, reverse=True)}
+    for line in lines_told(text):
+        name = next((n for n in out if re.match(rf"{re.escape(n)}( again)?(: |$)", line) or itself(n) == itself(line)), None)
+        if name:
+            out[name].append([s for s in re.sub(r"^( again)?(: )?", "", line[len(name):]).split("; ") if s])
+    return out
+
+
+def steps_told(text, slices):
+    """The steps that an overview tells, each as (from, to): from a screen to its command, from that to its event, from an event to a view and on to who reads it. A step reads the same in whatever slice it
+    stands and whatever stands beside it, so none is missing when things only moved. That doesn't go for one that leads to a \u2699, nor for the name of what is behind it, so those don't count. None where the
+    name of one of these `slices` can't be told from its steps. Their number stands on boards that another version reads: who counts otherwise has to call it something else, or steps would seem to be gone."""
+    if any(re.search(r"; | \u2192 | \u21d2 |\] ", name) for name in slices):
+        return None
+    out = set()
+    for step in [s for l in lines_told(text) for s in l.split("; ")]:
+        first, *more = re.split(r" \u2192 | \u21d2 |(?<=\]) ", re.sub("\u2699.*?(?= \u2192 |$)", "\u2699", step))
+        way = [part.split(", ") for part in [first.rsplit(": ", 1)[-1], *more]]      # the slice's name stands in front of the first
+        out |= {(a, itself(b)) for one, two in zip(way, way[1:]) for a in one for b in two if a and b not in ("", "\u2699")}
+    return out
 
 
 def gone_since(p, m):
     """What a domain's part of an overview still tells and its outline no longer has, as gate.gone gives it: workflows, slices, steps and open notes by name, scenarios by their number,
-    and so whatever a big board leaves out of the overview. It is all there is to go by when an outline was changed without a save and nobody has it as it was."""
-    first, *index = p.split("\n\n")[0].splitlines()
-    named, steps, still = [l for l in index if l.startswith("  ")], steps_in("\n\n".join(p.split("\n\n")[1:])), (p.split("\nOpen:\n") + [""])[1].split("\n\n")[0].splitlines()
-    then = lambda what: int((re.search(rf"(\d+) {what}s?\b", first.split("): ", 1)[-1]) or [0, 0])[1])
-    flows, slices, notes, here = [w["name"] for w in m["workflows"]], uniq(k[1] for k in slices_of(m)), m.get("findings", []), {n for l in steps_in("\n".join(told(m))) for n in l}
-    out = [("workflow", l[2:]) for l in [l for l in index if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
-    out += [("slice", n) for l in named for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l)) if not any(n in o for o in slices)]
-    out = [[kind, name, "", []] for kind, name in uniq(out)]
-    for line in steps:                                                # a slice that is gone took its steps with it
-        host = next((t for t in out if t[:2] == ["slice", line[0]]), None)
-        lost = [["step", n, "", []] for n in uniq(line) if n not in here and not (host and n == line[0])]
+    and so whatever a big board leaves out of the overview. It is all there is to go by when an outline was changed without a save and nobody has it as it was. A save stops at each of them, so
+    what is called gone is gone: nothing that only stands elsewhere now, whatever its name holds."""
+    (index, told_, still, _), flows, slices, notes = parts_of(p), [w["name"] for w in m["workflows"]], uniq(k[1] for k in slices_of(m)), m.get("findings", [])
+    then, named, still = lambda what: counted(index, what), slices_told(index), still.splitlines()[1:]
+    was, is_, moments = "\n\n".join(told_), "\n".join(told(m)), [mo for w in m["workflows"] for mo in w["moments"]]
+    geared = [(mo, t["processor"]) for mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("processor")]      # these read otherwise in the slice that has the processor's name
+    here = {itself(n) for l in lines_told(is_) + [flow(mo, sl).replace("??? ", "") for mo, name in geared for sl in (None, name)] for n in names_told(l)}
+    out = [("workflow", l[2:]) for l in [l for l in index.splitlines()[1:] if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
+    out = [[kind, name, "", []] for kind, name in uniq(out + [("slice", n) for n in named if not any(n in o for o in slices)])]
+    for line in filter(None, map(names_told, lines_told(was))):       # a slice that is gone took its steps with it
+        host = next((t for t in out if t[:2] == ["slice", itself(line[0])]), None)
+        lost = [["step", n, "", []] for n in uniq(line) if itself(n) not in here and not (host and itself(n) == host[1])]
         (host[3] if host else out).extend(lost)
+    before_, now_ = (places_told(text, {*named, *slices}) for text in (was, is_))
+    for name in [n for n in slices if len(before_[n]) > len(now_[n]) and [*map(itself, now_)].count(itself(n)) == 1]:      # one that stands there still, and at fewer places
+        rest = "; ".join(s for steps in now_[name] for s in steps)    # when two of them only came together, all that they held is there
+        if any(s not in rest and all(itself(n) in here for n in names_told(s)) for steps in before_[name] for s in steps):
+            out.append(["step", f"{name} again", "", []])
     out += [["note", l.strip(), "", []] for l in still if not any(l.strip().startswith(f["text"]) for f in notes)]
-    now = {"spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}), **({} if still else {k: sum(f.get("kind", "problem") == k for f in notes) for k in ("problem", "question", "assumption")})}
-    once = [t for i, t in enumerate(out) if t[:2] not in [o[:2] for o in out[:i]]]
-    return once + [["count", f"{then(k) - n} of {then(k)} {k}s", "", []] for k, n in now.items() if then(k) > n]
+    left = steps_told(is_, slices)
+    now = {**({} if left is None else {"step": len(left | (steps_told(was, named) or set()))}), "spec": len(m.get("specs", [])), **({} if named or not then("slice") else {"slice": len(slices)}),      # of the steps, those that aren't told here
+           **({} if still else {k: sum(f.get("kind", "problem") == k for f in notes) for k in ("problem", "question", "assumption")})}
+    each_ = [t for i, t in enumerate(out) if t[:2] not in [o[:2] for o in out[:i]]]
+    return each_ + [["count", f"{then(k) - n} of {then(k)} {k}s", "", []] for k, n in now.items() if then(k) > n]
 
 
 FROM_MEMORY = "Nobody has this outline as it was, so what is gone is told from the overview of its last save: workflows, slices, their steps, open notes, and how many scenarios. Of a field, an arrow, or a step that stands elsewhere too, it knows nothing."
@@ -2428,6 +2542,75 @@ def rename_one(m, old, new, as_):
     return now, places(m, now)
 
 
+# ---- what is built by now ------------------------------------------------
+def slice_named(around, wanted):
+    """The one slice that a name stands for, in the outlines that were asked about: (its file, its name, what to know of that name). `show` may take a name for what it could be; who changes something must not.
+    So a part of a slice's name isn't enough, and what is called so itself is meant before it. When no slice is, it stops, and says what the name stands for, or what could be meant."""
+    ways = {}
+    def look(m, name):                                                # of the things that have it in the same way the slices, for only they can be meant
+        ways[m["region"]], hits = reading(m, name)
+        return ways[m["region"]], [h for h in hits if h[0] == "slice"] or hits
+    try:
+        found = where_is(wanted, around.mine, around.rest, around.away, look)
+    except SystemExit as err:
+        sys.exit(f"{err}{'.' * (str(err)[-1] not in '.?')} {around.unread()}".strip())
+    found = [x for x in found if x[2] == "slice"] or found
+    file, m, kind, name = found[0]
+    if kind != "slice":                                               # its slices are what can have a state
+        own = uniq(sl for w, sl in slices_of(m) if w == name) if kind == "workflow" else uniq(stands_in(m, kind, name))
+        what = f"a{'n' * (kind == 'event')} {kind}" if name.lower() == wanted.lower() else f"the {kind} {name}"
+        sys.exit(no_card(wanted, [*around.mine, *around.rest], around.away) or f"'{wanted}' is {what} in {m['region']}, and only a slice has a state." + f" Its slice{'s' * (len(own) > 1)}: {join_list(own)}." * bool(own))
+    if ways[m["region"]] >= PARTLY:
+        whole_ = [f"'{n}' in {x['region']}" for _, x, _, n in found]
+        sys.exit(f"'{wanted}' is only a part of a name: {listed(whole_, 'and')}. To change something, give all of it.")
+    asked = [x for x in found if any(x[1] is m for _, m in around.mine)]
+    if not asked:
+        sys.exit(f"'{wanted}' is a slice of {listed([m['region'] for _, m, *_ in found], 'and')}, in {listed([pathlib.Path(f).name for f, *_ in found], 'and')}.")
+    if len(asked) > 1:
+        sys.exit(f"'{wanted}' is a slice in {listed([m['region'] for _, m, *_ in asked], 'and')}. Say which one is meant: {listed([f'`{areas(m)[0]}--slice-{in_address(name)}`' for _, m, _, name in asked])}.")
+    file, m, kind, name = asked[0]
+    known = since_called(m, wanted, kind, name)
+    for region, (gone, why) in around.away.items():                   # what the overview has of an outline that nobody can look into
+        if re.search(rf"^  (?:.*, )?(?:[\u25cb\u25d0\u25cf] )?{re.escape(name)}(?:, |$)", parts_of(told_of(overview_beside(file), region, gone))[0], re.M):
+            known.append(f"{region} has a slice '{name}' too, which stays as it is, for {gone} " + ("can't be read." if why.startswith("can't") else "isn't here."))
+    return file, name, known
+
+
+def mark(path, words):
+    """How far slices are built: `words` are their names and at the end a state, which each of them gets in every heading it has. Nothing else in the files changes, and nothing at all when a name isn't clear.
+    In words: what each slice was and what it is, and at how many places."""
+    n, state = next(((n, s) for n in (1, 2) for s in MARK if len(words) > n and bare(" ".join(words[-n:])) == bare(s)), (0, None))
+    stop = lambda why: sys.exit(f"Nothing was changed. {why}")
+    if not state:
+        stop(f"'{words[-1]}' is no state. The last word says what the slices are now: {listed(list(MARK))}.")
+    around, todo, out, new = Around([changeable(path)]), {}, [], {}
+    if any(is_json(f) for f, _ in around.mine):
+        stop(f"{path} holds models as JSON, and no outline. `convert` makes one of each.")
+    for wanted in words[:-n]:
+        try:
+            file, name, known = slice_named(around, wanted)
+        except SystemExit as err:
+            stop(err)
+        todo.setdefault(file, {})[name] = known
+    for file, names in todo.items():
+        with open(file, encoding="utf-8", newline="") as f:           # its line ends stay as they are, too
+            at, lines, was = [], f.read().splitlines(keepends=True), {name: [] for name in names}
+        parse("".join(lines), at=at)
+        for i, name in ((i - 1, name) for i, rank, name in at if rank == RANKS["slice"] and name in names):
+            was[name].append(SLICE.match(lines[i].strip())[2] or "no state")
+            lines[i] = f"### {name} [{state}]" + lines[i][len(lines[i].rstrip("\r\n")):]
+        for name, had in was.items():
+            how = f"{state} already" if uniq(had) == [state] else f"{' and '.join(uniq(had))} \u2192 {state}"
+            out += [*names[name], f"{name}: {how}, {count(len(had), 'place')} in {pathlib.Path(file).name}."]
+        if any(uniq(had) != [state] for had in was.values()):
+            new[file] = "".join(lines)
+    for file, text in new.items():
+        with open(file, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    folder = in_edit(path)
+    return "\n".join(out + [f"`save {folder} --by <skill>` checks that and says what to publish."] * bool(new and folder and (folder / ".before" / "index.html").is_file()))
+
+
 # ---- the board as a page -------------------------------------------------
 LIMIT = 13500                                                         # characters: an overview stays under 4,000 tokens, with 20 domains as with three
 PIECE = re.compile(r"^## \[.*\]\(([^()]+\.md)\)", re.M)
@@ -2440,8 +2623,7 @@ def piece(m, file=None, known=(), left=None):
     e, off = ends(m), uniq(f"{n} ({rule})" for rule, n, _ in adrift(m, known))
     out = [f"## [{m['region']}]({file}): {summary(m)}" if file else f"## {m['region']}: {summary(m)}"]
     for w in m["workflows"]:
-        own = {name: v["status"] for (wf, name), v in slices_of(m).items() if wf == w["name"]}
-        out += [f"- {w['name']}"] + (["  " + ", ".join(f"{MARK.get(s, '')} {n}".strip() for n, s in own.items())] if own else [])
+        out += [f"- {w['name']}"] + [f"  {slices_in(m, w)}"] * bool(slices_in(m, w))
     out += [f"- people: {folk(e)}"] if e["people"] else []
     out += [f"- parts: {join_list(e['names'][1:])}"] if e["names"][1:] else []
     out += [f"- third parties: {join_list(e['third'])}"] if e["third"] else []
@@ -2481,13 +2663,42 @@ def landscape(board, kept=(), unsure=()):
     return "\n".join(out + ([f"- Not checked: {join_list([f'{a} with {b}' for a, b in unsure])}"] if unsure else [])) + "\n\n"
 
 
+def with_steps(index, n):
+    """A domain's index lines with how many steps it has in all, or without that. Where some aren't told, nobody then takes the others for everything, and one that goes without a save is missed (gone_since)."""
+    return re.sub(r"(: \d+ workflows?, \d+ slices?(?: \([^()]*\))?)(, \d+ steps?)?", lambda g: g[1] + f", {count(n, 'step')}" * bool(n), index, count=1)
+
+
 def fit(pieces, room, mine=None):
-    """On a big board the longest domains lose their slices' steps first, then their slices' names, the one just changed after the others. A workflow's name and what crosses always stay."""
-    for shorter in (lambda p: p.split("\n\n")[0] + "\n\n", lambda p: re.sub(r"\n  .*", "", p)):
-        while sum(map(len, pieces)) > room and (long := [i for i, p in enumerate(pieces) if shorter(p) != p]):
-            i = max(long, key=lambda i: (i != mine, len(pieces[i])))
-            pieces[i] = shorter(pieces[i])
-    return pieces
+    """On a big board not everything has room. What always stays: the workflows' names, the people, what crosses, and the numbers. Then comes what is needed most, as long as it fits: the names of a domain's
+    slices; what is open there, all of it; how many steps it has, when some won't be told; those steps, a workflow at a time; and what changed before the last change. Of each the domain just changed comes
+    first, then the shortest, so that most domains have it, and the longest domain is the last to get its steps. What finds no room has no say in what else stays: so the same save made again changes nothing."""
+    if sum(map(len, pieces)) <= room:
+        return pieces
+    had = list(map(parts_of, pieces))
+    names = [with_steps(index, 0) for index, *_ in had]
+    there = [(re.sub(r"\n  .*", "", index), [], "", "") for index in names]
+    room -= sum(len(laid(*t)) for t in there)
+    first = lambda length: sorted(range(len(had)), key=lambda i: (i != mine, length(i)))
+    def put(i, *part):                                                # in the place of what stands there of this domain, if that has room
+        nonlocal room
+        more = len(laid(*part)) - len(laid(*there[i]))
+        if more <= room:
+            there[i], room = part, room - more
+    for i in first(lambda i: len(names[i]) - len(there[i][0])):
+        put(i, names[i], [], "", "")
+    for i in first(lambda i: len(had[i][2])):
+        put(i, there[i][0], [], had[i][2], "")
+    for i in first(lambda i: 0):                                      # where some are missing already, the number stands there, or nobody knows it any more
+        n = counted(had[i][0], "step") or len(had[i][1]) == counted(names[i], "workflow") and len(steps_told("\n\n".join(had[i][1]), slices_told(names[i])) or ())
+        put(i, with_steps(there[i][0], n), [], there[i][2], "")
+    flows = [(i != mine, len(laid(*there[i])) + sum(map(len, by[:n + 1])), i, f) for i, h in enumerate(had) if with_steps(there[i][0], 0) == names[i] for by in [sorted(h[1], key=len)] for n, f in enumerate(by)]
+    for *_, i, f in sorted(flows):                                    # so the longest workflow of the domain that is the longest at that moment comes last
+        index, some, still, _ = there[i]
+        some = [x for x in had[i][1] if x in some or x == f]
+        put(i, with_steps(index, 0) if len(some) == counted(index, "workflow") else index, some, still, "")
+    for i in first(lambda i: len(laid(*there[i])) + len(had[i][3])):
+        put(i, *there[i][:3], had[i][3])
+    return [laid(*t) for t in there]
 
 
 def head(project, files=True):
@@ -2496,7 +2707,7 @@ def head(project, files=True):
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
            "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. " \
            "A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. " \
-           f"What a big board leaves out here (slices, their steps, open points) is in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
+           f"A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
            " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
 
@@ -2670,7 +2881,8 @@ def answer(what, args):
     if what == "notes":
         said = [notes(models, kinds, around.several)]
     elif question:
-        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found), reading) if what == "show" else (fields_of, field_reading)
+        file = lambda m: next(f for f, x in (*around.mine, *around.rest) if x is m)
+        tell, look = (lambda m, wanted, found: show(m, wanted, around.board, found) + for_an_edit(file(m), m, wanted, *found, around.board), reading) if what == "show" else (fields_of, field_reading)
         said, found, lost = each(around, question, tell, look)
         files = uniq(files + [f for f, *_ in found])
         if what == "show" and around.alone and any(at_the_edge(*x[1:]) for x in found):
@@ -2786,6 +2998,8 @@ def main(argv):
             sys.exit(NO_NAME(new))
         put(path, m)
         print(f"{old} \u2192 {new}: {count(n, 'place')}")
+    elif what == "mark" and len(rest) > 1:
+        print(mark(path, rest))
     elif what == "convert":
         found, notes_ = convert(argv[2:])
         together([m for m, _ in found])

@@ -98,6 +98,42 @@ def edits(text):
                 yield f"spec without its `{word}`", title, put(k, k + 1)
 
 
+def careful(text):
+    """Edits that take nothing out, however they look, each as (what was done, the text it leaves): things moved, brought together or parted, another state, something new."""
+    top, *flows = [re.split(r"^(?=### )", flow, flags=re.M) for flow in re.split(r"^(?=## )", text, flags=re.M)]
+    put = lambda flows: "".join(b.rstrip("\n") + "\n\n" for flow in [top, *flows] for b in flow)
+    title = lambda block: re.match(r"### (.*?)(?: \[[^\]]*\])?\n", block)[1]
+    new = "### Do something wholly new [planned]\n- command Do a new thing\n  - event New thing done\n"
+    for i in range(len(flows) - 1):
+        yield "workflows swapped", put([*flows[:i], flows[i + 1], flows[i], *flows[i + 2:]])
+    yield "every state another", re.sub(r"^(### .*) \[(planned|in progress|done)\]$", lambda g: f"{g[1]} [{'done' if g[2] == 'planned' else 'planned'}]", text, flags=re.M)
+    yield "no states", re.sub(r"^(### .*[^\]]) \[(planned|in progress|done)\]$", r"\1", text, flags=re.M)
+    yield "every placeholder settled", re.sub(r"^(\s*- \w+ )\?\?\? ", r"\1", text, flags=re.M)
+    yield "no purposes", re.sub(r"^(## .*\n)\w.*\n", r"\1", text, flags=re.M)
+    for w, flow in enumerate(flows):
+        here = lambda *blocks: put([*flows[:w], [flow[0], *blocks], *flows[w + 1:]])
+        for i, block in list(enumerate(flow))[1:]:
+            others, name = flow[1:i] + flow[i + 1:], title(block)
+            yield "slice moved to the front", here(block, *others)
+            yield "slice moved to the end", here(*others, block)
+            for o in [o for o in range(len(flows)) if o != w]:
+                yield "slice moved to another workflow", put([[*f, block] if n == o else [flow[0], *others] if n == w else f for n, f in enumerate(flows)])
+            for k in [k for k, b in enumerate(others) if title(b) == name]:
+                yield "two places beside each other", here(*others[:k + 1], block, *others[k + 1:])
+                yield "two places made one", here(*others[:k], others[k].rstrip("\n") + "\n" + block.split("\n", 1)[1], *others[k + 1:])
+            yield "a scenario and a question more", here(*flow[1:i], block.rstrip("\n") + f"\n- ? Is '{i}' so?\n- spec One more, and new\n  - given nothing\n", *flow[i + 1:])
+            steps = [g.start() for g in re.finditer(r"^- (?:command|view|event) ", block, re.M)]
+            for at in steps[1:]:
+                yield "another slice in between", here(*flow[1:i], block[:at], new, block.split("\n", 1)[0] + "\n" + block[at:], *flow[i + 1:])
+            for n, at in enumerate(steps):                            # with what belongs to it, but not the scenarios
+                step = re.match(r"- .*\n(?:  .*\n)*", block[at:])[0]
+                for j in {i - 1, i + 1} & {*range(1, len(flow))}:
+                    head, rest = flow[j].split("\n", 1)
+                    blocks = [*flow[1:]]
+                    blocks[i - 1], blocks[j - 1] = block.replace(step, "", 1), f"{head}\n{step}{rest}"
+                    yield "a step moved to the slice beside it", here(*blocks)
+
+
 @functools.lru_cache(maxsize=64)
 def pointers(text):
     """Every name at a place that points at something: (from, given, when, then or reads, the name, its slice, its line)."""

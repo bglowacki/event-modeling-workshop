@@ -141,6 +141,112 @@ def test_a_slice_comes_with_what_it_needs_and_who_uses_it():
     assert "stored by: MarkOrderAsPreparedCommand (slice Mark the order as prepared)" in out and "read by: Prepared orders awaiting a shipment" in out
 
 
+def untidy(text):
+    """The same outline as somebody leaves it who edits by hand: blank lines where none were, tabs, headings and lines with spaces around them, Windows line ends."""
+    out = []
+    for i, line in enumerate(text.splitlines()):
+        deep = len(line) - len(line.lstrip())
+        out += [""] * (i % 3 == 0) + ["  " * line.startswith("##") + "\t" * (deep // 2) + line.lstrip() + " " * (i % 4)] + ["   "] * (i % 5 == 0 and not line.startswith("- spec"))
+    return "\r\n".join(out) + "\r\n\r\n"
+
+
+def test_show_says_where_it_stands_in_the_file():
+    """So that an agent reads and changes just those lines. Whoever takes them out of the file has all of the slice, the workflow or the spec, and nothing else, also when somebody has edited it by hand."""
+    d, tried, several_ = folder(), 0, 0
+    between = re.sub(r"^- spec .*\n(?:  .*\n)+", r"\g<0>- ? Is that always so?\n", ORDER, flags=re.M)      # a note at the margin is the slice's, and ends the spec before it
+    young = re.sub(r"^(## .*\n)(?:(?!###).*\n)*", r"\1", ORDER, flags=re.M)                                 # its workflows have a name, and nothing else yet
+    for text in (*(f.read_text() for f in SAMPLE), PLANS, AGAIN, ONCE, grown(ORDER, "Late"), between, young):
+        for i, now in enumerate((text, untidy(text))):
+            f = d / f"{i}.md"
+            f.write_bytes(now.encode())
+            m, lines, top = M.parse(f.read_text()), now.splitlines(), re.split(r"^ *## ", now, maxsplit=1, flags=re.M)[0]
+            for kind, name in [("workflow", w["name"]) for w in m["workflows"]] + [("slice", n) for _, n in M.slices_of(m)] + [("spec", s["title"]) for s in m.get("specs", [])]:
+                where = M.for_an_edit(f, m, name, kind, name).splitlines()[-1]
+                assert re.fullmatch(rf"In the file: {i}\.md, (line \d+|lines \d+( to \d+)?(, \d+( to \d+)?)*( and \d+( to \d+)?)?)\.", where), where
+                places = [tuple(map(int, p.split(" to "))) for p in re.findall(r"\d+(?: to \d+)?", where.split(".md, line")[1])]
+                taken = [lines[p[0] - 1:p[-1]] for p in places]
+                assert all(t[0].strip() and t[-1].strip() and not any(l.strip() == "# Log" for l in t) for t in taken), (where, taken)      # no blank line at either end, and nothing of the Log
+                alone = M.parse("\n".join([top, *(["## W", "### S"][:M.RANKS[kind] - 2]), *(l for t in taken for l in t)]))
+                if kind == "workflow":
+                    assert [w["name"] for w in alone["workflows"]] == [name] and M.write({**alone, "log": [], "formerly": {}}).split("\n## ", 1)[1].rstrip() in M.write(m)
+                elif kind == "slice":
+                    whole = [mo for (_, n), s in M.slices_of(m).items() if n == name for r in s["runs"] for mo in r]
+                    assert [mo for w in alone["workflows"] for mo in w["moments"] if mo.get("slice") != "S"] == whole and len(places) >= len(M.slices_of(alone)) == 1, (where, name)
+                    assert [s["title"] for s in alone.get("specs", [])] == [s["title"] for s in m.get("specs", []) if s["slice"] == name]
+                    several_ += len(places) > 1
+                else:
+                    held = lambda own: [(s["title"], [x["name"] for part in ("given", "when", "then") for x in s[part]], s.get("refused")) for s in own["specs"] if s["title"] == name]
+                    assert held(alone) == held(m) and len(alone["specs"]) == len(places) and all(l[:1].isspace() for t in taken for l in t[1:] if l), where
+                tried += 1
+    assert tried > 200 and several_ > 20, (tried, several_)
+
+
+def test_only_a_file_of_its_own_has_lines_to_name():
+    b, restaurant = demo(), SAMPLE[1].read_text()
+    at = lambda text, first: text.splitlines().index(first) + 1
+    said = cli("show", b, "See the menus").splitlines()
+    first = at(restaurant, "### See the menus [done]")
+    second = first + at("\n".join(restaurant.splitlines()[first:]), "### See the menus [done]")
+    assert said[-3].startswith("On the timeline: ") and said[-1] == f"In the file: restaurant.md, lines {first} to {first + 4} and {second} to {second + 5}."
+    assert cli("show", b / "order.md", "See the menus").splitlines()[-1] == said[-1]      # it stands in another outline than was asked about
+    out = cli("show", b, "Take an order", "Accept the order", "OrderPlacedEvent", "An order is rejected while the menu is off")      # each part of an answer names its own
+    assert re.findall(r"^In the file: (\S+), lines", out, re.M) == ["restaurant.md", "order.md", "restaurant.md"] and "\n\nIn the file: restaurant.md, lines 114 to 118.\n" in out + "\n", out
+    f = b / "restaurant.md"
+    f.write_text(f.read_text().replace("## Open a restaurant and keep its menu\n", "\n\n## Open a restaurant and keep its menu\n"))      # nobody has saved that yet
+    assert f"restaurant.md, lines {first + 2} to {first + 6} and " in cli("show", b, "See the menus")
+    f.write_text(f.read_text().replace("- spec A menu is put on\n", "- spec A menu is taken off\n"))      # two slices have a scenario of that title: both are told, or the one in the slice that is named
+    off, on = (at(f.read_text(), f"### {name} [done]") for name in ("Take the menu off", "Put the menu back on"))
+    for name, lines in (("A menu is taken off", f"lines {off + 5} to {off + 8} and {on + 4} to {on + 7}"), ("restaurant--spec-a-menu-is-taken-off--put-the-menu-back-on", f"lines {on + 4} to {on + 7}")):
+        out = cli("show", b, name)
+        assert f"\n\nIn the file: restaurant.md, {lines}.\n" in out and out.count("- spec A menu is taken off\n") == lines.count(" to "), out
+    d = folder()
+    cli("page", d / "one.html", *SAMPLE)
+    (d / "desk.json").write_text(json.dumps(ODD))
+    assert "In the file" not in cli("show", d / "one.html", "See the menus") + cli("show", d / "desk.json", "Take a mail")      # a board in one page, and a model as JSON
+
+
+def test_show_leads_to_what_stands_elsewhere():
+    """Whoever reads only a slice doesn't see the fields of a view that it shows again, for they stand once, at its first place, nor what its workflow says of itself. So `show` names those lines."""
+    b, lines = demo(), SAMPLE[1].read_text().splitlines()
+    more = lambda *args: re.search(r"\nOn the timeline: .*\n((?:.*\n)*)In the file: ", cli("show", *args))[1].splitlines()
+    fields, says = more(b, "See my restaurant orders")
+    line = int(re.search(r"in line (\d+)", fields)[1])
+    assert fields == f"The fields of RestaurantOrderModel stand once, in line {line}: {lines[line - 1].split('RestaurantOrderModel ')[1]}." and lines[line - 1].startswith("- view RestaurantOrderModel {")
+    first, last = map(int, re.fullmatch(r"What its workflow says of itself: lines (\d+) to (\d+)\.", says).groups())
+    assert lines[first - 1] == "## Prepare an order" and lines[last - 1].startswith("> Talks to: ") and lines[last:last + 2] == ["", "### Take an order [done]"]
+    assert [len(more(b, name)) for name in ("Take an order", "See the menus")] == [2, 1] and more(b, "Take an order")[0].startswith("Given in scenarios of other slices: ")      # these have the fields of all that is in them, at one of their places
+    d = folder()
+    (d / "p.md").write_text(PAYMENTS.replace("- status: 5 Identify Outputs\n", "") + "\n## Look back\nOnce a day.\n\n### See them again\n- view Transfers to record\n  - from Transfer arrived\n  - screen Desk\n- event Order paid\n\n### Record a payment [done]\n- event Transfer arrived (Bank)\n")
+    assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "The fields of Order paid stand once, in line 15: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]
+    assert more(d / "p.md", "Record a payment") == ["What its workflow says of itself: lines 17 to 18."]      # the other one has only its name
+    (d / "p.md").write_text((d / "p.md").read_text().replace("  - screen Desk\n", "  - screen Order paid\n").replace("  - screen Desk", "").replace("- event Order paid\n", "", 1))
+    assert more(d / "p.md", "See them again") == ["The fields of Transfers to record stand once, in line 11: {ref: o-1}.", "What its workflow says of itself: lines 17 to 18."]      # a screen may well have an event's name
+    (d / "p.md").write_text((d / "p.md").read_text().replace("- view Transfers to record {ref: o-1}", "- view Transfers to record {}"))
+    assert more(d / "p.md", "See them again") == ["What its workflow says of itself: lines 17 to 18."]      # nothing stands in those braces
+    (d / "p.md").write_text("# Till\n## Sell\n### Take money\n- command Take money\n")      # a workflow that says nothing of itself yet
+    assert more(d / "p.md", "Take money") == [] and "\nIn the file: p.md, lines 3 to 4.\n" in cli("show", d / "p.md", "Take money")
+
+
+def test_show_names_the_scenarios_that_rest_on_a_slice():
+    """A rule of another slice may rest on what this one stores: whoever changes that has to know, and no view tells it."""
+    b = demo()
+    rests = lambda *args: re.findall(r"^Given in scenarios of other slices: (.*)\.$", cli("show", *args), re.M)
+    assert rests(b, "Reject the order") == ["OrderRejectedEvent in Accept the order"] and rests(b, "See my orders") == []
+    order, stored = M.parse(ORDER), "OrderPlacedEvent"
+    found = re.fullmatch(r"OrderPlacedEvent in (.*)", rests(b, "Place an order")[0])[1].replace(" and ", ", ").split(", ")
+    known = {l for l in cli("show", b, stored).splitlines() if l.startswith("given in specs of: ")}.pop()
+    assert found == [n for n in M.uniq(s["slice"] for s in order["specs"]) if f" {n} (" in known and n != "See my orders"] and len(found) == 6      # the slice of a view that reads it stands under Used by
+    assert rests(b, "Open a restaurant") == ["RestaurantCreatedEvent in Take the menu off, Put the menu back on, Change the menu and Take an order"] and "RestaurantCreatedEvent in " not in cli("show", b, "Take an order")
+    assert not rests(b, "RestaurantCreatedEvent") and "Given in scenarios" not in M.show(order, "Reject the order")      # it says so itself, and the page's copy has only the slice
+    d = folder()
+    (d / "a.md").write_text("# Till\n- events: Till\n## Sell\n### Take money\n- command Take money\n  - event Money taken\n  - event Till opened\n- spec Not twice\n  - given Money taken\n  - when Take money\n  - then refused: it is paid\n### Close\n- command Close\n  - event Till closed\n- spec Not today\n  - given Till opened\n  - when Close\n  - then refused: it was opened today\n")
+    (d / "b.md").write_text("# Books\n- events: Books\n- outside: Till\n## Keep\n### See the money\n- event Money taken (Till)\n- view Money\n  - from Money taken\n### Close the year\n- command Close the year\n  - event Year closed\n- spec Too early\n  - given Money taken\n  - when Close the year\n  - then refused: there is more to come\n")
+    cli("page", d / "p", d / "a.md", d / "b.md")
+    assert rests(d / "p", "Take money") == ["Money taken in Close the year (Books); Till opened in Close"]      # in another domain that takes it in, too
+    (d / "p" / "b.md").write_text((d / "p" / "b.md").read_text().replace("- event Money taken (Till)\n", "").replace("  - from Money taken\n", ""))
+    assert rests(d / "p", "Take money") == ["Till opened in Close"]     # one that only has that name is another event
+
+
 def test_where_fields_come_from():
     t = M.Trail(M.parse(M.write(ODD)))
     assert t.of("Ticket opened (by mail)", "from") == "Open ticket.from"
@@ -965,7 +1071,7 @@ def test_a_wrong_word_is_told_the_right_one():
 def test_every_command_says_how_it_goes():
     """An agent that asks for help gets it, and so does one that only guesses a command."""
     listed = [l.split()[2] for l in M.__doc__.splitlines() if l.startswith("    python3 model.py ")]
-    assert len(M.uniq(listed)) == 13, listed
+    assert len(M.uniq(listed)) == 14, listed
     for c in M.uniq(listed):
         for ask in ((c, "--help"), (c, "-h"), ("help", c)):
             said = cli(*ask)
@@ -1112,18 +1218,96 @@ def test_a_big_board_stays_cheap_to_open():
             (d / f"{M.slug(name)}.md").write_text(ORDER.replace("# Order\n", f"# {name}\n", 1))
         cli("page", d / f"b{n}", *(d / f"{M.slug(name)}.md" for name in names[:n]))
         return M.overview_beside(d / f"b{n}" / "x")
-    for n in (3, 12, 20):                                               # first the steps go, then the slices' names; the Landscape, the workflows and what crosses never do
+    def told(seen):
+        return [sum(x in p for p in M.cut(seen)[2]) for x in ("[Orders] PlaceOrderCommand", "\nOpen:\n", "  \u25cf Place an order, ")]
+    assert len(M.head("")) < 980                                        # each letter there is one that a big board can't tell of its domains
+    for n in (3, 6, 12, 20):                                            # first the steps go, then what is open, then the slices' names; the Landscape, the workflows and what crosses never do
         seen = built(n)
         head, land, pieces = M.cut(seen)
         assert len(seen) <= M.LIMIT and f"\n{n} domains: Domain 0, " in land and len(pieces) == n
         assert all("\n- Order a meal and have it delivered\n" in p and "calls Courier: \u2699 Create the shipment\n" in p for p in pieces)
-        steps, slices = sum("[Orders] PlaceOrderCommand" in p for p in pieces), sum("  \u25cf Place an order, " in p for p in pieces)
-        assert (steps == slices == 3) if n == 3 else (0 < steps < slices == 12) if n == 12 else (steps == 0 < slices < 20), (n, steps, slices)
-    f = d / "b12" / "domain-7.md"
-    f.write_text(f.read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
-    cli("save", f, "--was", d / "domain-7.md")
-    head, land, pieces = M.cut(M.overview_beside(f))
-    assert "\u25cb Accept the order: " in next(p for p in pieces if p.startswith("## [Domain 7]")) and len(pieces) == 12       # the domain just changed keeps its details
+        steps, still, slices = told(seen)
+        assert {3: steps == still == slices == 3, 6: 0 < steps < still == slices == 6, 12: 0 == steps < still < slices == 12, 20: 0 == steps == still < slices < 20}[n], (n, steps, still, slices)
+    for n, keeps in ((6, "\u25cb Accept the order: "), (12, "\nOpen:\n")):      # the domain just changed keeps what another has to give up
+        f = d / f"b{n}" / "domain-5.md"
+        f.write_text(f.read_text().replace("### Accept the order [done]", "### Accept the order [planned]"))
+        cli("save", f, "--was", d / "domain-5.md")
+        seen = M.overview_beside(f)
+        assert keeps in next(p for p in M.cut(seen)[2] if p.startswith("## [Domain 5]")) and len(M.cut(seen)[2]) == n and len(seen) <= M.LIMIT and told(seen)[1] > (5 if n == 6 else 2)
+
+
+def grown(text, *words):
+    """One domain as it is after a few years: the workflows of this outline again for each of these words, with every name in them another one."""
+    m = M.parse(text)
+    names = M.addressed(m) - {m["region"]} - {t["caller"] for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("caller")}
+    def walk(x, word):
+        if isinstance(x, (dict, list)):
+            return {walk(k, word): walk(v, word) for k, v in x.items()} if isinstance(x, dict) else [walk(v, word) for v in x]
+        return f"{word} {x}" if x in names else x
+    all_ = [m, *(walk(m, word) for word in words)]
+    return M.write({**m, **{k: [x for own in all_ for x in own.get(k, [])] for k in ("workflows", "specs", "findings")}, "fields": {n: ls for own in all_ for n, ls in own["fields"].items()}, "log": []})
+
+
+def doubted(text):
+    """This outline with a question under each place of each slice."""
+    return re.sub(r"^(### (.*?) \[.*\])$", lambda g: f"{g[1]}\n- ? Is this so for '{g[2]}' on every day, or only when nobody is ill?", text, flags=re.M)
+
+
+def test_what_a_big_board_leaves_out_goes_part_by_part():
+    """Whatever room there is: what stands there is whole, and what doesn't had none left beside all that is needed more. The one just changed comes before the others. And the same save made again changes nothing."""
+    logged = lambda text: text.rstrip("\n") + "\n\n# Log\n" + "".join(f"- 2026-12-2{i} 10:00 ann: ~ something about {'x' * 60}\n" for i in range(4))
+    boards = [[M.piece(m, f"{M.slug(m['region'])}.md") for m in map(M.parse, map(logged, texts))] for texts in (
+        (grown(ORDER, "Late"), *(f.read_text() for f in SAMPLE[1:]), PAYMENTS), (doubted(doubted(grown(SAMPLE[2].read_text(), "Night"))), PAYMENTS, SAMPLE[0].read_text()))]      # the second one with more that is open than there is of everything else
+    assert [(len(flows), bool(still), bool(before)) for _, flows, still, before in map(M.parts_of, boards[0])] == [(2, True, True), (2, True, True), (2, True, True), (1, False, True)]
+    seen, cost, stays = set(), lambda part: len(part) + 2 if part else 0, lambda index: re.sub(r"\n  .*", "", re.sub(r", \d+ steps", "", index, count=1))
+    for whole, mine in ((boards[0], None), (boards[0], 0), (boards[0], 3), (boards[1], None), (boards[1], 2)):
+        had = list(map(M.parts_of, whole))
+        assert all(M.laid(*h) == w for h, w in zip(had, whole)) and M.fit(list(whole), sum(map(len, whole)), mine) == whole
+        for room in range(0, sum(map(len, whole)) + 100, 100):
+            ps = M.fit(list(whole), room, mine)
+            total, needed, there = sum(map(len, ps)), [], sum(cost(stays(h[0])) for h in had)
+            for i, (p, (index, flows, still, before), h) in enumerate(zip(ps, map(M.parts_of, ps), had)):
+                other, names, number = i != mine, len(h[0]) - len(stays(h[0])), re.search(r"\), (\d+) steps, |$", index.split("\n")[0])[1]
+                assert stays(index) == stays(h[0]) and flows == [f for f in h[1] if f in flows] and still in ("", h[2]) and before in ("", h[3]) and ("\n  " in index or not flows)      # as it stood there, or not at all
+                assert not number or len(flows) < len(h[1]) and int(number) == len(M.steps_told("\n".join(h[1]), []))
+                assert M.told_ends(p) == M.told_ends(whole[i]) and M.told_print(p) == M.told_print(whole[i]) != "" and M.cut("# x\n\n" + p)[2] == [p]      # and all that a save or a check takes from here
+                needed += [(0, other, names, i, names, "\n  " in index), (1, other, len(h[2]), i, cost(h[2]), bool(still))] + [(2, other, 0, i, 10, bool(number))] * (len(flows) < len(h[1]))
+                long = len(M.laid(index, [], still))
+                for f in sorted(h[1], key=len):
+                    long += len(f)
+                    needed.append((3, other, long, i, cost(f), f in flows))
+                needed.append((4, other, len(M.laid(index, flows, still)) + len(h[3]), i, cost(h[3]), bool(before)))
+            assert total <= room or total == there, room              # when not even that has room, nothing more is there
+            for *order, more, stands in sorted(needed):
+                there += more * stands
+                assert stands or not more or there + more + 12 * len(ps) > room, (room, mine, order)
+            assert M.fit([w if i == mine else p for i, (w, p) in enumerate(zip(whole, ps))], room, mine) == ps, (room, mine)
+            seen.add(tuple(stands for *_, stands in needed))
+    assert len(seen) > 60, len(seen)
+    whole, had = boards[0], list(map(M.parts_of, boards[0]))
+    first = M.fit(list(whole), sum(map(len, whole)) - 1)                # one character too many, and only the longest gives up what is needed least
+    assert first[1:] == whole[1:] and first[0] == whole[0][:whole[0].index("Before the last change:")]
+    half = M.laid(had[1][0], had[1][1][:1])                            # steps are missing, and nothing says how many there were: then no number is made of the others
+    assert " steps, " not in M.fit([half, whole[2]], len(half) + len(whole[2]) - 1)[0].split("\n")[0]
+    names = M.piece(M.parse("# Desk\n## Look\n### Look\n- view Seen\n  - from Done\n## Do\n" + "".join(f"### Do the thing with number {i} [planned]\n" for i in range(40))), "desk.md")
+    assert M.parts_of(M.fit([names], 400)[0])[1] == [] != M.parts_of(M.fit([names], len(names) - 1)[0])[1]      # no steps where the slices have no names, though these would have room
+    then = M.fit(list(whole), sum(len(M.laid(*h[:3])) for h in had) - 1)      # and when that has gone everywhere, the longest workflow of the longest
+    assert [len(M.parts_of(p)[1]) for p in then] == [1, 2, 2, 1] and max(had[0][1], key=len) not in then[0]
+
+
+def test_one_long_domain_uses_the_room_there_is():
+    """One of 36 slices lost everything but its names at once. Now the steps of a workflow go, and the next one when that isn't enough. And where the open points are too many to stand there as a whole,
+    the steps take their place."""
+    m = M.parse(doubted(grown(SAMPLE[1].read_text(), "Lunch", "Dinner")))
+    seen = M.overview([m], ["restaurant.md"])
+    (index, flows, still, _), every = M.parts_of(M.cut(seen)[2][0]), M.parts_of(M.piece(m, "restaurant.md"))
+    assert len(M.slices_of(m)) == 36 and .8 * M.LIMIT < len(seen) <= M.LIMIT < len(M.piece(m, "restaurant.md")), len(seen)
+    assert still == every[2] and still.count("\n") == len(m["findings"]) > 60 and 0 < len(flows) < len(every[1]) == 6 and set(flows) < set(every[1])
+    assert min(map(len, set(every[1]) - set(flows))) >= max(map(len, flows))      # the longest went first
+    m = M.parse(doubted(doubted(grown(SAMPLE[1].read_text(), "Lunch", "Dinner", "Late", "Early"))))
+    seen = M.overview([m], ["restaurant.md"])
+    index, flows, still, _ = M.parts_of(M.cut(seen)[2][0])
+    assert not still and .8 * M.LIMIT < len(seen) <= M.LIMIT and len(flows) > 5 and re.search(r", \d+ steps, .*, \d+ questions$", index.split("\n")[0]), (len(seen), len(flows))
 
 
 def test_a_kind_goes_before_a_name_in_any_script():
@@ -1251,7 +1435,7 @@ def test_a_folder_without_an_outline_says_what_to_do():
         assert cli(what[0], bare, *what[1:], ok=False) == f"There is no outline in {bare}. {get('<a fresh folder>')}", what
         assert cli(what[0], page, *what[1:], ok=False) == f"There is no outline in {page}, only the page of a board with order.md, restaurant.md, courier.md. {get(page)}", what
     err = cli("notes", page / "index.html", ok=False)
-    assert "index.html is the page; its outlines are the files beside it: order.md, restaurant.md, courier.md. Ask their folder: " in err
+    assert "index.html is the page; its outlines are the files beside it: order.md, restaurant.md, courier.md. Give their folder: " in err
     (bare / "a.html").write_text("<html></html>")
     assert cli("brief", bare / "a.html") == f"{bare / 'a.html'} has no overview for agents: it is no board's page, or one from before 0.41.\n"
     (bare / "odd.md").write_bytes(b"\xff\xfe\x00")
@@ -1899,6 +2083,11 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     beside, inside = on_the_page(js + "for (const o of data) say(saved(o));", [seen, alone])
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
+    many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
+    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 0)):        # the number of steps only where the names have left room for it
+        big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
+        assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])]
+        assert big.count("\nOpen:\n") == still and len(re.findall(r"^## .*, \d+ steps, ", big, re.M)) == numbers and .9 * M.LIMIT < len(big) <= M.LIMIT, (n, big.count("\nOpen:\n"), re.findall(r"^## .*, \d+ steps, ", big, re.M))
     broken = demo[0].replace("- given OrderPlacedEvent", "- given OrderPlacdEvent", 1)
     assert broken != demo[0]
     cases = [demo, [broken, *demo[1:]], [broken, demo[1].replace("[done]", "[planned]", 1), demo[2]], [broken, demo[1], None], [demo[0], demo[1], demo[2].replace("- command ", "- comand ", 1)], [t.replace("\n", "\r\n") for t in demo]]
