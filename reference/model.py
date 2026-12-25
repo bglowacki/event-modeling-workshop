@@ -48,7 +48,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.61.2"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.62.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")

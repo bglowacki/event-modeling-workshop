@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.62.0: a long board is asked, not read
+
+An agent that was to add one line to a domain read all of its outline first: 3,900 tokens with 12 slices, 12,700 with 36, 25,900 with 72. And the overview in the page, from which an agent knows what is open without opening an outline, gave up a domain's steps and open points at once when it ran out of room. Of six domains of the example's size, three still told what is open there, of fifteen none. One domain of 36 slices left four fifths of the room empty.
+
+- **New: `mark`.** `model.py mark board "<slice>" done`, or `planned`, or `in progress`, says how far a slice is built, at every place where it stands, and takes several slices at once. Whoever has built one needs four steps, `open`, `mark`, `save` and the publish, and reads nothing. A name counts as in `show`, so one it had before does as well, or its address on the page. When it isn't clear which slice is meant, nothing changes, and the answer says which it could be.
+- **A long outline is asked.** `open` says of one with more than 4,000 tokens how long it is, and lists its workflows with their slices and states. `show` ends with the lines of the file in which a slice, a workflow or a spec stands, at each of its places, so an agent reads and changes just those. It also names what one can't see in a slice: where the fields stand of a view that it shows again, and what its workflow says of itself.
+- **`event-model-edit` works that way.** What is built, or a name, needs no reading. For anything else it asks for the slices that the request touches, and for those that use what it changes. It reads an outline whole only when that is short. To add a rule to a command, the script's answers come to 1,100 to 1,700 tokens in that domain of 36 slices, by how many scenarios the slice has, and to 1,400 to 2,100 in the one of 72.
+- **The overview gives up small parts.** What a big board has no room for goes in this order: what changed before the last change; the steps, one workflow at a time, the longest first; what is open in a domain, all of it; the names of its slices. So a list that stands there is complete, and a domain's first line counts what doesn't stand there, its steps now as well. Where a long list of open points had to go, steps take the room it leaves.
+- **A change without a save** leaves more of a trace on a big board. Of a domain whose steps the overview has no room for, `save --was unknown` now says that *3 of 48 steps* are gone.
+
+### Fixed
+
+- **Two places of one slice that only came together** were told as a loss, *step 'See the menus again'*, though nothing was gone.
+
+### On an existing board
+
+Nothing has to be done. But the overview can hold something new, so once this version has saved a board, an older copy of the plugin no longer writes to it: update the plugin wherever you use it. What is open in a domain is back in the overview after that domain's next save. To have it for all of them at once, make the page again from every outline (`PAGE.md` → A newer page, steps 1, 2 and 4).
+
+### Checked, and not
+
+**What is open.** Boards of 4, 6, 10 and 15 domains of the example's size tell it for 4, 6, 5 and 1 of them. Before, it was 3, 3, 2 and none. Of these boards, from one domain to twenty, and of 3,458 made up at random, none tells less of it than before; on average they tell three times as much. One domain of 36 slices uses 75 to 94% of the room on average, the more the more workflows it has. Up to half can stay empty when all its slices are in one workflow, or when more is open than could stand there: both go as a whole.
+
+**What went without a save.** Every careless edit that the tests know was made on boards of 4 to 15 domains, 25,202 in all. 11,321 of them are noticed, before it was 9,872, and more on each of the boards. Whatever is called gone was looked for in the outline's text, and no edit that only moves something is taken for a loss. What is noticed less often is a command or a view that somebody has renamed by hand, on boards of five to nine domains: its name stood in the overview before, and the open points stand there now.
+
+**The commands.** Every slice of the example and of two made-up boards got another state with `mark`, 91 in all, and each time the save went through at once. Some 400 questions got the same answers as from 0.61.2, but for the lines that `show` adds. 65 faults put into the new code on purpose are all noticed. Six slipped through at first, and each showed a hole in a test.
+
+<<agent runs>>
+
+**Not checked:** smaller models, and the page in a browser: nothing that people see on a board has changed.
+
 ## 0.61.2: each skill reads what it needs
 
 An agent reads the files that a skill names, and it reads them whole. So a workshop session began with 28,900 tokens of this plugin's texts, and every pass of the reviewer with 19,600. Among them was how the page works with a mouse, how each mark of a Whiteboard looks, and what to do when a save is stopped, whether one was or not. That much isn't needed: since 0.55.0 an agent that only adds something to a board reads one short page, some 4,000 tokens where it was 30,000, and what it writes is as good.
