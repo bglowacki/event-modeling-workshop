@@ -3204,7 +3204,7 @@ def test_try_it_offers_what_the_board_has():
                 alone: some(g => g.cards.some(n => n.kind === 'event' && !g.outside.has(n.lane) && [n, ...n.over.out].some(o => o.out.some(e => !e.rule)))) }; }""")
             here = offers(p)
             assert [i for i in NINE if i in here] == [*here], (board, here)
-            assert p.inner_text(".tries span") == f"{NUMBER[len(here)]} thing{'s' * (len(here) > 1)} to try", board
+            assert p.inner_text(".tries:has([data-try=play]) span") == f"{NUMBER[len(here)]} thing{'s' * (len(here) > 1)} to try", board
             assert {k: k in here for k in has} == has and ("walk" in here) == ("alone" in here), (board, here, has)
             assert here == OFFERED.get(board, here), (board, here)
             some.update([*here])
