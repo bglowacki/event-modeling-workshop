@@ -182,7 +182,7 @@ reference/      shared by all skills, and cut by who needs what: each skill says
   PICTURE       how a board is drawn, and what each mark means
 examples/       a complete model of a demo project and its board
 tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script, the texts, the demo, written tours and the start page
-scripts/        packages single skills for claude.ai, and writes what the start page shows of the example
+scripts/        packages single skills for claude.ai, and writes what the start page shows: a small model, and what the plugin's own script says of it
 index.html      the start page, with its parts in site/
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 PRODUCT.md      what the plugin is for and who uses it, what people come to ask a board, and what a change to its page leaves alone
