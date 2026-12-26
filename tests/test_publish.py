@@ -39,22 +39,25 @@ def board(files=SHOP):
     return d / "b", d / "was"
 
 
-def ask(tool, given, transcript=None, cwd="/"):
-    """What Claude Code would get back: the reason why a call is stopped, or an empty text. It is run as hooks.json says."""
+def ask(tool, given, transcript=None, cwd="/", people=None):
+    """What Claude Code would get back: the reason why a call is stopped, or an empty text. It is run as hooks.json says. `people` takes what it shows to the user."""
     command = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["command"].replace("python3", f'"{sys.executable}"', 1)
     call = {"session_id": "s", "transcript_path": str(transcript or "/nowhere.jsonl"), "cwd": str(cwd), "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": given}
     ran = subprocess.run(command, shell=True, input=json.dumps(call), capture_output=True, text=True, env={"CLAUDE_PLUGIN_ROOT": str(ROOT), "PATH": "/usr/bin:/bin"})
     assert ran.returncode == 0 and not ran.stderr, ran.stderr
     if not ran.stdout:
         return ""
-    said = json.loads(ran.stdout)["hookSpecificOutput"]
+    said, shown = json.loads(ran.stdout)["hookSpecificOutput"], json.loads(ran.stdout).get("systemMessage")
     assert said["hookEventName"] == "PreToolUse" and said["permissionDecision"] == "deny"
+    assert ("this plugin is older than the board" in said["permissionDecisionReason"]) == bool(shown)      # that alone the user has to hear from the plugin itself
+    if people is not None:
+        people.append(shown)
     return said["permissionDecisionReason"]
 
 
-def put(folder, *names, slug=BOARD, **more):
+def put(folder, *names, slug=BOARD, people=None, **more):
     """A publish through the artifacts connector."""
-    return ask(SERVER + "publish_files", {**({"slug": slug, "base_version": "1-a"} if slug else {"title": "Event model: Shop"}), "files": [{"as": n, "path": str(folder / n)} for n in names], **more})
+    return ask(SERVER + "publish_files", {**({"slug": slug, "base_version": "1-a"} if slug else {"title": "Event model: Shop"}), "files": [{"as": n, "path": str(folder / n)} for n in names], **more}, people=people)
 
 
 def told(why):
@@ -178,15 +181,50 @@ def test_a_board_from_before_there_were_fingerprints():
     assert put(b, "till.md", "index.html") == "" and "leave it out" in put(b, "till.md", "books.md", "index.html")
 
 
-def test_what_a_newer_version_wrote_is_not_judged():
-    """Two copies of the plugin may be at hand, and the hook of the older one runs. It doesn't know what the newer one leaves."""
+LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"
+OLDER = f"'Event model: Shop' was written by event-modeling-workshop {LATER}, and this plugin is {M.VERSION}, an older one"
+
+
+def by_a_later_version(folder):
+    """This board as the next version of the plugin would have left it, as far as this one can tell."""
+    page = folder / "index.html"
+    text = page.read_text()
+    page.write_text(text.replace(f"event-modeling-workshop {M.VERSION}", f"event-modeling-workshop {LATER}.0"))
+    assert page.read_text().count(f"event-modeling-workshop {LATER}.0") == 2
+    return folder
+
+
+def test_an_older_plugin_keeps_off_a_newer_board():
+    """Whoever works around the script's stop and changes the outline by hand comes by here. Until 0.68 such a board wasn't looked at."""
+    b = by_a_later_version(board()[0])
+    was, page = (b / "till.md").read_text(), (b / "index.html").read_text()
+    (b / "till.md").write_text(was.replace("### Take the money [done]", "### Take the money [planned]"))
+    people = []
+    for why in (put(b, "till.md", "index.html", people=people), put(b, "till.md", people=people), put(b, *PAGE, "till.md", "books.md", people=people)):
+        assert why.startswith(f"Not published: this plugin is older than the board.\n- {UNSAVED}\n\n{OLDER}. Tell the user that it needs an update: "), why
+        assert "Save it with" not in why and "How an outline gets onto" not in why and "leave the board as it is, and don't look for another way in (PAGE.md -> An older plugin)." in why
+    assert len(people) == 3 and len(set(people)) == 1 and people[0].startswith(f"{OLDER}, so nothing was published. To update it: ") and "`/plugin marketplace update event-modeling-workshop`" in people[0], people
+    assert put(b, "index.html", remove=["books.md"]).startswith("Not published: this plugin is older")      # whatever else would break there
+    one = ask(SERVER + "publish_version", {"slug": BOARD, "content": page})
+    assert OLDER in one and told(one) == ["This sends the board's page as text, without the outline it was saved with."]
+    (b / "index.html").write_text(page.replace("fingerprint: ", "seal: "))      # it may leave other traces of a save, which this one doesn't know: then it can't tell
+    (b / "till.md").write_text(was)
+    assert OLDER in put(b, "till.md", "index.html") and OLDER in put(b, "till.md")
+
+
+def test_a_save_of_a_newer_version_goes_through():
+    """Two copies of the plugin may be at hand, and the hook of the older one looks at what the newer one saved."""
+    b = by_a_later_version(board()[0])
+    assert put(b, "till.md", "index.html") == "" == put(b, "till.md", "books.md", "index.html")
+    assert put(b, *PAGE) == "" == put(b, *PAGE, "till.md", "books.md", slug=None)
+
+
+def test_an_outline_that_a_newer_version_saved_tells_it_too():
     b, _ = board()
-    (b / "till.md").write_text((b / "till.md").read_text() + "\n")
-    text = (b / "index.html").read_text().replace("fingerprint: ", "seal: ")
-    (b / "index.html").write_text(text)
-    assert put(b, "till.md", "index.html") and put(b, "till.md")
-    (b / "index.html").write_text(re.sub(r"Last written by event-modeling-workshop (\d+)\.(\d+)", lambda g: f"Last written by event-modeling-workshop {g[1]}.{int(g[2]) + 1}", text))
-    assert put(b, "till.md", "index.html") == "" == put(b, "till.md")
+    f = b / "till.md"
+    f.write_text(f.read_text().rstrip("\n") + f"\n\n# Log\n- 2026-12-26 19:08 event-model-edit v{LATER}: ~ slice Take the money: planned \u2192 done\n")
+    people = []
+    assert "'Till' was written by" in put(b, "till.md", "index.html", people=people) and people[0].startswith(f"'Till' was written by event-modeling-workshop {LATER}, ")
 
 
 def test_nothing_the_board_needs_goes_missing():

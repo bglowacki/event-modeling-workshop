@@ -1029,6 +1029,8 @@ def main(argv):
         name = (args_after(argv, "--region") or [None])[0]
         print(json.dumps(merge([read_model(f) for f in args_after(argv, "--merge")], name), indent=1, ensure_ascii=False))
         return
+    from model import guard
+    guard(argv[1], *args_after(argv, "--live"))                       # what an older version of this script doesn't know would be gone from the saved model, and a Whiteboard keeps no earlier one
     model = read_model(argv[1])
     group = group_id(model["region"])
     live = Live(args_after(argv, "--live"), group)

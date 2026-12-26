@@ -37,13 +37,13 @@ From inside a Claude Code session:
 /plugin install event-modeling-workshop@event-modeling-workshop
 ```
 
-To update: `/plugin marketplace update event-modeling-workshop`.
+To update: `/plugin marketplace update event-modeling-workshop`. To have that done for you, turn on auto-update for it under `/plugin` › **Marketplaces**; [for a marketplace you add yourself it is off](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated).
 
-The plugin has one hook. Before Claude publishes an artifact, Claude Code and Cowork run `hooks/before_publish.py` with the `python3` on that computer. It reads the files that are about to be published, and what the conversation has shown of the artifact. It sends nothing anywhere, writes nothing, and stays silent about anything that isn't an event model board.
+The plugin has one hook. Before Claude publishes an artifact, Claude Code and Cowork run `hooks/before_publish.py` with the `python3` on that computer. It reads the files that are about to be published, and what the conversation has shown of the artifact. It sends nothing anywhere, writes nothing, and stays silent about anything that isn't an event model board. When your plugin is older than the board, it tells you so itself.
 
 ## Install (claude.ai)
 
-Add the whole plugin: on the [Plugins page](https://claude.ai/plugins), **Add** › **Add marketplace**, enter `bglowacki/event-modeling-workshop`, then add the plugin from it. New versions sync from the repository. It then works in chat and, on the same account, in Cowork and Claude Code. [Chat doesn't load a plugin's agents and hooks](https://claude.com/docs/plugins/platform-support): there the review gives the reviewer's instructions to a general agent, or does the review itself and says so, and nothing looks at a publish beforehand.
+Add the whole plugin: on the [Plugins page](https://claude.ai/plugins), **Add** › **Add marketplace**, enter `bglowacki/event-modeling-workshop`, then add the plugin from it. New versions sync from the repository, [by themselves with **Sync automatically**, and at once with **Check for updates**](https://claude.com/docs/plugins/overview#manage-installed-plugins). It then works in chat and, on the same account, in Cowork and Claude Code. [Chat doesn't load a plugin's agents and hooks](https://claude.com/docs/plugins/platform-support): there the review gives the reviewer's instructions to a general agent, or does the review itself and says so, and nothing looks at a publish beforehand.
 
 To add single skills instead, build a package per skill (each bundles the shared `reference/` files) and upload it with **Add** › **Upload plugin**:
 
@@ -51,7 +51,7 @@ To add single skills instead, build a package per skill (each bundles the shared
 scripts/build-claude-ai-zips.sh   # writes dist/<skill>.zip
 ```
 
-If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, two skills of one name compete, and an old one can drop what a newer one has put on a board.
+If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, two skills of one name compete, and one from before 0.41 drops what a newer one has put on a board. In Claude Code, a plugin you installed there goes before the same one from claude.ai, even when it is older: keep one of the two.
 
 ## Recommended companion plugin
 
@@ -143,6 +143,8 @@ The picture is Event Modeling's: time left to right on **one timeline**, wirefra
 **A careless change doesn't get through a save.** A model is a web of names: a view's events, a scenario's command, the event another system takes in. `model.py save` compares that web before and after a change, and writes nothing when a name leads nowhere since, when a line would get lost, when a new slice lacks a part of its pattern, or when a slice, a scenario or a note is gone and the agent didn't say so. It names each case. What is meant has to be said: `--remove` for what goes, `--open` for a name that stays open for now. A second list names what may be right and may be a slip, such as a scenario that tells another story than the arrows, or a field that is gone from a screen. In Claude Code and Cowork the plugin also looks at every publish before it happens, and stops one whose outline hasn't been through a save. Nobody can keep everyone from changing an outline on the board directly, past this gate. But then the board says so: a line over it names the domain, and its box is marked *Unchecked*, until a save has looked at the change.
 
 **Two edits at the same time both stay.** claude.ai refuses files that say an older version than the board has, but it compares only the number: with the newest one, old files go through and wipe out what somebody else did. So an agent opens the board's files in a folder that keeps how they came and which version they were, changes them there, and saves the folder: every outline it changed, or none. When somebody else was first, it opens the newer files into the same folder, and its edit is put on them, part by part. Where both changed the same line, the board's words stand and the edit's are under them, and no save gets past that until it is settled.
+
+**An older plugin keeps off a newer board.** People who share a board don't all update on the same day, and an older version would drop what a newer one has put there. So a board names the version that wrote it last. An older plugin still answers questions about it, but its script changes nothing there, and says how to update. In Claude Code and Cowork it also stops a publish that goes past the script, and tells you so itself.
 
 **Zoomed out, a board of several systems shows how they talk to each other.** It opens on its Landscape: a box for each domain, an empty one for each part of your system that isn't modeled here yet, a dashed one for each third party, orange arrows for events and blue ones for calls, dashed until both ends are built, with a red `!` where the two ends don't match. A box says how many of its slices aren't built yet. Tap it to read what the domain does, what is open and what crosses, with the slice at either end, then open its timeline. Each domain's box also names the people who work there: tap one to see every system they work in, and what they do on which screen. The picture is worked out from the outlines and laid out for a wide screen. A card's journey runs through all of them: in the example, from the kitchen that has prepared an order, through Order, to the screen where a manager gives the shipment to a courier.
 

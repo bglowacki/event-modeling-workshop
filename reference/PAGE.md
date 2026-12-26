@@ -29,7 +29,24 @@ A page names the version of this plugin that made it, in `generator` at the top 
 3. **On a board from before 0.46,** say what those names are. Until then a board called each of them a third party, right or wrong. Go through the list by `CHECKLIST.md` → Unexplained name, put what the code settles in the outlines' `third parties:` and `people:`, and ask the user about the rest in one question. Save each outline you change, in the new folder: `model.py save <it> --was <the same one in the first folder>`. What stays *not modeled here* is a part of the user's own system.
 4. Publish the folder's `index.html`, `page.css` and `page.js` to the same artifact, with the version from step 1 as the base; an outline only when you changed it, or the script said that it did. A page from before 0.46 can't read `third parties:`, so an outline with that line never goes up without these three.
 
-The other way round, the script stops: an older version of the plugin would drop what a newer one has put on the board, so there `save` and `page` change nothing and say so. Update the plugin; don't work around it.
+## An older plugin
+
+The other way round, a newer version of the plugin has written the board, and this one would drop what is new there. The overview names the version that wrote it last, and an outline's Log each that saved it, since 0.69. So an older plugin keeps off:
+
+- **The script stops** before it writes anything. Asking goes on, and the answer begins with a line that says so, because what is new there may be missing in it, or be called wrong.
+- **A publish is stopped** in Claude Code and Cowork, unless a newer copy has saved what it brings. There the plugin tells the user as well.
+
+Tell the user what the message says: which version wrote the board, which one this is, and how this copy gets its update. An update in another place would leave it as it is:
+
+| This copy | Its update |
+|---|---|
+| installed in Claude Code (`plugins/cache/` in its path) | `/plugin marketplace update event-modeling-workshop`, which loads it into the session too; or in a terminal `claude plugin update event-modeling-workshop@event-modeling-workshop`, and a new session |
+| added on claude.ai (`plugins/synced/`) | *Check for updates* under Customize > Plugins. Claude Code and Cowork have it from the next session on |
+| a single skill that was uploaded | none: remove it under Customize > Skills, and add the plugin |
+
+Where Claude Code has both of the first two, the one installed there is at work, however old it is. In an organization that hands out the plugin, its admin updates it.
+
+Then start again from the board's files. An edit that waits in a folder stays there, and `open` puts it on the newer board. Don't go around the stop: a change by hand, a page made anew or another version number in the page loses just what the stop is for. When the user can't update now, give them the change as text in your answer, and leave the board as it is.
 
 ## A tour
 

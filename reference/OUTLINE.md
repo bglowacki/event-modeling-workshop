@@ -41,7 +41,7 @@ A resident asks for a parking permit and waits until the town grants it.
   - event Permit granted {request_id: r-17}
 
 # Log
-- 2026-12-22 17:40 event-modeling-workshop: + slice Grant the permit
+- 2026-12-22 17:40 event-modeling-workshop v0.69: + slice Grant the permit
 - formerly Permit created → Permit requested
 ```
 

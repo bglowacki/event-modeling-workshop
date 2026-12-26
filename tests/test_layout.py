@@ -13,7 +13,7 @@ LAYOUT = ROOT / "reference" / "layout.py"
 sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "tests")]
 from layout import merge  # noqa: E402
 from made_up_board import OUTLINES  # noqa: E402
-from model import load, parse, write  # noqa: E402
+from model import OURS, load, parse, write  # noqa: E402
 from read_back import read_back, regions  # noqa: E402
 
 SAMPLES = {n: load(ROOT / "examples" / "order-demo" / f"{n}.md") for n in ("order", "restaurant", "courier")}
@@ -788,6 +788,26 @@ def test_the_report_compares_like_with_like():
         assert len(titles) == 2
         titles[1]["text"] = titles[1]["text"].replace("\u25cb planned", "\u25cf done")
     assert edits(m, Board().write(run(m)["ops"]), done) == [f"~ slice {m['workflows'][0]['moments'][1]['slice']}: planned \u2192 done"]
+
+
+def test_an_older_version_leaves_a_newer_whiteboard_alone():
+    """A Whiteboard keeps a model of each region, and no earlier one. The Log in it says which version of the plugin has saved it."""
+    model = ROOT / "reference" / "model.py"
+    for minor, stops in ((OURS[1], False), (OURS[1] + 1, True)):
+        board = Board().write(run(tiny())["ops"])
+        path = next(p for p in board.docs if p.startswith("event-models/"))
+        board.docs[path] = ({"region": "Shop", "model": tiny(log=[f"2026-12-26 19:08 event-model-edit v{OURS[0]}.{minor}: + slice See cart"])}, 1)
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            live = board.save(d)
+            (d / "shop.md").write_text(write(parse(write(tiny()))))
+            ask = lambda *args: subprocess.run([sys.executable, *map(str, args)], capture_output=True, text=True)
+            for args in ((LAYOUT, d / "shop.md", "--live", *live, "--out", d / "ops"), (model, "convert", *live, "--out", d / "outlines")):
+                got = ask(*args)
+                said = got.stderr.startswith(f"'Shop' was written by event-modeling-workshop {OURS[0]}.{minor}, and this plugin is ") and "Nothing was changed." in got.stderr
+                assert (got.returncode != 0) == stops == said and (d / args[-1]).exists() != stops, (args[1], got.stderr or got.stdout)
+            got = ask(model, "brief", next(f for f in live if "saved" in f))
+            assert not got.returncode and got.stdout.startswith("'Shop' was written by ") == stops and "\nShop: 1 workflow, 2 slices" in "\n" + got.stdout, got.stdout
 
 
 def test_one_saved_model_is_one():

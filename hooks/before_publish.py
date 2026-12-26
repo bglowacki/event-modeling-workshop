@@ -17,7 +17,7 @@ import sys
 
 REFERENCE = pathlib.Path(__file__).resolve().parent.parent / "reference"
 sys.path.insert(0, str(REFERENCE))
-from model import OURS, PIECE, as_saved, domain_of, held, is_outline, join_list, outlines_in, overview_beside, told_of, uniq, wrote  # noqa: E402
+from model import PIECE, ahead, ahead_at, as_saved, behind, domain_of, held, is_outline, join_list, latest, outlines_in, overview_beside, told_of, uniq, update  # noqa: E402
 
 DRAWS = ["page.css", "page.js"]                                       # what draws the board, beside index.html
 CALLED = r'"title": ?"(?:Event model: |Demo: food delivery")'         # what a project's board is called, and the demo's (skills/demo/SKILL.md)
@@ -26,7 +26,6 @@ script = lambda *args: "`" + " ".join(["python3", shlex.quote(str(REFERENCE / "m
 opened = lambda file: bool(file) and (file.parent / ".before" / "index.html").is_file()
 save = lambda file: script("save", shlex.quote(str(file.parent))) if opened(file) else script("save", shlex.quote(str(file)), "--was", "<the outline as the board still has it>")
 OPEN = f"Get the outline and index.html from the artifact as files, and open them in a folder: {script('open', 'DIR', 'FILE...', '--version', '<the version they came with>')}. "
-newer = lambda seen: (wrote(seen) or OURS) > OURS                      # by a later version of the plugin, which may leave other traces than this one knows
 ELSE = "If this artifact is no event model board, send its own index.html along."
 OFF = "Make the page again from the outlines that stay, and publish its index.html in the same call (PAGE.md -> Taking a domain off)."
 
@@ -74,17 +73,28 @@ class Call:
         for there, (file, text) in self.put.items():
             if text is not None and there.endswith(".md"):
                 told = overview_beside(file) or "" if seen is None else seen
-                if (there in PIECE.findall(told) or is_outline(text)) and not newer(told):
+                if there in PIECE.findall(told) or is_outline(text):
                     yield there, file, text, told
 
 
 def faults(call, transcript=None):
-    """What a call would break on a board or leave unchecked there, each as (what, what to do instead). None for a board that comes from a save, nor for whatever isn't a board."""
+    """What a call would break on a board or leave unchecked there, each as (what, what to do instead). None for a board that comes from a save, nor for whatever isn't a board. A later version of this
+    plugin may save a board while this one looks on, for two copies can be at hand: that goes through like any other save. All else on its board is an edit past it, and this plugin has no way to do it right."""
+    found, theirs = broken(call, transcript), later(call)
+    return [(what, f"{behind(theirs)[0]}. {behind(theirs)[1]} Until then leave the board as it is, and don't look for another way in (PAGE.md -> An older plugin).") for what, _ in found] if theirs else found
+
+
+def later(call):
+    """The later version of this plugin that has written the board a call is for, by the files it brings and the page that lies beside them; and the board's name."""
+    return latest([ahead_at(file for file, text in call.put.values() if file and text), *(ahead(text) for file, text in call.put.values() if text and not file)])
+
+
+def broken(call, transcript):
     html = call.put.get("index.html", (None, ""))[1]
     if html == "":
         return [*page_stays(call, transcript)]
     if html and is_board(html):
-        return [*page_changes(call, html)] if not newer(held(html, "overview")) else []
+        return [*page_changes(call, html)]
     if html and is_outline(html) and known_board(call.target, transcript):
         return [("This would put an outline in the place of the board's page.", "Give index.html as `file_path`, and the outline in `files`.")]
     return []
@@ -203,15 +213,18 @@ def answers(line):
 def main():
     given = json.load(sys.stdin.buffer)
     try:
-        out = faults(Call(given["tool_name"].split("__")[-1], given.get("tool_input") or {}, pathlib.Path(given.get("cwd") or ".")), given.get("transcript_path"))
+        call = Call(given["tool_name"].split("__")[-1], given.get("tool_input") or {}, pathlib.Path(given.get("cwd") or "."))
+        out = faults(call, given.get("transcript_path"))
+        theirs = later(call) if out else None
     except (Exception, SystemExit) as err:                            # a mistake in here must not keep anybody from publishing
         print(json.dumps({"systemMessage": f"event-modeling-workshop couldn't look at what is about to be published ({type(err).__name__}: {str(err)[:200]}). "
                                            "If it goes on an event model board, the board itself says when nobody has checked an outline."}))
         return
     if out:
-        why = ["Not published: it would leave an event model board with something broken or unchecked.", *(f"- {what}" for what, _ in out), "", *uniq(how for _, how in out), "",
-               f"How an outline gets onto the board: {REFERENCE / 'MODEL.md'} -> Changing it."]
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "\n".join(why)}}))
+        why = ["Not published: " + ("this plugin is older than the board." if theirs else "it would leave an event model board with something broken or unchecked."), *(f"- {what}" for what, _ in out), "",
+               *uniq(how for _, how in out), *([] if theirs else ["", f"How an outline gets onto the board: {REFERENCE / 'MODEL.md'} -> Changing it."])]
+        people = {"systemMessage": f"{behind(theirs)[0]}, so nothing was published. To update it: {update()}."} if theirs else {}      # Claude Code shows this to the user, and the reason to Claude
+        print(json.dumps({**people, "hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "\n".join(why)}}))
 
 
 if __name__ == "__main__":
