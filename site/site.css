@@ -47,8 +47,8 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1.5px}butt
 .k-event{fill:var(--event)}.k-command{fill:var(--command)}.k-view{fill:var(--view)}.k-ui{fill:var(--ui)}.k-action{fill:var(--action)}.k-question{fill:var(--question)}.k-problem{fill:var(--problem)}.k-ghost{fill:var(--ghost);stroke:#15171a;stroke-width:1.5;stroke-dasharray:5 4}.k-band{fill:var(--band)}.k-ground{fill:var(--ground)}.k-bad{fill:var(--bad)}.k-soft{fill:var(--soft)}
 .k-edge{stroke:var(--line);stroke-width:1.5}.k-ui.k-edge{stroke:#15171a}
 .stage canvas,.guide,.ticks{display:none}
-.moves #make{height:calc(var(--beats)*(100svh - var(--bar)));position:relative}
-.moves .stage{position:sticky;top:var(--bar);height:calc(100svh - var(--bar));overflow:hidden}
+.moves #make{height:calc(var(--beats)*(100svh - var(--bar)));position:relative;background:var(--band)}/* seen below the stage where a phone's bars fold away */
+.moves .stage{position:sticky;top:var(--bar);height:calc(100svh - var(--bar));overflow:hidden;background:var(--ground)}
 .moves .stage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .5s}.drawn .stage canvas{opacity:1}
 .moves #flag{position:absolute;inset:0;min-height:0;transform:translateY(calc(-1*var(--rise,0px)))}.moves .still{display:none}
 .moves .stop{position:absolute;left:var(--side);top:47%;translate:0 -50%;width:min(480px,31vw);padding:0;display:block;opacity:0;pointer-events:none;transform:translateY(var(--rise,14px))}.moves .talk{transform:translateY(var(--rise,0))}.moves .switch{pointer-events:auto}.moves .off,.moves .off *{pointer-events:none}
