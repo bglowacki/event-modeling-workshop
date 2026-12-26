@@ -1099,6 +1099,33 @@ def test_check_names_what_the_model_does_not_have():
     assert any("OrderRefusedEvent" in w for w in warnings) and M.check(M.parse(ORDER))[0] == []
 
 
+def test_a_page_can_be_called_otherwise():
+    """`Event model: <project>` is how a project's board is found, so what isn't one gets another name. A save leaves it, and what agents read on the page is the same."""
+    d, name, shown = folder(), "Demo: bread & <butter>", "<title>Demo: bread &amp; &lt;butter></title>"
+    cli("page", d / "b", *SAMPLE, "--title", name)
+    cli("page", d / "one.html", *SAMPLE, "--title", name)
+    html = lambda f: (d / f).read_text(encoding="utf-8")
+    assert all(html(f).split("</title>")[0].endswith(shown[:-8]) for f in ("b/index.html", "one.html")) and cli("brief", d / "b" / "index.html").startswith("# Event model: Food delivery\n")
+    shutil.copy(d / "b" / "order.md", d / "was.md")
+    (d / "b" / "order.md").write_text(html("b/order.md").replace("### Accept the order [done]", "### Accept the order [planned]"), encoding="utf-8")
+    cli("save", d / "b" / "order.md", "--was", d / "was.md")
+    assert shown in html("b/index.html") and "\u25cb Accept the order" in cli("brief", d / "b" / "index.html")
+
+
+def test_the_sample_outline_holds_and_tells_another_story():
+    """Whoever writes a model has the sample of OUTLINE.md before them. So it comes through as it stands, without a warning. And no name in it is one of the example's: a plugin whose texts are all about ordering food looks made for that."""
+    sample, d = re.search(r"^```markdown\n(.*?)^```$", (ROOT / "reference" / "OUTLINE.md").read_text(encoding="utf-8"), re.M | re.S)[1], folder()
+    (d / "sample.md").write_text(sample, encoding="utf-8")
+    assert M.write(M.parse(sample)) == sample and cli("check", d / "sample.md").startswith("No warnings.\n"), cli("check", d / "sample.md")
+    def names(text):
+        m = M.parse(text)
+        acts = [t for w in m["workflows"] for mo in w["moments"] for t in (mo, mo.get("trigger") or {}, mo.get("reader") or {})]
+        found = {m["region"], *m["lanes"]["roles"], *(l for k in ("events", "external") for l in m["lanes"].get(k, [])), *(w["name"] for w in m["workflows"]), *M.kinds_in(m), *(s["title"] for s in m["specs"])}
+        return {n.lower() for n in found | {t.get(k) for t in acts for k in ("slice", "screen", "processor", "caller")} if n}
+    mine = names(sample)
+    assert len(mine) > 15 and not mine & {n for f in SAMPLE for n in names(f.read_text(encoding="utf-8"))}, (len(mine), mine & {n for f in SAMPLE for n in names(f.read_text(encoding="utf-8"))})
+
+
 def test_the_page_is_built_from_the_outlines():
     d = folder()
     (d / "odd.json").write_text(json.dumps(ODD))
@@ -1165,7 +1192,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "d83fcc67aa44" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "85a3d58c4d3c" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -2084,7 +2111,7 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
     many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
-    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 0)):        # the number of steps only where the names have left room for it
+    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 2)):        # the number of steps only where the names have left room for it
         big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
         assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])]
         assert big.count("\nOpen:\n") == still and len(re.findall(r"^## .*, \d+ steps, ", big, re.M)) == numbers and .9 * M.LIMIT < len(big) <= M.LIMIT, (n, big.count("\nOpen:\n"), re.findall(r"^## .*, \d+ steps, ", big, re.M))

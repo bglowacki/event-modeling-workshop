@@ -257,6 +257,7 @@ def test_an_edit_on_the_board_itself():
     seen = {"its title": talk(entry(BOARD, "Event model: Shop", url=link)),
             "a list": talk('{"artifacts":[' + entry(REPORT, "Status report") + "," + entry(BOARD, "Event model: Shop", url=link) + "]}"),
             "its head": talk(entry(BOARD, "<untrusted-document-ab12>Event model: Shop</untrusted-document-ab12>", total_lines=114)),
+            "the demo's title": talk(entry(BOARD, "Demo: food delivery", url=link)),      # it isn't called as a project's board is (skills/demo/SKILL.md)
             "its files": talk(json.dumps({"files": [{"path": p, "size": 1} for p in ("till.md", *PAGE)], "slug": BOARD})),
             "its page's text": talk((json.dumps({"path": "index.html", "slug": BOARD}), "<untrusted-document-ab12>" + (b / "index.html").read_text()[:400])),
             "its outline": talk((json.dumps({"path": "till.md", "slug": BOARD}), "<untrusted-document-ab12>" + SHOP["till.md"] + "</untrusted-document-ab12>")),
@@ -265,14 +266,14 @@ def test_an_edit_on_the_board_itself():
         why = ask(SERVER + "edit_version", edit(path="till.md"), record)
         assert told(why) == ["This changes till.md on the board itself, where nothing checks it."] and "model.py open DIR FILE... --version" in why.replace("'", "") and "save DIR" in why, how
         by_hand = told(ask(SERVER + "edit_version", edit(), record))    # many a page may be called so: whoever edits it has seen what it is
-        assert by_hand == ([] if how in ("its title", "a list", "its head") else ["This changes the board's page by hand. `model.py save` writes what agents read there and `model.py page` all the rest, so the next one would undo it."]), how
+        assert by_hand == ([] if how in ("its title", "the demo's title", "a list", "its head") else ["This changes the board's page by hand. `model.py save` writes what agents read there and `model.py page` all the rest, so the next one would undo it."]), how
         assert told(ask(SERVER + "publish_files", {"slug": BOARD, "files": [], "remove": ["till.md"]}, record)) == ["This takes till.md off the board and leaves its index.html, which goes on naming what is gone."]
         assert told(ask(SERVER + "copy_file", {"slug": BOARD, "from_slug": REPORT, "from_path": "a.md", "as": "till.md"}, record)) == ["This changes till.md on the board itself, where nothing checks it."]
         for other in (edit(REPORT), edit(REPORT, path="till.md"), edit(path="picture.svg")):
             assert ask(SERVER + "edit_version", other, record) == "", (how, other)
     assert told(ask(SERVER + "edit_version", edit(link, path="till.md"), seen["its title"])) == ["This changes till.md on the board itself, where nothing checks it."]
     whiteboard = talk('{"artifacts":[' + entry(BOARD, "Event model: Shop", type_slug="b4ef", type_title="Whiteboard") + "]}")
-    for record in (talk(), whiteboard, talk(entry(BOARD, "Our plans")), None):      # what people write proves nothing, and a Whiteboard has no outline to edit
+    for record in (talk(), whiteboard, talk(entry(BOARD, "Our plans")), talk(entry(BOARD, "Demo: our shop")), None):      # what people write proves nothing, and a Whiteboard has no outline to edit
         assert ask(SERVER + "edit_version", edit(path="till.md"), record) == ""
 
 

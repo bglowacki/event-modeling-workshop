@@ -25,7 +25,7 @@
     python3 model.py mark DIR|FILE SLICE... STATE     what is built by now: planned, in progress or done, for these slices, each at every place where it stands. All of them, or none
     python3 model.py convert FILE... [--out DIR]      the outline of a model kept as JSON, or of every region of a Whiteboard: from its saved model, or without one from its elements; printed, or a file each in DIR
     python3 model.py json FILE                        print the model as JSON, as layout.py takes it
-    python3 model.py page DIR FILE...                 the board as a page, with each domain's outline beside it, ready to publish
+    python3 model.py page DIR FILE... [--title T]     the board as a page, with each domain's outline beside it, ready to publish. Without a title it is called `Event model: <project>`, which is how a project's board is found
     python3 model.py page FILE.html FILE...           the same as one file, to open in a browser
 
 FILE is a domain's outline (.md), a model as JSON, `event-models` as a Whiteboard's database gave it (a file, or a folder of them), or a board made as one .html file.
@@ -50,7 +50,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.66.2"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.67.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -741,7 +741,7 @@ WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)    
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 66)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 67)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -1298,7 +1298,7 @@ def folk(e):
     return join_list([min((mark for *_, mark in at), key=len) + p for p, at in e["people"].items()])
 
 
-LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it."
+LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? no name yet."
 
 
 def told(m):
@@ -1754,7 +1754,7 @@ def notes(models, kinds, several):
 class Trail:
     """The example values in the specs say it: a value is copied when the command, or an event given before it, holds the same field with the
     same value; renamed when only the value is the same; made from others when it contains theirs. What the examples can't show is written into
-    the field: `enabled_by: anna \u2190 signed-in user` (from outside the model), `branch: main \u2190 Repository added.default_branch`, `\u2190 ?` (nobody knows)."""
+    the field: `requested_by: anna \u2190 signed-in user` (from outside the model), `fee: 40 \u20ac \u2190 Zone opened.yearly_fee`, `\u2190 ?` (nobody knows)."""
 
     def __init__(self, m):
         self.m, self.kinds, self.usual, every = m, kinds_in(m), {}, usual_fields(m)
@@ -2770,9 +2770,9 @@ def tell(html, text):
     return HOLDS["overview"].sub(lambda g: f"{g[1]}\n{shut(text.strip())}\n{g[3]}", html, count=1)
 
 
-def page(target, paths, tours=()):
+def page(target, paths, tours=(), title=None):
     """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it. Its files, and what to know about the outlines they came from. `tours`: files of tours
-    that were named, beside those that lie with the outlines."""
+    that were named, beside those that lie with the outlines. `title`: what the page is called, when it isn't a project's board."""
     import tours as T
     target, found, past = pathlib.Path(target), whole(paths), past_the_gate(paths)
     if past:
@@ -2787,7 +2787,8 @@ def page(target, paths, tours=()):
     alone = target.suffix == ".html"
     text = overview(models, None if alone else names)
     parts["index.html"] = parts["index.html"].replace('content="event-modeling-workshop"', f'content="event-modeling-workshop {VERSION}"', 1)
-    html = tell(with_tours(parts["index.html"], tours), text).replace("<title>Event model</title>", f"<title>{text.splitlines()[0][2:].replace('&', '&amp;').replace('<', '&lt;')}</title>", 1)
+    called = (title or text.splitlines()[0][2:]).replace("&", "&amp;").replace("<", "&lt;")
+    html = tell(with_tours(parts["index.html"], tours), text).replace("<title>Event model</title>", f"<title>{called}</title>", 1)
     if alone:
         html = html.replace('<link rel="stylesheet" href="page.css">', f"<style>\n{parts['page.css']}</style>")
         html = HOLDS["model"].sub(lambda g: g[1] + "\n" + shut("\n".join(write(m) for m in models)) + g[3], html, count=1)
@@ -2958,7 +2959,7 @@ def main(argv):
             return value
     def every(name):
         return [flag(name) for _ in range(argv.count(name))]
-    was, who, out, version, published, remove, leave, observe = *map(flag, ("--was", "--by", "--out", "--version", "--published")), every("--remove"), every("--open"), "--observe" in argv
+    was, who, out, version, published, title, remove, leave, observe = *map(flag, ("--was", "--by", "--out", "--version", "--published", "--title")), every("--remove"), every("--open"), "--observe" in argv
     argv = [a for a in argv if a != "--observe"]
     if len(argv) < 3:
         sys.exit(__doc__)
@@ -3035,7 +3036,7 @@ def main(argv):
     elif what == "json":
         print(json.dumps(load(path), indent=1, ensure_ascii=False))
     elif what == "page" and rest:
-        files, told_too = page(path, rest, tours)
+        files, told_too = page(path, rest, tours, title)
         print("\n".join(files + [f"\n{x}" for x in told_too]))
         from gate import adrift
         board = [ends(m) for p in rest for m in load_all(p)]

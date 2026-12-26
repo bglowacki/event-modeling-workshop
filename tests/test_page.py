@@ -1485,7 +1485,18 @@ def test_the_key_says_what_the_colours_stand_for():
     with page("example", (390, 844), "#order", is_mobile=True, has_touch=True) as p:
         assert not p.is_visible("#key"), "a phone has no room for it"
     with page("example", link="#order", forced_colors="active") as p:
-        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? not in code"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
+        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? no name yet"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
+
+
+def test_a_placeholder_is_explained_without_the_code():
+    """`???` stands for a part that nobody can name yet (OUTLINE.md), on a board made from code and on one that was planned before there was any. So the key, the card's panel, the search and a screen reader say just that."""
+    if not browser():
+        return
+    with page("example", link="#order") as p:
+        said = p.evaluate("""() => { const card = document.querySelector('#board .card.ghost'), find = document.querySelector('#find'), heard = card.getAttribute('aria-label'), name = t.text(card).replace('??? ', ''); card.click();
+          const panel = t.text(document.querySelector('#panel')), key = t.text(document.querySelector('#key .ghost').parentElement); find.value = name; find.dispatchEvent(new Event('input')); return { key, heard, panel, hit: t.hits().find(h => h[0] === name)[1] }; }""")
+    assert said["key"] == "??? no name yet" and ", no name yet" in said["heard"] and "Drawn as ??? because it has no name yet." in said["panel"] and said["hit"].startswith("No name yet · Order · "), said
+    assert not [s for s in said.values() if re.search(r"\bcode\b", s)], said
 
 
 def test_the_key_doesnt_jump_when_its_typeface_comes():
@@ -2626,9 +2637,8 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = (                                                       # 0.61: which of several calls goes with which command, no outline says; and that nothing uses a slice, only of this board
-    (r".*", r"Nothing uses it\.", "Nothing on this board uses it."),
-    (r".*", r"(Returns: Have the money kept ready), (Refund the customer \(planned\) → Payments: .*)", r"\1 or \2; no outline says which"),
+REWORDED = (                                                       # 0.67: a board that was planned before there was any code has such cards, too
+    (r".*", r"Drawn as \?\?\? because the code has nothing of this name\.", "Drawn as ??? because it has no name yet."),
 )
 
 

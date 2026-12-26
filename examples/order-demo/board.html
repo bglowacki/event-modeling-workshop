@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="event-modeling-workshop 0.66.2">
+<meta name="generator" content="event-modeling-workshop 0.67.0">
 <title>Event model: Food delivery</title>
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Several domains open on a landscape: a box each, with its people, and arrows for the events and calls between them. Hover or tap a box to list what crosses, a person to list their screens, a card to light its journey, a spec to walk its story, a field to follow it back to where it starts. A list of things to try shows what one can do, with examples from this board. Other names: event modeling board, systems landscape, data trail, storyboard viewer.">
 <!-- What the board holds, as text for agents. People don't see it: they see the board. -->
 <script type="text/markdown" id="overview">
 # Event model: Food delivery
-An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop 0.66.2.
-● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? the code has no name for it. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
+An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop 0.67.0.
+● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? no name yet. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
 
 ## Landscape
 3 domains: Order, Restaurant, Courier. No third parties.
@@ -494,7 +494,7 @@ h4.way{display:flex;gap:9px;align-items:baseline;margin:10px 0 0;background:none
   <section class="stage">
     <div id="only" role="status"></div>
     <div id="scroll" tabindex="0" aria-label="Event model timeline"><p id="wait" role="status">Reading the outlines…</p><div id="size"><div id="ruler"></div><div id="board"></div><div id="map"></div></div></div>
-    <div id="key" role="note" aria-label="Key"><span><i class="dot event"></i>event, what happened</span><span><i class="dot command"></i>command, what is asked for</span><span><i class="dot view"></i>view, what one reads</span><span><i class="dot screen"></i>screen or caller</span><span><i class="dot processor"></i>automation</span><span><b class="ghost">???</b>not in code</span><span><b class="gap">!</b>no source</span><span><b class="problem">!</b>problem</span><span><b>?</b>question</span><span><i class="st p"></i>planned</span><span><i class="st i"></i>in progress</span><span class="ways"><span><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M11,0V10M7,6l4,4 4-4"/></svg>far arrow</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="miss" d="M0,6H22"/></svg>no command</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="rule" d="M1,6H22"/></svg>rule check</span></span><span class="keys"><span><kbd>/</kbd>find</span><span><kbd>←</kbd><kbd>→</kbd>step</span><span><kbd>Esc</kbd>back</span></span></div>
+    <div id="key" role="note" aria-label="Key"><span><i class="dot event"></i>event, what happened</span><span><i class="dot command"></i>command, what is asked for</span><span><i class="dot view"></i>view, what one reads</span><span><i class="dot screen"></i>screen or caller</span><span><i class="dot processor"></i>automation</span><span><b class="ghost">???</b>no name yet</span><span><b class="gap">!</b>no source</span><span><b class="problem">!</b>problem</span><span><b>?</b>question</span><span><i class="st p"></i>planned</span><span><i class="st i"></i>in progress</span><span class="ways"><span><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M11,0V10M7,6l4,4 4-4"/></svg>far arrow</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="miss" d="M0,6H22"/></svg>no command</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="rule" d="M1,6H22"/></svg>rule check</span></span><span class="keys"><span><kbd>/</kbd>find</span><span><kbd>←</kbd><kbd>→</kbd>step</span><span><kbd>Esc</kbd>back</span></span></div>
     <section id="words" aria-label="Try it" hidden></section>
     <div class="zoom"><button id="alone" type="button" aria-pressed="false" title="Draws only the journey, spec, slice or workflow that is picked" disabled>Focus</button><div><button id="out" type="button" aria-label="Zoom out" title="Zoom out (Ctrl + wheel)">−</button><button id="fit" type="button" title="Fit what is shown into the window">Fit</button><button id="in" type="button" aria-label="Zoom in" title="Zoom in (Ctrl + wheel)">+</button></div></div>
   </section>
@@ -1235,7 +1235,7 @@ function build(m, home = new Map()) {
 /* ---------- 3. Fields: where does each value come from? ----------
    The example values in the specs answer that. A value is copied when the command, or an event given before it, holds the same field with the same value;
    renamed when only the value is the same; made from others when it contains theirs. What the examples can't show is written into the field:
-   "enabled_by: anna ← signed-in user" (a source outside the model), "branch: main ← RepositoryAdded.default_branch", or "customer_id: c-1 ← ?" (nobody knows yet).
+   "requested_by: anna ← signed-in user" (a source outside the model), "fee: 40 € ← Zone opened.yearly_fee", or "resident_id: p-1 ← ?" (nobody knows yet).
    `model.py fields` answers the same questions in words. */
 function trail(m, g) {
   const parse = l => { const [, key, value, from] = String(l).match(/^([\w.\[\]-]+):\s*(.*?)(?:\s*←\s*(.+))?$/) || []; return key && { name: key, value, from }; };
@@ -1879,7 +1879,7 @@ const notesOn = n => alone?.across ? alone.notes.get(n) || [] : homeOf(n).g.card
 const userOf = n => alone?.across && !isData(n) && n.lane !== n.name && homeOf(n).e.people.has(n.lane) ? n.lane : '';      // there no lane says who uses a screen, so the screen does
 function cardHtml(n) {
   const { T } = homeOf(n), who = userOf(n), open = kind => notesOn(n).some(q => q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
-  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && 'no name in the code', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
+  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && 'no name yet', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
   const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
   return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${idOf(n)}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${lines.map(l => `<span>${l}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
 }
@@ -2291,7 +2291,7 @@ const pages = {
     const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
     const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
     return head(n.ghost ? 'ghost' : n.kind, `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
-      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because the code has nothing of this name.</p>' : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
+      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because it has no name yet.</p>' : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
       more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + (now.beside?.sp ? '' : steps('Journey')));      // beside a spec's story, that story isn't its journey
   },
   spec() {
@@ -2411,7 +2411,7 @@ function everything() {                                                         
     for (const [n, { k, chapter }] of slicesIn(r)) add(`${i}|slice|${k}`, 'Slice', n, [home, chapter], was(n));
     for (const n of g.cards) if (n.lane !== NOTES) {
       const key = [n.kind, n.name, isData(n) || n.lane].join('\n'), also = [...(n.lines || []), ...(n.actions || [])];      // two people can have a page of one name
-      if (!once.has(key)) add(atCard(i, n), n.ghost ? 'No name in the code' : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
+      if (!once.has(key)) add(atCard(i, n), n.ghost ? 'No name yet' : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
       else all.find(o => o.key === key)?.also.push(...also);
       once.add(key); all.at(-1).key ??= key;
     }

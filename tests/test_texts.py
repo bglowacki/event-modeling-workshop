@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the texts that agents work by: every pointer leads somewhere, no job has to read more than its limit, every rule stands in one place. Run: python3 tests/test_texts.py  (or pytest tests/)."""
+import builtins
 import pathlib
 import re
 import shutil
@@ -29,6 +30,7 @@ PRODUCTS = set("AskUserQuestion CodeSmell GitHub OpenSpec PowerShell WebKit YouT
 MADE_UP = set("""ApplicationStatus AppointmentBooked BillsAwaitingPayment BookingCancelled CancelCard CloseAccount CopiesOnTheShelf DiscountApplied EmailChanged EntryAdded InvoiceCorrected
     LoanDueDateMoved LoanExtended LoanStatistics LoanUpdated OpenRequests OrderPlaced PatientHistory RefundRequested ReminderRequested ReminderSkipped RenewLoan RequestQuote RoomAssigned RoomDetail
     RowInserted SaveAppointment SeatHeld StatusChanged SubmitClaim WebhookReceived""".split())
+CODE = {*dir(builtins), *"""ArrowDown ArrowLeft ArrowRight ArrowUp CanvasText JavaScript KeyboardEvent NodeFilter PreToolUse RegExp ResizeObserver SequenceMatcher TextEncoder""".split()}      # the languages' own names, in the code that is shipped
 
 read = lambda file: re.sub(r"^```.*?^```$", "", file.read_text(encoding="utf-8"), flags=re.M | re.S)      # without the samples: a heading in there is an outline's
 tokens = lambda file: len(file.read_text(encoding="utf-8")) // 4
@@ -231,12 +233,14 @@ def test_what_the_script_holds_are_rules():
 
 # ---- the examples --------------------------------------------------------
 def test_the_names_in_examples_are_made_up():
-    """This repository is public, and a class name out of somebody's code tells everyone what they build. So a new one gets in here only by the list at the top, once somebody has looked at it.
-    What the test can't see is the same said in plain words."""
+    """This repository is public, and a class name out of somebody's code tells everyone what they build. So a new one gets in here only by the lists at the top, once somebody has looked at it.
+    That goes for the code that is shipped as well, because its comments have examples. What the test can't see is the same said in plain words."""
     word = re.compile(r"(?<![\w./#])[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+(?!\w)")
     known = PRODUCTS | MADE_UP | {n for f in (ROOT / "examples" / "order-demo").glob("*.md") for n in word.findall(f.read_text(encoding="utf-8"))}
-    new = [f"{n} in {name_of(f)}" for f in [*TEXTS, ROOT / "CHANGELOG.md"] for n in sorted({*word.findall(f.read_text(encoding="utf-8"))} - known)]
-    assert not new, "\n     ".join(["Names that nobody has looked at. One out of real code: take one from everyday life that shows the same. One that is made up: put it on the list.", *new])
+    code = [f for d in (REFERENCE, REFERENCE / "page", ROOT / "hooks", ROOT / "scripts") for f in sorted(d.iterdir()) if f.suffix in (".py", ".js", ".html", ".css", ".json", ".sh")]
+    assert len(code) > 12, code
+    new = [f"{n} in {name_of(f)}" for files, more in (([*TEXTS, ROOT / "CHANGELOG.md"], set()), (code, CODE)) for f in files for n in sorted({*word.findall(f.read_text(encoding="utf-8"))} - known - more)]
+    assert not new, "\n     ".join(["Names that nobody has looked at. One out of real code: take one from everyday life that shows the same. One that is made up, or a language's own: put it on its list.", *new])
 
 
 # ---- a package for each skill --------------------------------------------
