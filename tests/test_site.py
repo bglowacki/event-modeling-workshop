@@ -258,6 +258,18 @@ def test_whatever_flies_comes_down():
             assert p.evaluate("[...document.querySelectorAll('.board .wires g path')].every(e => e.hasAttribute('marker-end') && !e.style.strokeDasharray)")
 
 
+def test_there_is_time_to_read():
+    """Whoever lets it play can read every line, and follow every word to the board: a second for twenty letters, and never two words at once."""
+    with page(PHONE) as p:
+        for way in ("head", "code"):
+            p.evaluate("w => document.querySelector(`.switch [data-way=${w}]`).click()", way)
+            for step in STEPS[1:-1]:
+                go(p, step)
+                letters, time, leave = p.evaluate("""w => [[...document.querySelectorAll(`.tells.on .by-${w} > *`)].map(e => e.textContent.replace(/\\s+/g, ' ')).join(' ').length, Making.busy, [...document.querySelectorAll('.lift')].map(e => e.getAnimations()[0].effect.getTiming().delay)]""", way)
+                assert time >= letters * 50, (way, step, letters, round(time))
+                assert all(b - a >= 1000 for a, b in zip(leave, leave[1:])), (way, step, [round(d) for d in leave])
+
+
 def test_everything_fits_in_every_step():
     for size in SIZES:
         with page(size, still=True) as p:
@@ -288,7 +300,7 @@ def test_it_goes_on_by_itself_until_somebody_moves():
         p.click("#play")
         p.wait_for_function("Making.at === 1")
         assert p.locator("#go").get_attribute("aria-pressed") == "true"
-        p.wait_for_function("Making.at === 2", timeout=12000)
+        p.wait_for_function("Making.at === 2", timeout=20000)
         p.mouse.move(700, 500)
         p.mouse.wheel(0, 10)
         p.wait_for_function("document.querySelector('#go').getAttribute('aria-pressed') === 'false'")

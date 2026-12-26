@@ -30,6 +30,6 @@ const Notes = (() => {
   /* ---- how things come ---- */
   const pop = (e, delay = 0, turn = -6) => e.animate([{ opacity: 0, transform: `translateY(-30px) rotate(${turn}deg) scale(.72)` }, { opacity: 1, offset: .3 }, { opacity: 1, transform: 'none' }], { duration: 640, delay, easing: SPRING, fill: 'backwards' });
   const say = (e, delay = 0) => e.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay, easing: OUT, fill: 'backwards' });
-  const trace = (p, delay = 0) => { const n = p.getTotalLength(); p.style.strokeDasharray = n; p.removeAttribute('marker-end'); const a = p.animate([{ strokeDashoffset: n }, { strokeDashoffset: 0 }], { duration: 420, delay, easing: 'ease-in-out', fill: 'backwards' }); a.finished.then(() => tipped([p]), () => tipped([p])); return a; };
+  const trace = (p, delay = 0, duration = 420) => { const n = p.getTotalLength(); p.style.strokeDasharray = n; p.removeAttribute('marker-end'); const a = p.animate([{ strokeDashoffset: n }, { strokeDashoffset: 0 }], { duration, delay, easing: 'ease-in-out', fill: 'backwards' }); a.finished.then(() => tipped([p]), () => tipped([p])); return a; };
   return { $, $$, clamp, still, SPRING, OUT, make, wires, pairs, tipped, pop, say, trace };
 })();
