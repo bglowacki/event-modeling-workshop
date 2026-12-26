@@ -10,7 +10,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE, SKILLS, REVIEWER = ROOT / "reference", ROOT / "skills", ROOT / "agents" / "event-model-reviewer.md"
 AGENTS_READ = [*sorted(REFERENCE.glob("*.md")), *sorted(SKILLS.rglob("*.md")), REVIEWER]
-TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md"))]      # not the changelog: it tells of the texts as they were
+TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md", "site/README.md"))]      # not the changelog: it tells of the texts as they were
 PAGES = "https://bglowacki.github.io/event-modeling-workshop/"      # where GitHub Pages serves this repository, file by file, as it is on main
 SCRIPTS = [*sorted(REFERENCE.glob("*.py")), *sorted((ROOT / "hooks").glob("*.py")), *sorted((ROOT / "tests").glob("*.py"))]
 
@@ -119,7 +119,7 @@ def test_every_file_a_text_names_is_there():
         for to in [t for t in re.findall(r"\]\(([^)\s]+)\)", text) if not re.match(r"https?:|_blob/|#", t)]:
             dead += [] if (file.parent / to).exists() else [f"{name_of(file)} links to {to}"]
         for to in re.findall(rf"{re.escape(PAGES)}([^)\s#]*)", text):
-            dead += [] if (ROOT / to).is_file() else [f"{name_of(file)} links to {PAGES}{to}"]
+            dead += [] if (ROOT / (to or "index.html")).is_file() else [f"{name_of(file)} links to {PAGES}{to}"]      # the bare address is the start page
         for to in re.findall(r"`(?:\$\{CLAUDE_PLUGIN_ROOT\}/)?((?:reference|skills|agents|steps|stages|hooks|tests|examples|scripts)/[\w./-]+\.\w+)", text):
             dead += [] if any((d / to).exists() for d in (ROOT, file.parent, file.parent.parent)) else [f"{name_of(file)} names {to}"]
         dead += [f"{name_of(file)} names {name}" for name in sorted({*re.findall(r"\b[A-Z]{3,}\.md\b", text)} - others) if not at_home(name, file)]
