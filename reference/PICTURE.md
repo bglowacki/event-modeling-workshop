@@ -4,7 +4,7 @@ The method's picture, and what this plugin adds to it. A page draws all of this 
 
 ## One region per domain (extension)
 
-The method draws one blueprint of a system and divides its events into swimlanes for the parts teams own (`PATTERNS.md` → Swimlanes). It has no rule for several models. **Choice made here:** in a project with several domains, each domain (bounded context) is its own **region** on the one project board, with its own timeline, labelled with the domain's name only (**Source Control**). Why:
+The method draws one blueprint of a system and divides its events into swimlanes for the parts teams own (`PATTERNS.md` → Swimlanes). It has no rule for several models. **Choice made here:** in a project with several domains, each domain (bounded context) is its own **region** on the one project board, with its own timeline, labelled with the domain's name only (**Permits**). Why:
 
 - the user asked for one board per project, with a region per domain;
 - a region is small enough to verify, and to hand to the team that owns it;
@@ -20,7 +20,7 @@ A region holds the domain's title, its workflow index, findings about the domain
 2. the **findings**, in a band under the events, each under the slice it concerns;
 3. the **specs**, in a band under the findings, side by side under the slice they specify.
 
-**One timeline per region**, however long [WEM: The Model That Works]: the region's workflows follow each other on one time axis, in the order the story goes, each a stretch of the timeline with its name above it and a thin line where the next one starts. A workflow that continues another's story (build a widget, then rate it) is simply the next stretch.
+**One timeline per region**, however long [WEM: The Model That Works]: the region's workflows follow each other on one time axis, in the order the story goes, each a stretch of the timeline with its name above it and a thin line where the next one starts. A workflow that continues another's story (borrow a book, then rate it) is simply the next stretch.
 
 A Whiteboard can also draw a block per workflow, when the user asks for it (`WHITEBOARD.md` → A block per workflow).
 
@@ -79,9 +79,9 @@ On a page the script places everything, the same way every time:
 
 | Mark | On the board | Kept because |
 |---|---|---|
-| Screen action | cyan pill inside its wireframe, labelled with the action (`Create connector`) | Identify Inputs links user actions to commands [WEM: 4]; the pill is our way of showing the action, the link itself is the method's |
+| Screen action | cyan pill inside its wireframe, labelled with the action (`Send request`) | Identify Inputs links user actions to commands [WEM: 4]; the pill is our way of showing the action, the link itself is the method's |
 | Slice status | under a slice's name: `○ planned`, `◐ in progress` or `● done` | the board is also where the team sees what is built; a slice is the unit of work [CS], so its state belongs with it (practitioners put a status chip there too) |
-| Problem | pink note `! <Type>: <one sentence>` in the findings (type: `Drift`, `Gap`, `Smell` or `Naming`), e.g. `! Drift: archiving a repository doesn't withdraw its widgets` | extraction must show where spec and code disagree (drift) or the sources fall short (gap), without changing the model to hide it |
+| Problem | pink note `! <Type>: <one sentence>` in the findings (type: `Drift`, `Gap`, `Smell` or `Naming`), e.g. `! Drift: closing an account doesn't cancel its cards` | extraction must show where spec and code disagree (drift) or the sources fall short (gap), without changing the model to hide it |
 | Open question | yellow note `? <question>` in the findings | business decisions stay with the user; the board shows what is undecided (practitioners' *hotspot*) |
 | Assumption | lavender note `Assumed: …` in the findings | the workshop may proceed on a provisional answer only if it's visible |
 | Placeholder | grey card `??? <name in business terms>` on the timeline, where it happens or belongs ([`OUTLINE.md`](OUTLINE.md) says what for) | such a fact needs its moment in the story to be discussed; it's never drawn like a method element |

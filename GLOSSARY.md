@@ -65,7 +65,7 @@ A band on the timeline named after who or what it holds: people (or systems) usi
 _Avoid_: row, lane type
 
 **Region**:
-One domain's part of the project board, labelled with the domain name alone (**Source Control**), with its own timeline; shared by the workshop and extraction. Splitting a project this way is our choice (extension): the method draws one blueprint of a system.
+One domain's part of the project board, labelled with the domain name alone (**Permits**), with its own timeline; shared by the workshop and extraction. Splitting a project this way is our choice (extension): the method draws one blueprint of a system.
 _Avoid_: section, area, sub-board
 
 **Notation**:

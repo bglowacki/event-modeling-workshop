@@ -41,11 +41,11 @@ The skills follow Event Modeling as its author describes it, and say so rule by 
 Named after Martin Dilger's *Inverse Event Modeling*: the event model built from the code, then kept true to it.
 
 ```
-/inverse-event-modeling connectors                                # first run: survey the domain's workflows
-/inverse-event-modeling connectors "Sync connectors from registry" # next step of that workflow
-/inverse-event-modeling connectors "Sync connectors from registry" storyboard https://staging.example.com
-/inverse-event-modeling connectors "Sync connectors from registry" all
-/inverse-event-modeling connectors drift                           # changes since the watermarks, pick what to apply
+/inverse-event-modeling permits                    # first run: survey the domain's workflows
+/inverse-event-modeling permits "Get a permit"     # next step of that workflow
+/inverse-event-modeling permits "Get a permit" storyboard https://staging.example.com
+/inverse-event-modeling permits "Get a permit" all
+/inverse-event-modeling permits drift              # changes since the watermarks, pick what to apply
 ```
 
 - **Survey first:** the first run lists the domain's workflows for you to agree. Each later run takes **one workflow**, small enough to verify, one Event Modeling step at a time (`brainstorming` → `plot` → `storyboard` → `inputs` → `outputs` → `conway` → `scenarios`), or `all` of them unattended.
@@ -99,7 +99,7 @@ Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when
 
 ## The board
 
-All skills share **one project board** per project (`Event model: <project>`), found by searching your artifacts for it (or from a link you give), and created only when none exists. Each domain is its own region on it, named after the domain alone (e.g. **Source Control**).
+All skills share **one project board** per project (`Event model: <project>`), found by searching your artifacts for it (or from a link you give), and created only when none exists. Each domain is its own region on it, named after the domain alone (e.g. **Permits**).
 
 The picture is Event Modeling's: time left to right on **one timeline**, wireframes and processors at the top, commands and views in the middle, events at the bottom, swimlanes for people and for the parts teams own, vertical slices, Given/When/Then per command or view. The region's workflows follow each other along the timeline; a separate block per workflow is drawn only when you ask for it. Cards carry names; the fields are in the specs, with example values.
 
