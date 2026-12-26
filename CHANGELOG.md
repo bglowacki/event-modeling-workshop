@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.66.1: a tour isn't asked about without a reason
+
+`save` asks whether a tour's words are still true when the slice around one of its stops has changed. It also asked when nothing about that slice had: a slice or a workflow put after the last slice of an outline gave that one a blank line more, and the blank line counted. So on a board that is being built it asked again and again about a tour that ends at the newest slice. Now it doesn't. The question never stopped a save, and nothing on a board was wrong because of it.
+
+A test puts a slice at every place between the slices of the example, and a workflow at the end of each outline: none of it is asked about.
+
+The page is the one of 0.66.0, so no board needs a newer one.
+
 ## 0.66.0: a tour of one's own system
 
 *Try it* shows what one can do on any board. What a stranger should know about this very system, nobody could leave there: where it begins, what to see in which order, and what is still undecided.
