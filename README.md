@@ -1,10 +1,69 @@
 # event-modeling-workshop
 
-**[Open an example board](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html#tour)** in your browser: a food delivery, modeled as three systems and what goes on between them. The list beside it has a short tour of that system, and nine things to try; *Play all* shows those one after another. There is nothing to install.
+A plugin for Claude that makes an event model of your system: together with you, step by step, or out of the code you have. Such a model shows by example, on one timeline, what a system does: what people ask of it, what happens then, and what they get to see. You get a board that the whole team can read, and under it a text that Claude checks, keeps up to date and builds from. The method is Adam Dymitruk's [Event Modeling](https://eventmodeling.org/).
 
-To see the skills at work on it, [add the plugin](#install-claude-code) and start `/event-modeling-workshop:demo`: five requests, one after another, on a private board made from this example.
+## Start
 
-Seven Claude skills, plus a reviewer agent, for [Event Modeling](https://eventmodeling.org/) (Adam Dymitruk's method) of real systems:
+[Add the plugin](#install-claude-code), then begin with what you have:
+
+- **Something new, or something you want to change.** Say what it is:
+
+  > Let's model how our town gives out parking permits.
+
+  Claude asks, you decide, and your board grows with every step: what happens, in which order, on which screens, by which rules. One step a session.
+
+- **A system that exists.** Name a part of it, in its repository:
+
+  > `/inverse-event-modeling permits`
+
+  Claude works out from the code what that part does, and from its OpenSpec specs, where there are any. It shows you the workflows it has found, and then models them one at a time, for you to go through.
+
+Once there is a model, say what you want of it:
+
+- *Residents can give a permit back now.* Claude puts it on the board, with its rules, and with what only you can decide as a question.
+- *What is still open?* The questions, the gaps and what was taken for granted, each with its place on the board.
+- *What do I need to build the refusal?* That one step, with its rules and all it needs from others, as text for whoever builds it.
+
+**To see first what comes of it,** [open a finished board](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html#tour) in your browser, with nothing to install: a food delivery, worked out from the code of three real systems. The list beside it has a short tour of that system, and nine things to try; *Play all* shows those one after another. `/event-modeling-workshop:demo` makes you a private copy of it in a chat, with five requests to try on it.
+
+## Install (Claude Code)
+
+From inside a Claude Code session:
+
+```
+/plugin marketplace add bglowacki/event-modeling-workshop
+/plugin install event-modeling-workshop@event-modeling-workshop
+```
+
+To update: `/plugin marketplace update event-modeling-workshop`.
+
+The plugin has one hook. Before Claude publishes an artifact, Claude Code and Cowork run `hooks/before_publish.py` with the `python3` on that computer. It reads the files that are about to be published, and what the conversation has shown of the artifact. It sends nothing anywhere, writes nothing, and stays silent about anything that isn't an event model board.
+
+## Install (claude.ai)
+
+Add the whole plugin: on the [Plugins page](https://claude.ai/plugins), **Add** › **Add marketplace**, enter `bglowacki/event-modeling-workshop`, then add the plugin from it. New versions sync from the repository. It then works in chat and, on the same account, in Cowork and Claude Code. [Chat doesn't load a plugin's agents and hooks](https://claude.com/docs/plugins/platform-support): there the review gives the reviewer's instructions to a general agent, or does the review itself and says so, and nothing looks at a publish beforehand.
+
+To add single skills instead, build a package per skill (each bundles the shared `reference/` files) and upload it with **Add** › **Upload plugin**:
+
+```bash
+scripts/build-claude-ai-zips.sh   # writes dist/<skill>.zip
+```
+
+If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, two skills of one name compete, and an old one can drop what a newer one has put on a board.
+
+## Recommended companion plugin
+
+The skills use several from [mattpocock/skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `research`, `prototype` and `tdd`, plus the user-run `/to-tickets`, `/to-questionnaire` and `/handoff`. Install it alongside:
+
+```
+/plugin install mattpocock-skills@claude-plugins-official
+```
+
+Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when to write one). Without the plugin, the skills still run; Claude does the same work inline.
+
+## The skills
+
+Seven, plus a reviewer agent:
 
 | Skill | What it does |
 |---|---|
@@ -58,45 +117,6 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 - **Supporting sources** it finds (docs, ADRs, API/message contracts, schemas, event catalogs, a graphify graph, connected wikis or trackers) add evidence and questions but never decide drift.
 - It writes only to the project board and the chat. It makes no business decisions; those go to the workshop.
 
-## Example and tests
-
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page, `board.html`. GitHub Pages serves it from `main`, so [the link](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html) always leads to the newest one. `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_demo.py` goes through the demo's five requests with the script, so that what the demo promises does happen. `test_tours.py` takes written tours through an edit, and compares where their stops lead with where the page goes. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, when what *Try it* offers can't be done just as its words say, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
-
-## Install (Claude Code)
-
-From inside a Claude Code session:
-
-```
-/plugin marketplace add bglowacki/event-modeling-workshop
-/plugin install event-modeling-workshop@event-modeling-workshop
-```
-
-To update: `/plugin marketplace update event-modeling-workshop`.
-
-The plugin has one hook. Before Claude publishes an artifact, Claude Code and Cowork run `hooks/before_publish.py` with the `python3` on that computer. It reads the files that are about to be published, and what the conversation has shown of the artifact. It sends nothing anywhere, writes nothing, and stays silent about anything that isn't an event model board.
-
-## Install (claude.ai)
-
-Add the whole plugin: on the [Plugins page](https://claude.ai/plugins), **Add** › **Add marketplace**, enter `bglowacki/event-modeling-workshop`, then add the plugin from it. New versions sync from the repository. It then works in chat and, on the same account, in Cowork and Claude Code. [Chat doesn't load a plugin's agents and hooks](https://claude.com/docs/plugins/platform-support): there the review gives the reviewer's instructions to a general agent, or does the review itself and says so, and nothing looks at a publish beforehand.
-
-To add single skills instead, build a package per skill (each bundles the shared `reference/` files) and upload it with **Add** › **Upload plugin**:
-
-```bash
-scripts/build-claude-ai-zips.sh   # writes dist/<skill>.zip
-```
-
-If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, two skills of one name compete, and an old one can drop what a newer one has put on a board.
-
-## Recommended companion plugin
-
-The skills use several from [mattpocock/skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `research`, `prototype` and `tdd`, plus the user-run `/to-tickets`, `/to-questionnaire` and `/handoff`. Install it alongside:
-
-```
-/plugin install mattpocock-skills@claude-plugins-official
-```
-
-Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when to write one). Without the plugin, the skills still run; Claude does the same work inline.
-
 ## The board
 
 All skills share **one project board** per project (`Event model: <project>`), found by searching your artifacts for it (or from a link you give), and created only when none exists. Each domain is its own region on it, named after the domain alone (e.g. **Source Control**).
@@ -130,6 +150,10 @@ The kind of board is picked when it is created:
 - **A Whiteboard**, when you ask for one: a canvas you and others can edit directly, drawn by `reference/layout.py` from the same outline. What you change by hand is found on the next run and taken into the model; your sticky notes and comments are read and left alone.
 - **Without artifacts**, the same page as one local HTML file.
 
+## Example and tests
+
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page, `board.html`. GitHub Pages serves it from `main`, so [the link](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html) always leads to the newest one. `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_demo.py` goes through the demo's five requests with the script, so that what the demo promises does happen. `test_tours.py` takes written tours through an edit, and compares where their stops lead with where the page goes. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, when what *Try it* offers can't be done just as its words say, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
+
 ## Layout
 
 ```
@@ -158,7 +182,7 @@ examples/       a complete model of a demo project and its board
 tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script, the texts, the demo and written tours
 scripts/        packages single skills for claude.ai
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
-PRODUCT.md      the page that draws a board: who reads it, what they come to ask, and what a change leaves alone
+PRODUCT.md      what the plugin is for and who uses it, what people come to ask a board, and what a change to its page leaves alone
 DESIGN.md       how that page looks: its colours, type and spacing
 ```
 
