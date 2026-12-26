@@ -126,7 +126,7 @@ def apart(s, asks, tells, names):
 
 
 def in_sources(names, before):
-    """`branch: main <- Repository added.default_branch`: where a field comes from, as someone wrote it down. Whatever isn't like a name here is something outside the model."""
+    """`fee: 40 € <- Zone opened.yearly_fee`: where a field comes from, as someone wrote it down. Whatever isn't like a name here is something outside the model."""
     m, usual = names.m, usual_fields(names.m)
     written = [(n, l) for n, ls in m.get("fields", {}).items() for l in ls] + [(plain(x["name"]), l) for s in names.specs for x in items(s) for l in x.get("fields", [])]
     for n, l in uniq((n, l) for n, l in written if key_of(l) and " \u2190 " in l):
