@@ -35,7 +35,8 @@ const Making = (() => {
   const go = (e, frames, o) => { const a = e.animate(frames, { fill: 'backwards', easing: OUT, ...o }); run.push(a); return a; }, gone = (a, e) => a.finished.then(() => e.remove(), () => 0);
   function clear() { run.splice(0).forEach(a => a.cancel()); sky.replaceChildren(); }
   const spot = e => { let x = 0, y = 0; for (let n = e; n && n !== stage; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; } const o = off.get(e) || [0, 0]; return { x: x + e.offsetWidth / 2 + o[0], y: y + e.offsetHeight / 2 + o[1], w: e.offsetWidth, h: e.offsetHeight }; };      // its place on the stage, whatever moves just now
-  const word = e => { const s = stage.getBoundingClientRect(), r = e.getBoundingClientRect(); return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, w: r.width, h: r.height, font: getComputedStyle(e).font, size: parseFloat(getComputedStyle(e).fontSize) }; };
+  const face = e => { const s = getComputedStyle(e); return `${s.fontWeight} ${s.fontSize}/${s.lineHeight} ${s.fontFamily}`; };
+  const word = e => { const s = stage.getBoundingClientRect(), r = e.getBoundingClientRect(); return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2, w: r.width, h: r.height, font: face(e), size: parseFloat(getComputedStyle(e).fontSize) }; };
   const wait = (e, t) => go(e, [{ opacity: 0 }, { opacity: 0 }], { duration: Math.max(1, t), easing: 'linear' }), light = (m, t) => go(m, [{ background: 'transparent', color: 'inherit' }, {}], { duration: 220, delay: t, easing: 'linear' });
 
   /* A word becomes a note: it lifts off as a card, turns over on the way, and lies down as the note. */
@@ -49,7 +50,7 @@ const Making = (() => {
   }
   /* The title is written with the words themselves, and so is whose an event is. */
   function write(from, e, t) {
-    const to = spot(e), f = make('div', `words ${e.className}`, e.textContent), k = from.size / parseFloat(getComputedStyle(e).fontSize); Object.assign(f.style, { left: `${to.x - to.w / 2}px`, top: `${to.y - to.h / 2}px`, font: getComputedStyle(e).font, transformOrigin: '0 50%' }); sky.append(f);
+    const to = spot(e), f = make('div', `words ${e.className}`, e.textContent), k = from.size / parseFloat(getComputedStyle(e).fontSize); Object.assign(f.style, { left: `${to.x - to.w / 2}px`, top: `${to.y - to.h / 2}px`, font: face(e), transformOrigin: '0 50%' }); sky.append(f);
     const x = from.x - from.w / 2 - to.x + to.w / 2, y = from.y - to.y; gone(go(f, [{ opacity: 0, transform: `translate(${x}px,${y}px) scale(${k})` }, { opacity: 1, offset: .15 }, { opacity: 1, transform: 'none' }], { duration: 950, delay: t, easing: 'cubic-bezier(.5,0,.2,1)' }), f); wait(e, t + 940); return t + 950;
   }
   const slide = (e, t) => { const a = spot(LIST), b = spot(e); go(e, [{ opacity: 0, transform: `translate(${a.x - b.x}px,${a.y - b.y}px)` }, { opacity: 1, offset: .2 }, { opacity: 1, transform: 'none' }], { duration: 640, delay: t, easing: 'cubic-bezier(.4,0,.2,1)' }); return t + 640; };      // the same list once more, with the button that is pressed now

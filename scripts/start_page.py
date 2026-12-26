@@ -77,7 +77,7 @@ def board():
 def board_html():
     m, lanes, notes, arrows = board()
     when = {**{r: SCREENS for r in m["lanes"]["roles"]}, "asked": COMMANDS, **{e: PLOT for e in m["lanes"]["events"]}, **{e: SYSTEMS for e in m["lanes"]["external"]}}
-    out = [f'<h3 class="title" id="b-title" data-from="{SAY}">{say(m["workflows"][0]["name"])}</h3><i class="time" data-from="{PLOT}" aria-hidden="true"></i>']
+    out = [f'<p class="title" id="b-title" data-from="{SAY}">{say(m["workflows"][0]["name"])}</p><i class="time" data-from="{PLOT}" aria-hidden="true"></i>']
     tall = {m["lanes"]["roles"][0]: ("l-screens", "Screens"), "asked": ("l-asked", "Commands, views"), m["lanes"]["events"][0]: ("l-events", "Events")}      # upright, time runs down, and these three stand beside one another
     for name, r in lanes.items():
         cls, upright = tall.get(name, ("", ""))
