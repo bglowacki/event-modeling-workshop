@@ -1192,7 +1192,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "85a3d58c4d3c" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "79d63dc4f70e" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 def test_an_older_version_leaves_a_newer_board_alone():
@@ -2111,7 +2111,7 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
     many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
-    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 2)):        # the number of steps only where the names have left room for it
+    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 0)):        # the number of steps only where the names have left room for it
         big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
         assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])]
         assert big.count("\nOpen:\n") == still and len(re.findall(r"^## .*, \d+ steps, ", big, re.M)) == numbers and .9 * M.LIMIT < len(big) <= M.LIMIT, (n, big.count("\nOpen:\n"), re.findall(r"^## .*, \d+ steps, ", big, re.M))

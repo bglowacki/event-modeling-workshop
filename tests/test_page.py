@@ -566,6 +566,15 @@ def bare():
 
 
 @functools.lru_cache(maxsize=None)
+def planned():
+    """Order as it would be if somebody had planned it before there was any code, beside Restaurant, which was read out of code."""
+    order, restaurant = (M.parse(f.read_text(encoding="utf-8")) for f in EXAMPLE[:2])
+    for w in order["workflows"]:
+        w["status"] = "7 Elaborate Scenarios \u00b7 agreed \u00b7 2026-12-07"
+    return written("planned", order, restaurant)
+
+
+@functools.lru_cache(maxsize=None)
 def begun():
     """Restaurant as it can look on the way: before it has slices; and with a workflow in the middle that is still empty, and at the end a slice that has only its scenarios, one of them about nothing that is on the board."""
     early, late = (M.parse(EXAMPLE[1].read_text(encoding="utf-8")) for _ in range(2))
@@ -1485,18 +1494,39 @@ def test_the_key_says_what_the_colours_stand_for():
     with page("example", (390, 844), "#order", is_mobile=True, has_touch=True) as p:
         assert not p.is_visible("#key"), "a phone has no room for it"
     with page("example", link="#order", forced_colors="active") as p:
-        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? no name yet"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
+        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? not in code"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
 
 
-def test_a_placeholder_is_explained_without_the_code():
-    """`???` stands for a part that nobody can name yet (OUTLINE.md), on a board made from code and on one that was planned before there was any. So the key, the card's panel, the search and a screen reader say just that."""
+def test_a_placeholder_says_what_is_missing():
+    """`???` stands for a part that has no name (OUTLINE.md). In a model that was read out of code, the code has nothing of it; one that was planned has no code yet, and nobody has named it. The commit in a workflow's status tells which it is, for each domain
+    by itself. The key, the card's panel, the search and a screen reader say the same, and the key follows the placeholders that are drawn, also in a picture through several domains."""
     if not browser():
         return
-    with page("example", link="#order") as p:
-        said = p.evaluate("""() => { const card = document.querySelector('#board .card.ghost'), find = document.querySelector('#find'), heard = card.getAttribute('aria-label'), name = t.text(card).replace('??? ', ''); card.click();
-          const panel = t.text(document.querySelector('#panel')), key = t.text(document.querySelector('#key .ghost').parentElement); find.value = name; find.dispatchEvent(new Event('input')); return { key, heard, panel, hit: t.hits().find(h => h[0] === name)[1] }; }""")
-    assert said["key"] == "??? no name yet" and ", no name yet" in said["heard"] and "Drawn as ??? because it has no name yet." in said["panel"] and said["hit"].startswith("No name yet · Order · "), said
-    assert not [s for s in said.values() if re.search(r"\bcode\b", s)], said
+    code, plan = ("not in code", "the code has nothing of this name"), ("no name yet", "it has no name yet")
+    for board, words in (("example", {"order": code, "restaurant": code}), (planned(), {"order": plan, "restaurant": code})):
+        for domain, (says, why) in words.items():
+            with page(board, link=f"#{domain}") as p:
+                said = p.evaluate("""() => { const card = document.querySelector('#board .card.ghost'), find = document.querySelector('#find'), heard = card.getAttribute('aria-label'), name = t.text(card).replace('??? ', '').replace(/ \\(.*/, ''); card.click();
+                  const panel = t.text(document.querySelector('#panel')), key = t.text(document.querySelector('#key .ghost').parentElement); find.value = name; find.dispatchEvent(new Event('input')); return { key, heard, panel, hits: t.hits().map(h => h[1]) }; }""")
+                assert said["key"] == f"??? {says}" and f", {says}" in said["heard"] and f"Drawn as ??? because {why}." in said["panel"] and any(h.startswith(f"{says.capitalize()} · {domain.capitalize()} · ") for h in said["hits"]), (board, domain, said)
+        with page(board, link="#restaurant--event-restaurantorderrejectedevent") as p:      # what follows is in Order, and so is the only placeholder
+            p.click("#alone")
+            assert p.evaluate("[document.querySelectorAll('#board .card.ghost').length, t.text(document.querySelector('#key .ghost').parentElement)]") == [1, f"??? {words['order'][0]}"], board
+
+
+def test_how_far_a_workflow_is_stands_in_a_sentence():
+    """What stands in its status line is known by its looks and not by its place: a line can have a word more, or none for the state, and after a ";" the steps that differ from the furthest one (BOARD.md)."""
+    if not browser():
+        return
+    told = {"7 Elaborate Scenarios \u00b7 extracted \u00b7 2023-10-04 \u00b7 5143a83": "Extracted up to step 7, on 4 October 2023, from commit 5143a83",
+            "3 The Story Board \u00b7 agreed \u00b7 2026-11-08": "Agreed up to step 3, on 8 November 2026",
+            "6 Apply Conway's Law \u00b7 to-be \u00b7 agreed \u00b7 2026-12-01 \u00b7 0a1b2c3d4": "To-be, agreed up to step 6, on 1 December 2026, from commit 0a1b2c3d4",
+            "7 Elaborate Scenarios \u00b7 reviewed \u00b7 2026-12-07 \u00b7 41dfb47; 3 The Story Board \u00b7 extracted": "Reviewed up to step 7, on 7 December 2026, from commit 41dfb47; step 3 extracted",
+            "5 Identify Outputs": "Modeled up to step 5", "5 Identify Outputs \u00b7 agreed \u00b7 2026-13-07": "Agreed, 2026-13-07 up to step 5", "only an idea": "Status: only an idea"}
+    board = written("told", M.parse("# Desk\n\n- people: Clerk\n- events: Desk\n" + "".join(f"\n## Way {i}\n\n- status: {s}\n\n### Do {i} [done]\n- command Do {i}\n  - screen Desk (Clerk): what [Do it]\n  - event Done {i}\n" for i, s in enumerate(told))))
+    with page(board) as p:
+        found = [p.evaluate("i => { document.querySelector(`#ruler [data-chapter='${i}']`).click(); return t.text(document.querySelector('#panel .aside')); }", i) for i in range(len(told))]
+    assert found == list(told.values()), found
 
 
 def test_the_key_doesnt_jump_when_its_typeface_comes():
@@ -2637,9 +2667,7 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = (                                                       # 0.67: a board that was planned before there was any code has such cards, too
-    (r".*", r"Drawn as \?\?\? because the code has nothing of this name\.", "Drawn as ??? because it has no name yet."),
-)
+REWORDED = ()                                                      # what a step has said in other words since then: (which panels, what the text was, what it is), as patterns
 
 
 def test_the_panels_show_all_they_showed_before():
