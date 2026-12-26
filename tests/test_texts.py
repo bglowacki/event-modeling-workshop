@@ -118,7 +118,7 @@ def test_every_file_a_text_names_is_there():
         text = file.read_text(encoding="utf-8")
         for to in [t for t in re.findall(r"\]\(([^)\s]+)\)", text) if not re.match(r"https?:|_blob/|#", t)]:
             dead += [] if (file.parent / to).exists() else [f"{name_of(file)} links to {to}"]
-        for to in re.findall(rf"{re.escape(PAGES)}([^)\s#]*)", text):
+        for to in (t.rstrip(".,") for t in re.findall(rf"{re.escape(PAGES)}([^)\s#]*)", text)):
             dead += [] if (ROOT / (to or "index.html")).is_file() else [f"{name_of(file)} links to {PAGES}{to}"]      # the bare address is the start page
         for to in re.findall(r"`(?:\$\{CLAUDE_PLUGIN_ROOT\}/)?((?:reference|skills|agents|steps|stages|hooks|tests|examples|scripts)/[\w./-]+\.\w+)", text):
             dead += [] if any((d / to).exists() for d in (ROOT, file.parent, file.parent.parent)) else [f"{name_of(file)} names {to}"]

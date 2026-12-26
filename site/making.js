@@ -58,7 +58,7 @@ const Making = (() => {
     ground = colour('ground'); const c = {}; for (const k of ['event', 'command', 'view', 'ui', 'action', 'question', 'problem', 'ghost', 'on', 'ink', 'soft', 'line', 'band', 'ground', 'rule', 'sent', 'called', 'bad']) c[k] = colour(k);
     const none = [0, 0, 0, 0], fill = k => c[{ processor: 'ui', caller: 'ui', screen: 'ui', assumption: 'question' }[k] || k] || c.ui, white = k => ['screen', 'processor', 'caller'].includes(k), plate = (x, y, w, h, f, note, { r = 6, edge = none, wide = 0, blur = 0, dash = 0, up = 0 } = {}) => [x, y, w, h, ...f, ...edge, r, wide, blur, dash, note, up];
     const rows = Object.fromEntries('boxes table lanes flat signs ring shades lines notes words others otherLines over overLines overWords tag tagWords bits'.split(' ').map(k => [k, []])), put = (l, r) => { for (const n of r) rows[l].push(n); };
-    put('table', plate(-420, -130, LONG + 840, LOW + 260, c.band, TABLE, { r: 40 })); const gap = (y, h) => put('lanes', plate(-420, y, LONG + 840, h, c.ground, LANES, { r: 0 })); O.bands.forEach(([y, h], i) => { if (i) gap(y - 6, 6); });
+    put('table', plate(-420, -130, LONG + 840, LOW + 260, c.band, TABLE, { r: 40 })); const gap = (y, h) => put('lanes', plate(-420, y, LONG + 840, h, c.ground, LANES, { r: 0 })); O.bands.forEach(([y], i) => { if (i) gap(y - 6, 6); });
     for (const [x, y, t] of O.names) put('flat', brush.written(t, x - 130, y, 14, 500, c.soft, LANES));
     O.slices.forEach(([x, , t, state], i) => { put('signs', brush.written(t, x, -34, 15, 600, c.ink, SIGN + i)); if (state !== 'done') put('signs', brush.written('not built yet', x, -17, 13, 500, c.soft, SIGN + i)); });
     const every = notes.map((_, i) => i);
@@ -67,7 +67,7 @@ const Making = (() => {
       const k = box(i), [x, y, w, h] = k, sheet = i >= all, words = sheet ? k[4] : k[6], bits = sheet ? k[5] : k[7], ghost = !sheet && k[5];
       put('notes', plate(x, y, w, h, sheet ? c.ground : ghost ? c.ghost : fill(k[4]), i, sheet ? { edge: c.line, wide: 1.5 } : ghost ? { edge: c.on, wide: 1.5, dash: 9 } : white(k[4]) ? { edge: c.on, wide: 1.6 } : {}));
       for (const [px, py, pw, ph, tone, r] of bits) put('notes', plate(x + px, y + py, pw, ph, c[tone], i, { r, up: .6 }));
-      for (const l of words) put('words', brush.written(l[4], x + l[0], y + l[1], l[2], l[3], sheet && !bits.some(([px, py, pw, ph]) => l[1] > py && l[1] < py + ph + 2) ? c.ink : c.on, i, 1.4));
+      for (const l of words) put('words', brush.written(l[4], x + l[0], y + l[1], l[2], l[3], sheet && !bits.some(([, py, , ph]) => l[1] > py && l[1] < py + ph + 2) ? c.ink : c.on, i, 1.4));
     }
     const line = (l, pts, w, tone, lit, id, head) => { const d = legs(pts), whole = d.reduce((a, b) => a + b, 0); let run = 0; pts.slice(1).forEach((p, i) => { if (d[i] > .01) rows[l].push(...pts[i], ...p, run, 0, whole, w, ...tone, ...lit, id, 0); run += d[i]; }); const a = pts.at(-2), b = pts.at(-1), n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; if (head) rows[l].push(b[0] - u[0] * head, b[1] - u[1] * head, b[0] + u[0] * head * .15, b[1] + u[1] * head * .15, whole, 0, whole, w, ...tone, ...lit, id, head * .42); };
     line('lines', [[-300, LINE + 62], [LONG + 260, LINE + 62]], 5, c.ink, c.ink, AXIS, 40); arrows.forEach((p, i) => line('lines', p, 1.8, c.line, c.ink, i, 12));

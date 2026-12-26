@@ -73,7 +73,7 @@
   for (const b of $$('.switch button')) b.addEventListener('click', () => { const way = b.dataset.way; $('#make').dataset.way = way; for (const o of $$('.switch button')) o.setAttribute('aria-pressed', o.dataset.way === way); });
 
   const says = $$('.say'), wide = matchMedia('(min-width: 1000px)'); let begun = false;
-  for (const one of says) $('button', one).addEventListener('click', e => {
+  for (const one of says) $('button', one).addEventListener('click', () => {
     const b = $('h3 button', one), y = b.getBoundingClientRect().top, was = one.classList.contains('on') && !wide.matches && begun;
     for (const o of says) { const on = o === one && !was; o.classList.toggle('on', on); $('h3 button', o).setAttribute('aria-expanded', on); }
     if (!wide.matches) scrollBy({ top: b.getBoundingClientRect().top - y, behavior: 'instant' }); begun = true; if (!was) { play($('.scene', one)); happened('SentenceTried', b, b.textContent); }
