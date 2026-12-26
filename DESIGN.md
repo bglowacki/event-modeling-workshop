@@ -216,7 +216,7 @@ In the Contents and the panel. What stands second in a row, such as the slice, i
 
 ## The start page
 
-The repository's start page ([`site/README.md`](site/README.md)) speaks the same language at another size: whole sections in the notes' colours, each for what that colour means, headlines up to 136px in Barlow Semi Condensed Bold, and notes that move. None of that belongs on a board.
+The repository's start page ([`site/README.md`](site/README.md)) speaks the same language at another size: whole sections in the notes' colours, each for what that colour means, headlines up to 136px in Barlow Semi Condensed Bold, and notes that move. In its first part a talk stands beside a board: words lift off from what is said, turn over and land there as notes of the colour that they had in the sentence, while the board itself keeps still. None of that belongs on a real board.
 
 ## Do's and Don'ts
 
