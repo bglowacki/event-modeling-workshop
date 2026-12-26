@@ -12,6 +12,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL, DEMO = ROOT / "reference" / "model.py", ROOT / "skills" / "demo" / "SKILL.md"
 TEXT = DEMO.read_text(encoding="utf-8")
+MADE = re.search(r'`model\.py page demo <the three outlines> --title "([^"]+)"`', TEXT)      # how the skill makes the board, and what it is called
 ROWS = re.findall(r"^\| (\d)\. \*(.+?)\* \| (.+?) \| (.+?) \|$", TEXT, re.M)      # the five requests: its number, its words, what to do, what to point at
 
 # "A customer can cancel an order until the restaurant accepts it", as event-model-edit would write it down.
@@ -43,7 +44,7 @@ def board():
     """The demo's board as the skill makes it, opened to be changed."""
     d = pathlib.Path(tempfile.mkdtemp())
     outlines = [(DEMO.parent / to).resolve() for to in re.findall(r"\]\((\S+?/order-demo/\w+\.md)\)", TEXT)]
-    script("page", d / "demo", *outlines)
+    script("page", d / "demo", *outlines, "--title", MADE[1])
     script("open", d / "board", *sorted((d / "demo").glob("*.md")), d / "demo" / "index.html", "--version", "1798000000-abcd")
     return d, outlines
 
@@ -84,6 +85,18 @@ def test_its_board_is_the_example():
     script("page", d / "demo.html", *outlines)                          # where nothing can be published
     script("open", d / "alone", *sorted((d / "demo").glob("*.md")), d / "demo" / "index.html")
     assert (d / "demo.html").stat().st_size > 100_000
+
+
+def test_nobody_takes_its_board_for_a_projects():
+    """Every skill looks for a project's board by a word in its title. The demo's has another name, in the page itself, so that it doesn't depend on who publishes it and how. A change of the board leaves it."""
+    looked_for = {re.search(r"title or description holds `([^`]+)`", f.read_text(encoding="utf-8"))[1]
+                  for f in (ROOT / "reference" / "BOARD.md", *(ROOT / "skills" / n / "SKILL.md" for n in ("event-model-board-query", "event-model-edit")))}
+    assert looked_for == {"event model"} and "event model" not in MADE[1].lower(), (looked_for, MADE[1])
+    d, _ = board()
+    called = lambda folder: re.findall(r"<title>(.*?)</title>", (d / folder / "index.html").read_text(encoding="utf-8"))
+    assert called("demo") == [MADE[1]], called("demo")
+    cancelled(d)
+    assert called("board") == [MADE[1]], called("board")
 
 
 def test_two_ends_have_no_match():

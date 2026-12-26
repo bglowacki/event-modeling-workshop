@@ -20,6 +20,7 @@ sys.path.insert(0, str(REFERENCE))
 from model import OURS, PIECE, as_saved, domain_of, held, is_outline, join_list, outlines_in, overview_beside, told_of, uniq, wrote  # noqa: E402
 
 DRAWS = ["page.css", "page.js"]                                       # what draws the board, beside index.html
+CALLED = r'"title": ?"(?:Event model: |Demo: food delivery")'         # what a project's board is called, and the demo's (skills/demo/SKILL.md)
 is_board = lambda html: held(html, "overview").startswith("# Event model")
 script = lambda *args: "`" + " ".join(["python3", shlex.quote(str(REFERENCE / "model.py")), *args]) + "`"
 opened = lambda file: bool(file) and (file.parent / ".before" / "index.html").is_file()
@@ -185,7 +186,7 @@ def known_board(target, transcript, by_title=True):
                 if about and not any('"artifacts"' in t for t in about) and any(files(t) or 'content="event-modeling-workshop' in t or is_outline(t) for t in answer):
                     return True
                 entries = [t[t.rfind("{", 0, m.start()) + 1:].split("}")[0] for t in about for m in re.finditer(re.escape(ids[-1]), t)] if by_title else []
-                if any(re.search(r'"title": ?"Event model: ', e) and '"type_slug"' not in e for e in entries):
+                if any(re.search(CALLED, e) and '"type_slug"' not in e for e in entries):
                     return True
     return False
 

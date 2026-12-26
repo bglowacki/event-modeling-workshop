@@ -11,14 +11,14 @@ Show the person who has started this what the plugin's skills do. They get a boa
 
 The example is a food delivery, modeled from the code of three real systems: [Order](../../examples/order-demo/order.md), [Restaurant](../../examples/order-demo/restaurant.md) and [Courier](../../examples/order-demo/courier.md).
 
-- **Only the demo's own board changes.** It is always a new one: look for no other, and write to none, not even to an earlier demo's. Nothing goes into a repository, a log or a project's docs, and nothing is made public.
+- **Only the demo's own board changes.** It is always a new one. Where a skill says to find the board, take its link: look for no other, and write to none, not even to an earlier demo's. Nothing goes into a repository, a log or a project's docs, and nothing is made public.
 - **One request at a time.** Give them its words to say, and wait. "Go on" or a number is as good as the words. Never do two in one turn, and none before they have asked.
 - **Say little.** Before a request, a sentence on what it is for. After it, what came of it, in five lines at most, and the link to the very place: `<link>#<address>`, such as `#order--slice-place-an-order` (domain, kind, name). An open page follows by itself. Speak their language; the board stays in English. How the page looks isn't yours to check here.
 - **Whatever else they ask,** answer it, or do it on this board. Then come back to the next request.
 
 ## Begin
 
-1. **Make the board.** In a fresh folder, `model.py page demo <the three outlines>`, with [`model.py`](../../reference/model.py) from this plugin. Publish the folder's files as a new artifact, `Event model: Food delivery (demo)`. It is private, and stays so.
+1. **Make the board.** In a fresh folder, `model.py page demo <the three outlines> --title "Demo: food delivery"`, with [`model.py`](../../reference/model.py) from this plugin. Publish the folder's files as a new artifact of just that name: whoever wants a project's board looks for `event model` in titles and descriptions, and this one is none. It is private, and stays so.
 
    Where artifacts can't be published, the folder's files are the board all the same: you open them, change them and save them. What the person sees is a copy in one file, `model.py page demo.html <the board's outlines>`. Say where that is. After each change make it again, and ask them to reload it.
 2. **Hand it over:** `<link>#tour`. It opens on its Landscape, the three systems with who works there and what goes on between them, beside a short tour of them and a list of what one can do on the page by oneself (*Try it*). Both are worth a few minutes, now or later. Then the first request.

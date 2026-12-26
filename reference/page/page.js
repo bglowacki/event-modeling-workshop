@@ -270,7 +270,7 @@ function build(m, home = new Map()) {
 /* ---------- 3. Fields: where does each value come from? ----------
    The example values in the specs answer that. A value is copied when the command, or an event given before it, holds the same field with the same value;
    renamed when only the value is the same; made from others when it contains theirs. What the examples can't show is written into the field:
-   "enabled_by: anna ← signed-in user" (a source outside the model), "branch: main ← RepositoryAdded.default_branch", or "customer_id: c-1 ← ?" (nobody knows yet).
+   "requested_by: anna ← signed-in user" (a source outside the model), "fee: 40 € ← Zone opened.yearly_fee", or "resident_id: p-1 ← ?" (nobody knows yet).
    `model.py fields` answers the same questions in words. */
 function trail(m, g) {
   const parse = l => { const [, key, value, from] = String(l).match(/^([\w.\[\]-]+):\s*(.*?)(?:\s*←\s*(.+))?$/) || []; return key && { name: key, value, from }; };
@@ -914,7 +914,7 @@ const notesOn = n => alone?.across ? alone.notes.get(n) || [] : homeOf(n).g.card
 const userOf = n => alone?.across && !isData(n) && n.lane !== n.name && homeOf(n).e.people.has(n.lane) ? n.lane : '';      // there no lane says who uses a screen, so the screen does
 function cardHtml(n) {
   const { T } = homeOf(n), who = userOf(n), open = kind => notesOn(n).some(q => q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
-  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && 'no name in the code', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
+  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && 'no name yet', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
   const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
   return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${idOf(n)}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${lines.map(l => `<span>${l}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
 }
@@ -1326,7 +1326,7 @@ const pages = {
     const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
     const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
     return head(n.ghost ? 'ghost' : n.kind, `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
-      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because the code has nothing of this name.</p>' : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
+      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because it has no name yet.</p>' : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
       more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + (now.beside?.sp ? '' : steps('Journey')));      // beside a spec's story, that story isn't its journey
   },
   spec() {
@@ -1446,7 +1446,7 @@ function everything() {                                                         
     for (const [n, { k, chapter }] of slicesIn(r)) add(`${i}|slice|${k}`, 'Slice', n, [home, chapter], was(n));
     for (const n of g.cards) if (n.lane !== NOTES) {
       const key = [n.kind, n.name, isData(n) || n.lane].join('\n'), also = [...(n.lines || []), ...(n.actions || [])];      // two people can have a page of one name
-      if (!once.has(key)) add(atCard(i, n), n.ghost ? 'No name in the code' : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
+      if (!once.has(key)) add(atCard(i, n), n.ghost ? 'No name yet' : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
       else all.find(o => o.key === key)?.also.push(...also);
       once.add(key); all.at(-1).key ??= key;
     }

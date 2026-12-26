@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.67.0: the demo keeps to itself
+
+The demo makes a board from the example, and that board was called as a project's board is. Every skill finds a project's board by `event model` in its title. So whoever keeps the demo's and then begins with something of their own would be asked, by the rules, whether that joins the food delivery.
+
+- **The demo's board is called *Demo: food delivery*.** Nobody who looks for a project's board comes across it any more. The name is in the page from the start, whichever tool publishes it: `model.py page` takes a `--title` now. The hook knows the name, so the demo's board is guarded as before.
+- **`???` says *no name yet*.** It stands for a part that nobody can name yet. The page called it *not in code*: in the key, in the panel, in the search and to a screen reader, and agents were told so as well. That is wrong on a board that was planned before there was any code. What the mark stands for is the same as before.
+- **The sample in `OUTLINE.md` is about parking permits.** Whoever writes a model has it before them, and it told the example's story once more: somebody orders food. It has the same parts as before, and so have the short examples under it.
+- **Two more tests on the examples:** the sample holds without a warning and shares no name with the example's boards, and the names in the code's own comments are made up, as those in the texts are since 0.66.2.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. It differs in those words alone, and what the models say stays as it is.
+
+A demo's board from before keeps its old name, and is found by it. Delete it, or call it something else.
+
 ## 0.66.2: examples out of everyday life
 
 The examples in the skills' texts come from everyday life now: a library, a bank, a hotel, a doctor, an insurance. That is above all the question that `SMELLS.md` has for each smell, and a few examples in the workshop, the extraction and the README. Until now most of them were about one kind of system, which said little to whoever builds another.
