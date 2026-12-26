@@ -274,6 +274,27 @@ def test_a_save_asks_whether_a_tour_still_says_what_is_true():
     assert asks not in script("save", edit)
 
 
+def test_what_is_put_beside_a_slice_is_no_change_of_it():
+    """A board grows by slices and workflows, most of them after the last one. The slices that stood there before say what they said, and a save doesn't ask about the stops that lead to them. 0.66.0 did, about the last one."""
+    before = [M.parse(f.read_text(encoding="utf-8")) for f in DEMO]
+    every = [("All of it", [(f"{M.slug(m['region'])}--slice-{M.slug(name)}", "Here.") for m in before for _, name in M.slices_of(m)])]
+    assert len(every[0][1]) > 10 and not T.astray(every, before)[0], every
+    slice_, workflow = "### Quite another thing [planned]\n- command DoAnotherThing {thing: t-1}\n  - screen Another desk (Manager) [Do it]\n  - event AnotherThingDone {thing: t-1}\n", "## Quite another matter\n\n- status: 1 Brainstorming\n\n- event Something else happened\n"
+    for i, m in enumerate(before):
+        first, *slices = re.split(r"^(?=### )", M.write(m).split("\n# Log\n")[0].rstrip("\n") + "\n", flags=re.M)
+        grown = [(slices[:n], new, slices[n:]) for n in range(len(slices) + 1) for new in (slice_, workflow)[:1 + (n == len(slices))]]
+        alone = slices[-1].split("\n")[0] not in "".join(slices[:-1])      # one that stands there several times is another slice without its last time
+        for above, new, below in [*grown, *[(slices[:-1], "", [])] * alone]:
+            text = "".join([first, *above]).rstrip("\n") + "\n\n" + new + "\n" + "".join(below)
+            after = [M.parse(text) if m is other else other for other in before]
+            assert M.write(after[i]) != M.write(m) and T.outdated(every, every, before, after) == "", (m["region"], len(above), new, T.outdated(every, every, before, after))
+    d, there, edit = board("## The end of it\n- courier--slice-see-the-shipments: Here it ends.\n")
+    f = edit / "courier.md"
+    f.write_text(f.read_text(encoding="utf-8").split("\n# Log\n")[0].rstrip("\n") + "\n\n" + slice_, encoding="utf-8")
+    said = script("save", edit)
+    assert "+ slice Quite another thing" in said and "still true" not in said, said
+
+
 def test_two_edits_of_the_tours_both_stay():
     mine, theirs = MEAL.replace("It starts with a customer.", "Ann is hungry."), MEAL + "\n" + NIGHT
     for here, board_has, want, both in ((mine, theirs, mine + "\n" + NIGHT, 0), (MEAL, theirs, theirs, 0), (mine, MEAL, mine, 0), (mine, mine, mine, 0), (theirs, mine, mine + "\n" + NIGHT, 0),

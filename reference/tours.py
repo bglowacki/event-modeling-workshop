@@ -123,7 +123,7 @@ def round_about(address, models):
         return None
     slices = [name] if kind == "slice" else M.stands_in(m, kind, name)
     slices = [s for s in slices if any(M.told_in(address, n) for n in (s, *(a for a, bs in m.get("formerly", {}).items() if s in bs)))] or slices
-    return [part for part in re.split(r"^(?=#{1,3} )", M.write(m), flags=re.M) if slices and (M.SLICE.match(part.split("\n", 1)[0]) or [""] * 2)[1] == slices[0]]
+    return [part.rstrip() for part in re.split(r"^(?=#{1,3} )", M.write(m), flags=re.M) if slices and (M.SLICE.match(part.split("\n", 1)[0]) or [""] * 2)[1] == slices[0]]
 
 
 def outdated(old, new, before, models):

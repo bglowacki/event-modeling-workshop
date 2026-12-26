@@ -3320,7 +3320,7 @@ def test_play_all_goes_through_the_list_by_itself():
             p.clock.install()
             p.click("[data-try=play]")
             while clock < 300_000:
-                now = p.evaluate("[t.strip(), t.sign(), document.querySelector('#list').checkVisibility(), document.querySelector('#panel').checkVisibility()]")
+                now = p.evaluate("[t.strip(), t.sign(), document.querySelector('#list').checkVisibility(), document.querySelector('#panel').checkVisibility(), document.querySelector('#find').value]")      # all in one question: the page's clock goes on between two
                 if not seen or now[0]["says"] != seen[-1]["says"]:
                     seen.append({**now[0], "from": clock, "list": now[2], "panel": now[3], "sign": None})
                     if "Pause" not in now[0]["buttons"]:
@@ -3330,7 +3330,7 @@ def test_play_all_goes_through_the_list_by_itself():
                         bad = which not in ("find", "copy") and wrong(p, which, here[which], now[0]["says"])
                         assert not bad, (board, size, which, now[0]["says"], bad)
                         played.add((board, size, which))
-                typed = p.input_value("#find") if now[0]["name"].startswith("Find anything") else typed
+                typed = now[4] if now[0]["name"].startswith("Find anything") else typed
                 seen[-1]["sign"] = now[1] or seen[-1]["sign"]
                 p.clock.run_for(300)
                 clock += 300
