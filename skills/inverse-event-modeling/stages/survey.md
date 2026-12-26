@@ -1,6 +1,6 @@
 # Survey
 
-The first run in a domain: find the domain's high-level workflows from the code and the specs, each named in business terms (**Register owner and pets**, **Sync connectors from registry**). Cut them as `BOARD.md` → What a workflow is says, and:
+The first run in a domain: find the domain's high-level workflows from the code and the specs, each named in business terms (**Register owner and pets**, **Remind owners of vaccinations**). Cut them as `BOARD.md` → What a workflow is says, and:
 
 - triggers from several source systems that converge on one command each come in through their own translation view, all leading to that same command;
 - **merge check:** list each candidate's slices and hold it against the others by `CHECKLIST.md` → Split workflow before showing the list, and show the result.

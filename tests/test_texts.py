@@ -10,7 +10,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE, SKILLS, REVIEWER = ROOT / "reference", ROOT / "skills", ROOT / "agents" / "event-model-reviewer.md"
 AGENTS_READ = [*sorted(REFERENCE.glob("*.md")), *sorted(SKILLS.rglob("*.md")), REVIEWER]
-TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md"))]      # not the changelog: it tells of the texts as they were
+TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md", "site/README.md"))]      # not the changelog: it tells of the texts as they were
 PAGES = "https://bglowacki.github.io/event-modeling-workshop/"      # where GitHub Pages serves this repository, file by file, as it is on main
 SCRIPTS = [*sorted(REFERENCE.glob("*.py")), *sorted((ROOT / "hooks").glob("*.py")), *sorted((ROOT / "tests").glob("*.py"))]
 
@@ -22,6 +22,13 @@ LIMITS = {"event-modeling-workshop": 16000, "inverse-event-modeling": 19000, "ev
 
 # Where the rules stand that a model is checked against, each as an item of a list: the file and its sections.
 RULES = {"CHECKLIST.md": ("The method", "Extension"), "GATE.md": ("Names in an outline", "Between domains"), "EXTRACTION.md": ("Extraction",), "WHITEBOARD.md": ("Board tooling",)}
+
+# The names in one word that the texts may have, beside those of the example's outlines: products, and what somebody made up for an example. These are the ones that are allowed, because a list
+# of the others would say them.
+PRODUCTS = set("AskUserQuestion CodeSmell GitHub OpenSpec PowerShell WebKit YouTube".split())
+MADE_UP = set("""ApplicationStatus AppointmentBooked BillsAwaitingPayment BookingCancelled CancelCard CloseAccount CopiesOnTheShelf DiscountApplied EmailChanged EntryAdded InvoiceCorrected
+    LoanDueDateMoved LoanExtended LoanStatistics LoanUpdated OpenRequests OrderPlaced PatientHistory RefundRequested ReminderRequested ReminderSkipped RenewLoan RequestQuote RoomAssigned RoomDetail
+    RowInserted SaveAppointment SeatHeld StatusChanged SubmitClaim WebhookReceived""".split())
 
 read = lambda file: re.sub(r"^```.*?^```$", "", file.read_text(encoding="utf-8"), flags=re.M | re.S)      # without the samples: a heading in there is an outline's
 tokens = lambda file: len(file.read_text(encoding="utf-8")) // 4
@@ -118,8 +125,8 @@ def test_every_file_a_text_names_is_there():
         text = file.read_text(encoding="utf-8")
         for to in [t for t in re.findall(r"\]\(([^)\s]+)\)", text) if not re.match(r"https?:|_blob/|#", t)]:
             dead += [] if (file.parent / to).exists() else [f"{name_of(file)} links to {to}"]
-        for to in re.findall(rf"{re.escape(PAGES)}([^)\s#]*)", text):
-            dead += [] if (ROOT / to).is_file() else [f"{name_of(file)} links to {PAGES}{to}"]
+        for to in (t.rstrip(".,") for t in re.findall(rf"{re.escape(PAGES)}([^)\s#]*)", text)):
+            dead += [] if (ROOT / (to or "index.html")).is_file() else [f"{name_of(file)} links to {PAGES}{to}"]      # the bare address is the start page
         for to in re.findall(r"`(?:\$\{CLAUDE_PLUGIN_ROOT\}/)?((?:reference|skills|agents|steps|stages|hooks|tests|examples|scripts)/[\w./-]+\.\w+)", text):
             dead += [] if any((d / to).exists() for d in (ROOT, file.parent, file.parent.parent)) else [f"{name_of(file)} names {to}"]
         dead += [f"{name_of(file)} names {name}" for name in sorted({*re.findall(r"\b[A-Z]{3,}\.md\b", text)} - others) if not at_home(name, file)]
@@ -220,6 +227,16 @@ def test_what_the_script_holds_are_rules():
     held = section(REFERENCE / "CHECKLIST.md", "What the script holds")
     listed = [re.sub(r" \(.*", "", n).strip() for l in re.findall(r"(?:come to that step|These take a reader): (.*?)\. ", held) for n in l.split(", ")]
     assert len(listed) > 15 and not set(listed) - {n for n, _ in rules()}, (len(listed), set(listed) - {n for n, _ in rules()})
+
+
+# ---- the examples --------------------------------------------------------
+def test_the_names_in_examples_are_made_up():
+    """This repository is public, and a class name out of somebody's code tells everyone what they build. So a new one gets in here only by the list at the top, once somebody has looked at it.
+    What the test can't see is the same said in plain words."""
+    word = re.compile(r"(?<![\w./#])[A-Z][a-z]+(?:[A-Z][a-z0-9]+)+(?!\w)")
+    known = PRODUCTS | MADE_UP | {n for f in (ROOT / "examples" / "order-demo").glob("*.md") for n in word.findall(f.read_text(encoding="utf-8"))}
+    new = [f"{n} in {name_of(f)}" for f in [*TEXTS, ROOT / "CHANGELOG.md"] for n in sorted({*word.findall(f.read_text(encoding="utf-8"))} - known)]
+    assert not new, "\n     ".join(["Names that nobody has looked at. One out of real code: take one from everyday life that shows the same. One that is made up: put it on the list.", *new])
 
 
 # ---- a package for each skill --------------------------------------------

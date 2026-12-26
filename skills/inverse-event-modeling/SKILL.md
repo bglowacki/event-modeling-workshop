@@ -86,22 +86,22 @@ One per element, kept in the report (`EXTRACTION.md` → Drift), never marked on
 - **code-only**: in the code, not in any spec;
 - **pending**: in an active OpenSpec change (`openspec/changes/<change>/`, not archived), not yet in the specs. This wins over the other three; note whether the code already has it.
 
-Facts are matched by meaning, not by name: an element whose spec and code use different names for the same fact (`ConnectorsSynced` in the spec, `ConnectorsRegistrySynced` in the code) has its status from what both say, and the name difference alone is a naming finding. When a domain has no specs at all, everything is *code-only*: say so once, in a note about the whole domain, instead of a drift note per element.
+Facts are matched by meaning, not by name: an element whose spec and code use different names for the same fact (`LoanExtended` in the spec, `LoanDueDateMoved` in the code) has its status from what both say, and the name difference alone is a naming finding. When a domain has no specs at all, everything is *code-only*: say so once, in a note about the whole domain, instead of a drift note per element.
 
 ### Findings
 
 Findings are drawn as problem or question notes, written in the model's terms with no reference to where they were found, and placed where they belong (`BOARD.md` → Findings).
 
 - **Problems,** each note starting with its type:
-  - `! Drift:` spec and code disagree, or only one has it. It reads as two behaviours that can't both hold ("! Drift: archiving a repository both does and doesn't withdraw its widgets").
+  - `! Drift:` spec and code disagree, or only one has it. It reads as two behaviours that can't both hold ("! Drift: closing an account both does and doesn't cancel its cards").
   - `! Gap:` an information completeness failure, or something a source asks for that is missing.
-  - `! Naming:` a name that isn't business language, or two names for one thing; it gives both ("! Naming: also called *RepositoryUpdated*").
+  - `! Naming:` a name that isn't business language, or two names for one thing; it gives both ("! Naming: also called *LoanUpdated*").
   - `! Smell:` a sign of a design problem, raised by `event-model-smells` after it investigated; this skill files none itself.
 - **Questions:** a business rule neither source settles, or a candidate glossary term with its competing names (the glossary itself is settled with the user in the workshop).
 
 What makes a finding:
 
-- **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `repository.archived` in `src/**`"). File a finding only with that evidence in hand.
+- **Evidence on each side.** Cite what each source says, or name what you searched and didn't find ("no handler for `account.closed` in `src/**`"). File a finding only with that evidence in hand.
 - **Draw first.** A finding never stands in for an element or arrow the evidence supports: when the evidence names a trigger, consumer or link, draw it. A gap is filed only when the search for it found nothing.
 - **No quota.** File every finding the evidence supports, and only those. A step with no findings is a good result; report it as one.
 - **Stable.** On a rerun, match each finding to the existing note about the same element saying the same thing, and keep its wording unless the evidence changed. A finding whose evidence is gone (fixed in the code or spec) is resolved: remove its note and list it in the report.

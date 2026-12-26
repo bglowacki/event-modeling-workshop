@@ -2,6 +2,8 @@
 
 A plugin for Claude that makes an event model of your system: together with you, step by step, or out of the code you have. Such a model shows by example, on one timeline, what a system does: what people ask of it, what happens then, and what they get to see. You get a board that the whole team can read, and under it a text that Claude checks, keeps up to date and builds from. The method is Adam Dymitruk's [Event Modeling](https://eventmodeling.org/).
 
+**[See how a model is made](https://bglowacki.github.io/event-modeling-workshop/)**, step by step, and what one does with it afterwards.
+
 ## Start
 
 [Add the plugin](#install-claude-code), then begin with what you have:
@@ -100,11 +102,11 @@ The skills follow Event Modeling as its author describes it, and say so rule by 
 Named after Martin Dilger's *Inverse Event Modeling*: the event model built from the code, then kept true to it.
 
 ```
-/inverse-event-modeling connectors                                # first run: survey the domain's workflows
-/inverse-event-modeling connectors "Sync connectors from registry" # next step of that workflow
-/inverse-event-modeling connectors "Sync connectors from registry" storyboard https://staging.example.com
-/inverse-event-modeling connectors "Sync connectors from registry" all
-/inverse-event-modeling connectors drift                           # changes since the watermarks, pick what to apply
+/inverse-event-modeling permits                    # first run: survey the domain's workflows
+/inverse-event-modeling permits "Get a permit"     # next step of that workflow
+/inverse-event-modeling permits "Get a permit" storyboard https://staging.example.com
+/inverse-event-modeling permits "Get a permit" all
+/inverse-event-modeling permits drift              # changes since the watermarks, pick what to apply
 ```
 
 - **Survey first:** the first run lists the domain's workflows for you to agree. Each later run takes **one workflow**, small enough to verify, one Event Modeling step at a time (`brainstorming` → `plot` → `storyboard` → `inputs` → `outputs` → `conway` → `scenarios`), or `all` of them unattended.
@@ -119,7 +121,7 @@ Named after Martin Dilger's *Inverse Event Modeling*: the event model built from
 
 ## The board
 
-All skills share **one project board** per project (`Event model: <project>`), found by searching your artifacts for it (or from a link you give), and created only when none exists. Each domain is its own region on it, named after the domain alone (e.g. **Source Control**).
+All skills share **one project board** per project (`Event model: <project>`), found by searching your artifacts for it (or from a link you give), and created only when none exists. Each domain is its own region on it, named after the domain alone (e.g. **Permits**).
 
 The picture is Event Modeling's: time left to right on **one timeline**, wireframes and processors at the top, commands and views in the middle, events at the bottom, swimlanes for people and for the parts teams own, vertical slices, Given/When/Then per command or view. The region's workflows follow each other along the timeline; a separate block per workflow is drawn only when you ask for it. Cards carry names; the fields are in the specs, with example values.
 
@@ -152,7 +154,7 @@ The kind of board is picked when it is created:
 
 ## Example and tests
 
-[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page, `board.html`. GitHub Pages serves it from `main`, so [the link](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html) always leads to the newest one. `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_demo.py` goes through the demo's five requests with the script, so that what the demo promises does happen. `test_tours.py` takes written tours through an edit, and compares where their stops lead with where the page goes. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, when what *Try it* offers can't be done just as its words say, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
+[`examples/order-demo/`](examples/order-demo/) is a complete model of a well-known demo project of three systems in three repositories (fraktalio's `order-demo`, `restaurant-demo` and `courier-demo`): an outline each ([`order.md`](examples/order-demo/order.md), [`restaurant.md`](examples/order-demo/restaurant.md), [`courier.md`](examples/order-demo/courier.md)) and their board as one page, `board.html`. GitHub Pages serves it from `main`, so [the link](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html) always leads to the newest one. `python3 tests/test_model.py` runs the tests of the outline and the page's reader, which it compares with the script's when Node is installed; `test_gate.py`, `test_links.py`, `test_publish.py` and `test_layout.py` run the same way. So does `test_texts.py`: it fails when a pointer in these texts leads nowhere, when a rule stands in two files, or when a skill makes an agent read more than its limit, and prints how much each does today. `test_demo.py` goes through the demo's five requests with the script, so that what the demo promises does happen. `test_tours.py` takes written tours through an edit, and compares where their stops lead with where the page goes. `test_page.py` opens the example and a made-up board in a browser: it fails when something is cut off, when a row of the Contents doesn't lead to its card, when the board moves further than it has to, when the page says something else of a slice or an event than `model.py`, when what *Try it* offers can't be done just as its words say, or when one of the numbers it prints gets worse, such as the smallest text or the contrast of the arrows. It needs Playwright, and says at its top how to get it. `test_site.py` opens the start page the same way: it compares the board, the figures and the commands on it with the repository, and does what the page offers. `python3 tests/made_up_board.py <folder>` writes a made-up board of 15 boxes, with everything the Landscape can show and a call that could lead to two commands.
 
 ## Layout
 
@@ -179,8 +181,9 @@ reference/      shared by all skills, and cut by who needs what: each skill says
   WHITEBOARD    the board as a Whiteboard, with layout.py, which draws it, and read_back.py, which gets a model out of a drawing
   PICTURE       how a board is drawn, and what each mark means
 examples/       a complete model of a demo project and its board
-tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script, the texts, the demo and written tours
-scripts/        packages single skills for claude.ai
+tests/          tests of the outline, the save gate, one edit and two at a time, the hook, the page's reader, the page in a browser, the layout script, the texts, the demo, written tours and the start page
+scripts/        packages single skills for claude.ai, and writes what the start page shows of the example
+index.html      the start page, with its parts in site/
 GLOSSARY.md     the skills' own vocabulary; use these terms when editing them
 PRODUCT.md      what the plugin is for and who uses it, what people come to ask a board, and what a change to its page leaves alone
 DESIGN.md       how that page looks: its colours, type and spacing

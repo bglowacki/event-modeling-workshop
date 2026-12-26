@@ -56,7 +56,7 @@ It does its job when somebody who began with an idea, or with code that nobody c
 
 ## Capabilities and Constraints
 
-What a change to the board's page leaves alone, whatever a design tool's own rules say. Another page, such as one about the plugin, isn't bound by these:
+What a change to the board's page leaves alone, whatever a design tool's own rules say. The start page isn't bound by these, it has its own (`site/README.md`):
 
 1. **The method.** Time runs left to right, the lanes keep their order, and the card colours are the notation's. One picture has lanes of its own: a journey through several domains in Focus, which puts their timelines together (`DESIGN.md` → Layout). What is ours stays marked as an extension (`reference/CHECKLIST.md` → Extension).
 2. **The look.** It is refined, not redesigned.

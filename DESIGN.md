@@ -214,6 +214,10 @@ In the Contents and the panel. What stands second in a row, such as the slice, i
 
 **Pointing** lights a card at once. The panel follows when the pointer has rested for 180 ms, because on the way to the panel it crosses other cards, and goes on saying it until one points at something else. The empty board has a hand as pointer where it can be dragged.
 
+## The start page
+
+The repository's start page ([`site/README.md`](site/README.md)) speaks the same language at another size: whole sections in the notes' colours, each for what that colour means, headlines up to 136px in Barlow Semi Condensed Bold, and notes that move. None of that belongs on a board.
+
 ## Do's and Don'ts
 
 ### Do:

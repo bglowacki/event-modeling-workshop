@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.66.2: examples out of everyday life
+
+The examples in the skills' texts come from everyday life now: a library, a bank, a hotel, a doctor, an insurance. That is above all the question that `SMELLS.md` has for each smell, and a few examples in the workshop, the extraction and the README. Until now most of them were about one kind of system, which said little to whoever builds another.
+
+No rule has changed, and no job reads more than before.
+
+A test keeps the examples made up: a name in one word gets into the texts only when it is the example's, a product's, or on a list of made-up ones.
+
+The page is the one of 0.66.0, so no board needs a newer one.
+
 ## 0.66.1: a tour isn't asked about without a reason
 
 `save` asks whether a tour's words are still true when the slice around one of its stops has changed. It also asked when nothing about that slice had: a slice or a workflow put after the last slice of an outline gave that one a blank line more, and the blank line counted. So on a board that is being built it asked again and again about a tour that ends at the newest slice. Now it doesn't. The question never stopped a save, and nothing on a board was wrong because of it.
@@ -1002,7 +1012,7 @@ Reading a board's notes no longer means listing every element.
 From the first real board drawn with 0.30.2:
 
 - **Findings are no longer cut off.** A finding card is as tall as its text needs; a row of findings takes the height of its longest one.
-- **Long class names are not broken mid-word** (`WidgetSummaryRecorded`): names over 19 characters use the small size.
+- **Long class names are not broken mid-word:** names over 19 characters use the small size.
 - **Screen cards count wrapped lines**, so a screen's words no longer run onto its border or its buttons.
 - **Lane names have a gutter** left of the first column, so the first command's arrow no longer runs over them.
 
@@ -1094,7 +1104,7 @@ Readability guidance (alternate command and view, repeat only when reaching far,
 - **As-is facts without a class come back:** a state change the code performs that is a business fact (the method's definition of an event) is an as-is event, drawn as a `???` card named in business terms with one naming note. Bookkeeping isn't drawn. Only outcomes the code doesn't produce at all go into the candidates question. This corrects 0.26.0, which dropped them.
 - **No arrow back in time:** a retry is drawn forward as the step repeated when the story needs it, otherwise it is a spec of its command. New rule **Backward arrow** (method: time runs left to right).
 
-## 0.26.0: from the ai_widget_builder board
+## 0.26.0: from a real board
 - **Landscape only on the project board:** a domain board after a split links to it instead of drawing its own (which could only show itself). Crossings still at `???` are drawn in the Landscape; a domain with no crossings says so.
 - **Workflow split enforced:** the survey's merge check also merges a candidate that starts from another's command or holds only its failures, and shows the result; the reviewer flags **Split workflow** (fixable by merging).
 - **One moment per story beat:** variants of a step (retry, larger input, reopen: a different *given*) are spec columns, not new moments on the timeline. New rule **Variant as a moment**.
@@ -1113,7 +1123,7 @@ Readability guidance (alternate command and view, repeat only when reaching far,
 - **Step close:** the reference version is shown beside the agreed result, with what each side found that the other didn't.
 - Glossary: **Exercise brief** replaced by **Lens**.
 
-## 0.23.0: feedback from a process application (Source Change Sync)
+## 0.23.0: feedback from a process application
 - **Coordinates corrected:** a Whiteboard stores shapes, containers and text by their top-left corner; only arrow bends use centres. 0.22.0 said centres, which shifted every element by half its size. New **containment check** after every write and before Record; the reviewer checks cards inside their lanes and frames.
 - **Workflows are processes, not entry points:** triggers converging on one command are inputs of one slice; success and failure outcomes belong to one workflow (failure paths continuing further are drawn after the main story); candidates sharing more than half their slices are merged. Unattended surveys merge conservatively and stop for confirmation.
 - **Repeats are single elements:** a later workflow re-enters a single element as a repeat and never redraws a chain of slices.
