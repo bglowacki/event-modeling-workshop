@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="event-modeling-workshop 0.67.0">
+<meta name="generator" content="event-modeling-workshop 0.68.0">
 <title>Event model: Parking permits</title>
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Several domains open on a landscape: a box each, with its people, and arrows for the events and calls between them. Hover or tap a box to list what crosses, a person to list their screens, a card to light its journey, a spec to walk its story, a field to follow it back to where it starts. A list of things to try shows what one can do, with examples from this board. Other names: event modeling board, systems landscape, data trail, storyboard viewer.">
 <!-- What the board holds, as text for agents. People don't see it: they see the board. -->
 <script type="text/markdown" id="overview">
 # Event model: Parking permits
-An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop 0.67.0.
-● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? no name yet. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
+An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop 0.68.0.
+● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? not in code, or no name yet. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
 
 ## Landscape
 1 domain: Parking permits. 1 third party: Residents' register.
@@ -1329,6 +1329,8 @@ const board = $('#board'), ruler = $('#ruler'), scroll = $('#scroll'), panel = $
 let regions = [], missing = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];      // cur: the domain whose timeline is shown, or -1 for the Landscape. missing: the domains whose outline can't be had
 let alone = null, d;                                                            // alone: in Focus, the shape that is drawn by itself (section 6). d: what is drawn
 const indexOf = x => regions.findIndex(r => r.m.region === x?.region), homeOf = x => regions[indexOf(x)];      // of a card or a spec: its domain
+const COMMIT = /^[0-9a-f]{7,40}$/, fromCode = r => r.m.workflows.some(w => w.status?.split(/ · |; */).some(x => COMMIT.test(x)));      // a workflow that was read out of code has the commit in its status
+const unnamed = doms => doms.some(fromCode) ? 'not in code' : 'no name yet';     // what ??? stands for there: something the code has nothing of; or, on a plan, something nobody has named yet
 const live = i => { cur = i; ({ m, g, T } = regions[i]); };                     // to be in that domain from now on
 const visit = (i, say) => { const was = cur; if (i < 0 || i === was) return say(); live(i); try { return say(); } finally { live(was); } };      // and only for as long as this takes
 
@@ -1366,6 +1368,7 @@ function sayAlone() {                                                           
 function draw() {
   for (const r of regions) for (const n of [...r.g.cards, ...r.g.specs]) n.dom = n.box = undefined;
   d = drawn(); sayAlone();
+  const strange = d.cards.filter(n => n.ghost).map(homeOf); $('#key .ghost').nextSibling.data = unnamed(strange.length ? strange : [regions[cur]]);
   const row = i => 1 + i, cells = {}, columns = `repeat(${d.cols},168px)`, away = (l, i) => d.outside.has(l) && !(i < d.top && m.lanes.roles.includes(l)), names = d.cuts.length ? 3 : 2;      // away: a person can be called like an outside system, and is none. names: the line of the slices' names, under that of the cuts
   const edges = last => d.chapters.slice(1).map(c => `<div class="edge" style="grid-area:1/${c.from + 1}/${last}"></div>`).join('');      // where the next workflow starts
   const cuts = (area, text) => d.cuts.map(c => `<div class="cut" style="grid-area:${area(c.x + 1)}">${text(c)}</div>`).join('');
@@ -1393,7 +1396,7 @@ const notesOn = n => alone?.across ? alone.notes.get(n) || [] : homeOf(n).g.card
 const userOf = n => alone?.across && !isData(n) && n.lane !== n.name && homeOf(n).e.people.has(n.lane) ? n.lane : '';      // there no lane says who uses a screen, so the screen does
 function cardHtml(n) {
   const { T } = homeOf(n), who = userOf(n), open = kind => notesOn(n).some(q => q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
-  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && 'no name yet', n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
+  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && unnamed([homeOf(n)]), n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
   const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
   return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${idOf(n)}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${lines.map(l => `<span>${l}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
 }
@@ -1662,10 +1665,13 @@ const more = html => `<div class="more">${html}</div>`;                         
 
 const built = { [AHEAD.planned]: ' (planned)', [AHEAD['in progress']]: ' (in progress)' }, slicesOf = (places, glue = ', ') => uniq(places.map(p => (p.slice || p.what) + (built[p.mark] || ''))).join(glue);
 const MONTHS = 'January February March April May June July August September October November December'.split(' ');
-function howFar(status) {                                                       // a workflow's line "7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83", as a sentence
-  const [step, how, day, commit] = status.split(' · '), no = step.match(/^\d+/)?.[0], [, y, m, d] = day?.match(/^(\d{4})-(\d\d)-(\d\d)$/) || [];
-  if (!no) return `Status: ${status}`;
-  return [`${capital(how || 'modeled')} up to step ${no}`, day && `on ${y && MONTHS[m - 1] ? `${+d} ${MONTHS[m - 1]} ${y}` : day}`, commit && `from commit ${commit}`].filter(Boolean).join(', ');
+function howFar(status) {                                                       // a workflow's line "7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83", as a sentence. The day and the commit are known by their looks and not by their places, because a line can have a word more ("to-be"), and after a ";" the steps that differ
+  const said = status.split(/; */).map((line, i) => {
+    const [step, ...rest] = line.split(' · '), no = step.match(/^\d+/)?.[0], commit = rest.find(x => COMMIT.test(x)), day = rest.map(x => x.match(/^(\d{4})-(\d\d)-(\d\d)$/)).find(x => MONTHS[x?.[2] - 1]);
+    const how = rest.filter(x => x !== commit && x !== day?.[0]).join(', ') || 'modeled';
+    return no && [i ? `step ${no} ${how}` : `${capital(how)} up to step ${no}`, day && `on ${+day[3]} ${MONTHS[day[2] - 1]} ${day[1]}`, commit && `from commit ${commit}`].filter(Boolean).join(', ');
+  });
+  return said.every(Boolean) ? said.join('; ') : `Status: ${status}`;
 }
 const within = (at, r = regions[cur]) => { const all = [at].flat(), s = slicesIn(r); return all.length ? `${s.has(all[0]) ? 'slice' : 'workflow'} ${all.map(n => n + (built[AHEAD[s.get(n)?.status]] || '')).join(', ')}` : ''; };      // "slice See all orders (in progress)"; one or several, or the workflow until there are slices
 const standsIn = n => (n.slice || n.chapter || '') + (['', '', ' again', ' a 3rd time'][n.run?.no ?? 0] ?? ` a ${n.run.no}th time`);      // the story can come back to a slice: "See my orders again", as model.py says it
@@ -1805,7 +1811,7 @@ const pages = {
     const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
     const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
     return head(n.ghost ? 'ghost' : n.kind, `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
-      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because it has no name yet.</p>' : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
+      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? `<p>Drawn as ??? because ${fromCode(homeOf(n)) ? 'the code has nothing of this name' : 'it has no name yet'}.</p>` : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
       more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + (now.beside?.sp ? '' : steps('Journey')));      // beside a spec's story, that story isn't its journey
   },
   spec() {
@@ -1925,7 +1931,7 @@ function everything() {                                                         
     for (const [n, { k, chapter }] of slicesIn(r)) add(`${i}|slice|${k}`, 'Slice', n, [home, chapter], was(n));
     for (const n of g.cards) if (n.lane !== NOTES) {
       const key = [n.kind, n.name, isData(n) || n.lane].join('\n'), also = [...(n.lines || []), ...(n.actions || [])];      // two people can have a page of one name
-      if (!once.has(key)) add(atCard(i, n), n.ghost ? 'No name yet' : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
+      if (!once.has(key)) add(atCard(i, n), n.ghost ? capital(unnamed([r])) : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
       else all.find(o => o.key === key)?.also.push(...also);
       once.add(key); all.at(-1).key ??= key;
     }

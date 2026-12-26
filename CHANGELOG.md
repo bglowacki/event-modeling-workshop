@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.68.0: `???` says what is missing
+
+Since 0.67.0 the page said *no name yet* of every `???`. That is right on a board that was planned before there was any code. On one that was read out of code it says less than before: such a card often has a good name, and it is the code that has nothing of it.
+
+- **Not in code, or no name yet.** The page goes by the domain. Where a workflow's status names a commit, the model was read out of code, and `???` is *not in code*; anywhere else it is *no name yet*. The key, the panel, the search and a screen reader say the same, and the key goes by the placeholders that are drawn, also in *Focus* on a journey through several domains. The overview for agents names both.
+- **How far a workflow is.** The sentence at the end of its panel took the status line apart by position. A line with a word more came out wrong, such as *To-be up to step 6, on agreed, from commit 2026-12-01*. Now the day and the commit are known by their looks, and the steps that differ, after a `;`, are told as well.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is.
+
 ## 0.67.0: the demo keeps to itself
 
 The demo makes a board from the example, and that board was called as a project's board is. Every skill finds a project's board by `event model` in its title. So whoever keeps the demo's and then begins with something of their own would be asked, by the rules, whether that joins the food delivery.
