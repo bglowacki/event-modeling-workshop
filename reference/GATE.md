@@ -43,7 +43,8 @@ In Claude Code and Cowork, which run a plugin's hooks, this plugin looks at ever
 - an outline that no save has let through, or that goes up without the `index.html` of its save, and the other way round;
 - files that would go over another version of the board than the one they came with, and an edit that goes up only in part;
 - a publish after which a file is missing that the board needs;
-- an edit of an outline on the board itself.
+- an edit of an outline on the board itself;
+- any of these on the board of a newer version of the plugin, where the way on is an update (`PAGE.md` → An older plugin).
 
 The answer says what is wrong and how to go on, most often: save, then publish what the save lists in one call. Do that; don't look for another way in. It goes by the files, their fingerprints and what the opened folder knows, and can't see the board, so start from the files as the board has them. Where no hooks run, as in chat, claude.ai still refuses files that say an older version; what no save has checked, only the board itself tells, and only afterwards (A change past the gate).
 

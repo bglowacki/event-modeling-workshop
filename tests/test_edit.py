@@ -2,6 +2,7 @@
 """Tests for reference/edit.py and reference/merge.py: a board's files opened for one edit, saved whole or not at all, and put on a board that has changed meanwhile.
 Run: python3 tests/test_edit.py  (or pytest tests/)."""
 import collections
+import contextlib
 import pathlib
 import random
 import re
@@ -462,7 +463,7 @@ def test_only_what_changed_is_saved_and_published():
     assert f"- index.html: {d / 'index.html'}" in out and f"- till.md: {d / 'till.md'}" in out and "- books.md" not in out
     assert f"- base version: {V1}" in out and "- label: what this brings, in a few words of yours: `Till: " in out and f"`open {d} --published <its new version>`" in out
     now = on_board(d)
-    assert now["books.md"] == files["books.md"] and M.as_saved(M.held(now["index.html"], "overview"), "till.md", now["till.md"]) and re.search(r"^# Log\n- \S+ \S+ me: ", now["till.md"], re.M)
+    assert now["books.md"] == files["books.md"] and M.as_saved(M.held(now["index.html"], "overview"), "till.md", now["till.md"]) and re.search(r"^# Log\n- \S+ \S+ me v\S+: ", now["till.md"], re.M)
     assert on_board(d / ".before") == files
 
 
@@ -972,7 +973,7 @@ def test_a_slice_is_marked_wherever_it_stands():
             assert out == f"{slice_}: {was} \u2192 {state}, {len(stood)} place{'s' * (len(stood) > 1)} in {name}.\n`save {d} --by <skill>` checks that and says what to publish.", out
             assert changed == {name: [(l, f"### {slice_} [{state}]") for l in stood]}, changed      # and nothing else in the files
             out = saved(d, who="me")
-            assert out.startswith(f"~ slice {slice_}: {was} \u2192 {state}\n\n") and f"\n- {name}: " in out and f" me: ~ slice {slice_}: {was} \u2192 {state}" in on_board(d)[name].split("# Log")[1], (slice_, out)
+            assert out.startswith(f"~ slice {slice_}: {was} \u2192 {state}\n\n") and f"\n- {name}: " in out and f" me v{M.dotted(M.OURS)}: ~ slice {slice_}: {was} \u2192 {state}" in on_board(d)[name].split("# Log")[1], (slice_, out)
             assert f"{M.MARK[state]} {slice_}" in M.told_of(M.overview_beside(d / "x"), M.domain_of(files[name]), name)
             assert "Two states" not in out and marked(d, address, was)[1] and saved(d).startswith("Nothing in ")      # and back again: nothing has changed
             several, tried = several + (len(stood) > 1), tried + 1
@@ -1143,7 +1144,43 @@ def test_an_edit_comes_along():
         out = saved(d, who="me")
         assert f"- base version: {V2}" in out and "Guard" not in out.split("To publish")[0]
         text = on_board(d)["till.md"]
-        assert TIP[1] in text and GUARD[1] in text and [re.sub(r"^- \S+ \S+ (\S+): .*", r"\1", l) for l in E.parts(text)[1][:2]] == ["me", "somebody"]
+        assert TIP[1] in text and GUARD[1] in text and [re.sub(r"^- \S+ \S+ (\S+) v\S+: .*", r"\1", l) for l in E.parts(text)[1][:2]] == ["me", "somebody"]
+
+
+LATER = (M.OURS[0], M.OURS[1] + 1)
+
+
+@contextlib.contextmanager
+def a_later_version():
+    """The script as somebody with the next version of the plugin has it."""
+    was = M.VERSION, M.OURS
+    M.VERSION, M.OURS = f"{M.dotted(LATER)}.0", LATER
+    try:
+        yield
+    finally:
+        M.VERSION, M.OURS = was
+
+
+def test_somebody_with_a_newer_plugin_was_faster():
+    """Their save is on the board, and an edit made with this version waits in its folder. Nothing of either is touched, and with the plugin up to date the edit goes on from there."""
+    files, d = start()
+    change(d, "till.md", TIP)
+    with a_later_version():
+        newer = by_another(files, "till.md", GUARD)
+    all_of = lambda: {str(f.relative_to(d)): f.read_text() for f in d.rglob("*") if f.is_file()}
+    before, stop = all_of(), f"STOP '{{}}' was written by event-modeling-workshop {M.dotted(LATER)}, and this plugin is {M.VERSION}, an older one"
+    assert opened(d, came(newer), V2).startswith(stop.format("Event model: Shop")) and all_of() == before
+    page = newer["index.html"].replace(f"Last written by event-modeling-workshop {M.dotted(LATER)}.0", f"Last written by event-modeling-workshop {M.VERSION}")      # whatever became of the page, the outline says it too
+    assert page != newer["index.html"] and opened(d, came({**newer, "index.html": page}), V2).startswith(stop.format("Till")) and all_of() == before
+    with a_later_version():
+        out = opened(d, came(newer), V2)
+        assert "with your edit on it:" in out and TIP[1] in on_board(d)["till.md"] and GUARD[1] in on_board(d)["till.md"], out
+        out = saved(d, who="me")
+        assert "To publish" in out and f" me v{M.dotted(LATER)}: " in on_board(d)["till.md"], out
+    before = all_of()                                                 # the folder of a session that was up to date
+    assert saved(d, who="me").startswith(stop.format("Event model: Shop")) and all_of() == before
+    out = cli("check", d)                                             # asking goes on there too, about the outlines as they are
+    assert out.startswith(stop.format("Event model: Shop")[5:] + ", so what is new there may be missing here") and "Till: no warnings." in out and "Nothing was changed" not in out and all_of() == before, out
 
 
 def test_the_files_have_to_come_all():

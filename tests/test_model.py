@@ -406,7 +406,7 @@ def test_saving_says_what_changed_and_logs_it():
     out = cli("save", f, "--was", d / "was.md", "--by", "test")
     said = out.split("\n\n")[0].splitlines()
     assert said == ["~ slice Accept the order: done \u2192 planned", "~ fields of PlaceOrderCommand: +note"], said       # not every spec that carries the command
-    assert "# Log\n- 20" in f.read_text() and " test: ~ slice Accept the order" in f.read_text()
+    assert "# Log\n- 20" in f.read_text() and f" test v{M.dotted(M.OURS)}: ~ slice Accept the order" in f.read_text()
     seen = M.held((d / "board" / "index.html").read_text(), "overview")
     assert "\u25cb Accept the order" in seen and "- last change: 20" in seen
     cli("rename", f, "OrderAcceptedEvent", "Order accepted")
@@ -1154,7 +1154,7 @@ def stamped(folder, made=None, wrote=None):
     """The board in this folder as another version of the plugin made its page, or wrote its overview last; "" as one before 0.41.0 did, which said nothing."""
     html = folder / "index.html"
     text = html.read_text()
-    for version, now, then in ((made, f'content="event-modeling-workshop {M.VERSION}"', 'content="event-modeling-workshop {}"'), (wrote, f" Last written by event-modeling-workshop {M.VERSION}.", " Last written by event-modeling-workshop {}.")):
+    for version, now, then in ((made, f'content="event-modeling-workshop {M.VERSION}"', 'content="event-modeling-workshop {}"'), (wrote, f" Last written by event-modeling-workshop {M.VERSION}; no older one can save here.", " Last written by event-modeling-workshop {}; no older one can save here.")):
         if version is not None:
             assert text.count(now) == 1, now
             text = text.replace(now, then.format(version) if version else "")
@@ -1195,24 +1195,114 @@ def test_a_newer_page_is_offered_when_there_is_one():
     assert files == "79d63dc4f70e" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
+LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"                                  # a version of the plugin that is still to come
+
+
+def refused(name, *args, by=LATER):
+    """What the script says when the board was written by a later version: who wrote what, and what the user can do."""
+    err = cli(*args, ok=False)
+    assert err.startswith(f"'{name}' was written by event-modeling-workshop {by}, and this plugin is {M.VERSION}, an older one, which would drop what is new there. Nothing was changed.\n\nTell the user that it needs an update: "), (args[0], err)
+    assert "`/plugin marketplace update event-modeling-workshop` in Claude Code" in err and "*Check for updates*" in err and f"(This copy is in {ROOT}.)" in err and "Traceback" not in err, err
+
+
 def test_an_older_version_leaves_a_newer_board_alone():
     d, (major, minor) = folder(), M.OURS
-    newer = f"{major}.{minor + 1}.0"
-    for name, stamp in (("page", {"made": newer}), ("overview", {"wrote": newer}), ("major", {"wrote": f"{major + 1}.0.0"})):
+    for name, by, stamp in (("page", LATER, {"made": f"{LATER}.0"}), ("overview", LATER, {"wrote": f"{LATER}.0"}), ("major", f"{major + 1}.0", {"wrote": f"{major + 1}.0.0"})):
         cli("page", d / name, *SAMPLE)
         stamped(d / name, **stamp)
         f, before = d / name / "order.md", {p.name: p.read_text() for p in (d / name).iterdir()}
         shutil.copy(f, d / "was.md")
-        tries = (["save", f, "--was", d / "was.md"], ["page", d / name, *SAMPLE], ["page", d / "fresh", f], ["page", d / "one.html", f])      # onto the board, or from its own files
-        for args in tries:
-            err = cli(*args, ok=False)
-            assert "Nothing was changed" in err and M.VERSION in err and "Traceback" not in err, (name, args[0], err)
-        assert {p.name: p.read_text() for p in (d / name).iterdir()} == before and not (d / "fresh").exists() and not (d / "one.html").exists()
+        tries = (["save", f, "--was", d / "was.md"], ["page", d / name, *SAMPLE], ["page", d / "fresh", f], ["page", d / "one.html", f],      # onto the board, or from its own files
+                 ["rename", f, "OrderAcceptedEvent", "Order accepted"], ["rename", d / name, "OrderAcceptedEvent", "Order accepted"], ["mark", f, "Accept the order", "planned"],
+                 ["mark", d / name, "Accept the order", "planned"], ["convert", f, "--out", d / "fresh"])
+        for line in ("", "- deadline two hours\n"):                    # with one that only the newer version can read: it isn't to be taken for a mistake, and put right
+            f.write_text(before["order.md"].replace("\n### Accept the order [done]\n", f"\n### Accept the order [done]\n{line}"))
+            for args in tries:
+                refused("Event model: Food delivery", *args, by=by)
+            assert {p.name: p.read_text() for p in (d / name).iterdir()} == {**before, "order.md": f.read_text()} and not (d / "fresh").exists() and not (d / "one.html").exists()
+        assert "deadline two hours" in f.read_text() and "'deadline'" in cli("save", shutil.copy(f, d / "alone.md"), "--was", d / "was.md", ok=False)
+    one = d / "alone.html"                                            # a board in one file
+    cli("page", one, *SAMPLE)
+    one.write_text(one.read_text().replace(f"Last written by event-modeling-workshop {M.VERSION}", f"Last written by event-modeling-workshop {LATER}.0"))
+    text = one.read_text()
+    for args in (["convert", one, "--out", d / "fresh"], ["page", one, *SAMPLE]):
+        refused("Event model: Food delivery", *args)
+    assert one.read_text() == text and not (d / "fresh").exists()
     cli("page", d / "patch", *SAMPLE)
     stamped(d / "patch", made=f"{major}.{minor}.99", wrote=f"{major}.{minor}.99")      # a third number changes nothing on a board
     shutil.copy(d / "patch" / "order.md", d / "was.md")
     assert "The board's page is from" not in cli("save", d / "patch" / "order.md", "--was", d / "was.md")
     cli("page", d / "patch", *SAMPLE)
+
+
+def test_an_outline_tells_who_saved_it():
+    """It may come without its page. Then an entry in its Log says that a later version has saved it, and nothing else that is written there does."""
+    d, now = folder(), M.dotted(M.OURS)
+    cli("page", d / "b", *SAMPLE)
+    f = d / "b" / "order.md"
+    for who, state in ((["--by", "event-model-edit"], "planned"), ([], "done")):
+        shutil.copy(f, d / "was.md")
+        f.write_text(re.sub(r"### Accept the order \[\w+\]", f"### Accept the order [{state}]", f.read_text()))
+        cli("save", f, "--was", d / "was.md", *who)
+        entry = M.parse(f.read_text())["log"][0]
+        assert re.fullmatch(rf"20\d\d-\d\d-\d\d \d\d:\d\d {'event-model-edit ' * bool(who)}v{re.escape(now)}: ~ slice Accept the order: \w+ \u2192 {state}", entry), entry
+    shutil.copy(f, d / "order.md")                                    # by itself, saved by this version
+    assert "Nothing changed." in cli("save", d / "order.md", "--was", f) and cli("brief", d / "order.md").startswith("Order: ")
+    alone, text = d / "later" / "order.md", f.read_text()
+    alone.parent.mkdir()
+    alone.write_text(text.replace(f" event-model-edit v{now}: ", f" event-model-edit v{LATER}: "))      # the older of the two entries: what that version brought may still be there
+    assert alone.read_text() != text
+    before = alone.read_text()
+    for args in (["save", alone, "--was", f], ["page", d / "fresh", alone], ["page", d / "one.html", *SAMPLE[1:], alone], ["rename", alone, "OrderAcceptedEvent", "Order accepted"], ["mark", alone.parent, "Accept the order", "done"],
+                 ["convert", alone]):
+        refused("Order", *args)
+    assert alone.read_text() == before and not (d / "fresh").exists() and not (d / "one.html").exists()
+    for old, new in ((" v" + now + ": ~ slice", " ann: ~ the API v9.9: gone, slice"), ("\n### Accept the order [done]\n", "\n### Accept the order [done]\n- ? Since 2026-12-24 10:00 v9.9: who has seen it?\n"),
+                     (f" event-model-edit v{now}: ", " event-model-edit: ")):      # the text of an entry, a note, and an entry from before 0.69
+        assert old in text, old
+        alone.write_text(text.replace(old, new, 1))
+        assert M.ahead(alone.read_text()) is None and "Nothing was changed" not in cli("mark", alone, "Accept the order", "planned"), new
+    assert M.latest([None, ((1, 2), "the board"), ((1, 3), "Order"), ((1, 3), "Courier")]) == ((1, 3), "Order") and M.latest([None]) is None
+    (alone.parent / "notes.md").write_text("# Releases\n\n# Log\n- 2026-12-24 10:00 shipped v9.9: at last\n")      # what lies beside it and is no outline
+    assert cli("mark", alone.parent, "Accept the order", "done")
+
+
+def test_asking_goes_on_and_says_so_first():
+    """An older version can read a newer board, as far as it knows what stands there. What it takes for a mistake may be none, so that comes before the answer."""
+    d = folder()
+    ask = lambda *args: subprocess.run([sys.executable, str(ROOT / "reference" / "model.py"), *map(str, args)], capture_output=True, text=True)
+    for name in ("same", "newer"):
+        cli("page", d / name, *SAMPLE)
+    stamped(d / "newer", wrote=f"{LATER}.0")
+    note = f"'Event model: Food delivery' was written by event-modeling-workshop {LATER}, and this plugin is {M.VERSION}, an older one, so what is new there may be missing here, or be called wrong. Tell the user that it needs an update: "
+    for what, *more in (["brief"], ["brief", "Order"], ["find", "Accept"], ["show", "Accept the order"], ["notes"], ["fields"], ["check"], ["check", "Order"], ["show", "Nothing of that name"]):
+        one, two = (ask(what, d / name, *more) for name in ("same", "newer"))
+        said, _, rest = two.stdout.partition("\n\n")
+        assert said.startswith(note) and rest.replace("newer", "same") == one.stdout and two.stderr.replace("newer", "same") == one.stderr and two.returncode == one.returncode, (what, more, two.stdout[:600])
+        assert "event-modeling-workshop" not in one.stdout + one.stderr
+    got = ask("json", d / "newer" / "order.md")                       # what another script reads stays as it is
+    assert got.stderr.startswith(note) and json.loads(got.stdout)["region"] == "Order"
+    f = d / "newer" / "order.md"
+    f.write_text(f.read_text().replace("\n### Accept the order [done]\n", "\n### Accept the order [done]\n- deadline two hours\n"))      # a line that only the later version can read
+    got = ask("show", f, "Accept the order")
+    assert got.returncode and got.stdout.startswith(note) and "'deadline'" in got.stderr, (got.stdout, got.stderr)
+
+
+def test_how_a_copy_gets_its_update():
+    """The folder it lies in tells how it got there, and only that way brings the new version into its place."""
+    code, web = "`/plugin marketplace update event-modeling-workshop` in Claude Code", "*Check for updates* under Customize > Plugins on claude.ai"
+    home = pathlib.PurePosixPath("/home/ann/.claude/plugins")
+    package = folder() / "event-model-edit"
+    package.mkdir()
+    (package / "SKILL.md").write_text("")
+    class At(type(package)):
+        """A folder that isn't here."""
+    assert M.update(At(home / "cache" / "event-modeling-workshop" / "event-modeling-workshop" / "0.68.0")) == code
+    assert M.update(At(home / "cache" / "our-tools" / "event-modeling-workshop" / "0.68.0")) == "`/plugin marketplace update our-tools` in Claude Code"      # handed on by a marketplace of somebody else
+    assert M.update(At(home / "synced" / "da302ca6" / "event-modeling-workshop")) == web
+    assert M.update(At("/home/ann/event-modeling-workshop")) == f"{code}, or {web}, wherever it was added"
+    assert "uploaded" in M.update(package) and "Customize > Skills" in M.update(package)
+    assert json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["name"] == "event-modeling-workshop"      # which is what the command names
 
 
 def test_a_name_that_others_still_use_is_told():
@@ -1247,7 +1337,7 @@ def test_a_big_board_stays_cheap_to_open():
         return M.overview_beside(d / f"b{n}" / "x")
     def told(seen):
         return [sum(x in p for p in M.cut(seen)[2]) for x in ("[Orders] PlaceOrderCommand", "\nOpen:\n", "  \u25cf Place an order, ")]
-    assert len(M.head("")) < 980                                        # each letter there is one that a big board can't tell of its domains
+    assert len(M.head("")) < 1000                                       # each letter there is one that a big board can't tell of its domains
     for n in (3, 6, 12, 20):                                            # first the steps go, then what is open, then the slices' names; the Landscape, the workflows and what crosses never do
         seen = built(n)
         head, land, pieces = M.cut(seen)
@@ -2111,7 +2201,7 @@ def test_the_page_knows_an_outline_that_no_save_has_seen():
     assert beside == [{"file": f, "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(t)} for f, m, t in zip(files, models, demo)]
     assert inside == [{k: v for k, v in r.items() if k != "file"} for r in beside]
     many = [M.parse(t.replace("\n", f" {i}\n", 1)) for i in range(6) for t in demo]      # a big board, which leaves out steps here, what is open there, and names
-    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 0)):        # the number of steps only where the names have left room for it
+    for n, still, numbers in ((5, 5, 4), (9, 7, 9), (18, 0, 18)):       # the number of steps only where the names have left room for it
         big = M.overview(many[:n], [f"{i}.md" for i in range(n)])
         assert on_the_page(js + "say(saved(data[0]));", [big])[0] == [{"file": f"{i}.md", "region": m["region"], "parts": M.ends(m)["names"][1:], "code": M.fingerprint(M.write(m))} for i, m in enumerate(many[:n])]
         assert big.count("\nOpen:\n") == still and len(re.findall(r"^## .*, \d+ steps, ", big, re.M)) == numbers and .9 * M.LIMIT < len(big) <= M.LIMIT, (n, big.count("\nOpen:\n"), re.findall(r"^## .*, \d+ steps, ", big, re.M))

@@ -140,7 +140,7 @@ def open_(folder, files=(), version=None, published=None):
     if not files and not page_here:
         sys.exit(f"There is no board in {folder}. {HOW.format(folder)}")
     page, outlines = came(files or [at.path / "index.html", *(at.path / n for n in here)], page_before)
-    guarded(page)
+    guarded(page, *outlines.values())
     seen, given = held(page, "overview"), [pathlib.Path(f).resolve() for f in files]
     inside = [n for n in outlines if n in here and (not files or (at.path / n).resolve() in given)]
     if at.open and not files and page in (page_before, page_saved):   # these are no new files

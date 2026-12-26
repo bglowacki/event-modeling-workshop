@@ -1231,7 +1231,7 @@ def test_a_newer_page_says_which_outlines_go_with_it():
     cli("save", b / "till.md", "--was", was / "till.md")
     f = alone / "till.md"
     f.write_text((b / "till.md").read_text().replace("### Take the money [done]", "### Take the money [planned]") + "\n# Log\n- 2026-12-22 17:40: + slice Take the money\n")
-    assert "\nNothing could tell whether somebody changed till.md without a save: the index.html of the last save isn't beside it." in cli("page", was / "x", f)
+    assert "\nNothing could tell whether somebody changed till.md without a save, or whether a newer version of the plugin made the board's page: the index.html of the last save isn't beside it." in cli("page", was / "x", f)
     f.write_text(f.read_text().replace("- project: Shop\n", "- project: Shop\n- replaces: The old Whiteboard\n"))
     assert "Nothing could tell" not in cli("page", was / "y", f)
 

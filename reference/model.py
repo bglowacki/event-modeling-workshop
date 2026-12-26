@@ -50,7 +50,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.68.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last
+VERSION = "0.69.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -763,16 +763,71 @@ def fingerprint(text):
     return f"{zlib.crc32(chr(10).join(filter(None, lines)).encode()):08x}"
 
 
-def guard(*pages):
-    guarded(*[html.read_text(encoding="utf-8") for html in map(pathlib.Path, pages) if html.is_file()])
+# ---- a board that a later version of this plugin has written --------------
+dotted = lambda version: ".".join(map(str, version))
+latest = lambda found: max(filter(None, found), key=lambda a: a[0], default=None)      # of what `ahead` says of several; the first of them names the board, so a page goes before its outlines
+ENTRY = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d (?:(?:(?!: ).)* )?v(\d+)\.(\d+): ")      # an entry in a Log, `2026-12-26 19:08 event-model-edit v0.69: + slice Rate a dish`: since 0.69, it names the version that saved it
 
 
-def guarded(*pages):
+def ahead(text):
+    """The version that has written a page or an outline, when it is a later one than this, and what the board or its domain is called; else None. An outline tells it in its Log, for it may come without
+    the page."""
+    log = re.split(r"^# Log\s*$", text, maxsplit=1, flags=re.M)[1:] if FRAME.search(text) or STEPS.search(text) else []
+    found = [v for v in stamps(text) if v] or saved_by([l[2:] for l in "".join(log).splitlines()])
+    return (max(found), domain_of(text)) if max(found, default=OURS) > OURS else None
+
+
+def saved_by(log):
+    """The versions that a Log names."""
+    return [tuple(map(int, entry.groups())) for entry in map(ENTRY.match, log) if entry]
+
+
+def ahead_at(paths):
+    """The same for the files and folders that a command was given: a page, an outline and the page beside it, a folder of both, or the models that a Whiteboard keeps."""
+    found = []
+    for p in map(pathlib.Path, paths):
+        page = p if p.suffix == ".html" else (p if p.is_dir() else p.parent) / "index.html"
+        outlines = [*p.glob("*.md")] if p.is_dir() else [p] * (p.suffix == ".md")
+        found += [ahead(f.read_text(encoding="utf-8", errors="replace")) for f in [page, *outlines] if f.is_file()]
+        if not outlines and not page.is_file():
+            try:
+                found += [(v, m["region"]) for m in (saved(documents(p)) if is_json(p) else []) for v in saved_by(m.get("log", [])) if v > OURS]
+            except (ValueError, AttributeError, TypeError, KeyError):      # no model: whoever reads it next says so
+                pass
+    return latest(found)
+
+
+def update(home=HERE.parent):
+    """How the user gets the newest version in the place of this copy. Its folder tells how it got here. An update anywhere else would leave it as it is, and of two plugins with one name the one that was
+    installed in Claude Code hides the one from claude.ai."""
+    if (home / "SKILL.md").is_file():
+        return "this copy is a single skill that was uploaded to claude.ai and gets none, so remove it there under Customize > Skills, and add the plugin"
+    at = re.search(r"/plugins/(?:cache/([^/]+)|synced)/", home.as_posix())
+    code, web = f"`/plugin marketplace update {at and at[1] or 'event-modeling-workshop'}` in Claude Code", "*Check for updates* under Customize > Plugins on claude.ai"
+    return f"{code}, or {web}, wherever it was added" if not at else code if at[1] else web
+
+
+def behind(theirs):
+    """That this plugin is older than a board, and what the user can do about it."""
+    version, name = theirs
+    return (f"'{name}'" if name else "This board") + f" was written by event-modeling-workshop {dotted(version)}, and this plugin is {VERSION}, an older one", \
+        f"Tell the user that it needs an update: {update()}. (This copy is in {HERE.parent}.)"
+
+
+def stop_behind(theirs):
     """An older version of this plugin would drop what a newer one has put on the board. So it stops, before anything is written."""
-    newest = max([v for html in pages for v in stamps(html) if v], default=OURS)
-    if newest > OURS:
-        sys.exit(f"This board was written by event-modeling-workshop {newest[0]}.{newest[1]}, and this is {VERSION}, which would drop what is new there. Nothing was changed. "
-                 "Update the plugin, then do this again in a new session.")
+    if theirs:
+        what, how = behind(theirs)
+        sys.exit(f"{what}, which would drop what is new there. Nothing was changed.\n\n{how} Then do this again with the new copy's script, or in a new session. Until then leave the board as it is: "
+                 "a change by hand, or its page made anew, would drop it just as well (PAGE.md -> An older plugin).")
+
+
+def guard(*files):
+    stop_behind(ahead_at(f for f in map(pathlib.Path, files) if f.exists()))
+
+
+def guarded(*texts):
+    stop_behind(latest(map(ahead, texts)))
 
 
 def saved(docs):
@@ -2216,7 +2271,7 @@ def save(path, was=None, who=None, remove=(), leave=(), idle=None, came=None):
     the flags that name nothing here, when they may be meant for another outline of the same edit; `came` has the edges of those others as they were (gate.opened)."""
     from gate import called, gate, left_behind, other_names, to_settle
     path, slips = changeable(path), []
-    guard(path.parent / "index.html")
+    guard(path)
     if was and pathlib.Path(was).resolve() == path.resolve():
         sys.exit(f"--was is the outline as you got it, in a copy made before the change; this is {path.name} itself")
     new, seen = load(path, slips), overview_beside(path)
@@ -2232,7 +2287,7 @@ def save(path, was=None, who=None, remove=(), leave=(), idle=None, came=None):
     said = changes(old, new, remove=remove) + [f"- formerly {a}" for a in forget] if old else ["checked after a change that was made without a save"] + [f"- {called(t)}" for t in missed] if was else [f"+ domain {new['region']}"]
     if said:
         short = "; ".join(said) if len(said) < 4 or len("; ".join(said)) <= 240 else "; ".join(said[:3]) + f"; and {len(said) - 3} more"
-        new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f": {short}"] + (old or (new if was else {})).get("log", [])[:19]
+        new["log"] = [f"{datetime.now():%Y-%m-%d %H:%M}" + (f" {who}" if who else "") + f" v{dotted(OURS)}: {short}"] + (old or (new if was else {})).get("log", [])[:19]
     new["formerly"] = former(new, [t[1:] for t in pairs], old, forget)
     put(path, new, None if is_json(path) else path.read_text(encoding="utf-8"))
     if seen is not None:
@@ -2710,7 +2765,7 @@ def head(project, files=True):
     return f"# Event model: {project}\nAn Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: {where}. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], " \
            "under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. " \
            "A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. " \
-           f"A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop {VERSION}.\n" + LEGEND + \
+           f"A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop {VERSION}; no older one can save here.\n" + LEGEND + \
            " A \u2192 B: the events B takes in from A. A calls B: with \u2699 what calls in A, without it what is called in B.\n\n"
 
 
@@ -2774,10 +2829,10 @@ def page(target, paths, tours=(), title=None):
     """The board, ready to publish; or, when the target is an .html file, one file that needs nothing beside it. Its files, and what to know about the outlines they came from. `tours`: files of tours
     that were named, beside those that lie with the outlines. `title`: what the page is called, when it isn't a project's board."""
     import tours as T
+    guard(target, *paths)                                             # first of all: what a newer version has put into an outline would look like a mistake here
     target, found, past = pathlib.Path(target), whole(paths), past_the_gate(paths)
     if past:
         sys.exit("\n".join(["Nothing was written: a new page would hide that."] + past))
-    guard(target if target.suffix == ".html" else target / "index.html", *(pathlib.Path(p).parent / "index.html" for p in paths))
     models, tours = [m for _, m in found], T.beside([*paths, *tours])
     names = [pathlib.Path(p).name if str(p).endswith(".md") else f"{slug(m['region'])}.md" for p, m in found]     # an outline keeps its file's name
     if len(set(names)) < len(names):
@@ -2802,7 +2857,7 @@ def page(target, paths, tours=(), title=None):
     if anew:
         said.append(f"Written in a tidier form, so publish {them(anew)} too, or the board will call {them(anew)} unchecked: {', '.join(anew)}.")
     if blind:
-        said.append(f"Nothing could tell whether somebody changed {join_list(blind)} without a save: the index.html of the last save isn't beside {them(blind)}. From a page, get that too and do this again.")
+        said.append(f"Nothing could tell whether somebody changed {join_list(blind)} without a save, or whether a newer version of the plugin made the board's page: the index.html of the last save isn't beside {them(blind)}. From a page, get that too and do this again.")
     target.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         (target / name).write_text(text, encoding="utf-8")
@@ -2938,6 +2993,9 @@ def more_to_know(around, facts, observe):
     return " ".join([f"Only {around.mine[0][1]['region']} was checked: the board's index.html isn't beside it."] * around.alone + [f"More to know: {', '.join(more)}."] * bool(more))
 
 
+CHANGES, ASKS = ("rename", "mark", "convert"), ("brief", "find", "show", "notes", "fields", "check", "json")      # the first stop at a later version's board here; `open`, `save` and `page` do so by themselves
+
+
 def in_edit(path):
     """The folder that holds one edit of a board (edit.py): the path itself, or where a file lies that came with others. None for a file by itself."""
     path = pathlib.Path(path)
@@ -2969,6 +3027,11 @@ def main(argv):
     tours = [a for a in argv[2:] if pathlib.Path(a).name == "tours.md"]      # `board/*.md` names the board's tours too, and they are no outline
     argv = [str(pathlib.Path(a).parent) if a in tours and i == 2 else a for i, a in enumerate(argv) if i == 2 or a not in tours]
     what, path, rest = argv[1], argv[2], argv[3:]
+    theirs = ahead_at(a for a in argv[2:] if os.path.exists(a)) if what in (*CHANGES, *ASKS) else None
+    if theirs and what in CHANGES:
+        stop_behind(theirs)
+    if theirs:                                                        # said first, for what comes may be a mistake that is none, or that nothing here has such a name
+        print("{}, so what is new there may be missing here, or be called wrong. {}\n".format(*behind(theirs)), file=sys.stderr if what == "json" else sys.stdout, flush=True)
     edited, opened_ = in_edit(path), os.path.isdir(path) and (pathlib.Path(path) / ".before" / "index.html").is_file()
     if edited and was not in (None, UNKNOWN) and (what == "save" or what == "check" and opened_):
         sys.exit(f"{edited} keeps how its files came, so it needs no --was. " + (f"`save {edited}` takes all that changed in it" if what == "save" else "To compare one outline with another copy: `check FILE --was COPY`"))
@@ -2983,7 +3046,7 @@ def main(argv):
         from edit import same, save_all, unchanged
         paths, only = question_in(argv[2:], None)
         path = paths[0]
-        if opened_ and paths == argv[2:3]:                            # what a save of that edit would say; and when there is none, what `check` says of any other folder
+        if opened_ and paths == argv[2:3] and not theirs:             # what a save of that edit would say; and when there is none, what `check` says of any other folder
             said, was = save_all(path, said_of, who, remove, leave, was, True), None
             print("\n".join(said))
             if said != unchanged(path) and not observe:

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.69.0: an older plugin keeps off a newer board
+
+People who share a board don't all update on the same day, and an older version of the plugin would drop what a newer one has put there. Since 0.41.0 an older one refuses to open, save or rebuild such a board. Tried with real older versions, that stop had gaps, and all it said was "update the plugin", not how, and to Claude alone.
+
+- **`rename`, `mark` and `convert` stop too,** and so does `layout.py` on a Whiteboard, which keeps no earlier version that one could go back to.
+- **A change made by hand isn't published.** In Claude Code and Cowork, the plugin's hook didn't look at a newer version's board at all, so that two copies of the plugin don't get into each other's way. Now it stops whatever no save has let through. What a newer copy has saved still goes up.
+- **An outline tells it as well.** Each entry that a save writes into the Log names the version: `2026-12-26 19:08 event-model-edit v0.69: + slice Rate a dish`. Until now, an older plugin that got the outlines without their page made a page of its own from them, and that one could take the place of the newer.
+- **The version comes before everything else.** When a newer version's outline had a line that an older one can't read, `page` called the line a mistake and asked to put it right.
+- **The message says how to update,** for the copy that is at work: installed in Claude Code, added on claude.ai, or a single skill that was uploaded. An update in one of these places leaves the others as they are. When the hook stops a publish, the plugin tells the user itself.
+- **Asking goes on.** The answer begins with a line that says so, because what is new may be missing in it, or be called wrong.
+- **The board says it too:** *no older one can save here* stands in its overview for agents, for those whose plugin is out already, or who have none.
+
+What to do then is in `PAGE.md` → An older plugin.
+
+### On an existing board
+
+Nothing has to be done, and the page stays as it is. As after every release of this kind, an older copy of the plugin can't write to a board any more once this one has. **The new stops and messages work in a plugin from 0.69 on,** when it comes upon a board of a version after its own. Older copies go on as they are: they refuse to open, save and rebuild the board, and say it in fewer words.
+
+### Checked, and not
+
+- **Real older versions,** 0.40 to 0.68, and this one, each with every command on a board that a made-up later version had written. This one stops at all that would change something, but for the case at the end of this list. On a board that this one has saved, 0.68.0 answers and refuses as before, and its page shows the board as before.
+- **In Claude Code itself,** 2.1.358, with stand-ins for the model and the artifacts connector: the publish doesn't go out, the message stands in the conversation where the user reads it, and the model gets the reason.
+- **Updating,** with an older copy installed from the marketplace: `/plugin marketplace update event-modeling-workshop` in a session brings the new version and loads it, and `claude plugin update` in a terminal brings it as well. `claude plugin marketplace update` in a terminal doesn't: it only refreshes the list.
+- **47 faults put into the new code on purpose** are all noticed. Two of them had slipped through at first and have a test now, and two more had shown code that wasn't needed.
+
+**Not checked:** Cowork, *Check for updates* on claude.ai, a real Whiteboard, and what an agent does when it is stopped.
+
+**What it can't tell:** a newer version has made the board's page, but saved none of its outlines since, and somebody with an older plugin has only the outlines. `page` says then that it couldn't tell. And in chat, which runs no hooks, a change by hand still gets onto the board, which says from then on that nobody has checked it.
+
 ## 0.68.0: `???` says what is missing
 
 Since 0.67.0 the page said *no name yet* of every `???`. That is right on a board that was planned before there was any code. On one that was read out of code it says less than before: such a card often has a good name, and it is the code that has nothing of it.
