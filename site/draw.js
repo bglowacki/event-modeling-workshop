@@ -37,13 +37,13 @@ function Painter(canvas) {
       float px = u_cam.w / max(1., away(posed(mid, 0., note, l))), pad = form.z + 1.5 / max(px * look.y, 1e-6);
       vec2 at = mid + (corner - .5) * (rect.zw + 2. * pad); gl_Position = look.x < .004 ? vec4(2., 2., 2., 1.) : seen(posed(at, of.y, note, v_light));
       v_at = at - mid; v_half = rect.zw * .5; v_fill = fill; v_edge = edge; v_form = form; v_fill.a *= look.x; v_edge.a *= look.x; if (form.z > 0.) v_light = 1.; }`, `#version 300 es
-    precision highp float; uniform vec4 u_haze; in vec2 v_at; flat in vec2 v_half; flat in vec4 v_fill, v_edge, v_form; in float v_light; out vec4 color;
+    precision highp float; in vec2 v_at; flat in vec2 v_half; flat in vec4 v_fill, v_edge, v_form; in float v_light; out vec4 color;
     void main() {
       float r = min(v_form.x, min(v_half.x, v_half.y)); vec2 q = abs(v_at) - v_half + r; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r;
-      if (v_form.z > 0.) { float a = v_fill.a * (1. - smoothstep(-v_form.z, v_form.z, d)); if (a < .003) discard; color = vec4(mix(v_fill.rgb, u_haze.rgb, u_haze.a), a); return; }      // a shadow
+      if (v_form.z > 0.) { float a = v_fill.a * (1. - smoothstep(-v_form.z, v_form.z, d)); if (a < .003) discard; color = vec4(v_fill.rgb, a); return; }      // a shadow
       float w = max(fwidth(d), 1e-5), a = clamp(.5 - d / w, 0., 1.), e = v_form.y > 0. ? clamp(.5 + (d + v_form.y) / w, 0., 1.) : 0.;
       if (v_form.w > 0.) e *= step(.42, fract((abs(v_at.x) / v_half.x > abs(v_at.y) / v_half.y ? v_at.y : v_at.x) / v_form.w));      // a dashed edge
-      vec4 c = mix(v_fill, v_edge, e * v_edge.a); c.a = max(v_fill.a, v_edge.a * e) * a; if (c.a < .01) discard; color = vec4(mix(c.rgb * v_light, u_haze.rgb, u_haze.a), c.a); }`];
+      vec4 c = mix(v_fill, v_edge, e * v_edge.a); c.a = max(v_fill.a, v_edge.a * e) * a; if (c.a < .01) discard; color = vec4(c.rgb * v_light, c.a); }`];
   const LETTER = [`${COMMON}
     layout(location=0) in vec2 corner; layout(location=1) in vec4 rect; layout(location=2) in vec4 cut; layout(location=3) in vec4 ink; layout(location=4) in vec2 of;
     out vec2 v_cut; flat out vec4 v_ink;
@@ -51,8 +51,8 @@ function Painter(canvas) {
       int note = int(of.x); vec4 look = pose(note, 2); float l, px = u_cam.w / max(1., away(posed(rect.xy, 0., note, l))) * look.y * rect.w;
       v_ink = ink; v_ink.a *= look.x * pose(note, 3).z * smoothstep(7., 12., px);      // too small to be read is left out: the note's colour says enough
       gl_Position = v_ink.a < .004 ? vec4(2., 2., 2., 1.) : seen(posed(rect.xy + corner * rect.zw, of.y, note, l)); v_cut = cut.xy + corner * cut.zw; }`, `#version 300 es
-    precision highp float; uniform vec4 u_haze; in vec2 v_cut; flat in vec4 v_ink; uniform sampler2D u_letters; out vec4 color;
-    void main() { float v = texture(u_letters, v_cut).r, w = max(fwidth(v) * .72, .004), a = smoothstep(.5 - w, .5 + w, v) * v_ink.a; if (a < .01) discard; color = vec4(mix(v_ink.rgb, u_haze.rgb, u_haze.a), a); }`];
+    precision highp float; in vec2 v_cut; flat in vec4 v_ink; uniform sampler2D u_letters; out vec4 color;
+    void main() { float v = texture(u_letters, v_cut).r, w = max(fwidth(v) * .72, .004), a = smoothstep(.5 - w, .5 + w, v) * v_ink.a; if (a < .01) discard; color = vec4(v_ink.rgb, a); }`];
   const LINE = [`${COMMON}
     layout(location=0) in vec2 corner; layout(location=1) in vec4 ends; layout(location=2) in vec4 run; layout(location=3) in vec4 tone; layout(location=4) in vec4 lit; layout(location=5) in vec2 of;
     uniform sampler2D u_ways; out vec2 v_at; flat out vec4 v_run, v_tone, v_lit, v_way; flat out float v_wide, v_long, v_head;
@@ -61,11 +61,11 @@ function Painter(canvas) {
       float px = u_cam.w / max(1., away(vec3((a + b) * .5, 0.))); v_head = of.y; v_wide = of.y > 0. ? of.y * max(1., 5.5 / (of.y * px)) : max(run.w * mix(1., 1.9, step(.001, way.y)), 1.3 / px) * .5;
       float more = of.y > 0. ? v_wide - of.y + 1. / px : v_wide + 1. / px; vec2 at = vec2(mix(-more, v_long + 1. / px + (of.y > 0. ? 0. : v_wide), corner.x), (corner.y * 2. - 1.) * (v_wide + 1. / px));
       gl_Position = way.z < .004 || way.x <= 0. ? vec4(2., 2., 2., 1.) : seen(vec3(a + d * at.x + n * at.y, .2)); v_at = at; v_run = run; v_tone = tone; v_lit = lit; v_way = way; }`, `#version 300 es
-    precision highp float; uniform vec4 u_haze; in vec2 v_at; flat in vec4 v_run, v_tone, v_lit, v_way; flat in float v_wide, v_long, v_head; out vec4 color;
+    precision highp float; in vec2 v_at; flat in vec4 v_run, v_tone, v_lit, v_way; flat in float v_wide, v_long, v_head; out vec4 color;
     void main() {
       float at = v_run.x + clamp(v_at.x, 0., v_long), d; if (at > v_way.x * v_run.z + .01 || (v_head > 0. && v_way.x < .995)) discard;
       if (v_head > 0.) d = max(abs(v_at.y) - v_wide * (1. - v_at.x / v_long), -v_at.x - (v_wide - v_head)); else d = length(vec2(v_at.x - clamp(v_at.x, 0., v_long), v_at.y)) - v_wide;
-      vec4 c = at < v_way.y * v_run.z || (v_head > 0. && v_way.y > .98) ? v_lit : v_tone; float a = clamp(.5 - d / max(fwidth(d), 1e-5), 0., 1.) * c.a * v_way.z; if (a < .01) discard; color = vec4(mix(c.rgb, u_haze.rgb, u_haze.a), a); }`];
+      vec4 c = at < v_way.y * v_run.z || (v_head > 0. && v_way.y > .98) ? v_lit : v_tone; float a = clamp(.5 - d / max(fwidth(d), 1e-5), 0., 1.) * c.a * v_way.z; if (a < .01) discard; color = vec4(c.rgb, a); }`];
 
   const built = ([vs, fs]) => {
     const p = gl.createProgram();
@@ -80,8 +80,8 @@ function Painter(canvas) {
   /* ---- what stands on the board: lists of numbers, one row for each thing ---- */
   const strip = (cols) => { const v = []; for (let c = 0; c <= cols; c++) v.push(c / cols, 0, c / cols, 1); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); return { b, n: v.length / 2 }; };
   const mesh = { plate: strip(10), letter: strip(1), line: strip(1) };             // a note is bent, so it has some folds
-  function list(kind, rows, often) {
-    const vao = gl.createVertexArray(), b = gl.createBuffer(), wide = SHAPE[kind].reduce((a, n) => a + n), l = { kind, vao, n: 0, set(rows) { l.n = rows.length / wide; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rows), often ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); } };
+  function list(kind, rows) {
+    const vao = gl.createVertexArray(), b = gl.createBuffer(), wide = SHAPE[kind].reduce((a, n) => a + n), l = { kind, vao, n: 0, set(rows) { l.n = rows.length / wide; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(rows), gl.STATIC_DRAW); } };
     gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, mesh[kind].b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     l.set(rows); let at = 0; SHAPE[kind].forEach((n, i) => { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, n, gl.FLOAT, false, wide * 4, at * 4); gl.vertexAttribDivisor(i + 1, 1); at += n; });
     gl.bindVertexArray(null); return l;
@@ -133,8 +133,8 @@ function Painter(canvas) {
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
-  /* One frame, in a haze if one is given (its colour, and how thick it is). The camera: the point looked at (x, y), how large one unit is there (s), tilt and turn, and where in the window that point is to lie (ax, ay, from its middle). */
-  function paint(ground, { x, y, s, tilt = 0, turn = 0, ax = 0, ay = 0, lens }, order, haze = [0, 0, 0, 0]) {
+  /* One frame. The camera: the point looked at (x, y), how large one unit is there (s), tilt and turn, and where in the window that point is to lie (ax, ay, from its middle). */
+  function paint(ground, { x, y, s, tilt = 0, turn = 0, ax = 0, ay = 0, lens }, order) {
     const w = canvas.clientWidth, h = canvas.clientHeight, far = lens / s, near = Math.max(.5, far * .06), back = far * 30;
     gl.viewport(0, 0, canvas.width, canvas.height); gl.depthMask(true); gl.clearColor(ground[0], ground[1], ground[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
@@ -142,7 +142,7 @@ function Painter(canvas) {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sheet); gl.activeTexture(gl.TEXTURE0 + 3);
     for (const { p, u } of Object.values(programs)) {
       gl.useProgram(p); gl.uniform4f(u.u_cam, x, y, far, lens); gl.uniform4f(u.u_turn, Math.sin(tilt), Math.cos(tilt), Math.sin(turn), Math.cos(turn)); gl.uniform4f(u.u_view, w / 2, h / 2, ax, ay);
-      gl.uniform2f(u.u_deep, (back + near) / (back - near), -2 * back * near / (back - near)); gl.uniform1i(u.u_pose, 0); gl.uniform4f(u.u_haze, ...haze); if (u.u_ways) gl.uniform1i(u.u_ways, 1); if (u.u_letters) gl.uniform1i(u.u_letters, 2);
+      gl.uniform2f(u.u_deep, (back + near) / (back - near), -2 * back * near / (back - near)); gl.uniform1i(u.u_pose, 0); if (u.u_ways) gl.uniform1i(u.u_ways, 1); if (u.u_letters) gl.uniform1i(u.u_letters, 2);
     }
     for (const [l, deep] of order) {                                            // deep: 0 lies on the board, 1 stands in the way of what is behind it, 2 is hidden behind that and hides nothing
       if (!l.n) continue; deep ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST); gl.depthMask(deep === 1);

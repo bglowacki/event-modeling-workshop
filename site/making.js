@@ -31,7 +31,7 @@ const Making = (() => {
   const inside = (p, i) => { const [x, y, w, h] = O.cards[i]; return p[0] > x - 12 && p[0] < x + w + 12 && p[1] > y - 12 && p[1] < y + h + 12; }, ends = arrows.map(p => [p[0], p.at(-1)].map(e => O.cards.findIndex((_, i) => inside(e, i))));
 
   /* Which step brings a note, and how early in it: what stands near the beginning comes first. */
-  const STEP = { event: 'events', screen: 'screens', processor: 'commands', command: 'commands', view: 'views', problem: 'rules', question: 'rules', assumption: 'rules' }, LINE = 631.8;      // all events stand in one line, until it's clear whose they are
+  const RULE = all + O.sheets.findIndex(s => /already/.test(s[4].map(l => l[4]).join(' '))), STEP = { event: 'events', screen: 'screens', processor: 'commands', command: 'commands', view: 'views', problem: 'rules', question: 'rules', assumption: 'rules' }, LINE = 631.8;      // all events stand in one line, until it's clear whose they are
   const notes = Array.from({ length: N }, (_, i) => { const [x, y, w, h, kind] = box(i); return { x: x + w / 2, y: y + h / 2, h, kind: i < all ? kind : 'rule', step: i < all ? STEP[kind] : 'rules', outside: i < all && kind === 'event' && y > 700 }; });
   for (const k of STEPS) { const mates = notes.filter(n => n.step === k).sort((a, b) => a.x - b.x); mates.forEach((n, i) => n.rank = mates.length > 1 ? i / (mates.length - 1) : 0); }
   { const e = notes.filter(n => n.step === 'events').sort((a, b) => a.x - b.x), spot = [2, 9, 6, 12, 0, 7, 4, 10, 13, 1, 11, 5, 8, 3]; e.forEach((n, i) => { const s = spot[i % 14], row = s % 3, col = Math.floor(s / 3), dx = chance(-22, 22), dy = chance(-18, 18), lean = chance(-.34, .34); n.wide = [430 + col * 212 + row * 34 + dx, 400 + row * 148 + (col % 2) * 46 + dy, lean]; n.narrow = [708 + (s % 3) * 178 + dx * .4, 334 + col * 95 + (s % 3) * 18 + dy * .4, lean * .7]; }); }      // where they lie about first
@@ -102,7 +102,7 @@ const Making = (() => {
     const cam = (x, y, s, ax, ay, tilt = 0, turn = 0) => ({ x, y, s, ax: ax * w - w / 2, ay: ay * h - h / 2, tilt, turn, lens }), wide = phone ? w : w * .62, near = phone ? clamp(Math.min(w / 640, h / 840), .42, 2) : clamp(Math.min(wide / 760, h / 560), .62, 2), at = phone ? .5 : .67, big = phone ? 1.28 : 1, [bx, by] = land(BOARD.land.counts[0][0][0] + 12.5, BOARD.land.counts[0][0][1] + 11);
     const S = (x, y, s, tilt, turn, ay = .62) => cam(x, y, near * s, at, phone ? ay * .5 : ay, tilt, turn);
     cams = { hold: cam(900, 640, near * .62, phone ? .5 : .72, phone ? .5 : .88, 1.2, -.42), say: cam(900, 640, near * .66, at, phone ? .46 : .86, 1.14, -.3), events: phone ? S(892, 540, .93, .7, -.06, .6) : S(880, 560, .68, .66, -.06, .6), plot: S(330, 600, .84, 1.08, -.8, .7),
-      screens: S(300, 440, .84, .98, -.56, .62), commands: S(330, 440, .84, 1.02, -.66, .62), views: S(380, 450, .8, .96, -.46, .6), systems: S(phone ? 420 : 560, 640, .62 * big, .76, -.3, .6), rules: S(phone ? 640 : 590, phone ? 900 : 800, .64 * big, .8, -.22, .56),
+      screens: S(300, 440, .84, .98, -.56, .62), commands: S(330, 440, .84, 1.02, -.66, .62), views: S(380, 450, .8, .96, -.46, .6), systems: S(phone ? 420 : 560, 640, .62 * big, .76, -.3, .6), rules: S(phone ? 700 : 716, phone ? 900 : 850, .66 * big, .8, -.2, .56),
       road: cam(0, 0, phone ? clamp(w / 360, .8, 1.2) : clamp(Math.min(w / 860, h / 470), .9, 1.9), phone ? .5 : .56, phone ? .4 : .72, 1.17, phone ? -1.3 : -1.02), all: cam(LONG / 2, LOW / 2, (w - 40) / (LONG + 240), .5, .5),
       land: phone ? cam(...land(288, 247), (w - 26) / (520 * F), .5, .33) : cam(...land(288, 247), Math.min(w * .62 / (520 * F), (h - 110) / (332 * F)), .655, .5), blue: cam(bx, by, Math.hypot(w, h) / (15 * F), .5, .5) };
     for (const n of notes) if (n.wide) n.heap = phone ? n.narrow : n.wide;
@@ -142,7 +142,7 @@ const Making = (() => {
       let x = n.x, y = n.y, stand = high * (n.kind === 'rule' ? .62 : 1), spin = -c.turn, lift = 0, q = 1;
       if (n.heap) { q = ease(comes(b.plot, n.rank * .9, .5)); const line = n.outside ? mix(LINE, n.y, split) : n.y; x = mix(n.heap[0], n.x, q); y = mix(n.heap[1], line, q); stand = mix(high * .34, stand, q); spin = mix(n.heap[2] - c.turn * .6, spin, q); lift = Math.sin(Math.PI * q) * 130 + (n.outside ? Math.sin(Math.PI * split) * 60 : 0); }
       const passing = b.check > 0 ? 1 - ease(depth(x, y), 90, 400) * ease(b.check, .1, .2) : 1, up = flat * passing; stand *= up; spin *= up;
-      const near_ = k >= 0 && b.check > .08 && b.rise < .2 ? Math.exp(-((passed(k) / 90) ** 2)) : 0; let bend = .16 * up + near_ * .14, roll = 0, size = 1 + near_ * .1, alpha = 1;
+      const told = i === RULE ? ease(b.rules, .62, .78) * (1 - ease(b.check, 0, .1)) : 0, near_ = told ? told * 1.3 : k >= 0 && b.check > .08 && b.rise < .2 ? Math.exp(-((passed(k) / 90) ** 2)) : 0; let bend = .16 * up + near_ * .14, roll = 0, size = 1 + near_ * .1, alpha = 1;
       if (p < 1) { const s = afloat(i), land_ = p > .82 ? spring((p - .82) / .18) : 0; x = mix(s.x, x, e); y = mix(s.y, y, e); lift = mix(s.z, lift, e) + Math.sin(Math.PI * e) * 70; stand = mix(s.stand, stand, e); spin = mix(s.spin, spin, e); roll = mix(s.roll, 0, e) + Math.sin(Math.PI * e) * whirl[i].lean * 3; bend = mix(s.bend, bend, e); size = mix(1, 1, land_); }
       away[i] = [x - n.x, y - n.y, lift]; alpha *= 1 - gone; brush.pose(i, { dx: x - n.x, dy: y - n.y, lift: lift + near_ * 10 * flat, stand, roll, spin, alpha, size, bend });
       const low = Math.max(0, lift); brush.pose(SHADE + i, { dx: x - n.x + low * .12, dy: y - n.y + low * .16, spin, alpha: alpha * own * e * .24 * clamp(1 - low / 420) * (.35 + .65 * up) });
@@ -191,6 +191,7 @@ const Making = (() => {
   async function begin() {
     await Promise.all([500, 600, 700].map(n => document.fonts.load(`${n} 16px "Barlow Semi Condensed"`))).catch(() => 0);
     furnish(); born = performance.now() - 40000; if (moving()) { measure(); draw(now = target()); } root.classList.add('drawn');
+    if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') { const come = () => to(location.hash, 'instant'); come(); if (document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(come)), { once: true }); }      // when all is loaded, the browser goes to the address once more, by its own lights
     new IntersectionObserver(([e]) => { seenIt = e.isIntersecting; wake(); }).observe(stage);
     addEventListener('scroll', wake, { passive: true }); new ResizeObserver(again).observe(stage); FLAT.addEventListener('change', again);
     addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { aim = [(e.clientX / innerWidth - .5) * 2, (e.clientY / innerHeight - .5) * 2]; wake(); } }, { passive: true });
@@ -204,7 +205,8 @@ const Making = (() => {
   play.addEventListener('click', () => { if (going) { halt(); return; } let v = target(), t0 = performance.now(); if (v >= WHOLE - .02) return; play.setAttribute('aria-pressed', 'true'); const on = t => { v = Math.min(WHOLE, v + Math.min(.05, (t - t0) / 1000) * pace(v)); t0 = t; scrollTo({ top: place(v), behavior: 'instant' }); if (v >= WHOLE) halt(); else going = requestAnimationFrame(on); }; going = requestAnimationFrame(on); });
   for (const k of ['wheel', 'touchstart']) addEventListener(k, e => { if (!play.contains(e.target)) halt(); }, { passive: true });
   addEventListener('keydown', e => { if (!play.contains(e.target) || !/^(Enter| )$/.test(e.key)) halt(); });
-  ticks.forEach((e, i) => e.addEventListener('click', ev => { ev.preventDefault(); halt(); scrollTo({ top: place(START[STEPS[i]] + BEATS[STEPS[i]] * .82), behavior: 'smooth' }); }));
+  const to = (hash, how) => { const k = /^#step-(\w+)$/.exec(hash)?.[1]; if (!(k in START) || !root.classList.contains('moves')) return false; halt(); scrollTo({ top: place(START[k] + BEATS[k] * .82), behavior: how }); return true; };      // a link to a step leads to its moment
+  document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="#step-"]'); if (a && to(a.hash, 'smooth')) e.preventDefault(); });
   // whoever walks through it with the keyboard is taken to where a button stands
   stage.addEventListener('focusin', e => { const s = e.target.closest('[data-stop], #flag'); if (!s || !s.classList.contains('off') || e.target.closest('.ticks, .guide')) return; const k = s.dataset.stop; halt(); scrollTo({ top: k ? place(START[k] + BEATS[k] * .7) : 0, behavior: 'instant' }); });
   const ready = begin();

@@ -258,6 +258,8 @@ def test_one_can_begin_in_the_head_or_in_the_code():
 
 
 def test_it_plays_by_itself_until_somebody_moves():
+    with page(link="#step-views") as p:                                    # and a link to a step leads to its moment
+        p.wait_for_function("Making.at > Making.START.views && Making.at < Making.START.systems")
     with page() as p:
         p.click("#play")
         p.wait_for_function("scrollY > 60")
