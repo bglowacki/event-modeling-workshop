@@ -4,154 +4,210 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model your system with Claude: event-modeling-workshop</title>
-<meta name="description" content="A plugin for Claude. Talk your system through, or let Claude read its code, and step by step you get an event model of it on one board.">
+<meta name="description" content="A plugin for Claude. Say what your system should do, or point at its code, and step by step you get an event model that your team agrees on and an agent can build from.">
 <meta name="theme-color" content="#15171a">
 <link rel="canonical" href="https://bglowacki.github.io/event-modeling-workshop/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://bglowacki.github.io/event-modeling-workshop/">
 <meta property="og:title" content="Model your system with Claude">
-<meta property="og:description" content="Talk it through, or let it read your code. Step by step you get an event model: what your system does, in the order it happens, on one board.">
+<meta property="og:description" content="Say what it should do, or point at your code. Step by step you get an event model that your team agrees on and an agent can build from.">
 <meta property="og:image" content="https://bglowacki.github.io/event-modeling-workshop/site/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The words Model your system with Claude, beside a whirl of sticky notes in many colours.">
+<meta property="og:image:alt" content="The words Model your system with Claude on orange, beside a white board with notes in orange, blue, green and white, joined by arrows.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="site/icon.svg" type="image/svg+xml">
 <link rel="preload" href="site/fonts/barlow-semi-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site/site.css">
-<script>document.documentElement.classList.add('js');</script>
+<script>document.documentElement.classList.add('js'); if (!matchMedia('(max-height:479px),(min-width:600px) and (max-height:559px),(min-width:600px) and (max-width:1199px) and (max-height:599px)').matches) document.documentElement.classList.add('moves');</script>
 </head>
 <body>
 <a id="past" href="#say">Past the moving part, to what you can say</a>
-<header class="bar"><a class="mark" href="#top"><svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><rect x="1" y="1" width="20" height="9" rx="2" fill="#fff"/><rect x="1" y="12" width="20" height="5.4" rx="1.6" fill="#74c0fc"/><rect x="1" y="19.6" width="20" height="5.4" rx="1.6" fill="#ffa94d"/></svg>event-modeling-workshop</a><a id="count" href="#visit" hidden></a><nav aria-label="On this page"><a href="#step-say">How it's made</a><a href="#say">What you say</a><a href="#read">What you get</a><a href="#method">Event Modeling?</a><a href="https://github.com/bglowacki/event-modeling-workshop">GitHub</a></nav><a class="btn" href="#add">Add to Claude</a></header>
-<main id="top"><!--still parts--><svg viewBox="0 0 1 1" class="away" aria-hidden="true"><g id="e0"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderPlacedEvent</text></g><g id="e1"><rect x="0" y="0" width="168" height="55.5" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">RestaurantOrder</text><text x="11" y="42.1" font-size="16" font-weight="600" class="k-text k-on">PlacedEvent</text></g><g id="e2"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderAcceptedEvent</text></g><g id="e3"><rect x="0" y="0" width="168" height="55.5" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">RestaurantOrder</text><text x="11" y="42.1" font-size="16" font-weight="600" class="k-text k-on">PreparedEvent</text></g><g id="e4"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderPreparedEvent</text></g><g id="e5"><rect x="0" y="0" width="168" height="55.5" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">ShipmentAssigned</text><text x="11" y="42.2" font-size="16" font-weight="600" class="k-text k-on">Event</text></g><g id="e6"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderCollectedEvent</text></g><g id="e7"><rect x="0" y="0" width="168" height="55.5" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">ShipmentDelivered</text><text x="11" y="42.2" font-size="16" font-weight="600" class="k-text k-on">Event</text></g><g id="e8"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderDeliveredEvent</text></g><g id="e9"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderPayedEvent</text></g><g id="e10"><rect x="0" y="0" width="168" height="55.5" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">RestaurantOrder</text><text x="11" y="42.1" font-size="16" font-weight="600" class="k-text k-on">RejectedEvent</text></g><g id="e11"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderRejectedEvent</text></g><g id="e12"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">ShipmentExpiredEvent</text></g><g id="e13"><rect x="0" y="0" width="168" height="37.2" rx="6" class="k-event"/><text x="11" y="23.9" font-size="16" font-weight="600" class="k-text k-on">OrderExpiredEvent</text></g><g id="p-lanes"><rect x="0" y="0" width="1230" height="119.8" rx="0" class="k-band"/><rect x="0" y="125.8" width="1230" height="174.1" rx="0" class="k-band"/><rect x="0" y="305.9" width="1230" height="101.6" rx="0" class="k-band"/><rect x="0" y="413.5" width="1230" height="141.7" rx="0" class="k-band"/><rect x="0" y="561.2" width="1230" height="105.2" rx="0" class="k-band"/><rect x="0" y="672.5" width="1230" height="123.5" rx="0" class="k-band"/><rect x="0" y="801.9" width="1230" height="123.5" rx="0" class="k-band"/><text x="8" y="16.1" font-size="14" font-weight="500" class="k-text k-soft">Order (system)</text><text x="8" y="141.9" font-size="14" font-weight="500" class="k-text k-soft">Customer</text><text x="8" y="322" font-size="14" font-weight="500" class="k-text k-soft">Manager</text><text x="8" y="429.6" font-size="14" font-weight="500" class="k-text k-soft">Commands and views</text><text x="8" y="577.3" font-size="14" font-weight="500" class="k-text k-soft">Order (from code)</text><text x="8" y="688.6" font-size="14" font-weight="500" class="k-text k-soft">Restaurant (outside)</text><text x="8" y="818" font-size="14" font-weight="500" class="k-text k-soft">Courier (outside)</text></g><g id="p-floor"><rect x="0" y="0" width="1230" height="800" rx="14" class="k-band"/></g><g id="p-time"><path d="M20,690H1206" class="k-way k-ink"/><path d="M1224,690l-26,-12v24z" class="k-tip k-ink"/></g><g id="p-ours"><rect x="24" y="613.2" width="168" height="37.2" rx="6" class="k-event"/><text x="35" y="637.1" font-size="16" font-weight="600" class="k-text k-on">OrderPlacedEvent</text><rect x="1044" y="613.2" width="168" height="37.2" rx="6" class="k-event"/><text x="1055" y="637.1" font-size="16" font-weight="600" class="k-text k-on">OrderAcceptedEvent</text></g><g id="p-line"><rect x="636" y="604.1" width="168" height="55.5" rx="6" class="k-event"/><text x="647" y="628" font-size="16" font-weight="600" class="k-text k-on">RestaurantOrder</text><text x="647" y="646.2" font-size="16" font-weight="600" class="k-text k-on">PlacedEvent</text></g><g id="p-theirs"><rect x="636" y="724.5" width="168" height="55.5" rx="6" class="k-event"/><text x="647" y="748.4" font-size="16" font-weight="600" class="k-text k-on">RestaurantOrder</text><text x="647" y="766.6" font-size="16" font-weight="600" class="k-text k-on">PlacedEvent</text></g><g id="p-screens"><rect x="24" y="152.8" width="168" height="131.1" rx="6" class="k-ui k-edge"/><rect x="35" y="251.1" width="89.1" height="22.8" rx="15" class="k-action"/><text x="35" y="176.7" font-size="16" font-weight="600" class="k-text k-on">Orders</text><text x="35" y="198.2" font-size="14" font-weight="500" class="k-text k-on">menus</text><text x="35" y="219.5" font-size="14" font-weight="500" class="k-text k-on">line items</text><text x="35" y="240.9" font-size="14" font-weight="500" class="k-text k-on">delivery address</text><text x="45" y="267.2" font-size="14" font-weight="500" class="k-text k-on">Create order</text><rect x="228" y="225.3" width="168" height="58.6" rx="6" class="k-ui k-edge"/><text x="239" y="249.2" font-size="16" font-weight="600" class="k-text k-on">Orders</text><text x="239" y="270.7" font-size="14" font-weight="500" class="k-text k-on">my orders and their state</text></g><g id="p-commands"><rect x="24" y="465.5" width="168" height="37.2" rx="6" class="k-command"/><text x="35" y="489.4" font-size="16" font-weight="600" class="k-text k-on">PlaceOrderCommand</text><rect x="432" y="27" width="168" height="76.8" rx="6" class="k-ui k-edge"/><text x="443" y="50.9" font-size="16" font-weight="600" class="k-text k-on">⚙ Place the</text><text x="443" y="69.1" font-size="16" font-weight="600" class="k-text k-on">restaurant order</text><text x="443" y="90.6" font-size="14" font-weight="500" class="k-text k-on">calls Restaurant</text><rect x="1044" y="66.6" width="168" height="37.2" rx="6" class="k-ui k-edge"/><text x="1055" y="90.5" font-size="16" font-weight="600" class="k-text k-on">⚙ Accept the order</text><rect x="1044" y="465.5" width="168" height="37.2" rx="6" class="k-command"/><text x="1055" y="489.4" font-size="16" font-weight="600" class="k-text k-on">AcceptOrderCommand</text><path d="M108,284 L108,461" class="k-way k-line"/><path d="M108,463l-5,-12l10.1,0z" class="k-tip k-line"/><path d="M108,503 L108,608" class="k-way k-line"/><path d="M108,610l-5,-12l10.1,0z" class="k-tip k-line"/><path d="M1128,104 L1128,461" class="k-way k-line"/><path d="M1128,463l-5,-12l10.1,0z" class="k-tip k-line"/><path d="M1128,503 L1128,608" class="k-way k-line"/><path d="M1128,610l-5,-12l10.1,0z" class="k-tip k-line"/></g><g id="p-views"><rect x="228" y="465.5" width="168" height="37.2" rx="6" class="k-view"/><text x="239" y="489.4" font-size="16" font-weight="600" class="k-text k-on">OrderModel</text><rect x="432" y="465.5" width="168" height="55.5" rx="6" class="k-ghost"/><text x="443" y="489.4" font-size="16" font-weight="600" class="k-text k-on">??? Orders awaiting a</text><text x="443" y="507.7" font-size="16" font-weight="600" class="k-text k-on">restaurant order</text><rect x="840" y="465.5" width="168" height="55.5" rx="6" class="k-ghost"/><text x="851" y="489.4" font-size="16" font-weight="600" class="k-text k-on">??? Orders the</text><text x="851" y="507.7" font-size="16" font-weight="600" class="k-text k-on">restaurant has taken</text><path d="M132,613 L132,566 Q132,558 140,558 L328,558 Q336,558 336,550 L336,508" class="k-way k-line"/><path d="M336,506l5,12l-10.1,0z" class="k-tip k-line"/><path d="M336,466 L336,289" class="k-way k-line"/><path d="M336,287l5,12l-10.1,0z" class="k-tip k-line"/><path d="M132,613 L132,572 Q132,564 140,564 L532,564 Q540,564 540,556 L540,526" class="k-way k-line"/><path d="M540,524l5,12l-10.1,0z" class="k-tip k-line"/><path d="M540,466 L540,109" class="k-way k-line"/><path d="M540,107l5,12l-10.1,0z" class="k-tip k-line"/><path d="M948,466 L948,136 Q948,128 956,128 L1144,128 Q1152,128 1152,120 L1152,109" class="k-way k-line"/><path d="M1152,107l5,12l-10.1,0z" class="k-tip k-line"/></g><g id="p-ends"><path d="M744,724 L744,566 Q744,558 752,558 L940,558 Q948,558 948,550 L948,526" class="k-way k-line"/><path d="M948,524l5,12l-10.1,0z" class="k-tip k-line"/></g><g id="p-rules"><rect x="0" y="931.4" width="1230" height="153.5" rx="0" class="k-band"/><rect x="0" y="1090.9" width="1230" height="294.9" rx="0" class="k-band"/><rect x="432" y="958.4" width="168" height="110.5" rx="6" class="k-problem"/><text x="442" y="980.5" font-size="14" font-weight="500" class="k-text k-on">! Naming: what waits for</text><text x="442" y="999.4" font-size="14" font-weight="500" class="k-text k-on">the restaurant and courier</text><text x="442" y="1018.3" font-size="14" font-weight="500" class="k-text k-on">is kept in the order's</text><text x="442" y="1037.2" font-size="14" font-weight="500" class="k-text k-on">process, with no name of</text><text x="442" y="1056.1" font-size="14" font-weight="500" class="k-text k-on">its own</text><rect x="1044" y="958.4" width="168" height="91.6" rx="6" class="k-question"/><text x="1054" y="980.5" font-size="14" font-weight="500" class="k-text k-on">? Should an order the</text><text x="1054" y="999.4" font-size="14" font-weight="500" class="k-text k-on">restaurant took a second</text><text x="1054" y="1018.3" font-size="14" font-weight="500" class="k-text k-on">time be accepted again, or</text><text x="1054" y="1037.2" font-size="14" font-weight="500" class="k-text k-on">refused?</text><rect x="24" y="1117.9" width="168" height="104.2" rx="6" class="k-ground k-edge"/><rect x="31" y="1148.4" width="154" height="39.5" rx="4" class="k-command"/><rect x="31" y="1190.8" width="154" height="23.2" rx="4" class="k-event"/><text x="31" y="1138" font-size="14" font-weight="600" class="k-text">A customer places an order</text><text x="37" y="1164.5" font-size="14" font-weight="500" class="k-text k-on">When</text><text x="70.8" y="1164.5" font-size="14" font-weight="600" class="k-text k-on">PlaceOrder</text><text x="37" y="1180.7" font-size="14" font-weight="600" class="k-text k-on">Command</text><text x="37" y="1206.9" font-size="14" font-weight="500" class="k-text k-on">Then</text><text x="67.2" y="1206.9" font-size="14" font-weight="600" class="k-text k-on">OrderPlacedEvent</text><rect x="228" y="1117.9" width="168" height="135.7" rx="6" class="k-ground k-edge"/><rect x="235" y="1164.9" width="154" height="23.2" rx="4" class="k-event"/><rect x="235" y="1191.1" width="154" height="54.4" rx="4" class="k-view"/><text x="235" y="1138" font-size="14" font-weight="600" class="k-text">A placed order is listed as</text><text x="235" y="1154.5" font-size="14" font-weight="600" class="k-text">placed</text><text x="241" y="1181" font-size="14" font-weight="500" class="k-text k-on">Given</text><text x="274.1" y="1181" font-size="14" font-weight="600" class="k-text k-on">OrderPlacedEvent</text><text x="241" y="1207.2" font-size="14" font-weight="500" class="k-text k-on">Then</text><text x="271.2" y="1207.2" font-size="14" font-weight="600" class="k-text k-on">OrderModel</text><text x="241" y="1223.6" font-size="13" font-weight="500" class="k-text k-on">o-17 · PLACED · 2 ×</text><text x="241" y="1238.6" font-size="13" font-weight="500" class="k-text k-on">Margherita</text><rect x="636" y="1117.9" width="168" height="146.7" rx="6" class="k-ground k-edge"/><rect x="643" y="1148.4" width="154" height="23.2" rx="4" class="k-event"/><rect x="643" y="1174.6" width="154" height="39.5" rx="4" class="k-command"/><rect x="643" y="1217.1" width="154" height="39.5" rx="4" class="k-event"/><text x="643" y="1138" font-size="14" font-weight="600" class="k-text">A placed order is accepted</text><text x="649" y="1164.5" font-size="14" font-weight="500" class="k-text k-on">Given</text><text x="682.1" y="1164.5" font-size="14" font-weight="600" class="k-text k-on">OrderPlacedEvent</text><text x="649" y="1190.7" font-size="14" font-weight="500" class="k-text k-on">When</text><text x="682.8" y="1190.7" font-size="14" font-weight="600" class="k-text k-on">AcceptOrder</text><text x="649" y="1206.9" font-size="14" font-weight="600" class="k-text k-on">Command</text><text x="649" y="1233.2" font-size="14" font-weight="500" class="k-text k-on">Then</text><text x="679.2" y="1233.2" font-size="14" font-weight="600" class="k-text k-on">OrderAccepted</text><text x="649" y="1249.4" font-size="14" font-weight="600" class="k-text k-on">Event</text><rect x="840" y="1117.9" width="168" height="205.7" rx="6" class="k-ground k-edge"/><rect x="847" y="1164.9" width="154" height="23.2" rx="4" class="k-event"/><rect x="847" y="1191.1" width="154" height="23.2" rx="4" class="k-event"/><rect x="847" y="1217.4" width="154" height="39.5" rx="4" class="k-command"/><text x="847" y="1138" font-size="14" font-weight="600" class="k-text">An order that was already</text><text x="847" y="1154.5" font-size="14" font-weight="600" class="k-text">rejected can't be accepted</text><text x="853" y="1181" font-size="14" font-weight="500" class="k-text k-on">Given</text><text x="886.1" y="1181" font-size="14" font-weight="600" class="k-text k-on">OrderPlacedEvent</text><text x="853" y="1207.2" font-size="14" font-weight="500" class="k-text k-on">and</text><text x="876.1" y="1207.2" font-size="14" font-weight="600" class="k-text k-on">OrderRejectedEvent</text><text x="853" y="1233.5" font-size="14" font-weight="500" class="k-text k-on">When</text><text x="886.8" y="1233.5" font-size="14" font-weight="600" class="k-text k-on">AcceptOrder</text><text x="853" y="1249.7" font-size="14" font-weight="600" class="k-text k-on">Command</text><text x="853" y="1275.9" font-size="14" font-weight="500" class="k-text">Then</text><text x="883.2" y="1275.9" font-size="14" font-weight="600" class="k-text">refused: the order</text><text x="853" y="1292.2" font-size="14" font-weight="600" class="k-text">is no longer waiting for</text><text x="853" y="1308.4" font-size="14" font-weight="600" class="k-text">the restaurant</text></g></svg><!--/still-->
+<header class="bar"><a class="mark" href="#top"><svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><rect x="1" y="1" width="20" height="9" rx="2" fill="#fff"/><rect x="1" y="12" width="20" height="5.4" rx="1.6" fill="#74c0fc"/><rect x="1" y="19.6" width="20" height="5.4" rx="1.6" fill="#ffa94d"/></svg>event-modeling-workshop</a><nav aria-label="On this page"><a href="#step-say">How it's made</a><a href="#say">What you say</a><a href="#read">What you get</a><a href="#method">Event Modeling?</a><a href="https://github.com/bglowacki/event-modeling-workshop">GitHub</a></nav><a class="btn" href="#add">Add to Claude</a></header>
+<main id="top">
 
 <section id="make" data-way="head" aria-label="How a model is made">
-  <div class="stage">
-    <canvas aria-hidden="true"></canvas>
-    <div id="flag"><div>
-      <h1>Model your system with Claude.</h1>
-      <p class="lead">Talk it through, or let it read your code. Step by step you get an event model: what your system does, in the order it happens, on one board.</p>
-      <div class="do"><a class="btn" href="#add">Add to Claude</a><a class="btn quiet" href="examples/order-demo/board.html#tour" data-event="ExampleOpened">See a finished board</a></div></div><picture class="still"><source srcset="site/swirl-dark.webp" media="(prefers-color-scheme: dark)"><img src="site/swirl-light.webp" width="760" height="842" alt=""></picture></div>
-    <article class="stop" data-stop="say" id="step-say"><div class="tells"><h2>It's all there already.</h2><p>In your head, or in your code. Claude gets it onto a board with you, one question at a time. Take a food delivery, for example:</p>
-      <div class="switch" role="group" aria-label="Where is your system?"><button type="button" data-way="head" aria-pressed="true">In my head</button><button type="button" data-way="code" aria-pressed="false">In my code</button></div>
-      <div class="way by-head"><p class="talk you" data-n="0"><b>You</b> Let's model how an order gets delivered.</p></div>
-      <div class="way by-code"><p class="talk you" data-n="0"><b>You</b> <code>/event-modeling-workshop:inverse-event-modeling order</code></p></div></div></article>
-    <article class="stop" data-stop="events" id="step-events"><div class="still"><!--still events--><svg viewBox="0 0 1230 660" role="img" aria-label="Fourteen orange notes, one for everything that can happen, lie about without an order."><use href="#p-floor"/><use href="#e0" transform="translate(88 470) rotate(-9)"/><use href="#e1" transform="translate(748 144) rotate(9)"/><use href="#e2" transform="translate(512 90) rotate(8)"/><use href="#e3" transform="translate(984 90) rotate(7)"/><use href="#e4" transform="translate(40 90) rotate(6)"/><use href="#e5" transform="translate(536 280) rotate(5)"/><use href="#e6" transform="translate(300 334) rotate(4)"/><use href="#e7" transform="translate(772 334) rotate(3)"/><use href="#e8" transform="translate(1008 280) rotate(2)"/><use href="#e9" transform="translate(64 280) rotate(1)"/><use href="#e10" transform="translate(796 524) rotate(0)"/><use href="#e11" transform="translate(324 524) rotate(-1)"/><use href="#e12" transform="translate(560 470) rotate(-2)"/><use href="#e13" transform="translate(276 144) rotate(-3)"/></svg><!--/still--></div><div class="tells"><h2>What happens?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> An order comes in. What happens until it's at the door?</p><p class="talk you" data-n="1"><b>You</b> It's placed, accepted, prepared, collected, delivered.</p><p class="talk" data-n="2"><b>Claude</b> And when something goes wrong?</p><p class="talk you" data-n="3"><b>You</b> The restaurant turns it down. Or nobody comes for it.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> I've gone through everything that is stored, sent or refused. 14 things can happen here.</p></div></div></article>
-    <article class="stop" data-stop="plot" id="step-plot"><div class="still"><!--still plot--><svg viewBox="0 0 1230 800" role="img" aria-label="The orange notes stand in one line, from left to right."><use href="#p-floor"/><use href="#p-time"/><use href="#p-ours"/><use href="#p-line"/></svg><!--/still--></div><div class="tells"><h2>In which order?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> Can a courier collect it before it's prepared?</p><p class="talk you" data-n="1"><b>You</b> No. And nobody cooks before it's accepted.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> Every step checks what has to come first. That makes one line, from the click to the door.</p></div></div></article>
-    <article class="stop" data-stop="screens" id="step-screens"><div class="still"><!--still screens--><svg viewBox="0 0 1230 800" role="img" aria-label="Above them stand two white screens."><use href="#p-floor"/><use href="#p-time"/><use href="#p-ours"/><use href="#p-line"/><use href="#p-screens"/></svg><!--/still--></div><div class="tells"><h2>Who sees what?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> Where does the customer order, and where does she look afterwards?</p><p class="talk you" data-n="1"><b>You</b> On one page. Her orders are right below.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> The customer orders and looks on one page. The manager's page only says TODO.</p></div></div></article>
-    <article class="stop" data-stop="commands" id="step-commands"><div class="still"><!--still commands--><svg viewBox="0 0 1230 800" role="img" aria-label="Blue notes lead from the screens to the orange notes."><use href="#p-floor"/><use href="#p-time"/><use href="#p-ours"/><use href="#p-line"/><use href="#p-screens"/><use href="#p-commands"/></svg><!--/still--></div><div class="tells"><h2>Who asks for it?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> Who accepts an order: somebody, or the system?</p><p class="talk you" data-n="1"><b>You</b> The system, as soon as the restaurant has taken it.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> One button, and six requests that the system sends by itself. An order can be marked as paid too, but nothing ever does it.</p></div></div></article>
-    <article class="stop" data-stop="views" id="step-views"><div class="still"><!--still views--><svg viewBox="0 0 1230 800" role="img" aria-label="Green and grey notes lead from the orange notes back to the screens."><use href="#p-floor"/><use href="#p-time"/><use href="#p-ours"/><use href="#p-line"/><use href="#p-screens"/><use href="#p-commands"/><use href="#p-views"/></svg><!--/still--></div><div class="tells"><h2>Who needs to know?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> What does she see when it's rejected?</p><p class="talk you" data-n="1"><b>You</b> Good point. That it's rejected.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> A rejected order still shows as placed in the customer's list. On purpose?</p></div></div></article>
-    <article class="stop" data-stop="systems" id="step-systems"><div class="still"><!--still systems--><svg viewBox="0 0 1230 800" role="img" aria-label="Every system has a lane, and the notes that come from elsewhere have moved into theirs."><use href="#p-lanes"/><use href="#p-ours"/><use href="#p-theirs"/><use href="#p-screens"/><use href="#p-commands"/><use href="#p-views"/><use href="#p-ends"/></svg><!--/still--></div><div class="tells"><h2>Whose is it?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> What of this is yours, and what do you only hear about?</p><p class="talk you" data-n="1"><b>You</b> The orders. The kitchen and the couriers tell us the rest.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> Six of the 14 come from two other systems, Restaurant and Courier.</p></div></div></article>
-    <article class="stop" data-stop="rules" id="step-rules"><div class="still"><!--still rules--><svg viewBox="0 0 1230 1386" role="img" aria-label="Below, every step has its rules, and there are questions in yellow and pink."><use href="#p-lanes"/><use href="#p-ours"/><use href="#p-theirs"/><use href="#p-screens"/><use href="#p-commands"/><use href="#p-views"/><use href="#p-ends"/><use href="#p-rules"/></svg><!--/still--></div><div class="tells"><h2>And what if?</h2>
-      <div class="way by-head"><p class="talk" data-n="0"><b>Claude</b> It was rejected, and now it gets accepted. What then?</p><p class="talk you" data-n="1"><b>You</b> That must not work.</p><p class="talk" data-n="2"><b>Claude</b> Then that's a rule. I've written it down.</p></div>
-      <div class="way by-code"><p class="talk" data-n="0"><b>Claude</b> Nine rules, from tests and checks. No test covers a refusal.</p></div></div></article>
-    <article class="stop" data-stop="check" id="step-check"><div class="still"><picture><source srcset="site/road-dark.webp" media="(prefers-color-scheme: dark)"><img src="site/road-light.webp" width="1600" height="900" loading="lazy" alt="The notes of the finished model stand along a road that leads to the horizon. A tag, o-17, goes from one to the next."></picture></div><div class="tells"><h2>Does it hold?</h2><p>Whatever somebody sees has to come from somewhere. Claude follows it all the way, and a reviewer who hasn't seen the making goes over it once more.</p></div></article>
-    <article class="stop" data-stop="land" id="step-land"><div class="still"><!--still land--><svg viewBox="24 78 528 337.8" role="img" aria-label="Three boxes, Courier, Restaurant and Order, with arrows between them. One arrow has a red mark."><rect x="28" y="82" width="220" height="140" rx="9" class="k-band k-edge"/><text x="111.3" y="110.2" font-size="18" font-weight="700" class="k-text">Courier</text><text x="81.6" y="129.3" font-size="14" font-weight="500" class="k-text k-soft">2 workflows, 9 slices</text><rect x="97.3" y="142" width="81.4" height="30" rx="15" class="k-ground k-edge"/><text x="123.3" y="162.7" font-size="15" font-weight="500" class="k-text">Courier</text><circle cx="113.3" cy="153.4" r="2.9" class="k-soft"/><rect x="107.3" y="157.6" width="12" height="5.6" rx="2.8" class="k-soft"/><rect x="93.8" y="180" width="88.3" height="30" rx="15" class="k-ground k-edge"/><text x="119.8" y="200.7" font-size="15" font-weight="500" class="k-text">Manager</text><circle cx="109.8" cy="191.4" r="2.9" class="k-soft"/><rect x="103.8" y="195.6" width="12" height="5.6" rx="2.8" class="k-soft"/><rect x="28" y="252" width="220" height="159.8" rx="9" class="k-band k-edge"/><text x="97.8" y="280.2" font-size="18" font-weight="700" class="k-text">Restaurant</text><text x="79.3" y="299.3" font-size="14" font-weight="500" class="k-text k-soft">2 workflows, 12 slices</text><text x="101.9" y="319.1" font-size="14" font-weight="500" class="k-text">1 not built yet</text><rect x="90.4" y="331.8" width="95.3" height="30" rx="15" class="k-ground k-edge"/><text x="116.4" y="352.5" font-size="15" font-weight="500" class="k-text">Customer</text><circle cx="106.4" cy="343.2" r="2.9" class="k-soft"/><rect x="100.4" y="347.4" width="12" height="5.6" rx="2.8" class="k-soft"/><rect x="93.8" y="369.8" width="88.3" height="30" rx="15" class="k-ground k-edge"/><text x="119.8" y="390.5" font-size="15" font-weight="500" class="k-text">Manager</text><circle cx="109.8" cy="381.2" r="2.9" class="k-soft"/><rect x="103.8" y="385.4" width="12" height="5.6" rx="2.8" class="k-soft"/><rect x="328" y="147.5" width="220" height="188.8" rx="9" class="k-band k-edge"/><text x="417.8" y="175.7" font-size="18" font-weight="700" class="k-text">Order</text><text x="383.6" y="194.8" font-size="14" font-weight="500" class="k-text k-soft">1 workflow, 12 slices</text><text x="400.7" y="214.6" font-size="14" font-weight="500" class="k-text">2 not built yet</text><rect x="395.8" y="225.3" width="84.5" height="22.1" rx="4" class="k-problem"/><text x="403.8" y="241.4" font-size="14" font-weight="600" class="k-text k-on">! Direct read</text><rect x="390.4" y="256.3" width="95.3" height="30" rx="15" class="k-ground k-edge"/><text x="416.4" y="277.1" font-size="15" font-weight="500" class="k-text">Customer</text><circle cx="406.4" cy="267.7" r="2.9" class="k-soft"/><rect x="400.4" y="271.9" width="12" height="5.6" rx="2.8" class="k-soft"/><rect x="393.8" y="294.3" width="88.3" height="30" rx="15" class="k-ground k-edge" stroke-dasharray="4 3"/><text x="419.8" y="315.1" font-size="15" font-weight="500" class="k-text">Manager</text><circle cx="409.8" cy="305.7" r="2.9" class="k-soft"/><rect x="403.8" y="309.9" width="12" height="5.6" rx="2.8" class="k-soft"/><path d="M328,254.5 L290,254.5 Q282,254.5 282,262.5 L282,311.5 Q282,319.5 274,319.5 L253,319.5" class="k-way k-called"/><path d="M251,319.5l8,3.4l0,-6.7z" class="k-tip k-called"/><path d="M248,344.5 L286,344.5 Q294,344.5 294,336.5 L294,287.5 Q294,279.5 302,279.5 L323,279.5" class="k-way k-sent"/><path d="M325,279.5l-8,-3.4l0,6.7z" class="k-tip k-sent"/><path d="M328,229.5 L290,229.5 Q282,229.5 282,221.5 L282,172.5 Q282,164.5 274,164.5 L253,164.5" class="k-way k-called"/><path d="M251,164.5l8,3.4l0,-6.7z" class="k-tip k-called"/><path d="M248,139.5 L286,139.5 Q294,139.5 294,147.5 L294,196.5 Q294,204.5 302,204.5 L323,204.5" class="k-way k-sent"/><path d="M325,204.5l-8,-3.4l0,6.7z" class="k-tip k-sent"/><rect x="312.5" y="241" width="30" height="27" rx="17" class="k-ground"/><rect x="315" y="243.5" width="25" height="22" rx="15" class="k-command"/><text x="325.3" y="259.9" font-size="14" font-weight="600" class="k-text k-on">1</text><rect x="233.5" y="331" width="30" height="27" rx="17" class="k-ground"/><rect x="236" y="333.5" width="25" height="22" rx="15" class="k-event"/><text x="245.1" y="349.9" font-size="14" font-weight="600" class="k-text k-on">3</text><rect x="312.5" y="216" width="30" height="27" rx="17" class="k-ground"/><rect x="315" y="218.5" width="25" height="22" rx="15" class="k-command"/><text x="325.3" y="234.9" font-size="14" font-weight="600" class="k-text k-on">1</text><rect x="213.8" y="125.5" width="49.7" height="28" rx="17" class="k-ground"/><rect x="216.3" y="128" width="44.7" height="23" rx="15" class="k-event"/><text x="224.3" y="144.9" font-size="14" font-weight="600" class="k-text k-on">3</text><rect x="236" y="131" width="17" height="17" rx="9" class="k-bad"/><text x="242.7" y="144.1" font-size="13" font-weight="700" class="k-text k-white">!</text></svg><!--/still--></div><div class="tells"><h2>One board for all of it.</h2><p>Every system gets its own model, and what goes on between them is worked out. The red mark: Order waits for an event that Courier never sends. That's in their real code.</p></div></article>
-    <nav class="ticks" aria-label="The seven steps"><a href="#step-events" class="event"><span>Brainstorming</span></a><a href="#step-plot" class="event"><span>The Plot</span></a><a href="#step-screens" class="ui"><span>The Story Board</span></a><a href="#step-commands" class="command"><span>Identify Inputs</span></a><a href="#step-views" class="view"><span>Identify Outputs</span></a><a href="#step-systems" class="band"><span>Conway's Law</span></a><a href="#step-rules" class="question"><span>Scenarios</span></a></nav>
-    <div class="guide"><button id="play" type="button" aria-pressed="false"><svg class="go" width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M0 1.2v12.6c0 .9 1 1.5 1.8 1l10.5-6.3c.8-.5.8-1.6 0-2L1.8.2C1-.3 0 .3 0 1.2Z"/></svg><svg class="wait" width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><rect width="4.6" height="15" rx="1.2"/><rect x="8.4" width="4.6" height="15" rx="1.2"/></svg><span class="go">Watch one being made</span><span class="wait">Stop</span></button><a class="hop" href="#say">Skip</a></div>
+  <div class="stage" data-step="hold">
+    <div class="tells on" id="flag" data-stop="hold">
+      <h1>Model your system with&nbsp;Claude.</h1>
+      <p class="lead">Say what it should do, or point at your code. Step by step you get an event model that your team agrees on and an agent can build from.</p>
+      <div class="do"><a class="btn" href="#add">Add to Claude</a><button class="btn quiet" id="play" type="button">Watch one being made</button></div>
+    </div>
+    <!--board--><div class="board" role="group" aria-label="The board" data-wires="b-parking-permit&gt;b-request-permit b-request-permit&gt;b-permit-requested b-permit-requested&gt;b-open-requests-list b-address-confirmed&gt;b-open-requests-list b-open-requests-list&gt;b-open-requests b-open-requests-grant&gt;b-grant-permit b-grant-permit&gt;b-permit-granted b-open-requests-refuse&gt;b-refuse-permit b-refuse-permit&gt;b-permit-refused b-permit-granted&gt;b-my-permit-list b-permit-refused&gt;b-my-permit-list b-my-permit-list&gt;b-my-permit">
+      <p class="title" id="b-title" data-from="0">Give out parking permits</p><i class="time" data-from="2" aria-hidden="true"></i>
+      <div class="lane l-screens" style="--r:2" data-from="3" data-tall="Screens"><b>Resident</b></div>
+      <div class="lane" style="--r:3" data-from="3"><b>Clerk</b></div>
+      <div class="lane l-asked" style="--r:4" data-from="4" data-tall="Commands, views"><b>Commands and views</b></div>
+      <div class="lane l-events" style="--r:5" data-from="2" data-tall="Events"><b>Permits</b></div>
+      <div class="lane" style="--r:6" data-from="6"><b>Residents' register</b></div>
+      <div class="lane last" style="--r:7" data-from="7"><b>Rules and questions</b></div>
+      <div class="n event" id="b-permit-requested" style="--c:1;--r:5" data-from="1"><b>Permit requested</b></div>
+      <div class="n command" id="b-request-permit" style="--c:1;--r:4" data-from="4"><b>Request permit</b></div>
+      <div class="n screen" id="b-parking-permit" style="--c:1;--r:2" data-from="3"><b>Parking permit</b><span data-f="name">name</span><span data-f="address">address</span><span data-f="car">car</span><em>Ask for it</em></div>
+      <div class="n event" id="b-address-confirmed" style="--c:2;--r:6" data-from="1"><b>Address confirmed</b><small class="whose">Register</small></div>
+      <div class="n view" id="b-open-requests-list" style="--c:3;--r:4" data-from="5"><b>Open requests</b></div>
+      <div class="n screen" id="b-open-requests" style="--c:3;--r:3" data-from="3"><b>Open requests</b><span data-f="name">name</span><span data-f="address">address</span><span data-f="car">car</span><em>Grant</em><em>Refuse</em></div>
+      <div class="n event" id="b-permit-granted" style="--c:4;--r:5" data-from="1"><b>Permit granted</b></div>
+      <div class="n command" id="b-grant-permit" style="--c:4;--r:4" data-from="4"><b>Grant permit</b></div>
+      <div class="n screen" id="b-open-requests-grant" style="--c:4;--r:3" data-from="4"><b>Open requests</b><em>Grant</em></div>
+      <div class="n event" id="b-permit-refused" style="--c:5;--r:5" data-from="1"><b>Permit refused</b></div>
+      <div class="n command" id="b-refuse-permit" style="--c:5;--r:4" data-from="4"><b>Refuse permit</b></div>
+      <div class="n screen" id="b-open-requests-refuse" style="--c:5;--r:3" data-from="4"><b>Open requests</b><em>Refuse</em></div>
+      <div class="n view" id="b-my-permit-list" style="--c:6;--r:4" data-from="5"><b>My permit</b></div>
+      <div class="n screen" id="b-my-permit" style="--c:6;--r:2" data-from="3"><b>My permit</b><span data-f="answer">answer</span></div>
+      <div class="rule" id="b-rule" data-from="7"><b>One request at a time</b><u class="event">Given Permit requested</u><u class="command">When Request permit</u><u>Then refused: there is one already</u></div>
+      <div class="n ask" id="b-question" data-from="7">? What happens to a permit when she moves away?</div>
+    </div><!--/board-->
+
+    <article class="tells" data-stop="say" id="step-say"><h2>It begins with a sentence.</h2>
+      <p>About something new, or about your code.</p>
+      <div class="switch" role="group" aria-label="What do you begin with?"><button type="button" data-way="head" aria-pressed="true">Something new</button><button type="button" data-way="code" aria-pressed="false">Code</button></div>
+      <div class="way by-head"><p class="talk you"><b>You</b> Let's model how our town <mark class="title" data-to="b-title">gives out parking permits</mark>.</p></div>
+      <div class="way by-code"><p class="talk you"><b>You</b> <code>/event-modeling-workshop:inverse-event-modeling permits</code></p><p class="talk"><b>Claude</b> Two workflows. Which one first?</p><p class="talk you"><b>You</b> <mark class="title" data-to="b-title">Give out parking permits</mark>.</p></div></article>
+
+    <article class="tells" data-stop="events" id="step-events"><h2>What happens?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> Tell me what happens, from start to finish.</p><p class="talk you"><b>You</b> Somebody <mark class="event" data-to="b-permit-requested">asks for a permit</mark>. The register <mark class="event" data-to="b-address-confirmed">confirms the address</mark>. The clerk <mark class="event" data-to="b-permit-granted">grants it</mark>, or <mark class="event" data-to="b-permit-refused">refuses it</mark>.</p></div>
+      <div class="way by-code"><pre class="code"><b>permits.py</b>def request(form):
+    save(<mark class="event" data-to="b-permit-requested">PermitRequested</mark>(form))
+def on_address(message):
+    save(<mark class="event" data-to="b-address-confirmed">AddressConfirmed</mark>(message))
+def decide(permit, yes):
+    save(<mark class="event" data-to="b-permit-granted">PermitGranted</mark>(permit) if yes
+         else <mark class="event" data-to="b-permit-refused">PermitRefused</mark>(permit))</pre><p class="talk"><b>Claude</b> Four things happen here. It stores nothing else.</p></div></article>
+
+    <article class="tells" data-stop="plot" id="step-plot"><h2>In which order?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> Can he grant it before the address is confirmed?</p><p class="talk you"><b>You</b> No. First the address, then his answer.</p></div>
+      <div class="way by-code"><pre class="code"><b>permits.py</b>def decide(permit, yes):
+    if not permit.address_confirmed:
+        raise TooEarly</pre><p class="talk"><b>Claude</b> Nobody decides before the address is confirmed.</p></div></article>
+
+    <article class="tells" data-stop="screens" id="step-screens"><h2>Who sees what?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> What does the resident see? And the clerk?</p><p class="talk you"><b>You</b> She has <mark class="screen" data-to="b-parking-permit">a form</mark>, and later <mark class="screen" data-to="b-my-permit">her permit</mark>. He has <mark class="screen" data-to="b-open-requests">a list</mark>.</p></div>
+      <div class="way by-code"><pre class="code"><b>pages/</b><mark class="screen" data-to="b-parking-permit">parking-permit.html</mark>
+<mark class="screen" data-to="b-open-requests">open-requests.html</mark>
+<mark class="screen" data-to="b-my-permit">my-permit.html</mark></pre><p class="talk"><b>Claude</b> Two pages for residents, one for the clerk.</p></div></article>
+
+    <article class="tells" data-stop="commands" id="step-commands"><h2>Who asks for it?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> And what do they press there?</p><p class="talk you"><b>You</b> She <mark class="command" data-to="b-request-permit">sends her request</mark>. On his list he <mark class="command" data-to="b-grant-permit b-open-requests-grant">grants</mark> it or <mark class="command" data-to="b-refuse-permit b-open-requests-refuse">refuses</mark> it.</p></div>
+      <div class="way by-code"><pre class="code"><b>routes.py</b>@post("/permits")
+def <mark class="command" data-to="b-request-permit">request_permit</mark>(form): …
+@post("/permits/{id}/grant")
+def <mark class="command" data-to="b-grant-permit b-open-requests-grant">grant_permit</mark>(id): …
+@post("/permits/{id}/refuse")
+def <mark class="command" data-to="b-refuse-permit b-open-requests-refuse">refuse_permit</mark>(id): …</pre><p class="talk"><b>Claude</b> Three buttons. Nothing else changes anything.</p></div></article>
+
+    <article class="tells" data-stop="views" id="step-views"><h2>Who needs to know?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> What is on his list? And what does she see in the end?</p><p class="talk you"><b>You</b> <mark class="view" data-to="b-open-requests-list">Whatever is open</mark>. And she sees <mark class="view" data-to="b-my-permit-list">his answer</mark>.</p></div>
+      <div class="way by-code"><pre class="code"><b>queries.py</b>def <mark class="view" data-to="b-open-requests-list">open_requests</mark>(): …
+def <mark class="view" data-to="b-my-permit-list">my_permit</mark>(user): …</pre><p class="talk"><b>Claude</b> Two queries, each filled by what has happened.</p></div></article>
+
+    <article class="tells" data-stop="systems" id="step-systems"><h2>Whose is it?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> Is all of this yours?</p><p class="talk you"><b>You</b> All but the address. That's <mark class="event" data-to="b-address-confirmed">the residents' register</mark>.</p></div>
+      <div class="way by-code"><pre class="code"><b>permits.py</b>@on_message("<mark class="event" data-to="b-address-confirmed">register</mark>/address")
+def on_address(message): …</pre><p class="talk"><b>Claude</b> This one comes from another system.</p></div></article>
+
+    <article class="tells" data-stop="rules" id="step-rules"><h2>And what if?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> She asks twice. What then?</p><p class="talk you"><b>You</b> <mark class="screen" data-to="b-rule">One at a time.</mark></p><p class="talk"><b>Claude</b> And when she moves away?</p><p class="talk you"><b>You</b> <mark class="ask" data-to="b-question">No idea. I'll ask.</mark></p></div>
+      <div class="way by-code"><pre class="code"><b>test_permits.py</b>def <mark class="screen" data-to="b-rule">test_one_request_at_a_time</mark>(): …</pre><p class="talk"><b>Claude</b> The tests know one rule. <mark class="ask" data-to="b-question">Nothing says what happens when somebody moves away.</mark></p></div></article>
+
+    <article class="tells" data-stop="check" id="step-check"><h2>Does it hold?</h2>
+      <div class="way by-head"><p class="talk"><b>Claude</b> He sees a car on his list. Nobody ever asked for one.</p><p class="talk you"><b>You</b> Right. Then <mark class="car" data-to="car">the form has to ask</mark>.</p></div>
+      <div class="way by-code"><p class="talk"><b>Claude</b> The list shows a car. No form ever asks for one.</p><p class="talk you"><b>You</b> That's a bug. <mark class="car" data-to="car">Put it on the form</mark>, and I'll fix the code.</p></div>
+      <p class="aside">Whatever stands on a screen has to come from somewhere. Claude checks that, and a reviewer who hasn't seen the making goes over all of it.</p></article>
+
+    <article class="tells" data-stop="done" id="step-done"><h2>That's your model.</h2>
+      <p>Your team can read it, and an agent can build from it. The next one goes beside it, on the same board.</p>
+      <div class="do"><a class="btn" href="#add">Make your own</a><a class="btn quiet" href="site/permits.html" data-event="BoardOpened">Open this board</a></div>
+      <p class="aside">Or open <a href="examples/order-demo/board.html#tour" data-event="ExampleOpened">a big one</a>: a food delivery, out of the code of three real systems.</p></article>
+
+    <nav class="ticks" aria-label="The seven steps"><a href="#step-events"><span>Brainstorming</span></a><a href="#step-plot"><span>The Plot</span></a><a href="#step-screens"><span>The Story Board</span></a><a href="#step-commands"><span>Identify Inputs</span></a><a href="#step-views"><span>Identify Outputs</span></a><a href="#step-systems"><span>Conway's Law</span></a><a href="#step-rules"><span>Scenarios</span></a></nav>
+    <div class="guide"><button type="button" id="go" aria-pressed="false"><svg class="go" width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M0 1.2v12.6c0 .9 1 1.5 1.8 1l10.5-6.3c.8-.5.8-1.6 0-2L1.8.2C1-.3 0 .3 0 1.2Z"/></svg><svg class="wait" width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><rect width="4.6" height="15" rx="1.2"/><rect x="8.4" width="4.6" height="15" rx="1.2"/></svg><span class="go">Play</span><span class="wait">Stop</span></button><button type="button" id="next">Next</button><a class="hop" href="#say">Skip</a></div>
   </div>
 </section>
 
-<section id="say" class="field"><div class="in">
+<div class="door" style="--before:var(--event)"><section id="say" class="field"><div class="in">
   <h2>From then on, one sentence is enough.</h2>
   <p class="lede">The model stays, and Claude knows it. Change it, ask it, and build from it, in your own words.</p>
   <div class="says">
 
-    <article class="say on"><h3><button type="button" aria-expanded="true" aria-controls="out-edit">“A customer can cancel an order until the restaurant accepts it.”</button></h3>
+    <article class="say on"><h3><button type="button" aria-expanded="true" aria-controls="out-edit">“Residents can give a permit back.”</button></h3>
       <div class="out" id="out-edit"><div class="scene s-edit" data-wires="e-scr>e-cmd e-cmd>e-evt">
         <div class="lane l1"></div><div class="lane l2"></div><div class="lane l3"></div>
-        <div class="n screen" id="e-scr">Orders<span>my orders and their state</span><em>Cancel order</em></div><div class="n command" id="e-cmd">CancelOrder<wbr>Command</div><div class="n event" id="e-evt">OrderCancelled<wbr>Event</div>
-        <div class="rule r1"><b>A placed order is cancelled</b><u class="event">Given OrderPlacedEvent</u><u class="command">When CancelOrderCommand</u><u class="event">Then OrderCancelledEvent</u></div>
-        <div class="rule r2"><b>An accepted order can't be cancelled</b><u class="event">Given OrderPlacedEvent</u><u class="event">Given OrderAcceptedEvent</u><u class="command">When CancelOrderCommand</u><u>Then refused: the restaurant has already accepted the order</u></div>
-        <div class="n ask q1">? Should Restaurant be told, so that nobody prepares a cancelled order?</div><div class="n ask q2">? The restaurant accepts at once: should customers have longer to cancel?</div>
-      </div><p class="so">One sentence becomes a step on the board, with its rules, and with what only you can decide. <small>event-model-edit</small></p></div></article>
+        <div class="n screen" id="e-scr">My permit<span>answer</span><em>Give it back</em></div><div class="n command" id="e-cmd">Give permit back</div><div class="n event" id="e-evt">Permit given back</div>
+        <div class="rule r1"><b>A resident gives her permit back</b><u class="event">Given Permit granted</u><u class="command">When Give permit back</u><u class="event">Then Permit given back</u></div>
+        <div class="rule r2"><b>Only a permit that was granted can be given back</b><u class="event">Given Permit refused</u><u class="command">When Give permit back</u><u>Then refused: there is nothing to give back</u></div>
+        <div class="n ask q1">? Is the space free at once, or at the end of the month?</div><div class="n ask q2">? Does she get some of her money back?</div>
+      </div><p class="so">One sentence becomes a step on the board, with its rules. What only you can decide stays there as a question. <small>event-model-edit</small></p></div></article>
 
-    <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-pull">“Take OrderAccepted off the board.”</button></h3>
+    <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-pull">“Take <i>Permit granted</i> off the board.”</button></h3>
       <div class="out" id="out-pull"><div class="scene s-pull" data-wires="u-cmd>u-evt u-evt>u-view">
         <div class="lane l1"></div><div class="lane l2"></div>
-        <div class="n command" id="u-cmd">AcceptOrder<wbr>Command</div><div class="n view" id="u-view">OrderModel</div><div class="n event" id="u-evt">OrderAccepted<wbr>Event</div><button type="button" class="tug">Pull it off</button>
-        <div class="no"><b>Nothing was saved.</b><ul><li>OrderModel, in <i>See my orders</i>, is fed by OrderAcceptedEvent.</li><li>AcceptOrderCommand, in <i>Accept the order</i>, has no event.</li><li>The field OrderAcceptedEvent.<wbr>orderId is gone, and nobody said so.</li></ul></div>
+        <div class="n command" id="u-cmd">Grant permit</div><div class="n view" id="u-view">My permit</div><div class="n event" id="u-evt">Permit granted</div><button type="button" class="tug">Pull it off</button>
+        <div class="no"><b>Nothing was saved.</b><ul><li><i>My permit</i> is fed by <i>Permit granted</i>.</li><li><i>Grant permit</i> has no event.</li><li>The field <i>Permit granted.permit</i> is gone, and nobody said so.</li></ul></div>
       </div><p class="so">Others still need it. So nothing is saved, and Claude says why. Try it: pull the orange note. <small>event-model-edit</small></p></div></article>
 
-    <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-smell">“Does Order smell?”</button></h3>
-      <div class="out" id="out-smell"><div class="scene s-smell" data-wires="m-evt>m-list m-list>m-do m-do>m-cmd m-cmd>m-col">
+    <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-smell">“Does it smell?”</button></h3>
+      <div class="out" id="out-smell"><div class="scene s-smell" data-wires="m-a>m-b m-b>m-c m-d>m-e m-e>m-f">
         <div class="lane l1"></div><div class="lane l2"></div><div class="lane l3"></div>
-        <div class="n event" id="m-evt">Shipment<wbr>Assigned<wbr>Event</div><div class="n ghost" id="m-list">Orders a courier has taken</div><div class="n screen" id="m-do">⚙ Mark the order as collected</div><div class="n command" id="m-cmd">MarkOrderAs<wbr>Collected<wbr>Command</div><div class="n event" id="m-col">OrderCollected<wbr>Event</div>
-        <div class="n problem">? An order counts as collected once a courier is assigned. Should it wait for the pickup?</div><i class="lens" aria-hidden="true"></i>
+        <div class="n screen" id="m-a">Open requests<em>Refuse</em></div><div class="n command" id="m-b">Refuse permit</div><div class="n event" id="m-c">Permit refused</div><div class="n screen" id="m-d">Open requests<em>Grant</em></div><div class="n command" id="m-e">Grant permit</div><div class="n event" id="m-f">Permit granted</div>
+        <div class="n problem">? Nothing ever stops <i>Grant permit</i>. Can he still grant what he has refused?</div><i class="lens" aria-hidden="true"></i>
       </div><p class="so">It looks into every sign of a design problem first. What stands becomes a question for the team, not a verdict. <small>event-model-smells</small></p></div></article>
 
     <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-drift">“What has changed in the code since?”</button></h3>
       <div class="out" id="out-drift"><div class="scene s-drift">
-        <pre class="code" aria-label="A change of some code, made up"><b>orders.py</b>
- def collect(order, by):
-<del>-  save(OrderCollected(order))</del><ins>+  save(OrderCollected(order, by))</ins>
-<ins>+def refund(order):
-+  save(OrderRefunded(order))</ins></pre>
+        <pre class="code"><b>permits.py</b><del>-def refuse(permit):</del><ins>+def refuse(permit, reason):</ins>     …
+
+<ins>+@post("/permits/{id}/transfer")
++def transfer(permit, car): …</ins></pre>
         <div class="lane"></div>
-        <div class="found f1"><p><b>1</b> OrderCollected now says who collected it.</p><button type="button" aria-pressed="false">Change the model</button><button type="button" aria-pressed="false">Flag the code</button></div>
-        <div class="found f2"><p><b>2</b> An order can be refunded. That's new.</p><button type="button" aria-pressed="false">Change the model</button><button type="button" aria-pressed="false">Flag the code</button></div>
+        <div class="found f1"><p><b>1</b> A refusal has a reason now.</p><button type="button" aria-pressed="false">Change the model</button><button type="button" aria-pressed="false">Flag the code</button></div>
+        <div class="found f2"><p><b>2</b> A permit can move to another car. That's new.</p><button type="button" aria-pressed="false">Change the model</button><button type="button" aria-pressed="false">Flag the code</button></div>
       </div><p class="so">It compares the code with the commit that the model was made from. You say what the model takes over, and where the code is wrong. <small>inverse-event-modeling, drift</small></p></div></article>
 
-    <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-build">“What do I need to build the cancelling?”</button></h3>
-      <div class="out" id="out-build"><div class="scene s-build"><button type="button" class="copy" data-from="brief">Copy</button><pre id="brief" tabindex="0" aria-label="What Claude answers"><!--brief--># Order
-## Order a meal and have it delivered
-### Cancel the order [planned]
-- ? Should Restaurant be told, so that nobody prepares a cancelled order?
-- ? The restaurant accepts at once: should customers have longer to cancel?
-- command CancelOrderCommand {orderId: o-17}
-  - screen Orders (Customer): my orders and their state [Cancel order]
-  - event OrderCancelledEvent {orderId: o-17}
-- spec A placed order is cancelled
-  - given OrderPlacedEvent {only orderId: o-17}
-  - when CancelOrderCommand
-  - then OrderCancelledEvent
-- spec An accepted order can't be cancelled
-  - given OrderPlacedEvent {only orderId: o-17}
-  - given OrderAcceptedEvent
-  - when CancelOrderCommand
-  - then refused: the restaurant has already accepted the order
+    <article class="say"><h3><button type="button" aria-expanded="false" aria-controls="out-build">“What do I need to build the giving back?”</button></h3>
+      <div class="out" id="out-build"><div class="scene s-build"><button type="button" class="copy" data-from="brief">Copy</button><pre id="brief" tabindex="0" aria-label="What Claude answers"><!--brief-->## Give out parking permits
+### Give a permit back [planned]
+- ? Is the space free at once, or at the end of the month?
+- ? Does she get some of her money back?
+- command Give permit back {permit: p-7}
+  - screen My permit (Resident): answer [Give it back]
+  - event Permit given back {permit: p-7}
+- spec A resident gives her permit back
+  - given Permit granted
+  - when Give permit back
+  - then Permit given back
+- spec Only a permit that was granted can be given back
+  - given Permit refused
+  - when Give permit back
+  - then refused: there is nothing to give back
 
 Needs, from other slices:
-- OrderPlacedEvent {orderId: o-17, restaurantId: r-1, userId: ann, lineItems: 2 × Margherita, deliveryAddress: 12 Mill Lane} from slice Place an order
-- OrderAcceptedEvent {orderId: o-17} from slice Accept the order
+- Permit granted {permit: p-7} from slice Grant a permit
+- Permit refused {permit: p-7} from slice Refuse a permit
 
-Used by:
-- OrderCancelledEvent is read by OrderModel (slice See my orders)
-
-On the timeline: after See my orders, before Place the restaurant order.
-What its workflow says of itself: lines 11 to 19.
-In the file: order.md, lines 37 to 51.<!--/brief--></pre></div><p class="so">That one step with its rules and its data, some 300 tokens, ready for a chat or an agent. <small>event-model-board-query</small></p></div></article>
+On the timeline: after See my permit, before the end.
+What its workflow says of itself: lines 8 to 16.
+In the file: permits.md, lines 72 to 85.<!--/brief--></pre></div><p class="so">That one step with its rules and all it needs from others, some 200 tokens, ready for a chat or an agent. <small>event-model-board-query</small></p></div></article>
 
   </div>
-</div></section>
+</div></section></div>
 
 <div class="door" style="--before:var(--command)"><section id="read" class="field"><div class="in">
   <h2>People see a picture.<br>Agents read a text.</h2>
   <p class="lede">Nobody draws the board. It's worked out from a file like this one. Change it, and see.</p>
   <div class="live">
-    <div class="paper"><label for="text">order.md</label><textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" rows="11">### Place an order [done]
-- command PlaceOrderCommand
-  - screen Orders (Customer) [Create order]
-  - event OrderPlacedEvent
+    <div class="paper"><label for="text">permits.md</label><textarea id="text" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" rows="12">### Ask for a permit [planned]
+- command Request permit
+  - screen Parking permit (Resident): name, address, car [Ask for it]
+  - event Permit requested
 
-### See my orders [done]
-- view OrderModel
-  - from OrderPlacedEvent
-  - screen Orders (Customer)</textarea>
-      <div class="chips"><button type="button" data-write="cancel">Write: cancel an order</button><button type="button" data-write="rate">Write: rate the courier</button><button type="button" data-write="cut">Forget the event</button><button type="button" data-write="back">Start over</button></div></div>
+### See what is open [planned]
+- event Address confirmed (Residents' register)
+- view Open requests
+  - from Permit requested
+  - from Address confirmed
+  - screen Open requests (Clerk): name, address, car [Grant] [Refuse]</textarea>
+      <div class="chips"><button type="button" data-write="grant">Write: grant a permit</button><button type="button" data-write="back">Write: give it back</button><button type="button" data-write="cut">Forget the request</button><button type="button" data-write="over">Start over</button></div></div>
     <div class="pic" role="img" aria-label="The board that belongs to the text"></div>
   </div>
   <div class="cost"><h3>What an agent has to read of a system with 9 steps and 32 rules</h3><p>One note is 500 tokens.</p>
@@ -169,32 +225,10 @@ In the file: order.md, lines 37 to 51.<!--/brief--></pre></div><p class="so">Tha
         <div class="cmd"><code id="c3">bglowacki/event-modeling-workshop</code><button type="button" class="copy" data-from="c3">Copy</button></div><p>Then add the plugin from it.</p></div></div></li>
     <li><h3>Begin with what you have</h3>
       <div class="two even">
-        <div><h4>Somebody who knows how it works</h4><div class="cmd"><code id="c4">Let's model the refunds.</code><button type="button" class="copy" data-from="c4">Copy</button></div>
-          <div class="scene s-plan">
-        <p class="talk you"><span class="away">You: </span>The refund is created, and later it's updated.</p>
-        <p class="talk"><span class="away">Claude: </span>“Updated” says that a row changed. What happened to the refund?</p>
-        <p class="talk you"><span class="away">You: </span>Somebody approved it. Or turned it down.</p>
-        <div class="lane"></div>
-        <div class="n event old" id="p-old">Refund<wbr>Updated</div><div class="n event" id="p-yes">Refund<wbr>Approved</div><div class="n event" id="p-no">Refund<wbr>TurnedDown</div>
-      </div>
-          <p>It asks, you answer, and it pushes back. One step per session, and nothing of it is lost in between.</p></div>
-        <div><h4>A repository</h4><div class="cmd"><code id="c5">/event-modeling-workshop:inverse-event-modeling orders</code><button type="button" class="copy" data-from="c5">Copy</button></div>
-          <div class="scene s-read" data-wires="r-cmd>r-evt r-evt>r-view">
-        <pre class="code" aria-label="Some code, made up"><b>orders.py</b>
-@app.post("/orders")
-def create(body):
-    do(<i data-to="r-cmd" class="command">PlaceOrder</i>(body))
-
-def do(order):
-    save(<i data-to="r-evt" class="event">OrderPlaced</i>(order))
-
-@app.get("/orders")
-def mine(user):
-    return <i data-to="r-view" class="view">orders_of</i>(user)</pre>
-        <div class="lane l1"></div><div class="lane l2"></div>
-        <div class="n command" id="r-cmd">PlaceOrder</div><div class="n view" id="r-view">Orders of a customer</div><div class="n event" id="r-evt">OrderPlaced</div>
-      </div>
-          <p>It lists the workflows it finds, and you agree the list. Then it draws them, one at a time. What the code doesn't say becomes a question.</p></div>
+        <div><h4>Something new, or something that is to change</h4><div class="cmd"><code id="c4">Let's model how our town gives out parking permits.</code><button type="button" class="copy" data-from="c4">Copy</button></div>
+          <p>Say what it is, in your words. Claude asks, you decide, and it pushes back when something doesn't hold. One step a session, and nothing is lost in between.</p></div>
+        <div><h4>A system that exists</h4><div class="cmd"><code id="c5">/event-modeling-workshop:inverse-event-modeling permits</code><button type="button" class="copy" data-from="c5">Copy</button></div>
+          <p>Name a part of it, in its repository. Claude shows you the workflows it has found, and models them one at a time. What the code doesn't say becomes a question.</p></div>
       </div></li>
     <li><h3>Or look first</h3>
       <div class="two"><div><div class="cmd"><code id="c6">/event-modeling-workshop:demo</code><button type="button" class="copy" data-from="c6">Copy</button></div></div><div><p>Five requests on a private board, one after another, in a quarter of an hour. Then the board can go.</p></div></div></li>
@@ -211,8 +245,8 @@ def mine(user):
   <h2>And what does yours do?</h2>
   <div class="visit" hidden><p>Everything that happens has a model. This is your visit so far, and it stays in this browser.</p><div class="scene s-visit"><div class="lane l1"></div><div class="lane l2"></div><div class="lane l3"></div></div></div>
   <div class="do"><a class="btn" href="#add">Add to Claude</a><a class="btn quiet" href="https://github.com/bglowacki/event-modeling-workshop">See it on GitHub</a></div>
-  <p class="small"><span>MIT licence</span><span>No cookies, no tracking</span><span>The example is <a href="https://github.com/fraktalio">fraktalio's</a> food delivery demo</span><span>Made for Claude, not by Anthropic</span></p>
+  <p class="small"><span>MIT licence</span><span>No cookies, no tracking</span><span>The parking permits are made up</span><span>Made for Claude, not by Anthropic</span></p>
 </div></footer></div>
-<script src="site/board.js"></script><script src="site/draw.js"></script><script src="site/making.js"></script><script src="site/page.js"></script>
+<script src="site/notes.js"></script><script src="site/making.js" onerror="document.documentElement.classList.remove('moves')"></script><script src="site/page.js"></script>
 </body>
 </html>
