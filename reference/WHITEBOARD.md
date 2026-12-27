@@ -44,7 +44,7 @@ The title, header line, legend and Landscape, once each, clear of the regions. R
 - **Landscape** (`PICTURE.md` → Landscape): one small region at the top of the project board, above every domain's, titled **Landscape**. One swimlane per domain and per outside system; inside each domain's lane, one empty frame per workflow, named after it; between the lanes, only the crossing events (orange cards under their owner's name, a placeholder as its `???` card), each with an arrow from the sending lane to the workflow that receives it through its translation. A domain that crosses to nothing still gets its lane and frames, and says so in one line (`No crossings found`). No commands, screens, views or specs. When a domain has a board of its own (after a split), that board's header line links here and draws none, and its lane stays. Whenever a workflow is extracted or a session settles its translations, its frames and crossing events are added or updated here.
 - **Legend:** one small legend under the board's title, two rows, the second below the first, in a frame that holds both with a margin:
   - **Event Modeling:** the loop UI → Command → Event → View, with an arrow from View back to UI, plus `⚙` processor. Four stickies and a gear, drawn exactly as in the notation.
-  - **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder, action pill and status strip (and reference copy, on a board that has any), side by side, each with its name underneath.
+  - **Extension (not Event Modeling):** one sample each of problem, open question, assumption, `???` placeholder, `~` card, action pill and status strip (and reference copy, on a board that has any), side by side, each with its name underneath.
 
 ## How each mark is drawn
 
@@ -68,6 +68,7 @@ What the marks mean is in `PICTURE.md` → Notation; the script draws them, and 
 | Open question | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` |
 | Assumption | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` |
 | Placeholder | as its kind above, text starting with `??? `, an automation's with `⚙ ??? `. Up to 0.71.0 it was grey (`#ADB5BD`); such a board reads as before |
+| Built without a name | as its kind above, text starting with `~ `, an automation's with `⚙ ~ ` |
 | Accepted smell | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"`, `textAlign: "left"` |
 | Status strip | `shape`, `color: "#DEE2E6"`, `size: "small"` |
 | Summary card | `shape`, `kind: "rect"`, `color: "#FFFFFF"`, `size: "small"`, `textAlign: "left"` |

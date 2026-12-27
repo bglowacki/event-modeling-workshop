@@ -1507,24 +1507,29 @@ def test_the_key_says_what_the_colours_stand_for():
     with page("example", (390, 844), "#order", is_mobile=True, has_touch=True) as p:
         assert not p.is_visible("#key"), "a phone has no room for it"
     with page("example", link="#order", forced_colors="active") as p:
-        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? not in code"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
+        assert p.evaluate("[...document.querySelectorAll('#key > span')].filter(e => e.offsetWidth).map(t.text)")[:2] == ["automation", "??? unknown yet"], "in a contrast theme the cards have no colours, so there is nothing to say of them"
 
 
-def test_a_placeholder_says_what_is_missing():
-    """`???` stands for a part that has no name (OUTLINE.md). In a model that was read out of code, the code has nothing of it; one that was planned has no code yet, and nobody has named it. The commit in a workflow's status tells which it is, for each domain
-    by itself. The key, the card's panel, the search and a screen reader say the same, and the key follows the placeholders that are drawn, also in a picture through several domains."""
+def test_a_card_says_whether_it_is_known_and_named():
+    """`???` is what nobody knows yet, `~` what the code does without a name for it, and any other card needs no word. The card, its panel, the search and a screen reader say the same, and the key explains the one that has only a sign."""
     if not browser():
         return
-    code, plan = ("not in code", "the code has nothing of this name"), ("no name yet", "it has no name yet")
-    for board, words in (("example", {"order": code, "restaurant": code}), (planned(), {"order": plan, "restaurant": code})):
-        for domain, (says, why) in words.items():
-            with page(board, link=f"#{domain}") as p:
-                said = p.evaluate("""() => { const card = document.querySelector('#board .card.ghost'), find = document.querySelector('#find'), heard = card.getAttribute('aria-label'), name = t.text(card).replace('??? ', '').replace(/ \\(.*/, ''); card.click();
-                  const panel = t.text(document.querySelector('#panel')), key = t.text(document.querySelector('#key .ghost').parentElement); find.value = name; find.dispatchEvent(new Event('input')); return { key, heard, panel, hits: t.hits().map(h => h[1]) }; }""")
-                assert said["key"] == f"??? {says}" and f", {says}" in said["heard"] and f"Drawn as ??? because {why}." in said["panel"] and any(re.match(rf"(View|Screen), {says} · {domain.capitalize()} · ", h) for h in said["hits"]), (board, domain, said)
-        with page(board, link="#restaurant--event-restaurantorderrejectedevent") as p:      # what follows is in Order, and so is the only placeholder
-            p.click("#alone")
-            assert p.evaluate("[document.querySelectorAll('#board .card.ghost').length, t.text(document.querySelector('#key .ghost').parentElement)]") == [1, f"??? {words['order'][0]}"], board
+    from test_layout import NAMELESS
+    text = NAMELESS + "\n### Look into it [planned]\n- view ??? What to look at\n  - ? Which claims?\n  - from Claim paid\n  - screen Claims (Clerk): claim\n"
+    with page(written("signs", M.parse(text)), link="#desk") as p:
+        assert p.evaluate("t.text(document.querySelector('#key .ghost').parentElement)") == "??? unknown yet"
+        said = p.evaluate("""() => { const { g } = t.state(), find = document.querySelector('#find'), out = {};
+          for (const n of g.cards.filter(n => n.dom && n.lane !== 'Findings')) { n.dom.click(); const panel = t.text(document.querySelector('#panel')); find.value = n.name; find.dispatchEvent(new Event('input'));
+            out[n.name] = [t.text(n.dom), n.dom.getAttribute('aria-label'), panel, t.hits().map(h => h[1]).find(h => /^(View|Command|Event|Screen|Automation)/.test(h)) || '']; }
+          return out; }""")
+    for name in ("Claims to pay", "Pay it", "Claim paid", "Pay what is due"):
+        card, heard, panel, hit = said[name]
+        assert "not named in code" in card and "??? " not in card and "~" not in card and "not named in code" in heard and "The code does this, but nothing in it has this name." in panel, (name, said[name])
+        assert ", not named in code · Pay out a claim" in hit, (name, hit)
+    card, heard, panel, hit = said["What to look at"]
+    assert card == "??? What to look at" and "unknown yet" in heard and "Drawn as ??? because nobody knows yet what it is." in panel and hit.startswith("View, unknown yet · Look into it"), said["What to look at"]
+    for name in ("Claim agreed", "Agree to claim", "Claims"):
+        assert not re.search("unknown|not named|~|\\?\\?\\?", " ".join([*said[name][:2], said[name][3]])), (name, said[name])
 
 
 def test_a_placeholder_has_the_colour_of_what_it_is():

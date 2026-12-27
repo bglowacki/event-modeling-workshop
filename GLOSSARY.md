@@ -93,8 +93,12 @@ A comment, or on a Whiteboard a sticky note or a vote, that a person put on the 
 _Avoid_: finding
 
 **Placeholder**:
-A `???` card at the moment in the story where something is missing, has no name yet, or happens in the code without one, so it can be discussed there. Its colour says what it is, as every card's does; the `???` and a dashed line say that it isn't settled.
+A `???` card at the moment in the story where nobody knows yet what belongs there, so it can be discussed. Its colour says what it is, as every card's does; the `???` and a dashed line say that it isn't settled.
 _Avoid_: stub, ghost card
+
+**Unnamed card**:
+A card with a `~` before its name: the code does it, and has no such name for it. Nothing about it is open.
+_Avoid_: placeholder
 
 **Status strip**:
 The workflow index: for each workflow its purpose and its `status`, the furthest step it reached, *extracted*, *reviewed* or *agreed*, with the date and the watermark (extension, for extraction's review gate). A line of the outline; a Whiteboard draws it above the region.

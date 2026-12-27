@@ -36,14 +36,14 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Place the restaurant order [done]
 - ! Naming: what waits for the restaurant and courier is kept in the order's process, with no name of its own
-- view ??? Orders awaiting a restaurant order
+- view ~ Orders awaiting a restaurant order
   - from OrderPlacedEvent
   - processor Place the restaurant order calls Restaurant
 
 ### Accept the order [done]
 - ? Should an order the restaurant took a second time be accepted again, or refused?
 - event RestaurantOrderPlacedEvent (Restaurant)
-- view ??? Orders the restaurant has taken
+- view ~ Orders the restaurant has taken
   - from RestaurantOrderPlacedEvent
 - command AcceptOrderCommand {orderId: o-17}
   - processor Accept the order reads Orders the restaurant has taken
@@ -60,7 +60,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Mark the order as prepared [done]
 - event RestaurantOrderPreparedEvent (Restaurant)
-- view ??? Orders the restaurant has prepared
+- view ~ Orders the restaurant has prepared
   - from RestaurantOrderPreparedEvent
 - command MarkOrderAsPreparedCommand {orderId: o-17}
   - processor Mark the order as prepared reads Orders the restaurant has prepared
@@ -72,14 +72,14 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
   - then OrderPreparedEvent
 
 ### Create the shipment [done]
-- view ??? Prepared orders awaiting a shipment
+- view ~ Prepared orders awaiting a shipment
   - from OrderPreparedEvent
   - processor Create the shipment calls Courier
 
 ### Mark the order as collected [done]
 - ! Gap: a collected order still shows as prepared; nothing uses the collected state
 - event ShipmentAssignedEvent (Courier)
-- view ??? Orders a courier has taken
+- view ~ Orders a courier has taken
   - from ShipmentAssignedEvent
 - command MarkOrderAsCollectedCommand {orderId: o-17}
   - processor Mark the order as collected reads Orders a courier has taken
@@ -93,7 +93,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Mark the order as delivered [done]
 - event ShipmentDeliveredEvent (Courier)
-- view ??? Orders a courier has delivered
+- view ~ Orders a courier has delivered
   - from ShipmentDeliveredEvent
 - command MarkOrderAsDeliveredCommand {orderId: o-17}
   - processor Mark the order as delivered reads Orders a courier has delivered
@@ -131,7 +131,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 ### Reject the order [done]
 - ! Gap: a rejected order still shows as placed in the customer's list
 - event RestaurantOrderRejectedEvent (Restaurant)
-- view ??? Orders the restaurant has rejected
+- view ~ Orders the restaurant has rejected
   - from RestaurantOrderRejectedEvent
 - command RejectOrderCommand {orderId: o-17}
   - processor Reject the order reads Orders the restaurant has rejected
@@ -143,7 +143,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Mark the order as expired [done]
 - event ShipmentExpiredEvent (Courier)
-- view ??? Orders whose shipment expired
+- view ~ Orders whose shipment expired
   - from ShipmentExpiredEvent
 - command MarkOrderAsExpiredCommand
   - processor Mark the order as expired reads Orders whose shipment expired

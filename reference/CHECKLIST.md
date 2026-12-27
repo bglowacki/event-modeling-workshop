@@ -7,7 +7,7 @@ A rule is broken by **what the model shows**. A sign that needs looking into fir
 Two parts, never mixed:
 
 - **The method:** rules that follow from [`PATTERNS.md`](PATTERNS.md); each cites its source there.
-- **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map and its Focus, the reports), with four exceptions that sit in the blueprint: `???` before a card's name, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They don't change how the method's elements connect, but for one rule, *Direct read* (`GATE.md`).
+- **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map and its Focus, the reports), with four exceptions that sit in the blueprint: `???` or `~` before a card's name, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They don't change how the method's elements connect, but for one rule, *Direct read* (`GATE.md`).
 
 Some rules of the extension stand where they are needed: those that only the script judges, about names and about both ends of what crosses, in [`GATE.md`](GATE.md); those for a model from code in [`EXTRACTION.md`](EXTRACTION.md); a Whiteboard's in [`WHITEBOARD.md`](WHITEBOARD.md) → Board tooling.
 

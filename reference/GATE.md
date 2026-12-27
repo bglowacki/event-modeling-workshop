@@ -71,6 +71,8 @@ What a line names has to stand somewhere, and mean one thing. `model.py check` w
 - **Two under one name:** an event and a view called the same, two workflows, or two scenarios of one slice.
 - **One thing, two names:** a new command, view, event or slice whose name is almost one that stands there already. A step that comes again keeps its name. Only the save gate names it, because only a change shows which of the two is new; when they really are two things, say `--open`.
 - **Unclear name:** a heading that says what kind of thing it is (`Journey: …`, `Slice: …`), or a name with an arrow in it (`Order -> Shipment`). Arrows and journeys aren't written: they follow from the lines ([`OUTLINE.md`](OUTLINE.md)).
+- **Silent placeholder:** a `???` with no question under it or its slice, whose name asks nothing either. Then nobody can settle it.
+- **Unnamed, not built:** a `~`, which says that the code does it, where every slice that has it is *planned*. That code isn't there to have a name or none.
 - **Two slices under one name:** a slice holds a view and a command, and no processor joins them. Name each for what it does.
 
 ## Between domains (extension)

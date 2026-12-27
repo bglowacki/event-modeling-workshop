@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.73.0: `???` is what nobody knows, and `~` what the code has no name for
+
+`???` said three things: the code does this and has no name for it, this isn't built yet, or nobody knows. On the example it stood nine times on Order, and only once was there something to decide.
+
+- **`~` before a name** says that the code does it, but not under this name: `view ~ Orders the restaurant has prepared`. Its card is like any other of its kind, with *not named in code* under the name, so whoever finds nothing in the code knows why. Wherever else the name is used, it stands without the sign.
+- **`???` is left for what nobody knows yet.** The page, the search and a screen reader say *unknown yet*. They no longer guess from the commit in a workflow's status what is meant.
+- **What isn't built yet has neither.** Its slice says *planned*.
+- **The save gate** has two rules more (`GATE.md` → Names in an outline). *Silent placeholder*: a `???` that asks nothing, neither with a question under it or its slice nor with its name. *Unnamed, not built*: a `~` where everything that has it is planned. What was so before stops nobody.
+- **From code:** what happens there without a class gets a `~` with its note. What a source asks for and the code lacks is a card in a planned slice. A trigger that no source names is a `???` with a question. A drift run proposes to take a `~` off when the code has got the class.
+- **`notes board unnamed`** lists what has a `~`. `notes` without a kind leaves it out, because nothing about it is open. The overview for agents and `show` have both signs, also on commands and views, which had none there.
+- **The example's eight to-do lists** have a `~` now.
+
+### On an existing board
+
+`save` offers the newer page. Nothing changes in an outline by itself: what has a `???` keeps it, and the page now calls it *unknown yet*, also where the code has it without a name. Change those by hand, or wait for the next version, whose `migrate` proposes it card by card. An older plugin doesn't save a board that this one has written, because it would take the `~` for a part of the name.
+
 ## 0.72.0: a `???` card has the colour of what it is
 
 A `???` card was grey, whatever it stood for. On the example, the to-do lists that the code gives no name are views, and each stands between an event and an automation. In grey, nine chains that are whole looked broken.

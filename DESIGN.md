@@ -94,7 +94,7 @@ At rest the board is calm. When someone points at a note, its story lights up in
 Strong colour on the notes, and next to none elsewhere. The variables in `:root` have a light and a dark side; the notation's colours are the same in both, but for a screen's white.
 
 - **The notation:** event orange, command blue and view green, with dark text. Screens, automations and outside callers are white with a dark outline, and what a person does on a screen is a pill in `action`.
-- **What needs attention:** notes for a question, a problem, an assumption and an accepted smell. A `???` card needs attention too, and has no colour for it: it keeps the one of what it is, with `???` before its name and a dashed line round it. The lines over the board take the yellow to tell and the pink to warn. `bad` is for refused, no source and no match.
+- **What needs attention:** notes for a question, a problem, an assumption and an accepted smell. A `???` card needs attention too, and has no colour for it: it keeps the one of what it is, with `???` before its name and a dashed line round it. A `~` card needs none: *not named in code* stands under its name, a little fainter. The lines over the board take the yellow to tell and the pink to warn. `bad` is for refused, no source and no match.
 - **The Landscape's arrows:** `sent` and `called` are the orange of events and the blue of commands, dark enough for a line on white.
 - **Everything else:** `ground` is the page, `band` the lanes, boxes, marked rows and the strips where a section begins. Text is in `ink`, what is said second in `soft`, arrows and outlines at rest in `line`, the lines between rows in `rule`. The header is dark in both modes. The blue of `focus` is for the focus alone.
 

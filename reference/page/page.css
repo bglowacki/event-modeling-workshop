@@ -120,6 +120,7 @@ path.miss{stroke-dasharray:5 5}
 .card.ghost{box-shadow:none;outline:1.5px dashed var(--on);outline-offset:-1.5px}.card.ghost:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 .card span{display:block;font-weight:500;font-size:14px;line-height:1.24;margin-top:4px}
 .card u{text-decoration:none;border:1px solid var(--on);border-radius:4px;padding:0 4px}
+.card span.bare{color:color-mix(in srgb,currentColor 76%,var(--fill))}      /* the code does it, but not under this name */
 .card span.does{margin-top:0}      /* what a person does there stands under the screen's name, not against it */
 /* In a picture of several domains no lane says who uses a screen, so its card does, with the sign that people have on the Landscape. */
 .card span.user{display:flex;align-items:center;gap:5px;color:color-mix(in srgb,currentColor 76%,var(--fill))}

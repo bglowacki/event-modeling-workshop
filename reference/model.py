@@ -4,7 +4,7 @@
     python3 model.py brief BOARD [DOMAIN]...          what is on the board and what is going on, in every domain or in those: about a page each
     python3 model.py find BOARD TEXT                  every line that holds a text, and the slice it stands in
     python3 model.py show BOARD NAME...               one slice, workflow, element or spec, with what it needs from others and its lines in the file; by its name, one it had before, or its address on the page
-    python3 model.py notes BOARD [KIND]...            what is unsettled. KIND: problem, question, assumption, placeholder or accepted; all of them without one
+    python3 model.py notes BOARD [KIND]...            what is unsettled. KIND: problem, question, assumption, placeholder or accepted; all of them without one. Also unnamed: what the code does without a name for it
     python3 model.py fields BOARD [NAME]...           where each field comes from, and which have no source, those on screens too; NAME is an element, a field, a screen or a slice
     python3 model.py template [PATTERN]               what a slice holds, to fill in: state change, state view, automation or translation; without a pattern, which one to take
     python3 model.py check BOARD [DOMAIN]...          warnings against the method's rules, and the ends without a match between the domains; with --observe, what to look into as well
@@ -50,13 +50,18 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.72.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.73.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
 KEY = r"[\w.\[\]-]+"
 FIELD = re.compile(rf"({KEY}):\s*(.*)$", re.S)
-plain = lambda name: name[4:] if name.startswith("??? ") else name
+SIGNS = {"??? ": "placeholder", "~ ": "unnamed"}                      # before a name: nobody knows yet what it is; and: the code does it, but not under this name
+sign_in = lambda name: next((s for s in SIGNS if name.startswith(s)), "")
+plain = lambda name: name[len(sign_in(name)):]
+signed = lambda name: {SIGNS[sign_in(name)]: True} if sign_in(name) else {}      # the sign of a name, as a model keeps it
+sign_of = lambda x: next((s for s, k in SIGNS.items() if x.get(k)), "")      # and back
+unsigned = lambda text: re.sub(r"(?<![^\s\[])(?:\?\?\?|~) ", "", text)      # a line of an overview without them
 kind_of = lambda t: next((k for k in ("screen", "caller", "processor") if t.get(k)), t.get("kind", "screen"))      # who or what sends or reads there, also of a `???`, whose name stands under "placeholder"
 gear_of = lambda t: t.get("processor") or (t["placeholder"] if t.get("kind") == "processor" and t.get("placeholder") else None)      # what an automation is called, also a `???`; None for anybody else
 who_is = lambda t: t.get(kind_of(t)) or "??? " + t.get("placeholder", "")
@@ -277,8 +282,7 @@ def parse(text, slips=None, at=None):
         name, rest, quoted = take_name(head, [rf" \((?:{'|'.join(map(re.escape, lanes['events'] + lanes['external'])) or '.^'})\)$"])
         bracketed(name, quoted, "`events:`, `outside:` and `third parties:`")
         e = {"name": plain(name), "lane": lane(rest, quoted, lanes["events"] + lanes["external"], (lanes["events"] or [m["region"]])[0])}
-        if name.startswith("??? "):
-            e["placeholder"] = True
+        e.update(signed(name))
         declare(e["name"], inner)
         return e
 
@@ -289,13 +293,14 @@ def parse(text, slips=None, at=None):
             ends += [r" reads ", r" calls "]
         name, rest, quoted = take_name(body, ends)
         bracketed(name, quoted, "`people:`")
-        t = {"placeholder": plain(name), **({"kind": kind} if kind != "screen" else {})} if name.startswith("??? ") else {kind: name}
+        t = {"placeholder": plain(name), **({"kind": kind} if kind != "screen" else {})} if name.startswith("??? ") else {kind: plain(name), **signed(name)}
         role = re.match(rf"\(({known}|[^()]*)\)\s*", rest)             # a lane can have brackets of its own: Ordering (system)
         if role:
             t["role"], rest = role.group(1), rest[role.end():]
         for word in ("reads", "calls"):
             if rest.startswith(word + " "):
                 t[word], rest, _ = take_name(rest[6:], [r": ", r" \[", r" calls "])
+                t[word] = plain(t[word])
         fields, actions, rest = [], [], rest.lstrip(": ")
         while rest:                                                   # `field, "a field, in quotes" [Action] ["Another"]`
             if rest[0] == "[":
@@ -315,7 +320,7 @@ def parse(text, slips=None, at=None):
                 kind, name = k, name[len(k) + 1:]
         if name[:1] == '"':
             name = json.loads(name)
-        return {"name": name, "_kind": kind, "_with": inner, "_at": n}
+        return {"name": plain(name) if name.startswith("~ ") else name, "_kind": kind, "_with": inner, "_at": n}
 
     for n, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
@@ -425,8 +430,7 @@ def parse(text, slips=None, at=None):
                     head = json.loads(head) if head[:1] == '"' else head
                     where = plain(head)
                     moment = {**(sl or {}), word: where}
-                    if head != where:
-                        moment["placeholder"] = True
+                    moment.update(signed(head))
                     declare(where, inner)
                 elif word == "event":
                     moment = {**(sl or {}), "events": [event(rest)]}
@@ -617,9 +621,9 @@ class Writer:
         name, own = plain(e["name"]), (self.lanes.get("events") or [self.m["region"]])[0]
         odd = e.get("lane", own) not in lanes and e.get("lane", own) != own
         text = json.dumps(name, ensure_ascii=False) if odd else quote(name, [r" \{", r" \([^()]*\)$"])
-        mark = "??? " if e.get("placeholder") or e["name"].startswith("??? ") else ""
+        mark = sign_of(e) or sign_in(e["name"])
         if mark and text[:1] == '"':
-            text, mark = json.dumps("??? " + name, ensure_ascii=False), ""
+            text, mark = json.dumps(mark + name, ensure_ascii=False), ""
         return f"event {mark}{text}" + ("" if e.get("lane", own) == own else f" ({e['lane']})") + self.braces(name)
 
     def who(self, t, pad, wf):
@@ -627,7 +631,7 @@ class Writer:
         name = t.get(kind) or t.get("placeholder", "")
         ends = [r": ", r" \[", r" \([^()]*\)", r" reads ", r" calls "]
         known = not t.get("role") or t["role"] in self.lanes.get("roles", []) + [self.lanes.get("processors")]
-        label = ("??? " if t.get("placeholder") else "") + name
+        label = sign_of(t) + name
         out = kind + " " + (quote(label, ends) if known else json.dumps(label, ensure_ascii=False))
         out += f" ({t['role']})" if t.get("role") else ""
         for w in ("reads", "calls"):
@@ -646,7 +650,7 @@ class Writer:
         events = mo.get("events", [])
         if head:
             name = mo[head]
-            out.append(f"- {head} " + quote(("??? " if mo.get("placeholder") else "") + name, [r" \{"]) + self.braces(name))
+            out.append(f"- {head} " + quote(sign_of(mo) + name, [r" \{"]) + self.braces(name))
             out += self.under(name, wf, "  ")
             for ev in mo.get("fed_by", []):
                 out.append(f"  - from {plain(ev)}")
@@ -744,7 +748,7 @@ WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)    
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 72)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 73)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -1091,13 +1095,13 @@ def flow(mo, slice_name=None):
     """A moment in one line: [screen] Command \u2192 Event, or Event \u21d2 View \u2192 [reader]."""
     def tag(t):
         name = kind_of(t) != "processor" and who_is(t)
-        gear = "\u2699" if (t.get("processor") or "").lower() == (slice_name or "").lower() else "\u2699 " + who_is(t)
+        gear = "\u2699" if (t.get("processor") or "").lower() == (slice_name or "").lower() else "\u2699 " + "~ " * bool(t.get("unnamed")) + who_is(t)
         return (f"[{name}]" if name else gear) + (f" calls {t['calls']}" if t.get("calls") else "")
-    events = ", ".join(("??? " if e.get("placeholder") else "") + e["name"] for e in mo.get("events", []))
+    events, own = ", ".join(sign_of(e) + e["name"] for e in mo.get("events", [])), sign_of(mo)
     if mo.get("view"):
-        return f"{', '.join(mo.get('fed_by', []))} \u21d2 {mo['view']}" + (f" \u2192 {tag(mo['reader'])}" if mo.get("reader") else "")
+        return f"{', '.join(mo.get('fed_by', []))} \u21d2 {own}{mo['view']}" + (f" \u2192 {tag(mo['reader'])}" if mo.get("reader") else "")
     if mo.get("command"):
-        return (tag(mo["trigger"]) + " " if mo.get("trigger") else "") + mo["command"] + (f" \u2192 {events}" if events else "")
+        return (tag(mo["trigger"]) + " " if mo.get("trigger") else "") + own + mo["command"] + (f" \u2192 {events}" if events else "")
     who = mo.get("trigger") or mo.get("reader")
     return (tag(who) if who else "") + (" \u2192 " if who and events else "") + events
 
@@ -1362,7 +1366,7 @@ def folk(e):
     return join_list([min((mark for *_, mark in at), key=len) + p for p, at in e["people"].items()])
 
 
-LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? not in code, or no name yet."
+LEGEND = "● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? unknown yet. ~ not named in code."
 
 
 def told(m):
@@ -1699,7 +1703,7 @@ def shown(m, kind, name, board):
             out += ["", "Used by:"] + sorted(used) if used else []
             out += ["", f"On the timeline: after {order[i - 1] if i else 'the start'}, before {next((n for n in order[i + 1:] if n != name), 'the end')}."]
         return "\n".join(out)
-    out = [f"{kind} {'??? ' if any(e.get('placeholder') for _, _, e in stored.get(name, [])) else ''}{name}{differ([], fields[name]) if fields.get(name) else ''}"]
+    out = [f"{kind} {next(filter(None, [sign_of(e) for _, _, e in stored.get(name, [])] + [sign_of(mo) for w in m['workflows'] for mo in w['moments'] if mo.get(kind) == name]), '')}{name}{differ([], fields[name]) if fields.get(name) else ''}"]
     if kind == "event":
         out.append("lane: " + ", ".join(uniq(e.get("lane", "") for _, _, e in stored.get(name, []))))
         out.append("stored by: " + named([(a, s) for a, s, _ in stored.get(name, [])]))
@@ -1775,7 +1779,7 @@ def show_spec(m, title, wanted=""):
     return "\n\n".join(out)
 
 
-NOTED = {"problem": "Problems", "question": "Questions", "assumption": "Assumptions", "placeholder": "Placeholders (???)", "accepted": "Accepted smells"}
+NOTED = {"problem": "Problems", "question": "Questions", "assumption": "Assumptions", "placeholder": "Placeholders (???)", "accepted": "Accepted smells", "unnamed": "Not named in the code (~)"}
 
 
 def kinds_asked(words):
@@ -1784,19 +1788,19 @@ def kinds_asked(words):
     odd = [w for w in asked if w not in NOTED and w not in [k + "s" for k in NOTED]]
     if odd:
         sys.exit(f"There is no kind of note called '{odd[0]}'. There are: {', '.join(NOTED)}. Without one, `notes` lists all that is open and accepted.")
-    return [k for k in NOTED if not asked or k in asked or k + "s" in asked]
+    return [k for k in NOTED if (k in asked or k + "s" in asked if asked else k != "unnamed")]      # those with a `~` are built, so nothing about them is open
 
 
 def noted(m, kind):
     """The notes of one kind: how many, and a line for each with what it is about. Whatever else than an event has no name in the code stands on one line."""
-    if kind != "placeholder":
+    if kind not in SIGNS.values():
         rows = [f["text"] + (f" ({f.get('on') or f.get('slice')})" if f.get("on") or f.get("slice") else "") for f in m.get("findings", []) if f.get("kind", "problem") == kind]
         return len(rows), rows
     moments = [(w, mo) for w in m["workflows"] for mo in w["moments"]]
-    rows = uniq(f"{e['name']} ({mo.get('slice') or w['name']})" for w, mo in moments for e in mo.get("events", []) if e.get("placeholder"))
-    more = {k: uniq(mo[k] for _, mo in moments if mo.get(k) and mo.get("placeholder")) for k in ("command", "view")}
-    who = [t for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("placeholder")]
-    more.update({k: uniq(t["placeholder"] for t in who if kind_of(t) == k) for k in ("screen", "caller", "processor")})
+    rows = uniq(f"{e['name']} ({mo.get('slice') or w['name']})" for w, mo in moments for e in mo.get("events", []) if e.get(kind))
+    more = {k: uniq(mo[k] for _, mo in moments if mo.get(k) and mo.get(kind)) for k in ("command", "view")}
+    who = [t for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get(kind)]
+    more.update({k: uniq(plain(who_is(t)) for t in who if kind_of(t) == k) for k in ("screen", "caller", "processor")})
     said = "; ".join(f"{k}{'s' * (len(names) > 1)}: {join_list(names)}" for k, names in more.items() if names)
     return len(rows) + sum(map(len, more.values())), rows + [said] * bool(said)
 
@@ -1807,7 +1811,7 @@ def notes(models, kinds, several):
     lines = lambda by, some: [l for k in some for l in (f"{NOTED[k]}: {by[k][0] or 'none'}", *(f"- {r}" for r in by[k][1]))]
     if not several:
         return "\n".join(lines(found[models[0]["region"]], kinds))
-    one, many = (lambda k: "accepted smell" if k == "accepted" else k), lambda ks, word: listed([f"{one(k)}s" for k in ks], word)
+    one, many = (lambda k: {"accepted": "accepted smell", "unnamed": "unnamed card"}.get(k, k)), lambda ks, word: listed([f"{one(k)}s" for k in ks], word)
     sums = {k: sum(by[k][0] for by in found.values()) for k in kinds if any(by[k][0] for by in found.values())}
     some, bare_ = ([r for r, by in found.items() if any(n for n, _ in by.values()) == has] for has in (True, False))
     if not sums:
@@ -2200,7 +2204,7 @@ counted = lambda index, what: int((re.search(rf"(\d+) {what}s?\b", re.split(r": 
 
 
 slices_told = lambda index: [n for l in index.splitlines() if l.startswith("  ") for n in re.split(r", (?:[\u25cb\u25d0\u25cf] )?", re.sub(r"^  (?:[\u25cb\u25d0\u25cf] )?", "", l))]
-lines_told = lambda text: [l.replace("??? ", "") for l in re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*?)(?: \u00b7 \d+ specs?)?$", text, re.M)]      # each slice's steps, without its state and how many specs it has
+lines_told = lambda text: [unsigned(l) for l in re.findall(r"^  [\u25cb\u25d0\u25cf-] (.*?)(?: \u00b7 \d+ specs?)?$", text, re.M)]      # each slice's steps, without its state and how many specs it has
 names_told = lambda line: [n for n in re.split(r"; | \u2192 | \u21d2 |, |: |(?<=\]) ", line) if n]      # one that holds a separator comes in pieces, but so it does before a change and after it
 itself = lambda name: re.sub(r"( again| \u00b7 \d+ specs?)+$", "", name)      # without what stands behind it in some places only
 
@@ -2237,7 +2241,7 @@ def gone_since(p, m):
     then, named, still = lambda what: counted(index, what), slices_told(index), still.splitlines()[1:]
     was, is_, moments = "\n\n".join(told_), "\n".join(told(m)), [mo for w in m["workflows"] for mo in w["moments"]]
     geared = [(mo, t["processor"]) for mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("processor")]      # these read otherwise in the slice that has the processor's name
-    here = {itself(n) for l in lines_told(is_) + [flow(mo, sl).replace("??? ", "") for mo, name in geared for sl in (None, name)] for n in names_told(l)}
+    here = {itself(n) for l in lines_told(is_) + [unsigned(flow(mo, sl)) for mo, name in geared for sl in (None, name)] for n in names_told(l)}
     out = [("workflow", l[2:]) for l in [l for l in index.splitlines()[1:] if l.startswith("- ")][:then("workflow")] if l[2:] not in flows]
     out = [[kind, name, "", []] for kind, name in uniq(out + [("slice", n) for n in named if not any(n in o for o in slices)])]
     for line in filter(None, map(names_told, lines_told(was))):       # a slice that is gone took its steps with it
@@ -2530,8 +2534,8 @@ def whose(board, name):
 
 def new_name(new):
     """A new name as it goes into an outline, or why it can't be one."""
-    if not new.strip() or new.strip().startswith("???"):
-        sys.exit(f"'{new}' can't be a name" + ": `???` marks what has none yet" * bool(new.strip()) + ".")
+    if not new.strip() or new.strip().startswith(("???", "~ ")):
+        sys.exit(f"'{new}' can't be a name" + (": `~` marks what the code has none for" if new.strip()[:1] == "~" else ": `???` marks what has none yet") * bool(new.strip()) + ".")
     return new.strip()
 
 
@@ -2929,6 +2933,8 @@ def said_of(path, gave, title="", was=None):
         out.append(f"The board's page is from {f'{made[0]}.{made[1]}' if made else 'before 0.41'}, and this is {VERSION}. Offer the user the newer page; the outlines stay as they are (PAGE.md -> A newer page).\n")
         if m["lanes"].get("third") and (made or (0, 0)) < (0, 46):
             out.append("Don't publish this outline without the newer page: the one there can't read `third parties:`, and would leave the domain out.\n")
+        if (made or (0, 0)) < (0, 73) and any(noted(m, "unnamed")):
+            out.append("Don't publish this outline without the newer page: the one there takes a `~` for a part of the name.\n")
     return "\n".join(out).rstrip("\n")
 
 

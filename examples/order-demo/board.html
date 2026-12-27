@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="event-modeling-workshop 0.72.0">
+<meta name="generator" content="event-modeling-workshop 0.73.0">
 <title>Event model: Food delivery</title>
 <meta name="claude:search" content="An interactive event model board: screens, commands, views and events on one timeline in swimlanes, with the Given/When/Then specs under their slices. Several domains open on a landscape: a box each, with its people, and arrows for the events and calls between them. Hover or tap a box to list what crosses, a person to list their screens, a card to light its journey, a spec to walk its story, a field to follow it back to where it starts. A list of things to try shows what one can do, with examples from this board. Other names: event modeling board, systems landscape, data trail, storyboard viewer.">
 <!-- What the board holds, as text for agents. People don't see it: they see the board. -->
 <script type="text/markdown" id="overview">
 # Event model: Food delivery
-An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop 0.72.0; no older one can save here.
-● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? not in code, or no name yet. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
+An Event Modeling board, as text for agents; people see it drawn. The page draws the outlines: stored in this file, in the element `model`. An outline holds everything about its domain: `##` a workflow, `###` a slice [status], under it the command or view with its events, fields in braces, then every Given/When/Then spec and note. This overview is made from the outlines at each save; where they differ, the outline counts. A fingerprint is worked out from the outline's text: an outline with another one was changed without a save, and nothing has checked it. A list here is complete; steps, open points or slices left out are in the domain's file. Last written by event-modeling-workshop 0.73.0; no older one can save here.
+● done ◐ in progress ○ planned. [who] Command → Event; Event ⇒ View → [who reads it]. ??? unknown yet. ~ not named in code. A → B: the events B takes in from A. A calls B: with ⚙ what calls in A, without it what is called in B.
 
 ## Landscape
 3 domains: Order, Restaurant, Courier. No third parties.
@@ -26,22 +26,22 @@ An Event Modeling board, as text for agents; people see it drawn. The page draws
 - Restaurant → Order: RestaurantOrderPlacedEvent, RestaurantOrderPreparedEvent, RestaurantOrderRejectedEvent
 - Order calls Courier: ⚙ Create the shipment
 - Courier → Order: ShipmentAssignedEvent, ShipmentDeliveredEvent, ShipmentExpiredEvent
-- fingerprint: f77eb456
+- fingerprint: 87e31c98
 
 Order a meal and have it delivered (7 Elaborate Scenarios · extracted · 2023-10-04 · 5143a83)
   A customer orders from a restaurant; the order follows the restaurant's and the courier's progress.
   ● Place an order: [Orders] PlaceOrderCommand → OrderPlacedEvent · 1 spec
   ● See my orders: OrderPlacedEvent ⇒ OrderModel → [Orders] · 1 spec
-  ● Place the restaurant order: OrderPlacedEvent ⇒ Orders awaiting a restaurant order → ⚙ calls Restaurant
-  ● Accept the order: RestaurantOrderPlacedEvent ⇒ Orders the restaurant has taken → ⚙ AcceptOrderCommand → OrderAcceptedEvent · 2 specs
-  ● Mark the order as prepared: RestaurantOrderPreparedEvent ⇒ Orders the restaurant has prepared → ⚙ MarkOrderAsPreparedCommand → OrderPreparedEvent · 1 spec
-  ● Create the shipment: OrderPreparedEvent ⇒ Prepared orders awaiting a shipment → ⚙ calls Courier
-  ● Mark the order as collected: ShipmentAssignedEvent ⇒ Orders a courier has taken → ⚙ MarkOrderAsCollectedCommand → OrderCollectedEvent · 1 spec
-  ● Mark the order as delivered: ShipmentDeliveredEvent ⇒ Orders a courier has delivered → ⚙ MarkOrderAsDeliveredCommand → OrderDeliveredEvent · 1 spec
+  ● Place the restaurant order: OrderPlacedEvent ⇒ ~ Orders awaiting a restaurant order → ⚙ calls Restaurant
+  ● Accept the order: RestaurantOrderPlacedEvent ⇒ ~ Orders the restaurant has taken → ⚙ AcceptOrderCommand → OrderAcceptedEvent · 2 specs
+  ● Mark the order as prepared: RestaurantOrderPreparedEvent ⇒ ~ Orders the restaurant has prepared → ⚙ MarkOrderAsPreparedCommand → OrderPreparedEvent · 1 spec
+  ● Create the shipment: OrderPreparedEvent ⇒ ~ Prepared orders awaiting a shipment → ⚙ calls Courier
+  ● Mark the order as collected: ShipmentAssignedEvent ⇒ ~ Orders a courier has taken → ⚙ MarkOrderAsCollectedCommand → OrderCollectedEvent · 1 spec
+  ● Mark the order as delivered: ShipmentDeliveredEvent ⇒ ~ Orders a courier has delivered → ⚙ MarkOrderAsDeliveredCommand → OrderDeliveredEvent · 1 spec
   ● See my orders again: OrderAcceptedEvent, OrderPreparedEvent, OrderCollectedEvent, OrderDeliveredEvent ⇒ OrderModel → [Orders]
   ◐ Mark the order as paid: [??? Who records the payment?] MarkOrderAsPayedCommand → OrderPayedEvent · 1 spec
-  ● Reject the order: RestaurantOrderRejectedEvent ⇒ Orders the restaurant has rejected → ⚙ RejectOrderCommand → OrderRejectedEvent · 1 spec
-  ● Mark the order as expired: ShipmentExpiredEvent ⇒ Orders whose shipment expired → ⚙ MarkOrderAsExpiredCommand → OrderExpiredEvent
+  ● Reject the order: RestaurantOrderRejectedEvent ⇒ ~ Orders the restaurant has rejected → ⚙ RejectOrderCommand → OrderRejectedEvent · 1 spec
+  ● Mark the order as expired: ShipmentExpiredEvent ⇒ ~ Orders whose shipment expired → ⚙ MarkOrderAsExpiredCommand → OrderExpiredEvent
   ◐ See all orders: OrderPayedEvent, OrderExpiredEvent ⇒ OrderModel → [Orders (manager)]
 
 Open:
@@ -259,6 +259,7 @@ path.miss{stroke-dasharray:5 5}
 .card.ghost{box-shadow:none;outline:1.5px dashed var(--on);outline-offset:-1.5px}.card.ghost:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 .card span{display:block;font-weight:500;font-size:14px;line-height:1.24;margin-top:4px}
 .card u{text-decoration:none;border:1px solid var(--on);border-radius:4px;padding:0 4px}
+.card span.bare{color:color-mix(in srgb,currentColor 76%,var(--fill))}      /* the code does it, but not under this name */
 .card span.does{margin-top:0}      /* what a person does there stands under the screen's name, not against it */
 /* In a picture of several domains no lane says who uses a screen, so its card does, with the sign that people have on the Landscape. */
 .card span.user{display:flex;align-items:center;gap:5px;color:color-mix(in srgb,currentColor 76%,var(--fill))}
@@ -497,7 +498,7 @@ h4.way{display:flex;gap:9px;align-items:baseline;margin:10px 0 0;background:none
   <section class="stage">
     <div id="only" role="status"></div>
     <div id="scroll" tabindex="0" aria-label="Event model timeline"><p id="wait" role="status">Reading the outlines…</p><div id="size"><div id="ruler"></div><div id="board"></div><div id="map"></div></div></div>
-    <div id="key" role="note" aria-label="Key"><span><i class="dot event"></i>event, what happened</span><span><i class="dot command"></i>command, what is asked for</span><span><i class="dot view"></i>view, what one reads</span><span><i class="dot screen"></i>screen or caller</span><span><i class="dot processor"></i>automation</span><span><b class="ghost">???</b>no name yet</span><span><b class="gap">!</b>no source</span><span><b class="problem">!</b>problem</span><span><b>?</b>question</span><span><i class="st p"></i>planned</span><span><i class="st i"></i>in progress</span><span class="ways"><span><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M11,0V10M7,6l4,4 4-4"/></svg>far arrow</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="miss" d="M0,6H22"/></svg>no command</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="rule" d="M1,6H22"/></svg>rule check</span></span><span class="keys"><span><kbd>/</kbd>find</span><span><kbd>←</kbd><kbd>→</kbd>step</span><span><kbd>Esc</kbd>back</span></span></div>
+    <div id="key" role="note" aria-label="Key"><span><i class="dot event"></i>event, what happened</span><span><i class="dot command"></i>command, what is asked for</span><span><i class="dot view"></i>view, what one reads</span><span><i class="dot screen"></i>screen or caller</span><span><i class="dot processor"></i>automation</span><span><b class="ghost">???</b>unknown yet</span><span><b class="gap">!</b>no source</span><span><b class="problem">!</b>problem</span><span><b>?</b>question</span><span><i class="st p"></i>planned</span><span><i class="st i"></i>in progress</span><span class="ways"><span><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M11,0V10M7,6l4,4 4-4"/></svg>far arrow</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="miss" d="M0,6H22"/></svg>no command</span><span><svg viewBox="0 0 22 12" aria-hidden="true"><path class="rule" d="M1,6H22"/></svg>rule check</span></span><span class="keys"><span><kbd>/</kbd>find</span><span><kbd>←</kbd><kbd>→</kbd>step</span><span><kbd>Esc</kbd>back</span></span></div>
     <section id="words" aria-label="Try it" hidden></section>
     <div class="zoom"><button id="alone" type="button" aria-pressed="false" title="Draws only the journey, spec, slice or workflow that is picked" disabled>Focus</button><div><button id="out" type="button" aria-label="Zoom out" title="Zoom out (Ctrl + wheel)">−</button><button id="fit" type="button" title="Fit what is shown into the window">Fit</button><button id="in" type="button" aria-label="Zoom in" title="Zoom in (Ctrl + wheel)">+</button></div></div>
   </section>
@@ -544,14 +545,14 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Place the restaurant order [done]
 - ! Naming: what waits for the restaurant and courier is kept in the order's process, with no name of its own
-- view ??? Orders awaiting a restaurant order
+- view ~ Orders awaiting a restaurant order
   - from OrderPlacedEvent
   - processor Place the restaurant order calls Restaurant
 
 ### Accept the order [done]
 - ? Should an order the restaurant took a second time be accepted again, or refused?
 - event RestaurantOrderPlacedEvent (Restaurant)
-- view ??? Orders the restaurant has taken
+- view ~ Orders the restaurant has taken
   - from RestaurantOrderPlacedEvent
 - command AcceptOrderCommand {orderId: o-17}
   - processor Accept the order reads Orders the restaurant has taken
@@ -568,7 +569,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Mark the order as prepared [done]
 - event RestaurantOrderPreparedEvent (Restaurant)
-- view ??? Orders the restaurant has prepared
+- view ~ Orders the restaurant has prepared
   - from RestaurantOrderPreparedEvent
 - command MarkOrderAsPreparedCommand {orderId: o-17}
   - processor Mark the order as prepared reads Orders the restaurant has prepared
@@ -580,14 +581,14 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
   - then OrderPreparedEvent
 
 ### Create the shipment [done]
-- view ??? Prepared orders awaiting a shipment
+- view ~ Prepared orders awaiting a shipment
   - from OrderPreparedEvent
   - processor Create the shipment calls Courier
 
 ### Mark the order as collected [done]
 - ! Gap: a collected order still shows as prepared; nothing uses the collected state
 - event ShipmentAssignedEvent (Courier)
-- view ??? Orders a courier has taken
+- view ~ Orders a courier has taken
   - from ShipmentAssignedEvent
 - command MarkOrderAsCollectedCommand {orderId: o-17}
   - processor Mark the order as collected reads Orders a courier has taken
@@ -601,7 +602,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Mark the order as delivered [done]
 - event ShipmentDeliveredEvent (Courier)
-- view ??? Orders a courier has delivered
+- view ~ Orders a courier has delivered
   - from ShipmentDeliveredEvent
 - command MarkOrderAsDeliveredCommand {orderId: o-17}
   - processor Mark the order as delivered reads Orders a courier has delivered
@@ -639,7 +640,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 ### Reject the order [done]
 - ! Gap: a rejected order still shows as placed in the customer's list
 - event RestaurantOrderRejectedEvent (Restaurant)
-- view ??? Orders the restaurant has rejected
+- view ~ Orders the restaurant has rejected
   - from RestaurantOrderRejectedEvent
 - command RejectOrderCommand {orderId: o-17}
   - processor Reject the order reads Orders the restaurant has rejected
@@ -651,7 +652,7 @@ A customer orders from a restaurant; the order follows the restaurant's and the 
 
 ### Mark the order as expired [done]
 - event ShipmentExpiredEvent (Courier)
-- view ??? Orders whose shipment expired
+- view ~ Orders whose shipment expired
   - from ShipmentExpiredEvent
 - command MarkOrderAsExpiredCommand
   - processor Mark the order as expired reads Orders whose shipment expired
@@ -976,7 +977,7 @@ const slug = s => {                                                             
   return /(?![a-z0-9])[\p{L}\p{N}]/u.test(t) ? [left, fingerprint(t)].filter(Boolean).join('-') : left;
 };
 const address = (kind, name) => [kind, slug(name)].filter(Boolean).join('-');   // "event-order-placed": see whereTo
-const plain = s => s.replace(/^\?\?\? /, '');
+const plain = s => s.replace(/^(?:\?\?\?|~) /, '');
 const uniq = a => [...new Set(a)];
 const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const LABEL = { event: 'Event', command: 'Command', view: 'View', screen: 'Screen', processor: 'Automation', caller: 'Outside caller' };
@@ -998,21 +999,21 @@ function parse(text) {
   const merged = (base, parts) => { const out = [...base]; for (const p of parts) { const gone = p.match(RegExp(`^-(${KEY})$`))?.[1], k = gone || keyOf(p), at = k ? out.findIndex(l => keyOf(l) === k) : -1; if (gone) { if (at >= 0) out.splice(at, 1); } else if (at < 0) out.push(p); else out[at] = p; } return out; };
   const braces = t => { const q = t.match(/^(?:(?:event|command|view) )?"(?:[^"\\]|\\.)*"/), at = t.indexOf(' {', q ? q[0].length : 0); return at >= 0 && t.endsWith('}') ? [t.slice(0, at), t.slice(at + 2, -1)] : [t, null]; };
   const declare = (n, inner) => { if (inner !== null) m.fields[n] = fieldsIn(inner); return n; };
-  const ghost = n => n.startsWith('??? ') ? { placeholder: true } : {};
+  const signed = n => n.startsWith('??? ') ? { placeholder: true } : n.startsWith('~ ') ? { unnamed: true } : {};      // nobody knows yet what it is; and: the code does it, but not under this name
 
   const event = body => {
     const [head, inner] = braces(body), all = [...lanes.events, ...lanes.external], [n, rest, quoted] = nameIn(head, [RegExp(` \\((?:${any(all)})\\)$`)]), lane = rest.match(/^\((.*)\)$/)?.[1];
-    return { name: declare(plain(n), inner), lane: lane !== undefined && (quoted || all.includes(lane)) ? lane : lanes.events[0] || m.region, ...ghost(n) };
+    return { name: declare(plain(n), inner), lane: lane !== undefined && (quoted || all.includes(lane)) ? lane : lanes.events[0] || m.region, ...signed(n) };
   };
   const who = (kind, body) => {
     let [n, rest] = nameIn(body, [/: /, / \[/, RegExp(` \\((?:${any([...lanes.roles, lanes.processors])})\\)`), ...(kind === 'processor' ? [/ reads /, / calls /] : [])]), fields = [], actions = [], v, end;
-    const t = n.startsWith('??? ') ? { placeholder: plain(n), ...(kind === 'screen' ? {} : { kind }) } : { [kind]: n }, role = rest.match(RegExp(`^\\((${any([...lanes.roles, lanes.processors])}|[^()]*)\\)\\s*`));      // a lane can have brackets of its own: Ordering (system)
+    const t = n.startsWith('??? ') ? { placeholder: plain(n), ...(kind === 'screen' ? {} : { kind }) } : { [kind]: plain(n), ...signed(n) }, role = rest.match(RegExp(`^\\((${any([...lanes.roles, lanes.processors])}|[^()]*)\\)\\s*`));      // a lane can have brackets of its own: Ordering (system)
     if (role) { t.role = role[1]; rest = rest.slice(role[0].length); }
-    for (const w of ['reads', 'calls']) if (rest.startsWith(w + ' ')) [t[w], rest] = nameIn(rest.slice(6), [/: /, / \[/, / calls /]);
+    for (const w of ['reads', 'calls']) if (rest.startsWith(w + ' ')) { [t[w], rest] = nameIn(rest.slice(6), [/: /, / \[/, / calls /]); t[w] = plain(t[w]); }
     for (rest = rest.replace(/^[: ]+/, ''); rest; rest = rest.trim()) { if (rest[0] === '[') { [v, end, rest] = upTo(rest.slice(1), /\]/); actions.push(v); } else { [v, end, rest] = upTo(rest, /, | (?=\[)/); fields.push(v); } }
     return { ...t, ...(fields.length ? { fields } : {}), ...(actions.length ? { actions } : {}) };
   };
-  const item = body => { let [n, inner] = braces(body), kind = n.match(/^(event|command|view) (?=")/)?.[1]; if (kind) n = n.slice(kind.length + 1); return { name: n[0] === '"' ? JSON.parse(n) : n.trim(), kind, inner }; };
+  const item = body => { let [n, inner] = braces(body), kind = n.match(/^(event|command|view) (?=")/)?.[1]; if (kind) n = n.slice(kind.length + 1); n = n[0] === '"' ? JSON.parse(n) : n.trim(); return { name: n.startsWith('~ ') ? plain(n) : n, kind, inner }; };
 
   const former = t => {                                                         // "Order taken → Order accepted": a name that something went by before
     try { const [was, rest] = nameIn(t.trim(), [/ → /]), [now, left] = rest.startsWith('→ ') ? nameIn(rest.slice(2).trim(), []) : ['', '']; return was && now && !left && [was, now]; } catch { return false; }
@@ -1072,7 +1073,7 @@ function parse(text) {
         spec = actor = undefined;
         if (word === 'command' || word === 'view') {
           let [head, inner] = braces(rest); if (head[0] === '"') head = JSON.parse(head);
-          moment = { ...sl, [word]: where = declare(plain(head), inner), ...ghost(head) };
+          moment = { ...sl, [word]: where = declare(plain(head), inner), ...signed(head) };
         } else if (word === 'event') { const e = event(rest); moment = { ...sl, events: [e] }; where = e.name; }
         else if (['screen', 'caller', 'processor'].includes(word)) { actor = who(word, rest); moment = { ...sl, reader: actor }; where = actor[word] || actor.placeholder; }
         else if (word === 'spec') { if (!sl) no('a spec stands in a slice (###)'); m.specs.push(piece = spec = { slice: sl.slice, home: wf.name, title: rest, given: [], when: [], then: [] }); source.set(spec, [n, n]); return; }
@@ -1135,7 +1136,7 @@ function build(m, home = new Map()) {
   const laneOf = t => t.role || t.caller || system;
   const actor = (t, c) => {
     const title = t.placeholder || t.screen || t.caller || t.processor;
-    const n = add(kindOf(t), title, laneOf(t), c, { lines: t.fields, actions: t.actions, calls: t.calls, ghost: !!t.placeholder, person: byHand(m, t) });
+    const n = add(kindOf(t), title, laneOf(t), c, { lines: t.fields, actions: t.actions, calls: t.calls, ghost: !!t.placeholder, bare: t.unnamed, person: byHand(m, t) });
     if (t.screen) screens[t.screen] = n;
     if (t.calls && !home.has(t.calls)) asked[t.calls] = n;                      // of a system without an outline we see no more than its answer; what another domain does with a call is on its own timeline
     return n;
@@ -1149,7 +1150,7 @@ function build(m, home = new Map()) {
       here = []; slice = mo.slice;
       const t = mo.trigger, r = mo.reader, evs = mo.events || [], first = col + 1;
       if (mo.view) {
-        const v = add('view', mo.view, MID, ++col, { ghost: mo.placeholder });
+        const v = add('view', mo.view, MID, ++col, { ghost: mo.placeholder, bare: mo.unnamed });
         for (const e of mo.fed_by || []) { const n = latest(events, e, mo.view); if (n) link(n, v); }
         (views[mo.view] ??= []).push(v);
         if (r && !(gearOf(r) && sends.has(gearOf(r) + '|' + mo.view))) link(v, actor(r, col));      // a processor stands once, over the command it sends
@@ -1164,10 +1165,10 @@ function build(m, home = new Map()) {
           if (t.reads) { const v = latest(views, t.reads, gearOf(t)); if (v) link(v, from); }
           else if (gearOf(t)) last?.cards.filter(n => last.name === mo.slice && n.kind === 'event' && outside.has(n.lane)).forEach(n => link(n, from));
         }
-        const cmd = mo.command && add('command', mo.command, MID, c, { ghost: mo.placeholder });
+        const cmd = mo.command && add('command', mo.command, MID, c, { ghost: mo.placeholder, bare: mo.unnamed });
         if (cmd && from) link(from, cmd);
         const made = evs.map((e, i) => {
-          const n = add('event', plain(e.name), e.lane, col = c + i, { ghost: e.placeholder });
+          const n = add('event', plain(e.name), e.lane, col = c + i, { ghost: e.placeholder, bare: e.unnamed });
           (events[n.name] ??= []).push(n);
           return n;
         });
@@ -1820,8 +1821,8 @@ const board = $('#board'), ruler = $('#ruler'), scroll = $('#scroll'), panel = $
 let regions = [], missing = [], loose = [], cur = 0, m, g, T, zoom = 1, now = null, past = [], whole, labels = [];      // cur: the domain whose timeline is shown, or -1 for the Landscape. missing: the domains whose outline can't be had
 let alone = null, d;                                                            // alone: in Focus, the shape that is drawn by itself (section 6). d: what is drawn
 const indexOf = x => regions.findIndex(r => r.m.region === x?.region), homeOf = x => regions[indexOf(x)];      // of a card or a spec: its domain
-const COMMIT = /^[0-9a-f]{7,40}$/, fromCode = r => r.m.workflows.some(w => w.status?.split(/ · |; */).some(x => COMMIT.test(x)));      // a workflow that was read out of code has the commit in its status
-const unnamed = doms => doms.some(fromCode) ? 'not in code' : 'no name yet';     // what ??? stands for there: something the code has nothing of; or, on a plan, something nobody has named yet
+const COMMIT = /^[0-9a-f]{7,40}$/;                                             // a workflow that was read out of code has the commit in its status
+const UNKNOWN = 'unknown yet', BARE = 'not named in code';                    // what `???` and `~` before a name stand for
 const live = i => { cur = i; ({ m, g, T } = regions[i]); };                     // to be in that domain from now on
 const visit = (i, say) => { const was = cur; if (i < 0 || i === was) return say(); live(i); try { return say(); } finally { live(was); } };      // and only for as long as this takes
 
@@ -1859,7 +1860,6 @@ function sayAlone() {                                                           
 function draw() {
   for (const r of regions) for (const n of [...r.g.cards, ...r.g.specs]) n.dom = n.box = undefined;
   d = drawn(); sayAlone();
-  const strange = d.cards.filter(n => n.ghost).map(homeOf); $('#key .ghost').nextSibling.data = unnamed(strange.length ? strange : [regions[cur]]);
   const row = i => 1 + i, cells = {}, columns = `repeat(${d.cols},168px)`, away = (l, i) => d.outside.has(l) && !(i < d.top && m.lanes.roles.includes(l)), names = d.cuts.length ? 3 : 2;      // away: a person can be called like an outside system, and is none. names: the line of the slices' names, under that of the cuts
   const edges = last => d.chapters.slice(1).map(c => `<div class="edge" style="grid-area:1/${c.from + 1}/${last}"></div>`).join('');      // where the next workflow starts
   const cuts = (area, text) => d.cuts.map(c => `<div class="cut" style="grid-area:${area(c.x + 1)}">${text(c)}</div>`).join('');
@@ -1888,8 +1888,8 @@ const userOf = n => alone?.across && !isData(n) && n.lane !== n.name && homeOf(n
 const signs = n => (n.kind === 'processor' ? '⚙ ' : '') + (n.ghost ? '??? ' : ''), looksOf = n => n.kind + (n.ghost ? ' ghost' : '');      // what stands before a card's name; and its colour, which says what it is, with a dashed line round what has no name
 function cardHtml(n) {
   const { T } = homeOf(n), who = userOf(n), open = kind => notesOn(n).some(q => q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
-  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && unnamed([homeOf(n)]), n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
-  const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : signs(n) + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
+  const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && UNKNOWN, n.bare && BARE, n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
+  const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : signs(n) + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.bare ? `<span class="bare">${BARE}</span>` : '') + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
   return `<button type="button" class="card ${looksOf(n)}" id="${idOf(n)}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${lines.map(l => `<span>${l}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
 }
 const swatch = (x, { cards } = g) => { const all = cards.filter(n => n.name === x.name && isData(n)), n = all.find(n => n.ghost) || (x.kind === 'placeholder' && { kind: all[0]?.kind || 'event', ghost: true }); return n ? looksOf(n) : x.kind || 'event'; };
@@ -2303,7 +2303,7 @@ const pages = {
     const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
     const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
     return head(looksOf(n), `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
-      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? `<p>Drawn as ??? because ${fromCode(homeOf(n)) ? 'the code has nothing of this name' : 'it has no name yet'}.</p>` : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
+      more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? '<p>Drawn as ??? because nobody knows yet what it is.</p>' : n.bare ? '<p>The code does this, but nothing in it has this name.</p>' : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
       more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + (now.beside?.sp ? '' : steps('Journey')));      // beside a spec's story, that story isn't its journey
   },
   spec() {
@@ -2423,7 +2423,7 @@ function everything() {                                                         
     for (const [n, { k, chapter }] of slicesIn(r)) add(`${i}|slice|${k}`, 'Slice', n, [home, chapter], was(n));
     for (const n of g.cards) if (n.lane !== NOTES) {
       const key = [n.kind, n.name, isData(n) || n.lane].join('\n'), also = [...(n.lines || []), ...(n.actions || [])];      // two people can have a page of one name
-      if (!once.has(key)) add(atCard(i, n), LABEL[n.kind] + (n.ghost ? `, ${unnamed([r])}` : ''), n.name, [home, n.slice || n.chapter], { dot: looksOf(n), ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
+      if (!once.has(key)) add(atCard(i, n), LABEL[n.kind] + (n.ghost ? `, ${UNKNOWN}` : n.bare ? `, ${BARE}` : ''), n.name, [home, n.slice || n.chapter], { dot: looksOf(n), ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
       else all.find(o => o.key === key)?.also.push(...also);
       once.add(key); all.at(-1).key ??= key;
     }

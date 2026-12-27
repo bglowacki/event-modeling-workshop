@@ -85,8 +85,8 @@ Look at both ends: what crosses, and what the other side does with it. With the 
 When the model was extracted from code, these combinations point at the code's design, and the finding is for the team, never a reason to redraw the model to hide it:
 
 - **Data-entry commands with data-change events per entity** → a CRUD service; the tasks behind the form are lost.
-- **View fields with no origin event; `???` facts recorded without a class** → state changed by direct updates, batch jobs or database triggers.
-- **`???` facts that happen but nothing records** (failures, cancellations, refusals that end in a log line) → the system can't later say what happened; whether each should become a recorded fact is the team's decision.
+- **View fields with no origin event; `~` facts recorded without a class** → state changed by direct updates, batch jobs or database triggers.
+- **`~` facts that happen but nothing records** (failures, cancellations, refusals that end in a log line) → the system can't later say what happened; whether each should become a recorded fact is the team's decision.
 - **A fact recorded by overwriting the value before it** → the history is lost from then on, and the model shows where [TS]. Ask who will want to know what it was.
 - **Processor that decides; one status, many workers** → business logic in sagas, handlers or jobs.
 - **Command sends command** → orchestration hidden in handlers.
