@@ -38,12 +38,16 @@ colors:
 typography:
   panel-title: { fontFamily: "Barlow Semi Condensed", fontSize: "22px", fontWeight: 700, lineHeight: 1.07 }
   workflow: { fontFamily: "Barlow Semi Condensed", fontSize: "22px", fontWeight: 700, lineHeight: 1.1 }
+  contents-domain: { fontFamily: "Barlow Semi Condensed", fontSize: "22px", fontWeight: 700, lineHeight: 1.15 }
   box: { fontFamily: "Barlow Semi Condensed", fontSize: "18px", fontWeight: 700, lineHeight: 1.12 }
   domain: { fontFamily: "Barlow Semi Condensed", fontSize: "18px", fontWeight: 700, lineHeight: 1.15 }
   card: { fontFamily: "Barlow Semi Condensed", fontSize: "16px", fontWeight: 600, lineHeight: 1.14 }
-  slice: { fontFamily: "Barlow Semi Condensed", fontSize: "14px", fontWeight: 600, lineHeight: 1.2 }
+  slice: { fontFamily: "Barlow Semi Condensed", fontSize: "16px", fontWeight: 700, lineHeight: 1.14 }
+  parent: { fontFamily: "Barlow Semi Condensed", fontSize: "16px", fontWeight: 700, lineHeight: 1.25 }
+  section: { fontFamily: "Barlow Semi Condensed", fontSize: "14px", fontWeight: 700, lineHeight: 1.2, letterSpacing: "0.05em" }
   small: { fontFamily: "Barlow Semi Condensed", fontSize: "13px", fontWeight: 500, lineHeight: 1.2 }
   body: { fontFamily: "Barlow", fontSize: "16px", fontWeight: 400, lineHeight: 1.45 }
+  name: { fontFamily: "Barlow", fontSize: "16px", fontWeight: 500, lineHeight: 1.3 }
   row: { fontFamily: "Barlow", fontSize: "15px", fontWeight: 400, lineHeight: 1.25 }
 rounded:
   mark: "4px"
@@ -63,6 +67,7 @@ components:
   box: { backgroundColor: "{colors.band}", textColor: "{colors.ink}", typography: "{typography.box}", rounded: "{rounded.box}" }
   button-header: { backgroundColor: "{colors.header-field}", textColor: "#fff", rounded: "{rounded.control}", padding: "0 14px", height: "44px" }
   button-panel: { textColor: "{colors.ink}", rounded: "{rounded.control}", padding: "0 14px", height: "44px" }
+  strip: { backgroundColor: "{colors.band}", textColor: "{colors.ink}", typography: "{typography.section}", padding: "6px 18px 5px" }
   row-marked: { backgroundColor: "{colors.band}", textColor: "{colors.ink}", typography: "{typography.row}", rounded: "{rounded.card}", padding: "6px 8px" }
 ---
 
@@ -92,7 +97,7 @@ Strong colour on the notes, and next to none elsewhere. The variables in `:root`
 - **The notation:** event orange, command blue and view green, with dark text. Screens, automations and outside callers are white with a dark outline, and what a person does on a screen is a pill in `action`.
 - **What needs attention:** notes for a question, a problem, an assumption and an accepted smell, and a grey `ghost` for a `???` card. The lines over the board take the yellow to tell and the pink to warn. `bad` is for refused, no source and no match.
 - **The Landscape's arrows:** `sent` and `called` are the orange of events and the blue of commands, dark enough for a line on white.
-- **Everything else:** `ground` is the page, `band` the lanes, boxes and marked rows. Text is in `ink`, what is said second in `soft`, arrows and outlines at rest in `line`, the lines between rows in `rule`. The header is dark in both modes. The blue of `focus` is for the focus alone.
+- **Everything else:** `ground` is the page, `band` the lanes, boxes, marked rows and the strips where a section begins. Text is in `ink`, what is said second in `soft`, arrows and outlines at rest in `line`, the lines between rows in `rule`. The header is dark in both modes. The blue of `focus` is for the focus alone.
 
 **The Notation Rule.** A card's colour says what kind of thing it is, as Event Modeling has it, and nothing else: no state, no owner, no brand.
 
@@ -102,9 +107,12 @@ Strong colour on the notes, and next to none elsewhere. The variables in `:root`
 
 **Names and headings:** Barlow Semi Condensed. **Lists, panels and buttons:** Barlow. A name such as `MarkRestaurantOrderAsPreparedCommand` needs the narrow one, and breaks between its words.
 
-- **Headings:** the panel's title, a workflow and the board (22px), a box of the Landscape and a domain in the lists (18px), all in 700.
-- **What one reads first:** a card's name and the text in a panel (16px), rows (15px), a slice's name (14px).
-- **What comes second:** a card's further lines, lanes and the lines in boxes (14px), a slice's status (13px).
+- **Headings:** the board, a workflow on it, the panel's title and a domain in the Contents (22px); a box of the Landscape, and a domain among a person's screens (18px); a slice's name on the timeline, and beside the board whatever has a list under it: a workflow, an arrow, a spec (16px). All in 700.
+- **The page's own words** in the panel and the Contents: what a section is, *Given*, *When* and *Then*, and the lines over the lists of *Try it* (14px in 700, in capitals set .05em apart).
+- **What one reads first:** a card's name (16px, 600); in the panel the name of a card or a slice (16px, 500) and the text (16px); rows in the Contents (15px).
+- **What comes second:** what is said about a name, a card's further lines, lanes and the lines in boxes (14px), a slice's status (13px).
+
+**The One Job Rule.** Beside the board there are three means, and each says one thing. A strip of `band` from edge to edge says that a section begins: in the panel, and at every domain of the Contents. Capitals say that the page is speaking, so no name of the model's stands in them. Size and weight say what level a name has. All three on one heading would shout, and no heading is grey over names in ink.
 
 The board's zoom comes on top: a timeline opens at 90%, or at what the reader has set by hand, and goes from 20 to 160%. *Fit* never makes its text smaller than 11 px: what doesn't fit at that size is shown as a slice map, which has no zoom.
 
@@ -121,7 +129,7 @@ A header 58 px high; under it the board, which takes what the Contents and the p
 | 1280 to 1729 px | the same column: the Contents above, the panel below. *Try it* has all of it until something is picked | from 71 to 78% |
 | from 1730 px | the Contents on the left (292 px), the panel on the right (372 px) | 62% and more |
 
-**The One Column.** Most answers fit into 560 px of height, so the panel has two thirds of the column, and in a low window all but 200 px. When one of the two is closed, the other has all of it. The panel is set tighter there, with 5 px above and below a row instead of 8, in the same type. At 1730 px the board gets as much beside both columns as it has beside the one at 1440.
+**The One Column.** Most answers fit into 560 px of height, so the panel has two thirds of the column, and in a low window all but 200 px. A line of `ink` parts the two (2px). When one of them is closed, the other has all of it. The panel is set tighter there, with 5 px above and below a row instead of 8, in the same type. At 1730 px the board gets as much beside both columns as it has beside the one at 1440.
 
 The header is full under 1000 px. There *Contents* and *Landscape* stand without their words, so that the domain's name and the search keep their width.
 
@@ -171,7 +179,7 @@ A strip under a timeline, on `ground` over a line of `rule`. First the kinds of 
 
 **The sign** is a small label in the same two colours, with its tip on what to press: over it, and under it where it would lie over the header or the words. It says *Click here*, or *or click here* where the words name a key. There is never more than one, and none where nothing is to be pressed.
 
-**Tours that somebody has written** stand above the nine things, under a line of their own, as the same rows: the title, and under it how many stops it has. Their words stand where the others do and look the same, with *1 of 3* beside the title. *Next stop* is the filled button, *Back* stands before it, and there is no sign, because nothing is to be pressed on the board.
+**Tours that somebody has written** stand above the nine things, under a strip of their own, as the same rows: the title, and under it how many stops it has. Their words stand where the others do and look the same, with *1 of 3* beside the title. *Next stop* is the filled button, *Back* stands before it, and there is no sign, because nothing is to be pressed on the board.
 
 ### Specs
 
@@ -200,11 +208,11 @@ The Landscape's own. Around what is lit, a box loses its fill and outline and ke
 
 ### Buttons and the search
 
-White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. No button has opened the panel at rest, so *Open points* has no line then, not even on the Landscape, where that panel lists them. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Hover:** the grey of `band`, and a lighter grey in the header. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
+White on dark grey in the header, with *Open points* dark on white; in a panel an outline in ink. *Focus* and the zoom buttons stand at the header's end, where they cover nothing, and only on a phone over the board. A line under a button says that what it opens is open: under *Contents*, under *Open points*, under *Focus* while it is on, and under *Fit* while the slice map is shown. No button has opened the panel at rest, so *Open points* has no line then, not even on the Landscape, where that panel lists them. In a white button, and on a phone, it stands a little higher, or it would run into what is around the button. A hit of the search has its name, and under it in `soft` what it is, its domain and its slice. **Hover:** the grey of `band`, `ground` for a button that stands on that grey, and a lighter grey in the header. **Disabled:** 30%. **Focus:** a blue ring of 3 px.
 
 ### Rows
 
-In the Contents and the panel. What stands second in a row, such as the slice, is 14 px in `soft`. In the panel, a row that leads somewhere is a button and ends in `›`; one that doesn't is plain text, without a hand as pointer. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge, also at the name of the domain whose box is picked. A domain's arrow points down only once all of its rows are there.
+In the Contents and the panel. What stands second in a row, such as the slice, is 14 px in `soft`. In the Contents a workflow begins under the name of its domain, and what belongs to it 17 px further in, with a mark before it or without. In the panel, a row that leads somewhere is a button and ends in `›`; one that doesn't is plain text, without a hand as pointer. **Hover:** the grey of `band`. **Marked:** that grey, and in the Contents a bar of ink at the left edge, also at the name of the domain whose box is picked. A domain's arrow points down only once all of its rows are there.
 
 ### Panel
 
