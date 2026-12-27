@@ -487,10 +487,29 @@ def test_a_part_nobody_can_name_yet_is_a_placeholder():
     """What is missing stands on the board, for everybody to see, and holds up nobody."""
     for swaps in ((("  - screen Refunds (Clerk): sale [Refund]\n", "  - screen ??? Who gives it back? (Clerk)\n    - ? Who may give money back?\n"),),
                   (("  - event Sale refunded {sale: s-1}\n", "  - event ??? What is recorded? {sale: s-1}\n    - ? Do the books need it?\n"), ("then Sale refunded", "then ??? What is recorded?")),
-                  (("  - screen Refunds (Clerk): sale [Refund]\n", "  - processor Refund a sale reads Sales to refund\n"), ("- command", "- view ??? Sales to refund\n  - from Money taken\n- command")),
+                  (("  - screen Refunds (Clerk): sale [Refund]\n", "  - processor Refund a sale reads Sales to refund\n"), ("- command", "- view ??? Sales to refund\n  - ? Who keeps them?\n  - from Money taken\n- command")),
                   ((REFUND, "### See the refunds [planned]\n- view Refunds of the day {sale: s-1, reason: broken \u2190 ?}\n  - ? Who knows the reason?\n  - from Money taken\n  - screen Refunds (Clerk): sale, reason\n"),)):
         files, new = with_slice(*swaps)
         assert stops(files, "till.md", new) == "", swaps
+
+
+def test_a_sign_before_a_name_has_to_be_borne_out():
+    """`???` says that nobody knows: then somebody has to ask. `~` says that the code does it without a name: then some of it has to be built. What isn't built yet has neither, for its slice says so."""
+    screen = "  - screen Refunds (Clerk): sale [Refund]\n"
+    files, new = with_slice((screen, "  - screen ??? The one who pays (Clerk)\n"))
+    assert "Silent placeholder: 'The one who pays' in" in stops(files, "till.md", new) and "leading nowhere" not in stops(files, "till.md", new)
+    for asks in ("  - screen ??? The one who pays (Clerk)\n    - ? Who is that?\n", "  - screen ??? Who pays? (Clerk)\n"):
+        files, new = with_slice((screen, asks))
+        assert stops(files, "till.md", new) == "", asks
+    event = "  - event Sale refunded {sale: s-1}\n"
+    files, new = with_slice((event, event.replace("event ", "event ~ ")))
+    assert "[planned]" in REFUND and "Unnamed, not built: 'Sale refunded' in" in stops(files, "till.md", new)
+    built = new.replace(REFUND.split("\n")[0].replace("Sale refunded", "~ Sale refunded"), REFUND.split("\n")[0].replace("[planned]", "[done]"))
+    assert built != new and stops(files, "till.md", built) == ""
+    assert stops({**files, "till.md": built}, "till.md", new) == "", "what was built and is planned again keeps its sign"
+    for a, b in (("event ~ ", "event ??? "), ("event ~ ", "event ")):  # the same card, whichever of them it has
+        now = built.replace(a, b) if b == "event " else built.replace("  - event ~ Sale refunded {sale: s-1}\n", "  - event ??? Sale refunded {sale: s-1}\n    - ? Is it one?\n")
+        assert stops({**files, "till.md": built}, "till.md", now) == "" == stops({**files, "till.md": now}, "till.md", built, ("? Is it one?",) if b != "event " else ()), (a, b, stops({**files, "till.md": built}, "till.md", now), stops({**files, "till.md": now}, "till.md", built))
 
 
 def test_what_a_wrong_name_hid_stops_nobody():

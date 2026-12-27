@@ -693,6 +693,41 @@ UNSETTLED = """# Desk
 """
 
 
+NAMELESS = """# Desk
+
+- people: Clerk
+- system: Desk (system)
+- events: Desk
+
+## Pay out
+
+### Agree to a claim [done]
+- command Agree to claim
+  - screen Claims (Clerk): claim [Agree]
+  - event Claim agreed
+
+### Pay out a claim [done]
+- view ~ Claims to pay
+  - from Claim agreed
+- command ~ Pay it
+  - processor ~ Pay what is due reads Claims to pay
+  - event ~ Claim paid
+- spec It is paid
+  - given Claim agreed
+  - when Pay it
+  - then Claim paid
+"""
+
+
+def test_what_the_code_has_no_name_for_is_read_back():
+    m = parse(NAMELESS)
+    els, order = drawing({"x": 0, "y": 0, **m})
+    assert {e["text"].strip("*") for e in els.values() if e["type"] == "shape" and "~ " in e.get("text", "")} == {"~ Claims to pay", "~ Pay it", "~ Claim paid", "\u2699 ~ Pay what is due"}
+    (group, own), = regions(els)[0].items()
+    back, left, unsure = read_back(own, order)
+    assert left == unsure == [] and said(back) == said({"x": 0, "y": 0, **as_drawn(m)})
+
+
 def test_a_placeholder_has_the_colour_of_its_kind():
     """Nothing but its `???` tells it from any other card, so a chain that is whole looks whole. A board drawn up to 0.71.0 had them grey, and reads the same."""
     m = parse(UNSETTLED)

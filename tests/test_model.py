@@ -16,6 +16,7 @@ import model as M  # noqa: E402
 from made_up_board import NOT_MODELED, OUTLINES, THIRD_PARTIES  # noqa: E402
 
 ORDER = (ROOT / "examples" / "order-demo" / "order.md").read_text()
+from test_layout import NAMELESS, UNSETTLED  # noqa: E402
 SAMPLE = [ROOT / "examples" / "order-demo" / f"{n}.md" for n in ("order", "restaurant", "courier")]      # three systems that talk to each other
 
 # What an outline has to carry without loss: names that hold its own punctuation, every kind of trigger, a slice that comes back in
@@ -128,7 +129,7 @@ def test_an_agent_reads_little():
     m = M.parse(ORDER)
     brief, one = M.brief(m), M.show(m, "Accept the order")
     assert len(brief) < len(ORDER) / 2 and len(one) < len(ORDER) / 4 and len(M.piece(m).split("\n\n")[0]) < len(ORDER) / 6
-    assert "\u25cf Accept the order" in brief and "RestaurantOrderPlacedEvent \u21d2 Orders the restaurant has taken \u2192 \u2699 AcceptOrderCommand \u2192 OrderAcceptedEvent" in brief
+    assert "\u25cf Accept the order" in brief and "RestaurantOrderPlacedEvent \u21d2 ~ Orders the restaurant has taken \u2192 \u2699 AcceptOrderCommand \u2192 OrderAcceptedEvent" in brief
     assert "Restaurant \u2192 Order: RestaurantOrderPlacedEvent" in brief
     assert all(f["text"] in brief for f in m["findings"] if f["kind"] != "accepted")
 
@@ -1193,7 +1194,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "61d8b3873e71" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "0bb6f6ee9164" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"                                  # a version of the plugin that is still to come
@@ -1689,7 +1690,7 @@ def test_a_file_with_tags_around_it_says_to_open_it():
 def test_notes_say_how_much_is_open_and_where():
     b = demo()
     out = cli("notes", b / "order.md", b / "restaurant.md").splitlines()
-    assert out[:4] == ["28 notes in 2 domains: 14 problems, 4 questions, 10 placeholders.", "", "# Order", "Problems: 6"] and out[-2:] == ["", "None: assumptions, accepted smells."]
+    assert out[:4] == ["20 notes in 2 domains: 14 problems, 4 questions, 2 placeholders.", "", "# Order", "Problems: 6"] and out[-2:] == ["", "None: assumptions, accepted smells."]
     assert sum(l.startswith("- ! ") for l in out) == 14 and sum(l.startswith("- ? ") for l in out) == 4 and out.count("# Restaurant") == 1
     assert "\n# Courier\nProblems: 7\n" in cli("notes", b) and "\nPlaceholders (???): none\n" in cli("notes", b)      # a kind that another domain has is told of each
     assert cli("notes", b, "question") == cli("notes", b, "Questions") and cli("notes", b, "question").startswith("5 questions in 3 domains.\n\n# Order\nQuestions: 2\n- ? Which candidates") and "None" not in cli("notes", b, "question")
@@ -1698,10 +1699,13 @@ def test_notes_say_how_much_is_open_and_where():
     assert cli("notes", b, "assumption") == "No assumptions in Order, Restaurant or Courier.\n" and cli("notes", b, "assumption", "accepted") == "No assumptions or accepted smells in Order, Restaurant or Courier.\n"
     for odd in ("open", "problemo", "smells"):
         for asked in (b, b / "order.md"):
-            assert cli("notes", asked, odd, ok=False) == f"There is no kind of note called '{odd}'. There are: problem, question, assumption, placeholder, accepted. Without one, `notes` lists all that is open and accepted.\n"
+            assert cli("notes", asked, odd, ok=False) == f"There is no kind of note called '{odd}'. There are: problem, question, assumption, placeholder, accepted, unnamed. Without one, `notes` lists all that is open and accepted.\n"
     assert cli("notes", b / "order.md", "assumption") == "Assumptions: none\n" and cli("notes", b / "order.md").startswith("Problems: 6\n- ! Gap: ") and cli("notes", b / "order.md").endswith("\nAccepted smells: none\n")      # one outline as ever
-    said = next(l for l in cli("notes", b / "order.md", "placeholder").splitlines() if l.startswith("- "))      # eight views and a screen that have no name in the code
-    assert said.startswith("- views: Orders awaiting a restaurant order, ") and said.endswith("; screen: Who records the payment?") and "Placeholders (???): 9\n" in cli("notes", b / "order.md")
+    said = next(l for l in cli("notes", b / "order.md", "placeholder").splitlines() if l.startswith("- "))      # nobody knows what that is
+    assert said == "- screen: Who records the payment?" and "Placeholders (???): 1\n" in cli("notes", b / "order.md")
+    said = cli("notes", b / "order.md", "unnamed")                      # eight lists that the code keeps without a name: nothing about them is open, so they are told only when somebody asks
+    assert said.startswith("Not named in the code (~): 8\n- views: Orders awaiting a restaurant order, ") and "Not named" not in cli("notes", b / "order.md") + cli("notes", b)
+    assert cli("notes", b, "unnamed").startswith("8 unnamed cards in 1 domain.\n")
     (b / "payments.md").write_text(PAYMENTS)
     assert cli("notes", b).endswith("\nNone: assumptions, accepted smells.\nNone in Payments.\n") and "in 3 domains" in cli("notes", b)
 
@@ -2105,19 +2109,35 @@ def on_the_page(js, data):
 
 def test_a_placeholder_keeps_what_it_is():
     """`???` says that something isn't settled, never that nobody knows what kind of thing it is: the word before it does. Up to 0.71.0 an automation was saved as a screen."""
-    from test_layout import UNSETTLED
     m = M.parse(UNSETTLED)
     assert M.write(m) == UNSETTLED and "caller ??? Who asks?" in M.write(M.parse(UNSETTLED.replace("screen ??? Who looks into it? (Clerk)", "caller ??? Who asks?")))
     assert [M.kind_of(t) for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t] == ["screen", "processor", "screen"]
     d = folder()
     (d / "desk.md").write_text(UNSETTLED)
     shown = cli("show", d / "desk.md", "Claims to pay")
-    assert shown.startswith("view Claims to pay\n") and "Claims to pay \u2192 \u2699 ??? Somebody has to pay calls Bank" in cli("brief", d / "desk.md") and "Desk calls Bank: \u25cb \u2699 Somebody has to pay" in cli("brief", d / "desk.md")
+    assert shown.startswith("view ??? Claims to pay\n") and "\u21d2 ??? Claims to pay \u2192 \u2699 ??? Somebody has to pay calls Bank" in cli("brief", d / "desk.md") and "Desk calls Bank: \u25cb \u2699 Somebody has to pay" in cli("brief", d / "desk.md")
     assert "- event: " not in cli("notes", d / "desk.md", "placeholder") and "command: Pay it; view: Claims to pay; screen: Who looks into it?; processor: Somebody has to pay" in cli("notes", d / "desk.md", "placeholder")
     assert M.ends(m)["people"] == {"Clerk": [("Claims", "Agree to a claim", "Pay out", ""), ("??? Who looks into it?", "Look into it", "Pay out", "\u25cb ")]}      # nobody works in an automation
     if shutil.which("node"):
         (cards,), = [on_the_page("for (const texts of data) say(read(texts).flatMap(r => r.g.cards.filter(n => n.lane !== 'Findings').map(n => [n.kind, n.name, !!n.ghost])));", [[UNSETTLED]])]
         assert cards == [["screen", "Claims", False], ["command", "Agree to claim", False], ["event", "Claim agreed", False], ["view", "Claims to pay", True], ["processor", "Somebody has to pay", True], ["command", "Pay it", True], ["event", "Claim paid", True], ["screen", "Who looks into it?", True]], cards
+
+
+def test_what_the_code_has_no_name_for_says_so():
+    """A `~` before a name, wherever something of a slice stands; the name is used without it, and nobody needs to know which it is to use it."""
+    text = NAMELESS
+    m = M.parse(text)
+    assert M.write(m) == text and M.parse(text.replace("from Claim agreed", "from ~ Claim agreed").replace("reads Claims to pay", "reads ~ Claims to pay").replace("then Claim paid", "then ~ Claim paid")) == m
+    bare = M.parse(text.replace("~ ", ""))
+    assert M.names_of(m["workflows"][0]["moments"][1]) == M.names_of(bare["workflows"][0]["moments"][1]) and M.kinds_in(m) == M.kinds_in(bare) and {**M.ends(m), "model": 0} == {**M.ends(bare), "model": 0}
+    d = folder()
+    (d / "desk.md").write_text(text)
+    assert "\u21d2 ~ Claims to pay \u2192 \u2699 ~ Pay what is due ~ Pay it \u2192 ~ Claim paid" in cli("brief", d / "desk.md") and cli("show", d / "desk.md", "~ Claim paid").startswith("event ~ Claim paid")
+    assert "Claim paid (Pay out a claim)\n- command: Pay it; view: Claims to pay; processor: Pay what is due" in cli("notes", d / "desk.md", "unnamed")
+    assert M.changes(bare, m) == ["~ slice Pay out a claim: now Claim agreed \u21d2 ~ Claims to pay; \u2699 ~ Pay what is due ~ Pay it \u2192 ~ Claim paid"], M.changes(bare, m)
+    if shutil.which("node"):
+        (cards,), = [on_the_page("for (const texts of data) say(read(texts).flatMap(r => r.g.cards.filter(n => n.bare).map(n => [n.kind, n.name, !!n.ghost])));", [[text]])]
+        assert cards == [["view", "Claims to pay", False], ["processor", "Pay what is due", False], ["command", "Pay it", False], ["event", "Claim paid", False]], cards
 
 
 def test_the_page_copies_a_slice_as_agents_are_shown_it():

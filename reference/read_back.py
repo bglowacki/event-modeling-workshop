@@ -137,9 +137,9 @@ def in_time(els):
 
 
 def named(text):
-    """A card's name, and whether it is a `???` placeholder."""
+    """A card's name, and what the sign before it says, as a model keeps it: `???` and `~`."""
     name = " ".join(bare(text).split())
-    return (name[4:], True) if name.startswith("??? ") else (name, False)
+    return (name[4:], {"placeholder": True}) if name.startswith("??? ") else (name[2:], {"unnamed": True}) if name.startswith("~ ") else (name, {})
 
 
 class Drawing:
@@ -309,9 +309,9 @@ class Drawing:
         called = lambda e: named(e.text.split("\n")[0] if e.kind == "ref" else e.text)
 
         def recorded(e):
-            on, (name, ghost) = lane(e, lower), called(e)
+            on, (name, sign) = lane(e, lower), called(e)
             self.seen.append((on.text if on else self.m["region"], chapter(e.cx)))
-            return {"name": name, "lane": self.seen[-1][0], **({"placeholder": True} if ghost else {})}
+            return {"name": name, "lane": self.seen[-1][0], **sign}
 
         owner = {}                                                    # event -> the command that stores it
         for e in events:
@@ -322,8 +322,8 @@ class Drawing:
                 owner[e.id] = by[0].id
         moments, sent = [], set()
         for c in commands:
-            name, ghost = called(c)
-            mo = {"command": name, **({"placeholder": True} if ghost else {})}
+            name, sign = called(c)
+            mo = {"command": name, **sign}
             t = next((a for a in actors if c.id in self.out.get(a.id, [])), None)
             if t:
                 sent.add(t.id)
@@ -336,8 +336,8 @@ class Drawing:
             moments.append((c, mo))
         readers = set()
         for v in views:
-            name, ghost = called(v)
-            mo = {"view": name, **({"placeholder": True} if ghost else {}), "fed_by": [called(e)[0] for e in self.fed_by(v, events + copies)]}
+            name, sign = called(v)
+            mo = {"view": name, **sign, "fed_by": [called(e)[0] for e in self.fed_by(v, events + copies)]}
             read = [a for a in actors if a.id in self.out.get(v.id, []) and a.id not in sent]
             readers |= {a.id for a in read}
             read = [a for a in read if not any(gear_of(o["trigger"]) and gear_of(o["trigger"]) == gear_of(who[a.id]) and o["trigger"].get("reads") == name for _, o in moments if o.get("trigger"))]
@@ -397,17 +397,17 @@ class Drawing:
             words = text.text if text else ""
             self.used |= {text.id} if text else set()
         first, *more = words.split("\n")
-        name, ghost = named(first) if bare(first) else ("no name", True)
+        name, sign = named(first) if bare(first) else ("no name", {"placeholder": True})
         if name.startswith("\u2699"):
-            name, ghost = named(name[1:])
-            t = {"placeholder": name, "kind": "processor"} if ghost else {"processor": name}
+            name, sign = named(name[1:])
+            t = {"placeholder": name, "kind": "processor"} if "placeholder" in sign else {"processor": name, **sign}
             calls = next((l[6:] for l in more if l.startswith("calls ")), None)
             t.update({"calls": calls} if calls else {})
-        elif ghost:
+        elif "placeholder" in sign:
             t = {"placeholder": name}
         else:
             own = lane is not None and lane.text == name
-            t = {"caller" if own or a.text and a.e.get("textAlign") != "left" else "screen": name}
+            t = {"caller" if own or a.text and a.e.get("textAlign") != "left" else "screen": name, **sign}
             t.update({"fields": [l for l in more if l]} if [l for l in more if l] else {})
         acts = [s for s in self.shapes if s.kind == "action" and a.holds(s, 30)]
         self.used |= {s.id for s in acts}
@@ -436,7 +436,7 @@ class Drawing:
                     sp["refused"] = e.text[7:].lstrip(": ")
                 elif e.type == "shape" and e.text:
                     name, *fields = e.text.split("\n")
-                    kind = "placeholder" if named(name)[1] else e.kind      # up to 0.71.0 its colour said so too
+                    kind = "placeholder" if "placeholder" in named(name)[1] else e.kind      # up to 0.71.0 its colour said so too
                     sp[part].append({"name": bare(name), **({"kind": kind} if kind != "event" else {}), **({"fields": fields} if fields else {})})
             self.m["specs"].append(sp)
             self.used |= {h.id} | {e.id for e in mine}

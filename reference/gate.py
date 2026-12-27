@@ -16,10 +16,10 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from layout import Region, kept, only_shown, step_of
-from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, homes, join_list, key_of, kind_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, third_parties, uniq, \
+from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, homes, join_list, key_of, kind_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, third_parties, uniq, unsigned, \
     usual_fields, with_name, words_of, Writer
 
-UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name")      # the rules about a name that leads somewhere, only not to one thing
+UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name", "Silent placeholder", "Unnamed, not built")      # the rules about a name that leads somewhere, only not to one thing
 keys = lambda lines: [k for k in map(key_of, lines) if k]
 items = lambda spec: [x for part in ("given", "when", "then") for x in spec.get(part, [])]
 in_quotes = lambda names: ", ".join(f"'{n}'" for n in names)
@@ -50,7 +50,7 @@ def adrift(m, around=(), before=None, was=None):
     """Every name in an outline that leads nowhere, as (rule, the name, in words). `around`: what the board's other domains go by. After an edit, `before` is the model it started
     from: with it, and with the names it changed (`was`), a place the edit forgot shows, where the old name would otherwise pass for a new one."""
     names = Names(m, was)
-    return uniq([*on_the_timeline(names, around), *in_specs(names, before), *in_sources(names, before), *in_the_log(names), *twice(names), *no_name(names), *(nearly(names, before) if before else [])])
+    return uniq([*on_the_timeline(names, around), *in_specs(names, before), *in_sources(names, before), *in_the_log(names), *twice(names), *no_name(names), *unfounded(m, before), *(nearly(names, before) if before else [])])
 
 
 def on_the_timeline(names, around):
@@ -311,7 +311,7 @@ def told_apart(names, before, new, pairs):
     leads to another."""
     sure, unsure, still = [("", a, b) for a, b in names.items()], [], {(kin(kind), n) for kind, n, _ in things(new)}
     sure += [("domain", before["region"], new["region"])] if before["region"] != new["region"] else []
-    fields, reads = lambda m, n: keys(m.get("fields", {}).get(n, [])), lambda m, n: [f.replace("??? ", "") for f in flows(m, n)]      # a ??? that has got its name is the same card
+    fields, reads = lambda m, n: keys(m.get("fields", {}).get(n, [])), lambda m, n: [unsigned(f) for f in flows(m, n)]      # a ??? that has got its name is the same card
     for (kind, a, _), (other, b, _) in pairs:
         if kind in ("workflow", "slice", "spec", *ELEMENTS, *ACTORS) and (kin(kind), a) not in still:
             one = kind in ("workflow", "slice", "spec") or (kind == other or "placeholder" in (kind, other)) and (
@@ -353,6 +353,30 @@ def breaks(m, before=False, third=None):
     out = [((rule, *names), names, f"{rule}: {said}") for rule, names, said in drawn(m, third).breaks]
     return out + [(("Untraced field", f"{v}.{k}"), [f"{v}.{k}", k, v], f"Untraced field: nothing that feeds the view '{v}' has the value of '{k}'. Write where it comes from: `{line} \u2190 <event>.<field>`, "
                    f"`\u2190 <how it is worked out>`, or `\u2190 ?` with a question") for v, k, line in untraced(m, before)]
+
+
+def unfounded(m, before=None):
+    """The signs before a name that nothing bears out, as the rules have it: `???` where nobody asks what it is, and `~`, which says that the code does it, where nothing with it is built. What was built `before`
+    and is planned again hasn't got its sign from this edit."""
+    asked = {f.get("on") or f.get("slice") for f in m.get("findings", []) if f.get("kind") == "question"}
+    open_, ahead, built = {}, {}, {name for w in (before or {}).get("workflows", []) for mo in w["moments"] for name, sign in signs_in(mo) if sign == "unnamed"}
+    for w, sl, status, moments in runs_of(m):
+        at, status = sl or w["name"], next((v["status"] for k, v in slices_of(m).items() if k == (w["name"], sl)), status)
+        for name, sign in [x for mo in moments for x in signs_in(mo)]:
+            if sign == "placeholder" and not name.endswith("?") and not {name, sl} & asked:      # a name can be the question itself
+                open_[name] = at
+            elif sign == "unnamed" and status == "planned":
+                ahead.setdefault(name, at)
+            elif sign == "unnamed":
+                built.add(name)
+    return [("Silent placeholder", n, f"'{n}' in '{sl}' is `???`, and nothing asks what it is. Put the question under it (`? ...`), or take the `???` off when that is known") for n, sl in open_.items()] + \
+           [("Unnamed, not built", n, f"'{n}' in '{sl}' is `~`, which says that the code does it without a name for it, and the slice is planned. Take the `~` off") for n, sl in ahead.items() if n not in built]
+
+
+def signs_in(mo):
+    """What stands in a moment with a sign before its name, as (name, "placeholder" or "unnamed")."""
+    of = lambda x, name: [(name, k) for k in ("placeholder", "unnamed") if x.get(k)]
+    return [hit for x, name in [(mo, mo.get("command") or mo.get("view")), *((e, plain(e["name"])) for e in mo.get("events", [])), *((t, name) for _, name, t in actors(mo))] if name for hit in of(x, name)]
 
 
 def untraced(m, before=False):

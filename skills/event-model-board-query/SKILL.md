@@ -20,6 +20,7 @@ Answer a question about an event model board from as little of it as possible. R
    | who stores or reads an event, command, view or screen, in every domain | `model.py show board "<name>"` | 250 |
    | which slice an end without a match stands in, and what is wrong with it: an event nobody sends, a call nobody takes | `model.py check board` | 100 |
    | where a value comes from and goes, or which have no source | `model.py fields board ["<element>" or "<field>"]` | 200 |
+   | what the code does without a name for it, so that no search in the code finds it | `model.py notes board unnamed` | 100 |
    | what is unsettled, by kind | `model.py notes board [problem \| question \| assumption \| placeholder \| accepted]` | 300 |
    | what is in one domain, what is open, what changed last | `model.py brief board/<file>` | 800 |
    | what changed since an earlier copy | `model.py check board/<file> --was <copy>` | 100 |

@@ -9,7 +9,7 @@ The events arranged into one plausible story, left to right, without branches (`
 
 **Reconcile**
 - Tell the workflow's one story from its start to its ending. What doesn't follow from it belongs to another workflow.
-- Check each pair of neighbours: could the later event happen without the earlier one? A required fact with no event is a gap (placeholder). An order spec and code disagree on is a drift.
+- Check each pair of neighbours: could the later event happen without the earlier one? A required fact with no event is a gap (`EXTRACTION.md`). An order spec and code disagree on is a drift.
 - Business rules the order exposes that neither source settles become open questions.
 
 **Draw** by putting the outline's lines in story order (`MODEL.md` → Changing it).

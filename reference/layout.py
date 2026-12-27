@@ -112,7 +112,8 @@ def names_in(mo):
 
 
 gear_of = lambda t: t.get("processor") or (t["placeholder"] if t.get("kind") == "processor" and t.get("placeholder") else None)      # as in model.py
-plain = lambda name: name.replace("??? ", "", 1)                      # without the mark of a placeholder
+plain = lambda name: re.sub(r"^(?:\?\?\?|~) ", "", name)
+sign_of = lambda x: "??? " if x.get("placeholder") else "~ " if x.get("unnamed") else ""                      # without the mark of a placeholder
 
 
 def only_shown(m):
@@ -272,7 +273,7 @@ class Region:
     def check_outside(self):
         """What comes from a third party: through a translation, one system at a time. The method has other domains of ours as swimlanes of one blueprint, so a rule may rest on their events
         (gate.py points it out). And lanes that are called after who or what is in them."""
-        lanes, plain, home = self.m["lanes"], lambda n: n.replace("??? ", "", 1), {}
+        lanes, home = self.m["lanes"], {}
         for wf in self.m["workflows"]:
             for mo in wf["moments"]:
                 for e in mo.get("events", []):
@@ -302,7 +303,7 @@ class Region:
     def check_specs(self):
         """The form of a scenario. A command's is given events, or the to-do list its processor reads, and ends with events; a view's is given events. That each is about the one command or view
         of its slice, gate.apart sees to."""
-        kinds, plain = {}, lambda n: n.replace("??? ", "", 1)
+        kinds = {}
         for wf in self.m["workflows"]:
             for mo in wf["moments"]:
                 for t in (mo.get("trigger") or {}, mo.get("reader") or {}, mo):
@@ -360,8 +361,8 @@ class Region:
                 gear = t.get("kind") == "processor"
                 return "⚙ " * gear + "??? " + t["placeholder"] + (f"\ncalls {t['calls']}" if gear and t.get("calls") else "")
             if t.get("processor"):
-                return "⚙ " + t["processor"] + (f"\ncalls {t['calls']}" if t.get("calls") else "")
-            return "**" + (t.get("screen") or t.get("caller") or "") + "**" + "".join("\n" + f for f in t.get("fields", []) if not t.get("image"))
+                return "⚙ " + sign_of(t) + t["processor"] + (f"\ncalls {t['calls']}" if t.get("calls") else "")
+            return "**" + sign_of(t) + (t.get("screen") or t.get("caller") or "") + "**" + "".join("\n" + f for f in t.get("fields", []) if not t.get("image"))
         TRIG_W = CARD_W + 20
         pic_h = lambda t: round(CARD_W * t["image"].get("h", 10) / t["image"].get("w", 16)) + 8 if t.get("image") else 0
         def trig_h(t):
@@ -531,7 +532,7 @@ class Region:
             return key
 
         if mo.get("command"):
-            cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, "??? " * bool(mo.get("placeholder")) + mo["command"], COLORS["command"])
+            cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, sign_of(mo) + mo["command"], COLORS["command"])
             t = mo.get("trigger")
             if t:
                 tk = trigger_card(t, "trigger")
@@ -549,9 +550,8 @@ class Region:
             if not events:
                 self.warn("Broken chain", [mo["command"]], f"command '{mo['command']}' {where} has no event", c["step"] >= 4)
         elif mo.get("view"):
-            vph = mo.get("placeholder")
-            view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
-                              COLORS["view"], **({"size": "small"} if vph else {}))
+            view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, sign_of(mo) + mo["view"],
+                              COLORS["view"], **({"size": "small"} if sign_of(mo) else {}))
             self.readers.setdefault(mo["view"], set()).add((r["wf"], r["slice"]))
             prev = last_view.get(mo["view"], (-1, None))[0]
             level = c["view_cols"].index(col) % BUS_LEVELS
@@ -599,7 +599,7 @@ class Region:
                               "or name the domain of yours that it calls (`calls`), where the command stands")
                 elif gear_of(t) and t.get("calls") in self.third and c["step"] >= 5:
                     from model import Writer
-                    sent = Writer(self.m).who({**{k: t[k] for k in ("processor", "placeholder", "kind") if k in t}, "reads": mo["view"], "calls": t["calls"]}, "", r["wf"])[0][2:]      # as an outline has it, with quotes where a name needs them
+                    sent = Writer(self.m).who({**{k: t[k] for k in ("processor", "placeholder", "kind", "unnamed") if k in t}, "reads": mo["view"], "calls": t["calls"]}, "", r["wf"])[0][2:]      # as an outline has it, with quotes where a name needs them
                     self.warn("Broken chain", [gear_of(t), mo["view"]], f"processor '{gear_of(t)}' {where} calls {t['calls']}, a third party, and no command says what it asks for; draw that as the next moment, "
                               f"with `{sent}` and the event it ends with under it")
         else:                                                         # before inputs and outputs are identified, or events from outside
@@ -612,9 +612,8 @@ class Region:
                 self.warn("Broken chain", [e["name"] for e in events], f"{', '.join(e['name'] for e in events)} {where}: our events, but no command stores them")
 
         for i, e in enumerate(events):                                # each event at its own moment
-            ph = e.get("placeholder")
             key = self.shape(K("event", tag, e["name"]), x_of(col + i), ev_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
-                             ("??? " if ph else "") + e["name"], COLORS["event"])
+                             sign_of(e) + e["name"], COLORS["event"])
             last_event[e["name"]] = (col + i, key)
             if mo.get("command"):
                 if i == 0:
