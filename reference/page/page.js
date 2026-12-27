@@ -1165,7 +1165,7 @@ function leaveMap(z, x = 0, y = 0) { foldMap(z); measure(); scroll.scrollTo(x * 
 
 /* ---------- 9. The panel ----------
    Its head stays in view: the walk with its buttons, which never move, then what it is and its name. Under that the answer comes first, then the details, and a journey last.
-   A row that leads somewhere is a button and ends in ›; any other is plain text. `data-at` says where it leads: "2|card|event-order-placed" (goTo). */
+   A row that leads somewhere is a button and ends in ›; any other is plain text. `data-at` says where it leads: "2|card|event-order-placed" (goTo). In a row, <b> is a name, and <strong> the first words of a line that goes on. */
 const whence = (el, field) => {
   const s = T.sources(el, field), say = x => x.out || x.actor?.name || x.el + (x.field && x.field !== field ? '.' + x.field : '');
   if (s.some(x => x.gap)) return '<span class="no">✕ no source</span>';
@@ -1235,13 +1235,13 @@ function openIn(i) {
 }
 const points = i => openIn(i).length + !!regions[i].unsaved, pointsOf = list => loose.filter(x => list.some(i => touches(x, regions[i].m.region))).length + list.reduce((n, i) => n + points(i) - openIn(i).filter(o => o.kind === OFF).length, 0), allPoints = () => missing.length + pointsOf(regions.map((_, i) => i));      // of a domain; and of several or of the whole board, each once: an end without a match stands in the list of both domains
 const tally = n => `${n} open<span> point${n === 1 ? '' : 's'}</span>`;
-const openRows = (i, kind) => openIn(i).filter(o => o.kind === kind).map(o => row(o.at, o.note ? wire(o.text) : `<b>${name(o.lead)}</b> ${esc(o.text)}`, [o.why && esc(o.why), o.slices.length ? esc(o.slices.join(', ')) + (o.on ? ' · ' + name(o.on) : '') : o.note ? 'The whole model' : ''].filter(Boolean).join('<br>')));
-const unchecked = (list, first = []) => block('Not checked', [...first, ...list.flatMap(i => regions[i].unsaved ? [row(`${i}|points|`, `<b>${name(regions[i].m.region)}</b> changed without the save that checks it`)] : [])]);
+const openRows = (i, kind) => openIn(i).filter(o => o.kind === kind).map(o => row(o.at, o.note ? wire(o.text) : `<strong>${name(o.lead)}</strong> ${esc(o.text)}`, [o.why && esc(o.why), o.slices.length ? esc(o.slices.join(', ')) + (o.on ? ' · ' + name(o.on) : '') : o.note ? 'The whole model' : ''].filter(Boolean).join('<br>')));
+const unchecked = (list, first = []) => block('Not checked', [...first, ...list.flatMap(i => regions[i].unsaved ? [row(`${i}|points|`, `<strong>${name(regions[i].m.region)}</strong> changed without the save that checks it`)] : [])]);
 function openBy(list, lead) {                                                   // of several domains: how much is open in each, what doesn't add up there, and their ends without a match
   const all = list.map(i => ({ i, region: regions[i].m.region, n: points(i) })), quiet = all.filter(o => !o.n).map(o => o.region);
   return (quiet.length < all.length ? `<ul>${all.filter(o => o.n).map(o => row(`${o.i}|points|`, `<q>${o.n}</q><b>${name(o.region)}</b>`)).join('')}</ul>` : '') + (quiet.length ? `<p>Nothing is open in ${esc(listed(quiet))}.</p>` : '') +
-    block(LOST, list.flatMap(i => regions[i].g.broken.map(b => row(`${i}|points|`, `<b>${name(regions[i].m.region)}</b> ${esc(`${b.who} ${b.text}`)}`)))) +
-    block(OFF, loose.filter(x => list.some(i => touches(x, regions[i].m.region))).map(x => { const [rule, text] = says(x).split(/: (.*)/s); return row(!x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to), `<b>${rule}</b> ${esc(text)}`); }), `<p class="flow">${lead}</p>`);
+    block(LOST, list.flatMap(i => regions[i].g.broken.map(b => row(`${i}|points|`, `<strong>${name(regions[i].m.region)}</strong> ${esc(`${b.who} ${b.text}`)}`)))) +
+    block(OFF, loose.filter(x => list.some(i => touches(x, regions[i].m.region))).map(x => { const [rule, text] = says(x).split(/: (.*)/s); return row(!x.names && cardAt({ what: x.of, slice: x.slice }, x.rule === 'Call nobody takes' ? x.from : x.to), `<strong>${rule}</strong> ${esc(text)}`); }), `<p class="flow">${lead}</p>`);
 }
 const noteBox = ({ kind, note, lead, text, why, on, at }) => {                  // the same on its slice, as the note that the board shows
   const say = note ? wire(note) : `! ${esc(lead)}${kind === OFF ? ': ' : ' '}${esc(text)}${why ? ': ' + esc(why) : ''}`, k = Object.keys(OPEN).find(k => OPEN[k] === kind) || 'problem', own = say + (on ? `<small>on ${name(on)}</small>` : '');
@@ -1269,12 +1269,12 @@ function domain(i, button = '') {                                               
   const rest = late.splice(late.length > 9 ? 8 : 9);                            // a long list goes on when asked
   const note = first => box.notes.filter(n => ['Unchecked', LOST].includes(n.type) === first).map(n => n.at ? `<button type="button" class="note problem" data-at="${esc(n.at)}">${esc(n.text)}</button>` : `<div class="note problem">${esc(n.text)}</div>`).join('');      // what makes the rest doubtful comes first of all
   return head('', 'Domain', m.region) + act(esc(box.about), button) +
-    note(true) + block('Workflows', m.workflows.map((w, k) => { const own = [...all.values()].filter(s => s.chapter === w.name).length, late = unbuilt(r, w.name).length; return row(`${i}|chapter|${k}`, `<b>${name(w.name)}</b>${w.purpose ? `<span>${esc(w.purpose)}</span>` : ''}`, own ? `${count(own, 'slice')}${late ? `, ${late} not built yet` : ''}` : ''); })) +
+    note(true) + block('Workflows', m.workflows.map((w, k) => { const own = [...all.values()].filter(s => s.chapter === w.name).length, late = unbuilt(r, w.name).length; return row(`${i}|chapter|${k}`, `<b class="lead">${name(w.name)}</b>${w.purpose ? `<span>${esc(w.purpose)}</span>` : ''}`, own ? `${count(own, 'slice')}${late ? `, ${late} not built yet` : ''}` : ''); })) +
     (all.size ? '<h3>Not built yet</h3>' + (late.length ? `<ul>${late.join('')}</ul>${rest.length ? `<details><summary>and ${rest.length} more</summary><ul>${rest.join('')}</ul></details>` : ''}` : silent < all.size ? '<p>Every slice that says so is built.</p>'.replace(silent ? '' : ' that says so', '') : '') + (silent ? `<p>${count(silent, 'slice')} ${silent === 1 ? 'doesn’t' : 'don’t'} say yet whether ${silent === 1 ? 'it is' : 'they are'} built.</p>` : '') : '') +
     '<h3>Open</h3>' + (n ? `<ul>${row(`${i}|points|`, `<b>${count(n, 'open point')}</b>`, [r.unsaved && 'unchecked', ...SORTS.map(k => [k, openIn(i).filter(o => o.kind === k).length]).filter(([, n]) => n).map(([k, n]) => howMany(k, n))].filter(Boolean).join(', '))}</ul>` : '<p>Nothing is open.</p>') + note(false) +
     edges(box) +
     block('Only in specs, not on the timeline', g.loose.map(l => row(`${i}|spec|${l.specs[0].i}`, `<b>${name(l.name)}</b>`, esc(l.specs.map(s => s.title).join(', ')))), '<p>Fine for an outcome that happens only sometimes. After a rename, it is the old name.</p>') +
-    block('Values that start inside the system', T.born.map(x => row(atField(i, x.el, x.field), `<b>${esc(x.field)}</b> on ${name(x.el)}`, x.by ? 'by ' + esc(x.by) : '')), '<p>No command and no earlier event in the specs carries these. Fine for an id or a time the system makes; otherwise something is missing.</p>') +
+    block('Values that start inside the system', T.born.map(x => row(atField(i, x.el, x.field), `<strong>${esc(x.field)}</strong> on ${name(x.el)}`, x.by ? 'by ' + esc(x.by) : '')), '<p>No command and no earlier event in the specs carries these. Fine for an id or a time the system makes; otherwise something is missing.</p>') +
     (orphans ? `<h3>Dashed arrows</h3><p>${orphans} of our events ${orphans === 1 ? 'has' : 'have'} no command yet.</p>` : '') + block('Last changes', (m.log || []).map(l => row('', esc(l)))) + `<button type="button" class="wide" data-model="${i}">Copy the whole model</button>`;
 }
 
@@ -1324,7 +1324,7 @@ const pages = {
   },
   way() { return head(now.way.kind === 'call' ? 'command' : 'event', amount(now.way), wayTitle(now.way)) + crossing(now.way); },
   land() {                                                                      // at rest, and headed as the open points once the button has asked for them
-    const every = regions.map((_, i) => i), doubt = unchecked(every, missing.map(r => row('', `<b>${name(r.region || r.file)}</b> ${UNREAD}`)));
+    const every = regions.map((_, i) => i), doubt = unchecked(every, missing.map(r => row('', `<strong>${name(r.region || r.file)}</strong> ${UNREAD}`)));
     return (now ? head('', 'Landscape', 'Open points') + act(count(allPoints(), 'open point'), '') : head('', '', 'Landscape')) +
       doubt + (now && !doubt ? '' : '<h3>Open points</h3>') + openBy(every, 'Counted with both domains above.') + (loose.length ? '' : `<p>Every end ${missing.length ? 'that can be checked ' : ''}matches.</p>`) +
       '<p class="aside">How the domains of this board talk to each other and to systems without an outline here, and who works in each, worked out from their outlines. An extension of Event Modeling: the timelines are the model.</p>';
@@ -1371,7 +1371,7 @@ const pages = {
   chapter() {
     const c = now.chapter, own = uniq(g.slices.filter(s => s.chapter === c.name).map(s => s.name));
     return head('', 'Workflow', c.name, walk()) + more([c.purpose, ...(c.summary || '').split('\n')].filter(Boolean).map(l => `<p>${esc(l)}</p>`).join('') +
-      block('Slices', own.map(s => row(`${cur}|slice|${g.slices.findIndex(x => x.name === s && x.chapter === c.name)}`, esc(s), esc(g.slices.find(x => x.name === s && x.status)?.status)))) + (c.status ? `<p class="aside">${esc(howFar(c.status))}</p>` : ''));
+      block('Slices', own.map(s => row(`${cur}|slice|${g.slices.findIndex(x => x.name === s && x.chapter === c.name)}`, `<b>${esc(s)}</b>`, esc(g.slices.find(x => x.name === s && x.status)?.status)))) + (c.status ? `<p class="aside">${esc(howFar(c.status))}</p>` : ''));
   },
   points() {                                                                    // only what is open, and each with its slice. What a domain does and what crosses its edge is on its own page
     const r = regions[cur], late = unbuiltRows(cur), n = points(cur), of = now.shape?.across;      // of: beside a picture, those of all its domains
@@ -2026,7 +2026,7 @@ const touch = () => matchMedia('(pointer:coarse)').matches, CLICK = () => touch(
 const keycap = k => `<kbd>${k}</kbd>`, often = n => n < 2 ? '' : n < 3 ? ' twice' : ` ${n} times`, cardOf = x => regions[x.i].g.cards.find(n => n.id === x.id), specOf = x => regions[x.i].g.specs[x.k];
 const there = el => el?.isConnected && el.offsetWidth ? el : null, onPanel = q => there(panel.querySelector(q)), anew = i => { openRegion(i); show(null); }, walks = x => now?.page === 'card' && (now.shape.walk || now.shape).start === cardOf(x);      // walks: whether that card's journey is what one is at
 const seenAt = (el, x, y) => { const hit = document.elementFromPoint(x, y); return !!hit && (el.contains(hit) || hit.contains(el) && hit.matches('button')); };
-const inView = (el, all) => { const r = el.getBoundingClientRect(), x = r.left + Math.min(12, r.width / 2), dy = Math.min(12, r.height / 2); return seenAt(el, x, r.top + dy) && (!all || seenAt(el, x, r.bottom - dy) && seenAt(el, r.right - Math.min(12, r.width / 2), r.top + dy)); };      // all: to its other end, too
+const inView = (el, all) => { const r = el.getBoundingClientRect(), by = all ? 5 : 12, x = r.left + Math.min(by, r.width / 2), dy = Math.min(by, r.height / 2); return seenAt(el, x, r.top + dy) && (!all || seenAt(el, x, r.bottom - dy) && seenAt(el, r.right - Math.min(by, r.width / 2), r.top + dy)); };      // all: to its other end, too, but for the last few pixels
 let ways;
 function aJourney(room) {                                                       // of an event that something follows. Of those whose picture fits into the board, the one through the most domains, and then the one that is soonest in the next; where none fits, the narrowest that comes to another domain. On a phone none does that would be worth it
   ways ??= regions.flatMap((r, i) => r.g.cards.filter(n => n.kind === 'event' && !r.g.outside.has(n.lane)).map(n => {

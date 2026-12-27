@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.71.0: a heading can be told from a name
+
+Beside the board, a heading was hard to tell from what stands under it. In the panels of the example and the made-up shop, 1,308 of 1,427 section headings were in grey over text in ink. In the Contents, a workflow began further left than the domain it belongs to.
+
+- **Three means, and each says one thing.** A grey strip says that a section begins: in the panel, and at every domain of the Contents. Capitals are the page's own words, such as *STORED BY* and *GIVEN*, and no name of the model's stands in them. Size and weight say what level a name has.
+- **The Contents go from left to right.** A domain has the largest name. A workflow begins right under it, and its slices a step further in. Journeys and specs begin where slices do.
+- **The Contents and the panel are parted by a line in ink,** where they share a column. "Order" in one and "Order" in the other looked like one list.
+- **On the timeline, a slice's name is as large as those of its cards,** and bolder. It was smaller than they are.
+- **Fewer lines with a single word:** 64 of the panels' 607 texts that take several lines end in one, instead of 236. Most of these are names that don't fit into the line before.
+- **A button on a grey strip** changes under the pointer. *Show all*, in the line over the board, didn't until now.
+- ***Try it* brings what is to be pressed into view as a whole.** Up to 12 px of a card could lie under the words, and with the larger names over the board one did.
+
+There is no new typeface, colour or size. What it costs: in the panel, the name of a card or a slice is a little lighter than it was. And larger names of slices take two lines more often, 17 of the 95 on the example and the shop instead of 3, so 7 of their 13 timelines have 17 px less height.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, and every link leads where it led.
+
+### Checked, and not
+
+- **As many answers fit into the panel as before:** no number in `LIMITS` is worse. It has a new one, for headings that are grey over text in ink. There are none any more.
+- **A new test** goes through every panel and every tab of the Contents. It and the new number notice all 15 faults that were put into the page on purpose.
+- **Looked at** on the example and the shop, in light and dark, at 1440 × 900 and 1920 × 1080, in a narrower window and on a phone that Chrome played.
+- **Not checked:** Safari, Firefox, claude.ai's own frame and a real phone.
+
 ## 0.70.0: three rules as the method has them
 
 An audit held the plugin against Event Modeling's own texts once more. What `PATTERNS.md` calls the method is the method, but three rules weren't: two stopped what it allows, and one let a gap through.

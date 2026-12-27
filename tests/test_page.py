@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the page in a browser: nothing is cut off, a timeline opens at its start, every row of the Contents leads to its card, the board moves no further than it has to, the columns beside it leave it its room and it follows when that changes, Focus draws just what is picked, a journey through several domains as one picture, and brings back the whole timeline as it was,
-each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, all that *Try it* offers can be done just as its words say, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
+each of the five questions in PRODUCT.md gets its answer within two clicks, the page says of slices and events what model.py tells agents, no panel loses what it showed, a heading beside the board can be told from a name, all that *Try it* offers can be done just as its words say, and no number in LIMITS gets worse. Run: python3 tests/test_page.py  (or pytest tests/).
 
 They open the example and the made-up shop, walk through every domain of both, and print the numbers as a table; some also open the small odd boards of test_model.py, a library with everything rare that a journey through several domains can have, and an insurer's claims, where the first example that comes to hand would be a bad one. They need Playwright, and its Chromium or another Chrome that CHROME names:
 
@@ -87,6 +87,7 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "Steps that Enter alone walks from Next step": (7, 18, None, "all"),
     "Type sizes in the stylesheet": (8, 6, None, "at most 6"),
     "Corner radii in the stylesheet": (8, 4, None, "at most 4"),
+    "Section headings in the panels that are grey over text in ink": (8, 0, None, "none"),
 }
 
 # What the tests ask the page. When the page changes on purpose, some of it has to follow: it looks for the words "stored by" or "recorded by", "read by" or "nobody reads it", and "not built".
@@ -435,8 +436,18 @@ JS = r"""window.t = {
     const where = n => n.run || n.chapter, first = r => r.small.split(', ')[0];
     return rows.filter(r => r.gear !== (r.n.kind === 'processor' && !r.n.ghost) || rows.some(o => o !== r && o.n.name === r.n.name && (!first(r).startsWith(r.n.slice || r.n.chapter) || where(o.n) !== where(r.n) && o.n.region === r.n.region && first(o) === first(r)))).map(r => r.name);
   },
-  panels() {                                                                    // what every panel says: { "box Order": its texts, … }, each opened with the click that a reader opens it with; the rows in them that don't look like what they are; and the steps that can't be told apart
-    const $ = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)], out = {}, odd = [], twins = [], press = (key, e) => { e.click(); out[key] = t.pieces($('#panel')); odd.push(...t.looks().map(r => `${key}: “${r}”`)); if ($('#panel .step')) twins.push(...t.alike().map(r => `${key}: “${r}”`)); };
+  sections: () => [...document.querySelectorAll('#panel h3')].map(h => { const w = document.createTreeWalker(h.nextElementSibling, NodeFilter.SHOW_TEXT), ink = e => getComputedStyle(e).color === getComputedStyle(document.body).color; let first; do first = w.nextNode(); while (first && !first.data.trim()); return [t.text(h), !ink(h) && ink(first.parentElement), t.strips(h)]; }),      // the headings in the panel, whether each is fainter than what stands first under it, and whether it is on a strip
+  strips(e) {                                                                   // whether it stands on the grey of the lanes, from one edge of its column to the other
+    const x = document.body.appendChild(document.createElement('i')); x.style.background = 'var(--band)'; const band = getComputedStyle(x).backgroundColor; x.remove();
+    const box = e.closest('#panel,.rows'), left = box.getBoundingClientRect().left + box.clientLeft, r = e.getBoundingClientRect(); return getComputedStyle(e).backgroundColor === band && Math.abs(r.left - left) < 1 && Math.abs(r.right - left - box.clientWidth) < 1;
+  },
+  capitals: q => t.every(`${q} *`).filter(e => getComputedStyle(e).textTransform !== 'none' && e.checkVisibility()).map(t.text),      // what is written there in capitals
+  contents() {                                                                  // the names in the open tab of the Contents: [what it is, its size, where its first letter stands, whether it is on a strip]
+    const x = e => { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), r = new Range(); r.selectNodeContents(w.nextNode()); return Math.round(r.getBoundingClientRect().left); };
+    return t.every('.rows :is(summary,.empty b,.lead,.row)').filter(e => e.checkVisibility()).map(e => [e.matches('summary,b') ? 'domain' : e.matches('.lead') ? 'workflow' : 'slice', parseFloat(getComputedStyle(e).fontSize), x(e), t.strips(e)]);
+  },
+  panels() {                                                                    // what every panel says: { "box Order": its texts, … }, each opened with the click that a reader opens it with; the rows in them that don't look like what they are; the steps that can't be told apart; the headings; and what stands in capitals
+    const $ = q => document.querySelector(q), all = q => [...document.querySelectorAll(q)], out = {}, odd = [], twins = [], heads = [], capitals = new Set(), press = (key, e) => { e.click(); out[key] = t.pieces($('#panel')); odd.push(...t.looks().map(r => `${key}: “${r}”`)); heads.push(...t.sections()); t.capitals('#panel').forEach(x => capitals.add(x)); if ($('#panel .step')) twins.push(...t.alike().map(r => `${key}: “${r}”`)); };
     if ($('.land')) {
       $('#board').click(); out['the Landscape'] = t.pieces($('#panel')); press('the Landscape: open points', $('#points'));
       for (const b of all('.box')) press(`box ${land.boxes[b.dataset.box].name}`, b.firstChild);
@@ -450,7 +461,7 @@ JS = r"""window.t = {
       for (const e of all('.chapter button')) press(`${region}: ${g.chapters[e.dataset.chapter].id}`, e);
       for (const el in T.F) if (g.find(el)) for (const f of T.F[el].keys()) { document.getElementById(g.find(el).id).click(); press(`${region}: field ${el}.${f}`, all('#panel .row').find(r => r.querySelector('b')?.innerText === f && r.querySelector('q'))); }
     });
-    return [out, odd, twins];
+    return [out, odd, twins, heads, [...capitals]];
   },
   enter(i) {                                                                    // a domain's timeline, at rest: from the Landscape by its box, from another timeline by its name in the header
     if (document.querySelector('.land')) { document.querySelectorAll('.box > button')[land.boxes.findIndex(b => b.i === i)].click(); return document.querySelector('[data-do=open]').click(); }
@@ -864,6 +875,8 @@ def anywhere():
     css = (ROOT / "reference" / "page" / "page.css").read_text(encoding="utf-8")
     n["Type sizes in the stylesheet"] = plain(len(set(re.findall(r"(?:font-size:|font:(?:\d+ )?)([\d.]+)px", css))))
     n["Corner radii in the stylesheet"] = plain(len(set(re.findall(r"border-radius:\s*([^;}]+)", css))))
+    heads = [faint for board in TWO for _, faint, _ in panels(board)[3]]
+    n["Section headings in the panels that are grey over text in ink"] = of(sum(heads), len(heads))
     return n
 
 
@@ -892,7 +905,7 @@ def report():
 
 @functools.lru_cache(maxsize=None)
 def panels(board):
-    """What every panel of a board says, the rows that don't look like what they are, and the steps that can't be told apart."""
+    """What every panel of a board says, the rows that don't look like what they are, the steps that can't be told apart, the headings as sections() has them, and what stands in capitals."""
     with page(board) as p:
         return p.evaluate("t.panels()")
 
@@ -2719,6 +2732,43 @@ def test_steps_of_one_name_can_be_told_apart():
     assert not alike, f"{len(alike)} steps: " + "; ".join(alike[:4])
 
 
+def test_a_heading_can_be_told_from_a_name():
+    """Beside the board. A section begins with a strip from edge to edge, in every panel and at every domain of the Contents. Capitals are the page's own words, and no name of the model's stands in them. In the Contents a name is smaller than that of what it belongs to and begins no
+    further left, and names of one kind look the same and begin at one place on every tab, with a mark before them or without. Domains that are folded don't run into one."""
+    if not browser():
+        return
+    names = "t.state().regions.flatMap(({ m, g }) => [m.region, ...[...g.cards, ...g.slices, ...g.chapters].map(x => x.name), ...g.specs.map(s => s.title)])"
+    for board in (*TWO, "alone"):
+        *_, heads, capitals = panels(board)
+        bare = sorted({title for title, _, strip in heads if not strip})
+        assert heads and not bare, (board, "these have no strip", bare)
+        for size in SIZES:
+            with page(board, size) as p:
+                said, looks = {*capitals}, {"domain": set(), "workflow": set(), "slice": set()}
+                for tab in ("workflows", "journeys", "specs", "try"):
+                    if not p.is_visible("#list"):
+                        p.click("#toc")
+                    p.click(f"#list [data-tab={tab}]")
+                    said |= {*p.evaluate("t.capitals('#list')")}
+                    if tab == "try":
+                        assert p.evaluate("t.every('.tries').length && t.every('.tries').every(e => t.strips(e) && e.nextElementSibling.querySelector('.row').getBoundingClientRect().top - e.getBoundingClientRect().bottom >= 1)"), (board, size, "Try it")      # and the row under it, once it is marked, doesn't run into it
+                        continue
+                    p.evaluate("t.every('#list summary').forEach(s => { while (s.parentElement.matches('.brief,:not([open])')) s.click(); })")
+                    for what, font, x, strip in p.evaluate("t.contents()"):
+                        looks[what].add((font, x))
+                        assert strip == (what == "domain"), (board, size, tab, what, "a strip is for a domain, and every domain has one")
+                    p.evaluate("t.every('#list summary').forEach(s => { while (s.parentElement.open) s.click(); })")
+                    gaps = p.evaluate("t.every('.rows > [data-part]').map(e => e.getBoundingClientRect()).map((r, i, all) => i ? r.top - all[i - 1].bottom : 9)")
+                    assert all(gap >= 1 for gap in gaps), (board, size, tab, "folded domains run into one", gaps)
+                assert [len(v) for v in looks.values()] == [board != "alone", 1, 1], (board, size, "names of one kind look different, or begin at different places", looks)
+                order = [min(v) for v in looks.values() if v]
+                assert all(a[0] > b[0] and a[1] <= b[1] for a, b in zip(order, order[1:])), (board, size, looks)
+                assert said and not said & {*p.evaluate(names)}, (board, "a name stands in capitals", said & {*p.evaluate(names)})
+    with page("example", (390, 844), is_mobile=True, has_touch=True) as p:
+        p.tap(".box > button")
+        assert p.evaluate("t.sections().length > 3 && t.sections().every(([, , strip]) => strip)"), "on a phone"
+
+
 def test_the_panel_keeps_its_title_and_its_buttons_in_view():
     """Along whole journeys, there and back, and however far one has scrolled: the title and the buttons are there, and ← and → in one place, however long the title is. Whoever reads the list of steps goes on reading it, with the step
     one is at in view; anyone else gets each card's answer, at the top, also from somewhere on the way down."""
@@ -2770,7 +2820,7 @@ def test_an_open_point_of_every_kind_is_counted_and_listed_and_told_on_its_slice
         assert {k: rows(points, k) for k in point} == {k: [v] for k, v in point.items()} and points["line"] == "6 open points, 2 slices not built yet" and points[""][0]["main"].startswith("! Unchecked: "), points
         assert set(points) == {"title", "line", "", *point, "Not built yet", "More"}, "nothing else stands there"
         for title, there in (("Doesn’t add up", "See my orders"), ("Fields with no source", "number"), ("Questions", "Wrap it as a gift"), ("Assumptions", "Place order")):
-            assert said("title => [...document.querySelectorAll('#panel h3')].find(h => h.innerText === title).nextElementSibling.querySelector('button').click()".replace("title =>", f"(title => ") + f")({json.dumps(title)})")["title"] == there, title
+            assert said("title => [...document.querySelectorAll('#panel h3')].find(h => h.textContent === title).nextElementSibling.querySelector('button').click()".replace("title =>", f"(title => ") + f")({json.dumps(title)})")["title"] == there, title
             assert said("document.querySelector('[data-do=back]').click()")["title"] == "Open points"
         for name, line, note in (("See my orders", "2 open points, no specs yet", ["! My orders names “Order conformed”, which nothing earlier records", "! number on My orders: Nobody knows yet where it comes from."]), ("Wrap it as a gift", "1 open point, no specs yet", ["? What does that cost?"]),
                                  ("Place an order", "1 open point, no specs yet", ["Assumed: one basket for each customer"]), ("Reserve the items", "no specs yet", [])):
@@ -3245,7 +3295,7 @@ def test_try_it_offers_what_the_board_has():
                 alone: some(g => g.cards.some(n => n.kind === 'event' && !g.outside.has(n.lane) && [n, ...n.over.out].some(o => o.out.some(e => !e.rule)))) }; }""")
             here = offers(p)
             assert [i for i in NINE if i in here] == [*here], (board, here)
-            assert p.inner_text(".tries:has([data-try=play]) span") == f"{NUMBER[len(here)]} thing{'s' * (len(here) > 1)} to try", board
+            assert p.text_content(".tries:has([data-try=play]) span") == f"{NUMBER[len(here)]} thing{'s' * (len(here) > 1)} to try", board
             assert {k: k in here for k in has} == has and ("walk" in here) == ("alone" in here), (board, here, has)
             assert here == OFFERED.get(board, here), (board, here)
             some.update([*here])
