@@ -13,8 +13,6 @@ for dir in "$root"/skills/*/; do
   tmp="$(mktemp -d)"
   cp -R "$dir" "$tmp/$name"
   cp -R "$root/reference" "$tmp/$name/reference"
-  # The review skill briefs its reviewer from agents/, which claude.ai can only reach inside the zip.
-  if [ "$name" = "event-model-review" ]; then cp -R "$root/agents" "$tmp/$name/agents"; fi
   # The demo makes its board from the example.
   if [ "$name" = "demo" ]; then mkdir "$tmp/$name/examples" && cp -R "$root/examples/order-demo" "$tmp/$name/examples/order-demo"; fi
   find "$tmp/$name" -name __pycache__ -type d -prune -exec rm -rf {} +

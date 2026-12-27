@@ -1,12 +1,12 @@
 # event-modeling-workshop
 
-A plugin for Claude that makes an event model of your system: together with you, step by step, or out of the code you have. Such a model shows by example, on one timeline, what a system does: what people ask of it, what happens then, and what they get to see. You get a board that the whole team can read, and under it a text that Claude checks, keeps up to date and builds from. The method is Adam Dymitruk's [Event Modeling](https://eventmodeling.org/).
+A plugin for Claude and Antigravity that makes an event model of your system: together with you, step by step, or out of the code you have. Such a model shows by example, on one timeline, what a system does: what people ask of it, what happens then, and what they get to see. You get a board that the whole team can read, and under it a text that the agent checks, keeps up to date and builds from. The method is Adam Dymitruk's [Event Modeling](https://eventmodeling.org/).
 
 **[See how a model is made](https://bglowacki.github.io/event-modeling-workshop/)**, step by step, and what one does with it afterwards.
 
 ## Start
 
-[Add the plugin](#install-claude-code), then begin with what you have:
+Add the plugin ([Claude Code](#install-claude-code), [claude.ai](#install-claudeai), or [Antigravity](#install-antigravity)), then begin with what you have:
 
 - **Something new, or something you want to change.** Say what it is:
 
@@ -26,7 +26,7 @@ Once there is a model, say what you want of it:
 - *What is still open?* The questions, the gaps and what was taken for granted, each with its place on the board.
 - *What do I need to build the refusal?* That one step, with its rules and all it needs from others, as text for whoever builds it.
 
-**To see first what comes of it,** [open a finished board](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html#tour) in your browser, with nothing to install: a food delivery, worked out from the code of three real systems. The list beside it has a short tour of that system, and nine things to try; *Play all* shows those one after another. `/event-modeling-workshop:demo` makes you a private copy of it in a chat, with five requests to try on it.
+**To see first what comes of it,** [open a finished board](https://bglowacki.github.io/event-modeling-workshop/examples/order-demo/board.html#tour) in your browser, with nothing to install: a food delivery, worked out from the code of three real systems. The list beside it has a short tour of that system, and nine things to try; *Play all* shows those one after another. `/event-modeling-workshop:demo` (or `/demo` in Antigravity) makes you a private copy of it in a chat, with five requests to try on it.
 
 ## Install (Claude Code)
 
@@ -53,15 +53,37 @@ scripts/build-claude-ai-zips.sh   # writes dist/<skill>.zip
 
 If you uploaded a skill from this repository before, remove that copy: an uploaded skill isn't updated, two skills of one name compete, and one from before 0.41 drops what a newer one has put on a board. In Claude Code, a plugin you installed there goes before the same one from claude.ai, even when it is older: keep one of the two.
 
+## Install (Antigravity)
+
+From a terminal with the [Antigravity CLI](https://antigravity.google/docs/plugins):
+
+```bash
+agy plugin install https://github.com/bglowacki/event-modeling-workshop
+```
+
+This installs the plugin globally into `~/.gemini/config/plugins/event-modeling-workshop` (from a local checkout, pass its directory path instead; for a project-scoped copy in the Antigravity App or IDE, place it under `.agents/plugins/`). To update, run the same install command again; to inspect or remove it, use `agy plugin list` and `agy plugin uninstall event-modeling-workshop`, or `/plugin` inside an interactive session.
+
+In Antigravity, invoke skills without a plugin prefix — `/demo`, `/inverse-event-modeling <domain>`, `/event-modeling-workshop`, `/event-model-review`, `/event-model-smells`, `/event-model-edit`, `/event-model-board-query` — or just describe what you want in plain language.
+
+What differs from Claude Code:
+
+- **Local boards instead of artifacts:** Antigravity has no claude.ai artifacts or Whiteboards, so boards are written as a local HTML file (`board.html`) or folder to open in your browser. All interactive features (Landscape, Fit, Focus, Try it, Tours) work the same there, without claude.ai sharing, comments or concurrent-edit locking.
+- **No publish hook:** `hooks/before_publish.py` only guards claude.ai artifact publishing and does not run in Antigravity. `model.py save` still checks every edit locally.
+- **Native reviewer:** `agents/event-model-reviewer.md` runs in Antigravity as a read-only subagent (`read_file` and `run_command`, no MCP tools), reading the same `reference/REVIEWER.md` rules as Claude Code.
+
 ## Recommended companion plugin
 
-The skills use several from [mattpocock/skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `research`, `prototype` and `tdd`, plus the user-run `/to-tickets`, `/to-questionnaire` and `/handoff`. Install it alongside:
+The skills use several from [mattpocock/skills](https://github.com/mattpocock/skills): `grilling`, `domain-modeling`, `research`, `prototype` and `tdd`, plus the user-run `/to-tickets`, `/to-questionnaire` and `/handoff`.
+
+In Claude Code, install it alongside:
 
 ```
 /plugin install mattpocock-skills@claude-plugins-official
 ```
 
-Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when to write one). Without the plugin, the skills still run; Claude does the same work inline.
+In Antigravity, you can install skills from [mattpocock/skills](https://github.com/mattpocock/skills) into `~/.gemini/config/skills/` (or `.agents/skills/`), or skip them.
+
+Its `domain-modeling` skill owns the glossary and ADRs (file names, format, when to write one). Without the companion skills, everything still runs inline.
 
 ## The skills
 
@@ -170,7 +192,7 @@ skills/event-model-smells/SKILL.md
 skills/event-model-board-query/SKILL.md
 skills/event-model-edit/SKILL.md
 skills/demo/SKILL.md                    five requests on a board made from the example
-agents/event-model-reviewer.md         the independent reviewer; none of its tools reaches a board
+agents/event-model-reviewer.md         the Antigravity reviewer agent wrapper (Claude Code's wrapper is in .claude-plugin/agents/; both read reference/REVIEWER.md)
 hooks/          looks at a publish before it happens (Claude Code and Cowork)
 reference/      shared by all skills, and cut by who needs what: each skill says at its start which of these to read first, and which only when they are needed
   PATTERNS      the method, each rule with its source
@@ -179,6 +201,7 @@ reference/      shared by all skills, and cut by who needs what: each skill says
   GATE          what to do when something is stopped, with gate.py, which stops it
   BOARD         how a board is found, and what it has to say
   CHECKLIST     the rulebook; EXTRACTION has the rules for a model from code, SMELLS the signs of a design problem
+  REVIEWER      the independent reviewer's instructions, shared by both agent wrappers and the fallback
   PAGE          the board as a page: making it, bringing it up to date and writing a tour of it, with page/, which draws it, tours.py, and signs.py for what an old `???` becomes; READER has what people can do on it
   WHITEBOARD    the board as a Whiteboard, with layout.py, which draws it, and read_back.py, which gets a model out of a drawing
   PICTURE       how a board is drawn, and what each mark means

@@ -20,6 +20,14 @@ Where artifacts can't be published, `model.py page board.html <outline.md> …` 
 
 **For a new board of either kind:** title it `Event model: <project>`. Then offer the user two things that let other agents find it: a line for the repository's `CLAUDE.md` or `AGENTS.md`, or for a doc of the claude.ai Project (`Event model: <link>. Before changing something it models, ask it with event-model-board-query.`), and the names of its domains and workflows in the artifact's description (`change_details`, 280 characters): a search among artifacts looks through titles and descriptions, not into pages, so without it nobody finds the board by a word such as "refund". A domain that joins later gets its name there too. Whoever hasn't seen such a board before finds in its list *Try it* what one can do on it: give them `<link>#tour` (`READER.md` → What a reader gets).
 
+## Local board
+
+When the session has no artifact tool (for example in Antigravity, or a local HTML board in a repository), keep the board either as a folder (`model.py page <dir> <outlines>`) or as one HTML file (`model.py page board.html <outlines>`), and note its path in `AGENTS.md` or `CLAUDE.md`.
+
+- **Finding it:** use the path the user gives or the one noted in `AGENTS.md` / `CLAUDE.md` (or check `docs/event-model/`).
+- **Changing a folder board:** open its files into a fresh working folder (`model.py open work <dir>/index.html <dir>/<domain>.md …`), edit, run `model.py save work --by <skill>`, and copy the files the save lists back into `<dir>`.
+- **Changing a single-file `board.html`:** extract its outlines first (`model.py convert board.html --out <dir>`), keep a copy or open a working folder to edit and save (`model.py save <dir>/<domain>.md --was <copy> --by <skill>`), then rebuild the file (`model.py page board.html <dir>/*.md`) and ask the user to reload it in their browser.
+
 ## A newer page
 
 A page names the version of this plugin that made it, in `generator` at the top of `index.html`, and `model.py save` says when the page has changed since. Offer the user the newer page then, once: everyone who opens the board sees it drawn differently, and what its models say stays as it is, but for the names in step 3 and the signs in step 4.
@@ -43,6 +51,8 @@ Tell the user what the message says: which version wrote the board, which one th
 |---|---|
 | installed in Claude Code (`plugins/cache/` in its path) | `/plugin marketplace update event-modeling-workshop`, which loads it into the session too; or in a terminal `claude plugin update event-modeling-workshop@event-modeling-workshop`, and a new session |
 | added on claude.ai (`plugins/synced/`) | *Check for updates* under Customize > Plugins. Claude Code and Cowork have it from the next session on |
+| installed in Antigravity (`.gemini/config/plugins/` in its path) | `agy plugin install https://github.com/bglowacki/event-modeling-workshop` |
+| workspace copy in Antigravity (`.agents/plugins/` in its path) | replace `.agents/plugins/event-modeling-workshop`, or install globally with `agy plugin install https://github.com/bglowacki/event-modeling-workshop` |
 | a single skill that was uploaded | none: remove it under Customize > Skills, and add the plugin |
 
 Where Claude Code has both of the first two, the one installed there is at work, however old it is. In an organization that hands out the plugin, its admin updates it.

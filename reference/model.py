@@ -52,7 +52,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.74.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.75.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -811,6 +811,10 @@ def update(home=HERE.parent):
     installed in Claude Code hides the one from claude.ai."""
     if (home / "SKILL.md").is_file():
         return "this copy is a single skill that was uploaded to claude.ai and gets none, so remove it there under Customize > Skills, and add the plugin"
+    if "/.gemini/config/plugins/" in home.as_posix():
+        return "`agy plugin install https://github.com/bglowacki/event-modeling-workshop` in Antigravity"
+    if "/.agents/plugins/" in home.as_posix():
+        return "replace the workspace copy in `.agents/plugins/event-modeling-workshop` (or install globally with `agy plugin install https://github.com/bglowacki/event-modeling-workshop`)"
     at = re.search(r"/plugins/(?:cache/([^/]+)|synced)/", home.as_posix())
     code, web = f"`/plugin marketplace update {at and at[1] or 'event-modeling-workshop'}` in Claude Code", "*Check for updates* under Customize > Plugins on claude.ai"
     return f"{code}, or {web}, wherever it was added" if not at else code if at[1] else web
