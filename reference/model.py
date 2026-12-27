@@ -52,7 +52,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.75.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.75.1"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -749,7 +749,7 @@ with_tours = lambda html, text: HOLDS["tours"].sub(lambda g: f"{g[1]}\n{shut(tex
 WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)      # how a file of a board that others have written to comes, when it comes as text
 
 
-OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
+OURS = tuple(map(int, VERSION.split(".")[:2]))                        # what a board goes by: a copy of the plugin with a lower number stops there. So the second number goes up only when a board holds something new, and any other release raises the third (test_model.py looks)
 PAGE = (0, 73)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 

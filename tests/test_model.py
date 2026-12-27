@@ -1197,6 +1197,28 @@ def test_a_newer_page_is_offered_when_there_is_one():
     assert files == "0bb6f6ee9164" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
+HELD = "0.75 5dd8683d3aaa"                                             # the version since which a board holds what it holds, and a code for all of that
+
+
+def test_an_older_copy_is_kept_off_only_by_something_new():
+    """An older copy of the plugin stops at a board whose second number is higher than its own, because it would drop what is new there. 0.74 and 0.75 raised that number and had changed nothing on a
+    board, so whoever hadn't updated yet was kept off for nothing. What a board holds is made here out of an outline that has some of everything, and saved once. Versions, times and fingerprints
+    don't count."""
+    d = folder()
+    (d / "desk.md").write_text(M.write(ODD))
+    cli("page", d / "b", d / "desk.md")
+    f = d / "b" / "desk.md"
+    shutil.copy(f, d / "was.md")
+    f.write_text(f.read_text().replace("nobody answers at night", "nobody answers on Sundays"))
+    cli("save", f, "--was", d / "was.md", "--by", "me")
+    held = "\n".join(f"{p.name}\n{p.read_text(encoding='utf-8')}" for p in sorted((d / "b").iterdir()))
+    held = re.sub(r"(event-modeling-workshop |\bv)\d+\.\d+(\.\d+)?|20\d\d-\d\d-\d\d \d\d:\d\d|(?<=fingerprint: )\w{8}", "", held)
+    (was, code), now, found = HELD.split(), M.dotted(M.OURS), hashlib.sha256(held.encode()).hexdigest()[:12]
+    assert found != code or now == was, f"Nothing that a board holds has changed since {was}. Raise the third number alone: a higher second one keeps off everybody who hasn't updated yet. When an outline can have a line now that it couldn't have before, put one into ODD"
+    assert found == code or now != was, f"What a board holds has changed since {was}, and an older copy would drop it. So this release raises the second number"
+    assert (now, found) == (was, code), f"HELD is '{now} {found}' now"
+
+
 LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"                                  # a version of the plugin that is still to come
 
 
