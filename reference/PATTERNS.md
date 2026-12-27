@@ -8,7 +8,7 @@ What Event Modeling itself defines, and nothing else. Every rule here cites its 
 - **[TS]** Adam Dymitruk, *Event Modeling Traditional Systems* (2020), eventmodeling.org/posts/event-modeling-traditional-systems/: the method on systems that keep their state in tables.
 - **[CS]** Sebastian Bortz, *Event Modeling Cheat Sheet* (2020, updated 2022), eventmodeling.org/posts/event-modeling-cheatsheet/: the building blocks and the four patterns.
 
-We know of no book by Dymitruk himself. Martin Dilger's *Understanding Eventsourcing* (with Dymitruk's foreword) and his cheat sheet are a practitioner's: they are cited where an extension or a smell follows them, never here.
+We know of no book by Dymitruk himself. Martin Dilger's *Understanding Eventsourcing* and his cheat sheet are a practitioner's: they are cited where an extension or a smell follows them, never here.
 
 ## Building blocks
 
@@ -33,9 +33,9 @@ Every box gets a business-meaningful name first; detail and parameters come afte
 
 ## Slices
 
-- Each pattern instance is a **slice**: the smallest piece of work a developer can be handed, with everything needed to build it, from top to bottom. [CS] So an automation, or a translation into an event of ours, is one slice: its to-do list, its ⚙, its command and its events.
+- Each pattern instance can be seen as a **slice**: the smallest piece of work a developer can be handed, with everything needed to build it, from top to bottom. [CS] Then an automation, or a translation into an event of ours, is one slice: its to-do list, its ⚙, its command and its events.
 - Each change of state is its own vertical slice of the blueprint, and no two screens stand above one another. [WEM: 3.1]
-- Each workflow step is tied to a command or a view, and each of its specs to exactly one of them. [WEM: 7] A step that uses the same command or view as an earlier one is that step repeated, not a new one. [WEM: Flat Cost Curve]
+- Each workflow step is tied to a command or a view, and each of its specs to exactly one of them. [WEM: 7] So a to-do list may also have a slice of its own. A step that uses the same command or view as an earlier one is that step repeated, not a new one. [WEM: Flat Cost Curve]
 - **Contracts:** a step touches its neighbours only through its contract: the information it starts from and the information it leaves. So slices can be built in any order, several at once, and a finished one isn't reopened because another is built. [WEM: Strong Contracts, Flat Cost Curve]
 
 ## The timeline
@@ -72,7 +72,7 @@ A command usually needs several: they show how it can succeed and how it can't. 
 
 ## Fields
 
-Every box gets its name first, then its detail and parameters. [CS] The blueprint carries the names; the detail is elaborated in the Given/When/Then specs, where each command, event and view appears with its fields. A command carries its parameters; an event carries all relevant data; a view carries what it shows. [CS] Wireframes show their fields so every field's origin and destination is visible. [WEM: 3]
+The blueprint carries the names; the detail is elaborated in the Given/When/Then specs, where each command, event and view appears with its fields. A command carries its parameters; an event carries all relevant data; a view carries what it shows. [CS] Wireframes show their fields so every field's origin and destination is visible. [WEM: 3]
 
 ## Information completeness
 

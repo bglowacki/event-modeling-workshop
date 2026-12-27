@@ -444,12 +444,12 @@ function says(x) {
     'Field nobody sends': `${b} knows '${what}'${at}, but ${a} doesn't send it`,
     'Call nobody takes': `${a} calls ${b}${at}, but nothing in ${b} has ${a} as its caller`,
     'Call nobody makes': `${b} has ${a} as the caller of '${what}'${at}, but nothing in ${a} calls ${b}`,
-    'Direct read': `${a} reads '${what}' straight from ${b}${at}; by the book, it would have a view of its own, fed by events from ${b}`,
+    'Direct read': `${a} reads '${what}' straight from ${b}${at}, and has no view of its own, fed by events from ${b}`,
   }[rule];
 }
 const lacks = ({ rule, from: a, to: b, what, of }) => ({                          // the same in the list under an arrow, where the event or call is already named
   'Event nobody sends': `${a} doesn’t record it`, 'Field nobody sends': `${a} doesn’t send its field “${what.slice(plain(of).length + 1)}”`, 'Call nobody takes': `nothing in ${b} has ${a} as its caller`, 'Call nobody makes': `nothing in ${a} calls ${b}`,
-  'Direct read': `by the book, ${a} would have a view of its own` })[rule];
+  'Direct read': `${a} has no view of its own for that` })[rule];
 function screensOf({ e, g }, who) {                                             // a person's screens in one domain: each once in every workflow they use it in, with the places they do and the first card to go to
   const rows = new Map();
   for (const p of e.people.get(who) || []) {
@@ -608,11 +608,12 @@ function otherEnds(e, board, names) {                                           
 function needs({ m, e }, board, name) {                                         // of a slice: what it needs from other slices, what it takes in from other systems, and who uses what is in it. gives: where that goes to people and other systems, which only its own cards say
   const { stored, feeds, reads } = links(m), mine = m.workflows.flatMap(w => w.moments.filter(mo => mo.slice === name)), events = mine.flatMap(mo => mo.events || []);
   const own = uniq(mine.flatMap(mo => [...(mo.events || []).map(x => plain(x.name)), mo.command, mo.view]).filter(Boolean)), gears = uniq(mine.flatMap(mo => [mo.trigger, mo.reader]).filter(t => t?.calls && t.processor).map(t => t.processor));
-  const given = (m.specs || []).filter(s => s.slice === name).flatMap(s => s.given.map(x => plain(x.name))), meet = otherEnds(e, board, [...own, ...gears]);
+  const given = (m.specs || []).filter(s => s.slice === name).flatMap(s => s.given.map(x => plain(x.name))), meet = otherEnds(e, board, [...own, ...gears]), work = mine.map(mo => mo.trigger?.reads).filter(Boolean);
+  const from = what => { const at = uniq((stored.get(what) || []).map(s => s.at)); return at.length ? { what, from: at } : { what, from: uniq(m.workflows.flatMap(w => w.moments.filter(mo => mo.view === what).map(mo => mo.slice || w.name))), list: true }; };      // a to-do list may have a slice of its own
   return {
     gives: mine.flatMap(mo => [...(mo.view && mo.reader && !mo.reader.processor && !reads.get(mo.view).some(x => x.at !== name) ? [{ what: mo.view, to: mo.reader }] : []),      // where another slice reads the view too, `used` has them all
       ...[mo.trigger, mo.reader].filter(t => t?.calls && t.processor && !meet.some(x => x.what === '⚙ ' + t.processor)).map(t => ({ what: '⚙ ' + t.processor, calls: t.calls }))]),
-    needs: uniq([...mine.flatMap(mo => (mo.fed_by || []).map(plain)), ...given]).filter(n => !own.includes(n)).map(what => ({ what, from: uniq((stored.get(what) || []).map(s => s.at)) })),
+    needs: uniq([...mine.flatMap(mo => (mo.fed_by || []).map(plain)), ...work, ...given]).filter(n => !own.includes(n)).map(from),
     takes: uniq(events.filter(x => m.lanes.external.includes(x.lane)).map(x => plain(x.name))).map(what => ({ what, from: events.find(x => plain(x.name) === what).lane })),
     used: [...own, ...gears.map(n => '⚙ ' + n)].flatMap(what => [feeds.get(what), reads.get(what)?.some(x => x.at !== name) && reads.get(what)].filter(Boolean).map(by => ({ what, said: 'read by', by })).concat(meet.filter(x => x.what === what))),
   };
@@ -1363,7 +1364,7 @@ const pages = {
     };
     return head('', 'Slice' + (now.status ? ' · ' + now.status : ''), now.slice, walk()) + more(act([own.length && count(own.length, 'open point'), specs.length ? count(specs.length, 'spec') : 'no specs yet'].filter(Boolean).join(', ')) +
       (own.length ? '<h3>Open</h3>' + own.map(noteBox).join('') : '') + (kept.length ? '<h3>Accepted</h3>' + kept.map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('') : '') +
-      (empty ? '' : `<h3>Needs, from other slices</h3>` + (need.length + takes.length ? `<ul>${need.map(({ what, from }) => row(atCard(cur, cardIn('event', what, from[0])), `<b>${name(what)}</b>`, `${from.length ? 'from ' + esc(within(from)) : 'nothing stores it'}${fields(what)}`)).join('')}${takes.map(takesIn).join('')}</ul>` : '<p>Nothing.</p>') +
+      (empty ? '' : `<h3>Needs, from other slices</h3>` + (need.length + takes.length ? `<ul>${need.map(({ what, from, list }) => row(atCard(cur, cardIn(list ? 'view' : 'event', what, from[0])), `<b>${name(what)}</b>`, `${from.length ? 'from ' + esc(within(from)) : 'nothing stores it'}${fields(what)}`)).join('')}${takes.map(takesIn).join('')}</ul>` : '<p>Nothing.</p>') +
         '<h3>Used by</h3>' + (used.length + gives.length ? used.map(x => { const rows = x.to ? across(x) : x.by.map(by => reader(x.what, by)); return `<p class="flow"><b>${name(x.what)}</b> is ${x.said}${x.unsure && rows[1] ? `, ${x.said.startsWith('taken') ? 'with' : 'by'} ${someOf(x.said)}these; ${WHICH}` : ''}</p><ul>${rows.join('')}</ul>`; }).join('') + uniq(gives.map(goes)).map(x => `<p class="flow">${x}</p>`).join('') : '<p>Nothing on this board uses it.</p>')) +
       `<h3>Specs</h3>` + (specs.map(s => `<button type="button" class="row spec-title" data-at="${cur}|spec|${s.i}">${esc(s.title)}</button>${gwt(s)}`).join('') || '<p>No specs yet.</p>') + (empty ? '<h3>Cards</h3><p>No cards yet.</p>' : steps('Cards')));
   },

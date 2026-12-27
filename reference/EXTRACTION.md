@@ -8,6 +8,7 @@ The rules for a model that `inverse-event-modeling` builds from specs and code. 
   - `! Gap: happens, but nothing records it` when it ends in a log line, a metric or an error response only. This is a finding about the system, not a reason to leave the fact off the board.
 - **A system with no events at all** (it stores state) has every fact without a class, so a mark on each would say nothing. Draw the facts it stores as plain events, named in business terms [TS], and say once, in a note about the whole domain, that the system keeps state and not events. `???` stays for what nothing stores.
 - **Not drawn:** technical steps and bookkeeping nobody outside the code would name (a cache refreshed, a retry attempted, a counter or timestamp updated, a running total), and an event class nothing ever raises (it doesn't happen: one note says so).
+- **Call to a third party:** a command of ours, named for what the code asks for, with the fields it sends. Its event is what the code keeps of that; where it keeps nothing, a `???` with its gap note.
 - **Gap:** something a source says must exist (a spec, a requirement, a screen that shows it) but the code doesn't do: a `???` card where it belongs, plus a note.
 - **Candidates:** outcomes that don't happen in the code and that no source asks for, which only *could* be facts, go into one question per workflow listing them all, never a card each.
 - **Speculative placeholder:** a `???` card for something that neither happens in the code nor is asked for by a source; it belongs in the candidates question.

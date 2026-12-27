@@ -144,7 +144,7 @@ def one_event_each(moments):
 
 
 class Region:
-    def __init__(self, model, taken=()):
+    def __init__(self, model, taken=(), third=None):
         self.m = {**model, "workflows": [{**wf, "moments": one_event_each(wf["moments"])} for wf in model["workflows"]]}
         self.x0, self.y0 = model.get("x", 0), model.get("y", 0)
         self.group = group_id(model["region"])
@@ -153,6 +153,7 @@ class Region:
         self.breaks = []                                              # those of the warnings that the save gate goes by: (rule, the names in it, in words)
         self.told = set()                                             # what an observation says has no scenario, or that nothing reads it: gate.py knows both too, and says neither again
         self.taken = set(taken)                                       # events of ours that another domain takes in: they are read, though not here
+        self.third = set(self.m["lanes"].get("third", []) if third is None else third)      # the systems that somebody else runs: by any outline of the board, or without one by this
         self.cards = {}        # key -> element, for arrows
         names = [n for wf in model["workflows"] for mo in wf["moments"] for n in names_in(mo) - {mo.get("slice")}]
         need = max([text_w(w) for n in names for w in n.split()] or [0]) / 0.88
@@ -219,7 +220,8 @@ class Region:
         """Cut a workflow's moments into slices as they appear on the timeline.
 
         Neighbouring moments under one slice name are one slice drawn over several columns: an automation or a
-        translation with its to-do list and its command [CS]. A run holds at most one command and one view.
+        translation with its to-do list and its command [CS]. A run holds at most one command and one view. The list
+        may as well be a slice of its own [WEM: 7]; gate.py says so when a model has it both ways.
         """
         out = []
         for mo in wf["moments"]:
@@ -246,26 +248,12 @@ class Region:
         """What the method's rules say about the model as a whole, whatever its layout."""
         seen, cmd_slices = {}, {}
         for wf in self.m["workflows"]:
-            lists = {}                                                # view -> [its slice, who reads it]
             for r in self.runs(wf, report=True):
                 for kind in ("command", "view"):
                     if r["slice"] and r.get(kind):
                         seen.setdefault((wf["name"], r["slice"], kind), set()).add(r[kind])
                 if r.get("command"):
                     cmd_slices.setdefault(r["command"], set()).add(r["slice"])
-                for mo in r["moments"]:
-                    t = mo.get("trigger") or {}
-                    if mo.get("view"):
-                        info = lists.setdefault(mo["view"], [r["slice"], set()])
-                        if mo.get("reader"):
-                            info[1].add(None)                         # a screen, a caller or another processor reads it too
-                    if t.get("processor") and t.get("reads") in lists:
-                        lists[t["reads"]][1].add((r["slice"], mo.get("command")))
-            for view, (slc, readers) in lists.items():
-                if step_of(wf) >= 5 and len(readers) == 1 and None not in readers:
-                    (other, cmd), = readers
-                    if other != slc:
-                        self.warn("Split step", [view], f"the to-do list '{view}' and the command '{cmd}' are one automation; give both the slice name '{other}'")
         steps = {wf["name"]: step_of(wf) for wf in self.m["workflows"]}
         for (w, slc, kind), els in sorted(seen.items()):
             if len(els) > 1:
@@ -281,14 +269,14 @@ class Region:
                     self.warnings.append(f"Not drawn: a {kind[:-1]} names '{item.get('slice') or item.get('on')}', which the model doesn't have: \"{item.get('title') or item.get('text')}\"")
 
     def check_outside(self):
-        """What comes from outside: through a translation, one system at a time; and lanes that are called after who or what is in them."""
+        """What comes from a third party: through a translation, one system at a time. The method has other domains of ours as swimlanes of one blueprint, so a rule may rest on their events
+        (gate.py points it out). And lanes that are called after who or what is in them."""
         lanes, plain, home = self.m["lanes"], lambda n: n.replace("??? ", "", 1), {}
         for wf in self.m["workflows"]:
             for mo in wf["moments"]:
                 for e in mo.get("events", []):
                     home.setdefault(e["name"], set()).add(e["lane"])
-        external = set(lanes.get("external", []))
-        theirs = {n: sorted(at)[0] for n, at in home.items() if at <= external}      # an event of ours may well be called like theirs
+        theirs = {n: sorted(at)[0] for n, at in home.items() if at <= self.third}      # an event of ours may well be called like theirs
         for sp in self.m.get("specs", []):
             if side_of(sp) == "command":
                 for x in sp.get("given", []):
@@ -305,7 +293,7 @@ class Region:
         for view, fed in feeds.items():
             systems = sorted({theirs[e] for e in fed if e in theirs})
             if len(systems) > 1 and (view in listed or all(e in theirs for e in fed)):
-                self.warn("Two sources in one translation", [view], f"the view '{view}' takes in events of {' and '.join(systems)}; the view of a translation reads one outside system")
+                self.warn("Two sources in one translation", [view], f"the view '{view}' takes in events of {' and '.join(systems)}; the view of a translation reads one third party")
         for lane in lanes.get("roles", []) + lanes.get("events", []) + lanes.get("external", []):
             if CARD_KIND.fullmatch(lane) and lane != self.m["region"]:
                 self.warn("Lane by card type", [lane], f"the lane '{lane}' is called after a kind of card; name the people, the system or the part it holds")
@@ -607,8 +595,13 @@ class Region:
             if t and (t.get("processor"), mo["view"]) not in self.senders:       # a processor is drawn once, over the command it sends
                 self.arrow(view, trigger_card(t, "reader"), "top", "bottom")
                 if t.get("processor") and not t.get("calls") and c["step"] >= 5:
-                    self.warn("Broken chain", [t["processor"], mo["view"]], f"processor '{t['processor']}' {where} sends no command; name the outside system it calls (`calls`), "
-                              "or draw the command it sends as the next moment")
+                    self.warn("Broken chain", [t["processor"], mo["view"]], f"processor '{t['processor']}' {where} sends no command; draw it as the next moment, "
+                              "or name the domain of yours that it calls (`calls`), where the command stands")
+                elif t.get("processor") and t.get("calls") in self.third and c["step"] >= 5:
+                    from model import Writer
+                    sent = Writer(self.m).who({"processor": t["processor"], "reads": mo["view"], "calls": t["calls"]}, "", r["wf"])[0][2:]      # as an outline has it, with quotes where a name needs them
+                    self.warn("Broken chain", [t["processor"], mo["view"]], f"processor '{t['processor']}' {where} calls {t['calls']}, a third party, and no command says what it asks for; draw that as the next moment, "
+                              f"with `{sent}` and the event it ends with under it")
         else:                                                         # before inputs and outputs are identified, or events from outside
             for role_key in ("trigger", "reader"):
                 if mo.get(role_key):

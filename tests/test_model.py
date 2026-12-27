@@ -517,7 +517,7 @@ def test_the_sample_has_two_ends_without_a_match_and_no_other():
     assert cli("check", *SAMPLE).splitlines() == ["Order: no warnings.", "Restaurant: no warnings.", "Courier: no warnings.",
         "More to know: 17 things to look into (`--observe`: Order 5, Restaurant 7, Courier 5), 7 fields without a known source (`fields`: Order 2, Restaurant 3, Courier 2).", "", "2 ends without a match in the other domain:",
         "- Event nobody sends: Order takes in 'ShipmentExpiredEvent' in slice 'Mark the order as expired', but Courier doesn't record it",
-        "- Direct read: Order reads 'MenuModel' straight from Restaurant in slice 'Let Order show the menus'; by the book, it would have a view of its own, fed by events from Restaurant"]
+        "- Direct read: Order reads 'MenuModel' straight from Restaurant in slice 'Let Order show the menus', and has no view of its own, fed by events from Restaurant"]
     d = folder()
     cli("page", d / "one.html", *SAMPLE)
     assert cli("check", d / "one.html") == cli("check", *SAMPLE)        # a board in one file is checked the same way
@@ -849,6 +849,7 @@ TILL = PAYMENTS.replace("# Payments", "# Till").replace("- events: Payments", "-
 BOTH = BUILT.replace("- outside: Payments", "- outside: Payments, Till") + "\n### See what the till took [done]\n- event Order paid (Till)\n- view Paid at the till\n  - from Order paid\n"      # one name for the events of two domains
 BANK = "\n### Hear about a chargeback [done]\n- command Open a chargeback\n  - caller Bank: POST /chargebacks\n  - event Chargeback opened\n"      # an outside system calls too
 THEIRS = PAYMENTS.replace("- outside: Bank\n", "- third parties: Bank\n")      # somebody else runs the bank
+APART = PAYMENTS.replace("### Record a payment [done]\n", "### Hear of transfers [done]\n").replace("- command Record payment", "\n### Record a payment [done]\n- command Record payment")      # the to-do list has a slice of its own
 STOCK = """# Stock
 - project: Shop
 - people: Packer, Operator, Auditor
@@ -1192,7 +1193,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "79d63dc4f70e" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "e471b609e315" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"                                  # a version of the plugin that is still to come
@@ -1510,7 +1511,7 @@ def test_what_could_not_be_looked_into_is_named():
     assert "\ncourier.md isn't as its last save left it." in cli("find", b / "order.md", "zebra") and "last save" not in cli("find", b / "order.md", "never answers")
     asked = demo("restaurant") / "order.md"                           # that Order reads a view of Restaurant's directly, only Restaurant's outline tells, and the page's Landscape
     asked.with_name("courier.md").unlink()
-    assert "- Direct read: Order reads 'MenuModel' straight from Restaurant; by the book" in cli("check", asked) and "Every end matches" not in cli("check", asked) and "Not checked against Restaurant (restaurant.md isn't beside this file)" in cli("check", asked)
+    assert "- Direct read: Order reads 'MenuModel' straight from Restaurant, and has no view of its own" in cli("check", asked) and "Every end matches" not in cli("check", asked) and "Not checked against Restaurant (restaurant.md isn't beside this file)" in cli("check", asked)
     b = demo("restaurant", courier=(ROOT / "examples" / "order-demo" / "courier.md").read_text().replace("### Create a shipment", "#### Create a shipment", 1))
     left = "Not looked into, because it isn't here: restaurant.md. Not looked into, because it can't be read (`check` says why): courier.md."
     assert cli("find", b, "zebra") == f"Nothing in Order holds 'zebra'. {left}\n" and cli("find", b / "order.md", "never answers").splitlines()[-1] == left
@@ -1960,7 +1961,7 @@ def several():
     return [[f.read_text() for f in SAMPLE], [PAYMENTS, SHOP], [PAYMENTS, SHOP.replace("Order paid", "Order payed") + ASK], [reads.replace("- outside: Bank", "- outside: Bank, Shop floor"), fields],
             [PAYMENTS, SHOP.replace("Payments", "payments")], [M.write(ODD), ORDER], [REFUSED, SHOP.replace("Order paid", "Payment refused")], [EMPTY, SHOP + ASK], [PAYMENTS.replace("- events: Payments", "- events: Till (from code)"), SHOP.replace("Payments", "Till").replace("ref: o-1", "ref: o-1, a: b")], [reads, SHOP + ASK.replace("[planned]", "[in progress]")], list(OUTLINES.values()), [ORDER], [PAYMENTS, AGAIN], [TAKES, TWICE], [READS, ASKED], [PAYMENTS, WAITS], [WAITS],
             [PAYMENTS, HANDS], [PAYMENTS, TILL, BOTH], [TAKES + BANK, ASKED], [DESK, SKETCH], [STOCK, THEIRS, SHOP],
-            [GIVES, TWICE], [GIVES, AGAIN_ASKED], [GIVES, ASKED], [TAKES, TWICE]]
+            [GIVES, TWICE], [GIVES, AGAIN_ASKED], [GIVES, ASKED], [TAKES, TWICE], [APART, SHOP]]
 
 
 # What was called otherwise before: names with an arrow or quotes of their own, two things that had one name, and lines that say something else.
@@ -2297,7 +2298,7 @@ def test_where_a_call_could_lead_to_several_commands_the_walk_asks():
     shop, call, both = list(OUTLINES.values()), "Have the money kept ready", ["Set money aside", "Request refund"]
     (stops, offers), aside, refund, (back, callers), (picked, _), (_, none) = walks(shop, ("Returns", "Return requested"), *(("Returns", "Return requested", name) for name in both), ("Payments", "Refund requested"), ("Payments", "Refund requested", "Refund the customer"), ("Orders", "Order placed"))
     assert through(stops) == ["Returns"] and stops[0][1][-1] == call and offers == {call: both}      # it stops at the call, and offers each
-    for (legs, offers), name, last in zip((aside, refund), both, ("Money set aside", "Pay the refund")):      # and goes on with the one picked, which can still be changed
+    for (legs, offers), name, last in zip((aside, refund), both, ("Money set aside", "Refund sent")):      # and goes on with the one picked, which can still be changed
         assert through(legs) == ["Returns", "Payments"] and legs[1][1][:2] == ["Returns", name] and legs[1][1][-1] == last and offers == {call: both}, name
     assert through(back) == ["Payments"] and callers == {"Returns": [call, "Refund the customer"]}      # the same on the way back: each of these could have called
     assert through(picked) == ["Returns", "Payments"] and picked[0][1][-1] == "Refund the customer" and none == {}

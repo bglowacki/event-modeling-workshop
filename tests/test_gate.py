@@ -350,9 +350,10 @@ LACKS = (                                                             # what was
      "Untraced field: nothing that feeds the view 'Tips' has the value of 'tip'. Write where it comes from: `tip: 3 \u2190 <event>.<field>`, `\u2190 <how it is worked out>`, or `\u2190 ?` with a question", "Tips.tip"),
     (((REFUND, "### Look around [planned]\n- screen Shop window (Clerk): opening hours\n"),), 5, "Screen without view: 'Shop window' in slice 'Look around' shows data no view provides", "Shop window"),
     (((REFUND, "### Greet [planned]\n- view People to greet\n  - from Money taken\n  - processor Greet\n"),), 5,
-     "Broken chain: processor 'Greet' in slice 'Greet' sends no command; name the outside system it calls (`calls`), or draw the command it sends as the next moment", "Greet"),
-    (((REFUND, "### Look for refunds [planned]\n- view Sales to refund\n  - from Money taken\n\n" + REFUND.replace("screen Refunds (Clerk): sale [Refund]", "processor Refund a sale reads Sales to refund")),), 5,
-     "Split step: the to-do list 'Sales to refund' and the command 'Refund sale' are one automation; give both the slice name 'Refund a sale'", "Sales to refund"),
+     "Broken chain: processor 'Greet' in slice 'Greet' sends no command; draw it as the next moment, or name the domain of yours that it calls (`calls`), where the command stands", "Greet"),
+    (((REFUND, "### Tell the bank [planned]\n- view Sales to tell\n  - from Money taken\n  - processor Tell the bank calls Bank\n"),), 5,
+     "Broken chain: processor 'Tell the bank' in slice 'Tell the bank' calls Bank, a third party, and no command says what it asks for; draw that as the next moment, with "
+     "`processor Tell the bank reads Sales to tell calls Bank` and the event it ends with under it", "Tell the bank"),
     ((("  - given Money taken\n", "  - given Money counted\n"),), 1, "Missing translation: the spec 'The money goes back' in slice 'Refund a sale' has 'Money counted' of Bank as a given; a rule of ours rests on an event of ours, so take theirs in "
      "first: their event, a to-do list, a processor, a command, our event", "Money counted"),
     ((("  - then Sale refunded\n", "  - then Sales of the day\n"),), 1, "Wrong spec form: the spec 'The money goes back' in slice 'Refund a sale' ends with 'Sales of the day', a view; a command's scenario ends with the events it stores", "Sales of the day"),
@@ -360,18 +361,19 @@ LACKS = (                                                             # what was
     (((REFUND, "### See the refunds [planned]\n- view Refunds of the day {sale: s-1}\n  - from Money taken\n  - screen Refunds (Clerk): sale\n- spec One\n  - given Sales of the day\n  - then Refunds of the day\n"),), 1,
      "Wrong spec form: the spec 'One' in slice 'See the refunds' is given 'Sales of the day', a view; a scenario is given what happened before, as events", "One"),
     (((REFUND, "### Hear from the tax office [planned]\n- event Tax set (Tax office) {sale: s-1}\n\n### See what they say [planned]\n- view What they say\n  - from Tax set\n  - from Money counted\n  - screen Post (Clerk)\n"),), 1,
-     "Two sources in one translation: the view 'What they say' takes in events of Bank and Tax office; the view of a translation reads one outside system", "What they say"),
+     "Two sources in one translation: the view 'What they say' takes in events of Bank and Tax office; the view of a translation reads one third party", "What they say"),
     (((REFUND, REFUND.replace("  - event Sale refunded", "  - event Sale refunded (Events)")),), 1, "Lane by card type: the lane 'Events' is called after a kind of card; name the people, the system or the part it holds", "Events"),
 )
 
 
 def with_slice(*swaps, step=7):
-    """A shop whose till knows a tax office too; and the till with one workflow more, which has come to this step and holds that slice, after these texts were swapped in it."""
-    text, top = REFUND, "- events: Till\n- outside: Bank"
+    """A shop whose till knows a tax office too, and that somebody else runs both that and the bank; and the till with one workflow more, which has come to this step and holds that slice, after these
+    texts were swapped in it."""
+    text = REFUND
     for a, b in swaps:
         assert a in text, a
         text = text.replace(a, b, 1)
-    was = SHOP["till.md"].replace(top, top + ", Tax office")
+    was = SHOP["till.md"].replace("- outside: Bank\n", "- third parties: Bank, Tax office\n")
     now = was.replace("- events: Till\n", "- events: Till, Events\n") if "(Events)" in text else was
     return {**SHOP, "till.md": was}, now.rstrip("\n") + f"\n\n## Give it back\n\n- status: {step} {STEPS[step - 1]}\n\n{text}"
 
@@ -392,6 +394,60 @@ def test_a_slice_lacks_nothing_its_pattern_needs():
             assert (said in told(stop)) == (n >= step), (n, said, stop)
         files["till.md"] = new                                        # and where it stood already, it stops nobody
         assert stops(files, "till.md", new.replace("### Take the money [done]", "### Take the money [planned]")) == "", said
+
+
+LOOK = "### Look for refunds [planned]\n- view Sales to refund {sale: s-1}\n  - from Money taken\n\n"      # the to-do list of a refund that the system gives by itself, in a slice of its own
+BY_ITSELF = REFUND.replace("screen Refunds (Clerk): sale [Refund]", "processor Refund a sale reads Sales to refund")
+left = lambda files, new, name="till.md": G.to_settle(M.parse(files[name]), M.parse(new), [M.ends(M.parse(new)), *(ends_of(t) for n, t in files.items() if n != name)])      # what a save would leave to look at
+
+
+def test_an_automation_may_be_two_slices():
+    """The method has it as one slice, or as one for the to-do list and one for the command. So either gets through, and only a model that has both ways hears of it, once."""
+    said = "Automations are drawn in two ways: in 'Bring the money to the bank' the to-do list and the command are one slice, and in 'Refund a sale' the list has a slice of its own. Both are right. One way throughout is easier to read"
+    files, new = with_slice((REFUND, LOOK + BY_ITSELF))
+    assert stops(files, "till.md", new) == "" and said in left(files, new)
+    apart = lambda t: t.replace("### Bring the money to the bank [planned]\n", "### See what the till holds [planned]\n").replace("- command Bring money", "\n### Bring the money to the bank [planned]\n- command Bring money")
+    assert stops({**files, "till.md": apart(files["till.md"])}, "till.md", apart(new)) == "" and not [l for l in left({**files, "till.md": apart(files["till.md"])}, apart(new)) if "two ways" in l]      # one way throughout, the other one
+    assert not [l for l in left({**files, "till.md": new}, new + "\n" + (LOOK + BY_ITSELF).replace("refund", "tip").replace("Refund", "Tip")) if "two ways" in l]      # it was so before
+    seen = new.replace("  - from Money taken\n\n### Refund a sale", "  - from Money taken\n  - screen Refunds (Clerk): sale\n\n### Refund a sale")
+    assert seen != new and stops(files, "till.md", seen) == "" and not [l for l in left(files, seen) if "two ways" in l]      # a list that somebody looks at stands alone anyway
+    m = M.parse(new)
+    assert "\n- Sales to refund {sale: s-1} from slice Look for refunds\n" in M.shown(m, "slice", "Refund a sale", []) and "Refund a sale: Sales to refund \u2192 \u2699 Refund sale \u2192 Sale refunded" in "\n".join(M.told(m))
+    assert "- Sales to refund is read by Refund a sale (slice Refund a sale)" in M.shown(m, "slice", "Look for refunds", [])
+
+
+def test_a_call_to_a_domain_of_ours_has_its_command_there():
+    """Only what we ask a third party for has to stand here. In another domain it stands at the other end, and in a part of ours that isn't modeled yet it will."""
+    calls = lambda who: with_slice((REFUND, f"### Tell them [planned]\n- view Sales to tell\n  - from Money taken\n  - processor Tell them calls {who}\n"))
+    for who, lacks in (("Bank", True), ("Books", False), ("Cellar", False)):
+        files, new = calls(who)
+        said = [l for l in told(stops(files, "till.md", new)) if l.startswith("Broken chain")]
+        assert bool(said) == lacks, (who, said)
+    whole = with_slice((REFUND, "### Tell the bank [planned]\n- view Sales to tell\n  - from Money taken\n- command Tell sale\n  - processor Tell the bank reads Sales to tell calls Bank\n  - event Sale told\n"))
+    assert stops(whole[0], "till.md", whole[1]) == ""
+
+
+def test_a_rule_may_rest_on_another_domain_of_ours():
+    """The parts of one system are swimlanes of one blueprint, so what one records may be a `given` in the other. What somebody else's system says is taken in first, whichever outline names it."""
+    close = "\n### Close the day [planned]\n- command Close day\n  - screen Ledger (Accountant): day [Close]\n  - event Day closed\n- spec There was a sale\n  - given Money taken\n  - when Close day\n  - then Day closed\n"
+    books, new = SHOP["books.md"], SHOP["books.md"].rstrip("\n") + "\n" + close
+    assert stops(SHOP, "books.md", new) == ""
+    rests = [l for l in left(SHOP, new, "books.md") if l.startswith("A rule rests")]
+    assert rests == ["A rule rests on an event of Till: 'There was a sale' is given 'Money taken'. Right between two parts of one system. Where many rules do that, one domain with a swimlane for each part tells the story better "
+                     "(PAGE.md -> Merging domains)"]
+    more = new.rstrip("\n") + "\n- spec There was none\n  - given Money taken {amount: 0}\n  - when Close day\n  - then refused: nothing was sold\n"
+    assert not [l for l in left({**SHOP, "books.md": new}, more, "books.md") if l.startswith("A rule rests")]      # asked once for each domain, and not for each rule
+    counted = "\n### Close the till [planned]\n- command Close till\n  - screen Counter (Clerk) [Close]\n  - event Till closed\n- spec The bank has counted\n  - given Money counted\n  - when Close till\n  - then Till closed\n"
+    now = SHOP["till.md"].rstrip("\n") + "\n" + counted
+    assert stops(SHOP, "till.md", now) == "" and any("Bank has no outline here. Right when it is a part of your own system. When somebody else runs it, it belongs in `third parties:`" in l for l in left(SHOP, now))
+    third = {**SHOP, "books.md": books.replace("- outside: Till\n", "- outside: Till\n- third parties: Bank\n")}      # one outline that says so is enough for the board
+    assert third["books.md"] != books and [l.split(":")[0] for l in told(stops(third, "till.md", now))] == ["Missing translation"]
+    assert not [l for l in left(third, now) if l.startswith("A rule rests")]      # that is said of domains of ours only
+    warned = lambda files, name, text: [w.split(":")[0] for w in M.check(M.parse(text), [M.ends(M.parse(text)), *(ends_of(t) for n, t in files.items() if n != name)])[0]]
+    assert warned(third, "till.md", now) == ["Missing translation"] and warned(SHOP, "till.md", now) == [] == warned(SHOP, "books.md", new)      # `check` goes by the whole board as well
+    wrong = new.replace("- outside: Till\n", "- third parties: Till\n")       # what has an outline here is a domain, whatever another calls it
+    assert wrong != new and stops(SHOP, "books.md", wrong) == "" and warned(SHOP, "books.md", wrong) == [] and any(l.startswith("A rule rests on an event of Till") for l in left(SHOP, wrong, "books.md"))
+    assert stops({**SHOP, "till.md": now}, "till.md", now.replace("- outside: Bank\n", "- third parties: Bank\n")) == ""      # an edit that only says so finds the rule there, and brings no mistake
 
 
 def without(text, i):

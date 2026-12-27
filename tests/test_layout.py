@@ -4,6 +4,7 @@ import copy
 import json
 import pathlib
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -407,11 +408,13 @@ def automation(list_slice):
     return m
 
 
-def test_an_automation_is_one_slice():
+def test_an_automation_is_one_slice_or_two():
     res = run(automation("Charge"))
     heads = [e for e in apply(res["ops"]).values() if e["type"] == "text" and e["text"].startswith("**Charge**")]
     assert res["report"]["warnings"] == [] and res["report"]["slices"] == {"planned": 1} and len(heads) == 1
-    assert "Split step: the to-do list 'OrdersToCharge'" in " ".join(run(automation("Orders to charge"))["report"]["warnings"])
+    two = run(automation("Orders to charge"))                             # the to-do list has a slice of its own
+    heads = [e["text"].split("**")[1] for e in apply(two["ops"]).values() if e["type"] == "text" and re.match(r"\*\*(Orders to c|C)harge\*\*", e["text"])]
+    assert two["report"]["warnings"] == [] and sorted(heads) == ["Charge", "Orders to charge"]
     m = tiny()
     m["workflows"][0]["moments"][1]["slice"] = "Add item"                 # a screen's view and a command are two slices
     assert "Two slices under one name" in " ".join(run(m)["report"]["warnings"])
@@ -428,6 +431,11 @@ def test_a_processor_calls_someone():
     call["reader"]["calls"] = "Bank"
     res = run(m)
     assert res["report"]["warnings"] == [] and "⚙ Settle with the bank\ncalls Bank" in [e.get("text") for e in apply(res["ops"]).values()]
+    m["lanes"]["third"] = ["Bank"]                                        # what we ask somebody else's system for is a command
+    assert "calls Bank, a third party, and no command says what it asks for" in " ".join(run(m)["report"]["warnings"])
+    del call["reader"]
+    m["workflows"][0]["moments"].append({"slice": "Settle", "command": "SettleOrder", "trigger": {"processor": "Settle with the bank", "reads": "OrdersToSettle", "calls": "Bank"}, "events": [{"name": "SettlementRequested", "lane": "Shop"}]})
+    assert run(m)["report"]["warnings"] == []
 
 
 def test_whoever_uses_the_system_has_a_lane():
@@ -448,7 +456,9 @@ def test_nothing_in_the_model_is_dropped_silently():
 def test_report_only_checks_the_model():
     with tempfile.TemporaryDirectory() as d:
         f = pathlib.Path(d) / "m.json"
-        f.write_text(json.dumps(automation("Orders to charge")))
+        m = tiny()
+        m["workflows"][0]["moments"].append({**m["workflows"][0]["moments"][0], "slice": "Add another item"})
+        f.write_text(json.dumps(m))
         out = subprocess.run([sys.executable, str(LAYOUT), str(f), "--report"], capture_output=True, text=True, check=True).stdout
         assert "Split step" in json.loads(out)["warnings"][0] and list(pathlib.Path(d).iterdir()) == [f]
 

@@ -73,7 +73,7 @@ LIMITS = {  # what: (step, the limit at 1440 × 900, the one at 1920 × 1080, go
     "The board's share of the window's width, with the Contents and the panel open": (6, 74, 65, "at least 70% at 1440"),
     "The smallest text on the shop's Landscape": (6, 11.2, 13, "at least 11 px"),
     "The same once its panel is closed": (6, 11.2, 13, "at least 11 px"),
-    "Answers about an event, a slice or a domain that one sees whole, beside the Contents": (6, 133, 153, "at least 133"),      # what the one column costs, under 1730 px. With the Contents closed it is 152
+    "Answers about an event, a slice or a domain that one sees whole, beside the Contents": (6, 137, 157, "at least 137"),      # what the one column costs, under 1730 px: 20 of them don't fit beside the Contents
     "Slices whose panel shows without scrolling what they need and who uses them": (6, 82, 86, "at least 82"),      # at least where each of the two begins
     "Contrast of the timeline's arrows, in light": (7, 3.1, None, "at least 3:1"),
     "Contrast of the timeline's arrows, in dark": (7, 3.1, None, "at least 3:1"),
@@ -2667,7 +2667,10 @@ def test_the_page_says_of_slices_and_events_what_agents_are_told():
 
 
 # What a panel says otherwise since the release that tests/panels.json was made from, on purpose: (which panels, what it said, what it says now), the first two as patterns
-REWORDED = ()                                                      # what a step has said in other words since then: (which panels, what the text was, what it is), as patterns
+REWORDED = (                                                       # what a step has said in other words since then: (which panels, what the text was, what it is), as patterns
+    (r".*", r"(.* straight from .*); by the book, it would have a view of its own, (fed by events from .*)", r"\1, and has no view of its own, \2"),      # the rule is ours, and not the book's
+    (r".*", r"Direct read: by the book, (.*) would have a view of its own", r"Direct read: \1 has no view of its own for that"),
+)
 
 
 def test_the_panels_show_all_they_showed_before():
@@ -2914,7 +2917,7 @@ def test_what_another_domain_reads_stands_in_the_lists_of_both():
                     if on_arrow:
                         assert not rows, (board, region, rows)
                         continue
-                    assert [(r["main"], r["small"].split(" / ")[1]) for r in rows if r["main"] == f"! {x['what']}"] == [(f"! {x['what']}", f"Direct read: by the book, {x['from']} would have a view of its own")], (board, region, rows)
+                    assert [(r["main"], r["small"].split(" / ")[1]) for r in rows if r["main"] == f"! {x['what']}"] == [(f"! {x['what']}", f"Direct read: {x['from']} has no view of its own for that")], (board, region, rows)
                     assert {x["from"], x["to"]} <= set(p.evaluate("land.boxes.filter(b => b.dom.matches('.on')).map(b => b.name)")), (board, region, "the other box fades")
                     p.evaluate("([title, what]) => { const h = [...document.querySelectorAll('#panel h3')].find(h => h.textContent === title); [...document.querySelectorAll('#panel .row')].find(r => h.compareDocumentPosition(r) & 4 && r.querySelector('b')?.innerText === what && r.querySelector('.off')).click(); }", [title, x["what"]])
                     assert p.evaluate("(() => { const { now, m } = t.state(); return [m.region, now.page, now.at?.name, now.at?.kind]; })()") == [x["to"], "card", x["what"], "view"], (board, region, "its row leads elsewhere")

@@ -12,7 +12,8 @@ One per pattern ([`PATTERNS.md`](PATTERNS.md) → The four patterns), to copy in
 | somebody wants to see, find, print or export something | state view |
 | the system does something by itself, because something happened or didn't | automation |
 | we have another system do something | automation, with `calls` |
-| another system tells us something, and a rule of ours depends on it | translation |
+| a third party tells us something, and a rule of ours depends on it | translation |
+| another domain of ours tells us something, and a rule of ours depends on it | state change, with its event as a `given` |
 | another system tells us something, and we only show it | state view, fed by its event |
 
 ## State change
@@ -36,6 +37,7 @@ One per pattern ([`PATTERNS.md`](PATTERNS.md) → The four patterns), to copy in
 - One command a slice. What else can be done, even on the same screen, is a slice of its own.
 - Sent without a screen: `caller <person or system>: POST /orders`.
 - A value that is worked out on the way says from what: `fee: 24 € ← the daily price for 2 days`.
+- An event of another domain that a scenario is given, and that no view here reads yet, stands at the margin before the command: `- event Order placed (Ordering) {order: o-1}`.
 - The event is recorded for something: a view has it under `from`, a scenario as a `given`, or another domain takes it in.
 
 ## State view
@@ -88,7 +90,9 @@ One per pattern ([`PATTERNS.md`](PATTERNS.md) → The four patterns), to copy in
 ```
 
 - The event of its own command takes the row off the list. It happens later, so only the spec says so, never a `from`. Whatever else takes a row off gets such a spec too.
-- When another system does it: `processor <name> reads <list> calls <system>`, with the system at the top, in `third parties:` when somebody else runs it and in `outside:` when it is ours. An answer that comes later, as a message of its own, is a translation.
+- The to-do list may have a slice of its own, right before this one, with the scenarios that end with it. Do as the board does, and keep to one way.
+- When a third party does it: `processor <name> reads <list> calls <system>`, with the system in `third parties:` at the top. The command says what we ask for, and with which fields; its event is what we record of that. An answer that comes later, as a message of its own, is a translation.
+- When another domain of ours does it, the command and its event stand there. Here the slice ends with the processor, under its list: `processor <name> calls <domain>`, with the domain in `outside:` at the top.
 - Time that passes is no event. When the list depends on it (a due day is over), a spec's title says so, and a note under the view.
 - `system: <domain> (system)` at the top names the lane the processors stand in.
 
@@ -116,7 +120,7 @@ One per pattern ([`PATTERNS.md`](PATTERNS.md) → The four patterns), to copy in
   - then <<What it means for us>>
 ```
 
-- The system stands at the top: in `third parties:` when somebody else runs it, in `outside:` when it is ours or a domain on the board.
+- The system stands in `third parties:` at the top. What another domain of ours says needs this only when it makes us do something by ourselves, and that domain stands in `outside:`.
 - Commands rest on our event: their *given* is what it means for us, never what the other system says.
-- One such view reads one outside system.
+- One such view reads one third party.
 - `system: <domain> (system)` at the top names the lane the processors stand in.

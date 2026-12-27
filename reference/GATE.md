@@ -14,7 +14,7 @@ In an outline every name is a thread: a view's to its events, a scenario's to it
 
 - **a line that wouldn't come through:** something an outline can't hold or takes for something else, such as a comment, a scenario without its `then`, brackets that name no lane. Write it another way;
 - **a name that leads nowhere** since the change, in this outline or between it and another, **or that could mean two things** (Names in an outline, Between domains);
-- **a slice that lacks a part of its pattern, or holds what it can't:** a command that nobody sends or that stores nothing, a processor without its to-do list, a view that nothing feeds, a field of a view when nothing says where its value comes from (`← ?` with a question says that nobody knows), two commands in one slice, a rule of ours that rests on another system's event (`CHECKLIST.md` → What the script holds). It counts from the step on that the workflow's `status` names: until then it is a model in the making, and the save that moves the status on asks for all that the step needs;
+- **a slice that lacks a part of its pattern, or holds what it can't:** a command that nobody sends or that stores nothing, a processor without its to-do list, a call to a third party without the command that says what we ask for, a view that nothing feeds, a field of a view when nothing says where its value comes from (`← ?` with a question says that nobody knows), two commands in one slice, a rule of ours that rests on a third party's event (`CHECKLIST.md` → What the script holds). It counts from the step on that the workflow's `status` names: until then it is a model in the making, and the save that moves the status on asks for all that the step needs;
 - **something gone that you didn't name:** a workflow, slice, command, view, event, screen, scenario, note or field, or the last arrow out of an event. What moved, goes by another name, or is told by its own scenario now isn't gone.
 
 What you didn't mean, put right: a name in every place that uses it (`rename`), an end in the other outline as well. A part that nobody can name yet is there as `??? <what is missing>`, with a question under it. What you did mean, say with the save, once for each:
@@ -33,6 +33,8 @@ A flag is a statement that the change is meant, never a way past the gate. When 
 - what the change took out of something that is still there, or put something else for: a scenario's step, a screen's field, button or person, an arrow into a view. It is right when the request says so, and a slip when it doesn't;
 - a command or a view with no spec, or an event that feeds a view while no spec says what it does there;
 - an event that nothing reads, a view that nobody reads, a button that sends no command, a value that starts inside the system;
+- automations drawn in two ways: some with the to-do list in the slice of its command, others with it in a slice of its own. The method has both (`PATTERNS.md` → Slices), the templates the first. Those who practise it say to choose one and keep to it;
+- a rule that rests on an event of another domain, the first one that does. That is right between two parts of one system. It is also the moment to ask whether these are two systems at all, or one domain with a swimlane for each part (`BOARD.md` → Hygiene);
 - a field on a screen that is like none of what the screen shows or sends: it is missing in the view or the command, or only has another name here;
 - a note of more than 15 words.
 
@@ -78,7 +80,7 @@ What crosses from one domain to another has two ends: an event taken in, and the
 - **Event nobody sends:** a domain takes in an event that the domain it names doesn't record. When a name there is nearly the same, the check says so.
 - **Field nobody sends:** our copy of another domain's event has a field that the event doesn't have there. Knowing fewer fields is fine.
 - **Call nobody takes,** or **Call nobody makes:** a domain calls another in which nothing has it as `caller`, or the reverse: it stands as the `caller` in a domain that nothing of its own calls.
-- **Direct read:** a domain is the `caller` of another domain's view. By the book, the other's events feed a view of its own (`PATTERNS.md` → Translation). A system without an outline here that reads a view of ours through our API makes an ordinary call.
+- **Direct read:** a domain is the `caller` of another domain's view, and has none of its own, fed by the other's events. This rule is ours, so that each of two domains can change its views without asking the other: in the method's one blueprint, a screen may read any view. A system without an outline here that reads a view of ours through our API makes an ordinary call.
 - **One system, two names:** names of outside systems that differ only in case, spaces or punctuation.
 
 An outline that is wrong about its own system is *fixable*. Where the systems really don't fit, the model is right and the finding is *as-is*: note it at the end where it shows (`! Gap: …`); the check goes on naming it until the code changes.

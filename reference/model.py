@@ -50,7 +50,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.69.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.70.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -741,7 +741,7 @@ WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)    
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 68)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 70)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -1100,17 +1100,18 @@ def flow(mo, slice_name=None):
 
 
 def flow_of(moments, name):
-    """A slice in one line. An automation reads on: outside event \u21d2 to-do list \u2192 \u2699 Command \u2192 Event."""
+    """A slice in one line. An automation reads on: outside event \u21d2 to-do list \u2192 \u2699 Command \u2192 Event. So does one whose to-do list has a slice of its own, from the list on."""
     fed, out = {plain(e) for mo in moments for e in mo.get("fed_by", [])}, []
     for mo in moments:
         only = not any(mo.get(k) for k in ("command", "view", "trigger", "reader"))
         if only and all(plain(e["name"]) in fed for e in mo.get("events", [])):
             continue                                                  # it stands in front of the view it feeds
         step = flow(mo, name)
-        if out and mo.get("command") and (mo.get("trigger") or {}).get("reads") and out[-1].endswith(mo["trigger"]["reads"]):
+        reads = mo.get("command") and (mo.get("trigger") or {}).get("reads")
+        if reads and out and out[-1].endswith(reads):
             out[-1] += " \u2192 " + step
         else:
-            out.append(step)
+            out.append(f"{reads} \u2192 {step}" if reads else step)      # the list has a slice of its own
     return "; ".join(out)
 
 
@@ -1222,10 +1223,15 @@ def homes(board):
     return {**home, **{e["region"]: e for e in board}}
 
 
+def third_parties(board):
+    """The systems that somebody else runs, by any outline of the board: one that says so is enough. What has an outline here is a domain, whatever another calls it."""
+    return {n for e in board for n in e["third"]} - {n for e in board for n in e["names"]}
+
+
 def strangers(board):
     """The systems without an outline on the board that something crosses to or from: the third parties, which an outline names as such, and the others. Of those nobody
     has said what they are, so the board says no more than that they aren't modeled here."""
-    known, third = {n for e in board for n in e["names"]}, {n for e in board for n in e["third"]}
+    known, third = {n for e in board for n in e["names"]}, third_parties(board)
     names = uniq(x[1] for e in board for x in e["crosses"] if x[1] not in known)
     return [n for n in names if n in third], [n for n in names if n not in third]
 
@@ -1275,7 +1281,7 @@ def says(x):
         "Field nobody sends": f"{b} knows '{what}'{at}, but {a} doesn't send it",
         "Call nobody takes": f"{a} calls {b}{at}, but nothing in {b} has {a} as its caller",
         "Call nobody makes": f"{b} has {a} as the caller of '{what}'{at}, but nothing in {a} calls {b}",
-        "Direct read": f"{a} reads '{what}' straight from {b}{at}; by the book, it would have a view of its own, fed by events from {b}"}[x["rule"]]
+        "Direct read": f"{a} reads '{what}' straight from {b}{at}, and has no view of its own, fed by events from {b}"}[x["rule"]]
 
 
 def arrows(board):
@@ -1677,10 +1683,14 @@ def shown(m, kind, name, board):
             mine = [mo for (_, n), s in slices_of(m).items() if n == name for r in s["runs"] for mo in r]
             own = {plain(e["name"]) for mo in mine for e in mo.get("events", [])} | {mo.get(k) for mo in mine for k in ("command", "view")}
             specs = [s for s in m.get("specs", []) if s["slice"] == name]
-            needs = uniq([plain(e) for mo in mine for e in mo.get("fed_by", [])] + [plain(x["name"]) for s in specs for x in s.get("given", [])])
+            lists = {}                                                # a to-do list may have a slice of its own: then it comes from there
+            for w, sl, _, moments in runs_of(m):
+                for mo in moments:
+                    lists.setdefault(mo.get("view"), []).append(sl or w["name"])
+            needs = uniq([plain(e) for mo in mine for e in mo.get("fed_by", [])] + [mo["trigger"]["reads"] for mo in mine if (mo.get("trigger") or {}).get("reads")] + [plain(x["name"]) for s in specs for x in s.get("given", [])])
             needs = [n for n in needs if n not in own]
             if needs:
-                out += ["", "Needs, from other slices:"] + [f"- {n}{differ([], fields[n]) if fields.get(n) else ''} from slice {', '.join(uniq(s for _, s, _ in stored.get(n, []))) or '??? (nothing stores it)'}" for n in needs]
+                out += ["", "Needs, from other slices:"] + [f"- {n}{differ([], fields[n]) if fields.get(n) else ''} from slice {', '.join(uniq([s for _, s, _ in stored.get(n, [])] or lists.get(n, []))) or '??? (nothing stores it)'}" for n in needs]
             gears = {t["processor"] for mo in mine for t in (mo.get("trigger") or {}, mo.get("reader") or {}) if t.get("calls") and t.get("processor")}
             used = [f"- {n} is {said}" for n, said in other_end(m, own | gears, board)]
             used += [f"- {e} is read by {named(feeds[e])}" for e in own if e and feeds.get(e)] + [f"- {v} is read by {named(reads[v])}" for v in own if v and reads.get(v) and any(s != name for _, s in reads[v])]
@@ -2013,7 +2023,7 @@ def check(m, board=()):
     """Warnings against the method's rules (CHECKLIST.md), names that a spec or a view uses and nothing records, and what to look into. An event another domain on the board takes in counts as read."""
     from gate import adrift, to_look_into
     from layout import Region
-    region, lost = Region(json.loads(json.dumps(m)), {n for n, _ in taken(m, board)}).build(), "Scenarios are given events nothing in the region records: "
+    region, lost = Region(json.loads(json.dumps(m)), {n for n, _ in taken(m, board)}, third_parties(board or [ends(m)])).build(), "Scenarios are given events nothing in the region records: "
     loose = adrift(m, {n for e in board if e["region"] != m["region"] for n in e["names"]})
     unknown = {n for rule, n, _ in loose if rule == "Unknown name"}
     facts = [f for f in to_look_into(m, board, region) if not (f.startswith(lost) and set(f[len(lost):].split(", ")) <= unknown)]      # those the warnings name, each with its scenario
