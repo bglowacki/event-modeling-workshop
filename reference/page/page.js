@@ -38,7 +38,7 @@ function parse(text) {
   };
   const who = (kind, body) => {
     let [n, rest] = nameIn(body, [/: /, / \[/, RegExp(` \\((?:${any([...lanes.roles, lanes.processors])})\\)`), ...(kind === 'processor' ? [/ reads /, / calls /] : [])]), fields = [], actions = [], v, end;
-    const t = { [n.startsWith('??? ') ? 'placeholder' : kind]: plain(n) }, role = rest.match(RegExp(`^\\((${any([...lanes.roles, lanes.processors])}|[^()]*)\\)\\s*`));      // a lane can have brackets of its own: Ordering (system)
+    const t = n.startsWith('??? ') ? { placeholder: plain(n), ...(kind === 'screen' ? {} : { kind }) } : { [kind]: n }, role = rest.match(RegExp(`^\\((${any([...lanes.roles, lanes.processors])}|[^()]*)\\)\\s*`));      // a lane can have brackets of its own: Ordering (system)
     if (role) { t.role = role[1]; rest = rest.slice(role[0].length); }
     for (const w of ['reads', 'calls']) if (rest.startsWith(w + ' ')) [t[w], rest] = nameIn(rest.slice(6), [/: /, / \[/, / calls /]);
     for (rest = rest.replace(/^[: ]+/, ''); rest; rest = rest.trim()) { if (rest[0] === '[') { [v, end, rest] = upTo(rest.slice(1), /\]/); actions.push(v); } else { [v, end, rest] = upTo(rest, /, | (?=\[)/); fields.push(v); } }
@@ -150,6 +150,7 @@ function parse(text) {
    A moment takes one column, or one per event.
    An arrow with `miss` stands for a command nobody has modelled yet; one with `rule` says that only a spec gives the event to that command or view.
    `over` is for the cards in other domains where a walk goes on from this one: join() finds them. `home`: whose name each is, on a board of several domains. */
+const kindOf = t => ['screen', 'caller', 'processor'].find(k => t[k]) || t.kind || 'screen', gearOf = t => t?.processor || (t?.kind === 'processor' ? t.placeholder : undefined), whoIs = t => t[kindOf(t)] || '??? ' + (t.placeholder || '');      // who or what sends or reads there, also of a `???`, whose name stands under `placeholder`; and what an automation is called
 const byHand = (m, t) => t?.caller && [t.role, t.caller].find(n => m.lanes.roles?.includes(n));      // the person who calls without a screen, if it is one: then it is no outside system
 function build(m, home = new Map()) {
   const cards = [], arrows = [], slices = [], chapters = [], broken = [];
@@ -166,12 +167,12 @@ function build(m, home = new Map()) {
   const laneOf = t => t.role || t.caller || system;
   const actor = (t, c) => {
     const title = t.placeholder || t.screen || t.caller || t.processor;
-    const n = add(t.screen || t.placeholder ? 'screen' : t.caller ? 'caller' : 'processor', title, laneOf(t), c, { lines: t.fields, actions: t.actions, calls: t.calls, ghost: !!t.placeholder, person: byHand(m, t) });
+    const n = add(kindOf(t), title, laneOf(t), c, { lines: t.fields, actions: t.actions, calls: t.calls, ghost: !!t.placeholder, person: byHand(m, t) });
     if (t.screen) screens[t.screen] = n;
     if (t.calls && !home.has(t.calls)) asked[t.calls] = n;                      // of a system without an outline we see no more than its answer; what another domain does with a call is on its own timeline
     return n;
   };
-  const sends = new Set(m.workflows.flatMap(w => w.moments).filter(o => o.command && o.trigger?.processor).map(o => o.trigger.processor + '|' + o.trigger.reads));
+  const sends = new Set(m.workflows.flatMap(w => w.moments).filter(o => o.command && gearOf(o.trigger)).map(o => gearOf(o.trigger) + '|' + o.trigger.reads));
 
   for (const wf of m.workflows) {
     const start = col + 1;
@@ -183,7 +184,7 @@ function build(m, home = new Map()) {
         const v = add('view', mo.view, MID, ++col, { ghost: mo.placeholder });
         for (const e of mo.fed_by || []) { const n = latest(events, e, mo.view); if (n) link(n, v); }
         (views[mo.view] ??= []).push(v);
-        if (r && !(r.processor && sends.has(r.processor + '|' + mo.view))) link(v, actor(r, col));      // a processor stands once, over the command it sends
+        if (r && !(gearOf(r) && sends.has(gearOf(r) + '|' + mo.view))) link(v, actor(r, col));      // a processor stands once, over the command it sends
       } else if (r && !mo.command && !evs.length) {                             // a screen whose view isn't modelled yet
         actor(r, ++col);
       } else {
@@ -192,10 +193,10 @@ function build(m, home = new Map()) {
         if (t) {
           const s = screens[t.screen], same = s && (!t.role || t.role === s.lane) && !t.fields && !t.actions && s.col >= c - 1;      // the screen just drawn is the one acted on, unless it is someone else's of the same name
           from = same ? s : actor(t, c);
-          if (t.reads) { const v = latest(views, t.reads, t.processor); if (v) link(v, from); }
-          else if (t.processor) last?.cards.filter(n => last.name === mo.slice && n.kind === 'event' && outside.has(n.lane)).forEach(n => link(n, from));
+          if (t.reads) { const v = latest(views, t.reads, gearOf(t)); if (v) link(v, from); }
+          else if (gearOf(t)) last?.cards.filter(n => last.name === mo.slice && n.kind === 'event' && outside.has(n.lane)).forEach(n => link(n, from));
         }
-        const cmd = mo.command && add('command', mo.command, MID, c);
+        const cmd = mo.command && add('command', mo.command, MID, c, { ghost: mo.placeholder });
         if (cmd && from) link(from, cmd);
         const made = evs.map((e, i) => {
           const n = add('event', plain(e.name), e.lane, col = c + i, { ghost: e.placeholder });
@@ -351,12 +352,12 @@ function ends(m) {                                                              
     const at = place(mo.slice, mo.wf), cross = (kind, other, what, keys = []) => { if (!names.includes(other)) crosses.push({ kind, other, what, keys, ...at }); };
     for (const e of mo.events || []) if (m.lanes.external.includes(e.lane)) cross('event', e.lane, (e.placeholder ? '??? ' : '') + e.name, keys(e.name)); else { records.set(e.name, keys(e.name)); store(e.name, at); }
     for (const t of [mo.trigger, mo.reader]) {
-      if (t?.calls) cross('calls', t.calls, '⚙ ' + (t.processor || '?'));
+      if (t?.calls) cross('calls', t.calls, '⚙ ' + (gearOf(t) || '?'));
       if (t?.caller) {
         const what = mo.view || mo.command || t.fields?.[0] || '?', person = byHand(m, t);
         if (person) people.get(person).push({ what, ...at, call: true }); else cross(mo.view ? 'view' : 'command', t.caller, what);
       }
-      if (t?.role && t.role !== m.lanes.processors && (t.screen || t.placeholder)) people.set(t.role, [...(people.get(t.role) || []), { what: t.screen || '??? ' + t.placeholder, ...at }]);
+      if (t?.role && t.role !== m.lanes.processors && (t.screen || t.placeholder && kindOf(t) !== 'processor')) people.set(t.role, [...(people.get(t.role) || []), { what: whoIs(t), ...at }]);
     }
   }
   for (const s of m.specs || []) if (s.when.length) for (const x of s.then) {
@@ -586,8 +587,8 @@ function links(m) {                                                             
     const at = slice || w.name;
     for (const e of events || []) put(stored, plain(e.name), command, at);
     for (const e of fed_by || []) put(feeds, plain(e), view, at);
-    if (trigger?.reads) put(reads, trigger.reads, trigger.processor, at);
-    if (view && r) put(reads, view, r.screen || r.caller || r.processor || '??? ' + (r.placeholder || ''), at);
+    if (trigger?.reads) put(reads, trigger.reads, whoIs(trigger), at);
+    if (view && r) put(reads, view, whoIs(r), at);
   }
   return { stored, feeds, reads };
 }
@@ -607,12 +608,12 @@ function otherEnds(e, board, names) {                                           
 }
 function needs({ m, e }, board, name) {                                         // of a slice: what it needs from other slices, what it takes in from other systems, and who uses what is in it. gives: where that goes to people and other systems, which only its own cards say
   const { stored, feeds, reads } = links(m), mine = m.workflows.flatMap(w => w.moments.filter(mo => mo.slice === name)), events = mine.flatMap(mo => mo.events || []);
-  const own = uniq(mine.flatMap(mo => [...(mo.events || []).map(x => plain(x.name)), mo.command, mo.view]).filter(Boolean)), gears = uniq(mine.flatMap(mo => [mo.trigger, mo.reader]).filter(t => t?.calls && t.processor).map(t => t.processor));
+  const own = uniq(mine.flatMap(mo => [...(mo.events || []).map(x => plain(x.name)), mo.command, mo.view]).filter(Boolean)), gears = uniq(mine.flatMap(mo => [mo.trigger, mo.reader]).filter(t => t?.calls && gearOf(t)).map(gearOf));
   const given = (m.specs || []).filter(s => s.slice === name).flatMap(s => s.given.map(x => plain(x.name))), meet = otherEnds(e, board, [...own, ...gears]), work = mine.map(mo => mo.trigger?.reads).filter(Boolean);
   const from = what => { const at = uniq((stored.get(what) || []).map(s => s.at)); return at.length ? { what, from: at } : { what, from: uniq(m.workflows.flatMap(w => w.moments.filter(mo => mo.view === what).map(mo => mo.slice || w.name))), list: true }; };      // a to-do list may have a slice of its own
   return {
-    gives: mine.flatMap(mo => [...(mo.view && mo.reader && !mo.reader.processor && !reads.get(mo.view).some(x => x.at !== name) ? [{ what: mo.view, to: mo.reader }] : []),      // where another slice reads the view too, `used` has them all
-      ...[mo.trigger, mo.reader].filter(t => t?.calls && t.processor && !meet.some(x => x.what === '⚙ ' + t.processor)).map(t => ({ what: '⚙ ' + t.processor, calls: t.calls }))]),
+    gives: mine.flatMap(mo => [...(mo.view && mo.reader && !gearOf(mo.reader) && !reads.get(mo.view).some(x => x.at !== name) ? [{ what: mo.view, to: mo.reader }] : []),      // where another slice reads the view too, `used` has them all
+      ...[mo.trigger, mo.reader].filter(t => t?.calls && gearOf(t) && !meet.some(x => x.what === '⚙ ' + gearOf(t))).map(t => ({ what: '⚙ ' + gearOf(t), calls: t.calls }))]),
     needs: uniq([...mine.flatMap(mo => (mo.fed_by || []).map(plain)), ...work, ...given]).filter(n => !own.includes(n)).map(from),
     takes: uniq(events.filter(x => m.lanes.external.includes(x.lane)).map(x => plain(x.name))).map(what => ({ what, from: events.find(x => plain(x.name) === what).lane })),
     used: [...own, ...gears.map(n => '⚙ ' + n)].flatMap(what => [feeds.get(what), reads.get(what)?.some(x => x.at !== name) && reads.get(what)].filter(Boolean).map(by => ({ what, said: 'read by', by })).concat(meet.filter(x => x.what === what))),
@@ -916,13 +917,14 @@ const ICON = { planned: 'p', 'in progress': 'i' }, icon = status => ICON[status]
 const shownOf = ({ s, seen }) => seen < s.cards.length ? `<b>${seen} of ${count(s.cards.length, 'card')}</b>` : '';      // in Focus, of a slice that is drawn in part
 const notesOn = n => alone?.across ? alone.notes.get(n) || [] : homeOf(n).g.cards.filter(q => q.about === n);      // the findings about a card; and in a picture of several domains, about the second cards that it stands for
 const userOf = n => alone?.across && !isData(n) && n.lane !== n.name && homeOf(n).e.people.has(n.lane) ? n.lane : '';      // there no lane says who uses a screen, so the screen does
+const signs = n => (n.kind === 'processor' ? '⚙ ' : '') + (n.ghost ? '??? ' : ''), looksOf = n => n.kind + (n.ghost ? ' ghost' : '');      // what stands before a card's name; and its colour, which says what it is, with a dashed line round what has no name
 function cardHtml(n) {
   const { T } = homeOf(n), who = userOf(n), open = kind => notesOn(n).some(q => q.kind === kind), gap = T.gaps.some(x => x.el === n.name), bad = !gap && open('problem'), mark = gap || bad ? '!' : open('question') ? '?' : '';      // a field without a source, a problem, a question: the worst of them
   const heard = [`${LABEL[n.kind] || n.kind}: ${plain(n.name)}`, who && `used by ${who}`, n.ghost && unnamed([homeOf(n)]), n.calls && `calls ${n.calls}`, n.taken && `goes on to ${n.taken.join(', ')}`, ...[...(n.lines || []), ...(n.actions || [])].map(l => l.replace(/\*\*|[\[\]]/g, '')), gap ? 'a field with no source' : bad ? 'has a problem' : mark && 'has a question'];      // for a screen reader: a card's colour says its kind
-  const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : (n.ghost ? '??? ' : n.kind === 'processor' ? '⚙ ' : '') + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
-  return `<button type="button" class="card ${n.kind}${n.ghost ? ' ghost' : ''}" id="${idOf(n)}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${lines.map(l => `<span>${l}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
+  const says = (n.lines || []).map(l => wire(l)), lines = alone?.across && n.kind === 'screen' && says.length ? [says.join(', ')] : says, text = n.lane === NOTES ? wire(n.name) : signs(n) + name(n.name) + (who && `<span class="user">${esc(who)}</span>`) + (n.calls ? `<span>calls ${esc(n.calls)}</span>` : '') + (n.taken ? `<span>→ ${esc(n.taken.join(', '))}</span>` : '');
+  return `<button type="button" class="card ${looksOf(n)}" id="${idOf(n)}"${mark && ` data-mark="${mark}"`}${bad ? ' data-open="problem"' : ''} aria-label="${esc(heard.filter(Boolean).join(', '))}">${text}${lines.map(l => `<span>${l}</span>`).join('')}${n.actions?.length ? `<span class="does">${n.actions.map(a => `<em>${esc(a)}</em>`).join('')}</span>` : ''}</button>`;
 }
-const swatch = (x, { cards } = g) => x.kind === 'placeholder' || cards.some(n => n.name === x.name && n.ghost) ? 'ghost' : x.kind || 'event';
+const swatch = (x, { cards } = g) => { const all = cards.filter(n => n.name === x.name && isData(n)), n = all.find(n => n.ghost) || (x.kind === 'placeholder' && { kind: all[0]?.kind || 'event', ghost: true }); return n ? looksOf(n) : x.kind || 'event'; };
 const outcome = s => s.refused ? 'refused: ' + esc(s.refused) : 'nothing happens';
 function specHtml(s) {                                                          // Given, When, Then in words, with only the values that make this spec differ; the panel has them all
   const { g, T } = homeOf(s), say = (part, word) => s[part].map((x, i) => `<span class="${swatch(x, g)}"><i>${i ? 'and' : word}</i> ${name(x.name)}${telling(T, part, x).map(t => `<small>${esc(t)}</small>`).join('')}</span>`).join('');
@@ -1140,7 +1142,7 @@ function tile(o) {
   const marks = [AHEAD[s.status] && `<span class="late">${s.status}</span>`, part && `<span>${part}</span>`, openOn(o), specs && `<span>${count(specs, 'spec')}</span>`].filter(Boolean).join('');
   return `<div class="tile${AHEAD[s.status] ? ' ahead' : ''}" data-slice="${key}"><button type="button">${name(s.name)}</button>${marks && `<div class="marks">${marks}</div>`}${chips(shown)}</div>`;
 }
-const chips = list => Object.values(Object.groupBy(inTime(list), n => `${n.kind} ${n.ghost} ${n.name}`)).map(same => `<button type="button" class="chip ${same[0].kind}${same[0].ghost ? ' ghost' : ''}" data-cards="${same.map(n => d.all.indexOf(n)).join(' ')}">${same[0].ghost ? '??? ' : same[0].kind === 'processor' ? '⚙ ' : ''}${name(same[0].name)}</button>`).join('');      // a card that stands twice in a slice is named once
+const chips = list => Object.values(Object.groupBy(inTime(list), n => `${n.kind} ${n.ghost} ${n.name}`)).map(same => `<button type="button" class="chip ${looksOf(same[0])}" data-cards="${same.map(n => d.all.indexOf(n)).join(' ')}">${signs(same[0])}${name(same[0].name)}</button>`).join('');      // a card that stands twice in a slice is named once
 const chipCards = el => el.dataset.cards.split(' ').map(i => d.all[i]);
 function layMap() {                                                             // as few columns as fit into the window's height, so that the tiles are wide; where none do, as many as names have room for, and one scrolls down
   const map = $('#map'); map.classList.remove('long', 'flow');
@@ -1199,7 +1201,7 @@ const within = (at, r = regions[cur]) => { const all = [at].flat(), s = slicesIn
 const standsIn = n => (n.slice || n.chapter || '') + (['', '', ' again', ' a 3rd time'][n.run?.no ?? 0] ?? ` a ${n.run.no}th time`);      // the story can come back to a slice: "See my orders again", as model.py says it
 const steps = title => {                                                        // a walk through several domains says which one each stretch is in, and where it came from; a name that comes more than once, which slice each stands in
   const { steps: all, legs = [now.shape] } = now.shape, twice = n => all.filter(o => o.name === n.name).length > 1, at = offWalk() ? -1 : now.i; let i = 0;
-  const step = n => `<li><button type="button" class="row step${i === at ? ' now' : ''}" data-step="${i++}"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i><span>${name(n.name)}${twice(n) || n.calls ? `<small>${esc([twice(n) && standsIn(n), n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))}</small>` : ''}</span></button></li>`;
+  const step = n => `<li><button type="button" class="row step${i === at ? ' now' : ''}" data-step="${i++}"><i class="dot ${looksOf(n)}"></i><span>${name(n.name)}${twice(n) || n.calls ? `<small>${esc([twice(n) && standsIn(n), n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))}</small>` : ''}</span></button></li>`;
   return `<div class="steps"><h3>${title}</h3>` + legs.map(l => (legs.length > 1 ? `<p class="flow"><b>${name(l.steps[0].region)}</b>${l.via ? `, ${esc(l.via)}` : ''}</p>` : '') + `<ol>${l.steps.map(step).join('')}</ol>`).join('') + '</div>';
 };
 
@@ -1332,13 +1334,13 @@ const pages = {
   card() {
     const n = now.at, els = isData(n) ? [n.name] : uniq(n.in.filter(e => e.a.kind === 'view').map(e => e.a.name));
     const mine = !isData(n) ? [] : g.specs.filter(s => n.kind === 'event' ? s.names.has(n.name) : s.query === (n.kind === 'view') && (s.names.has(n.name) || s.run?.cards.includes(n)));
-    return head(n.ghost ? 'ghost' : n.kind, `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
+    return head(looksOf(n), `${n.person === n.name ? 'Person' : LABEL[n.kind]} · ${standsIn(n)}${built[AHEAD[n.run?.status]] || ''}`, n.name, walk()) +
       more(act(n.lane === MID ? '' : esc([n.lane, n.calls && `calls ${n.calls}`].filter(Boolean).join(', '))) + (n.ghost ? `<p>Drawn as ??? because ${fromCode(homeOf(n)) ? 'the code has nothing of this name' : 'it has no name yet'}.</p>` : '') + notesOn(n).map(q => `<div class="note ${q.kind}">${wire(q.name)}</div>`).join('')) + (n.kind === 'event' ? fate(n) : otherEnd(n)) +
       more(block(isData(n) ? 'Fields' : 'Shows these fields', els.flatMap(el => [...(T.F[el]?.keys() || [])].map(f => fieldRow(el, f)))) + specRows(mine, n) + (now.beside?.sp ? '' : steps('Journey')));      // beside a spec's story, that story isn't its journey
   },
   spec() {
     const s = now.sp, n = now.at, items = now.shape.items, { part, x } = items[now.i] || {};
-    const told = x ? `<div class="told"><i class="dot ${n.ghost ? 'ghost' : n.kind}"></i>${capital(part)} <b>${name(n.name)}</b><small>${(x.fields || []).map(esc).join(', ')}</small>${s.then.length || now.i < items.length - 1 ? '' : `<small${s.refused ? ' class="no"' : ''}>Then ${outcome(s)}</small>`}</div>` : '';
+    const told = x ? `<div class="told"><i class="dot ${looksOf(n)}"></i>${capital(part)} <b>${name(n.name)}</b><small>${(x.fields || []).map(esc).join(', ')}</small>${s.then.length || now.i < items.length - 1 ? '' : `<small${s.refused ? ' class="no"' : ''}>Then ${outcome(s)}</small>`}</div>` : '';
     return head(s.query ? 'view' : 'command', 'Spec · ' + s.slice, s.title, walk()) + told + more(act('') + gwt(s, items, now.i));
   },
   field() {
@@ -1351,7 +1353,7 @@ const pages = {
         `${arrow} <b>${name(x.el)}</b><small>${x.screen ? 'shows it' : x.field ? `${esc(x.field)}: ${esc(T.usual(x.el, x.field))}${x.part ? ' (part of it)' : ''}` : 'the event itself says so'}</small>`;
       return i < 0 ? `<li class="row"${deep}>${own}</li>` : `<li><button type="button" class="row${i === now.i ? ' now' : ''}" data-step="${i}"${deep}>${own}</button></li>`;
     };
-    return head(shape.start.ghost ? 'ghost' : shape.start.kind, 'Field of ' + el, field) + more(`<p>Example: ${esc(T.usual(el, field))}</p><h3>Comes from</h3><ul>${shape.back.map(x => hop(x, '←')).join('') || '<li class="row">Not traced yet</li>'}</ul>` +
+    return head(looksOf(shape.start), 'Field of ' + el, field) + more(`<p>Example: ${esc(T.usual(el, field))}</p><h3>Comes from</h3><ul>${shape.back.map(x => hop(x, '←')).join('') || '<li class="row">Not traced yet</li>'}</ul>` +
       `<h3>Goes to</h3><ul>${shape.on.map(x => hop(x, '→')).join('') || '<li class="row">Nothing in the specs uses it</li>'}</ul>`);
   },
   slice() {                                                                     // what is open on it, what it needs and who uses it, as model.py tells agents; then its specs, and its cards
@@ -1453,7 +1455,7 @@ function everything() {                                                         
     for (const [n, { k, chapter }] of slicesIn(r)) add(`${i}|slice|${k}`, 'Slice', n, [home, chapter], was(n));
     for (const n of g.cards) if (n.lane !== NOTES) {
       const key = [n.kind, n.name, isData(n) || n.lane].join('\n'), also = [...(n.lines || []), ...(n.actions || [])];      // two people can have a page of one name
-      if (!once.has(key)) add(atCard(i, n), n.ghost ? capital(unnamed([r])) : LABEL[n.kind], n.name, [home, n.slice || n.chapter], { dot: n.ghost ? 'ghost' : n.kind, ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
+      if (!once.has(key)) add(atCard(i, n), LABEL[n.kind] + (n.ghost ? `, ${unnamed([r])}` : ''), n.name, [home, n.slice || n.chapter], { dot: looksOf(n), ...was(n.name), also, away: n.kind === 'event' && g.outside.has(n.lane) });
       else all.find(o => o.key === key)?.also.push(...also);
       once.add(key); all.at(-1).key ??= key;
     }

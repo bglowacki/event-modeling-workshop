@@ -1193,7 +1193,7 @@ def test_a_newer_page_is_offered_when_there_is_one():
         shutil.copy(d / made / "order.md", d / "was.md")
         assert ("Offer the user the newer page" in cli("save", d / made / "order.md", "--was", d / "was.md")) == offered, made
     files = hashlib.sha256(b"".join((ROOT / "reference" / "page" / f).read_bytes() for f in ("index.html", "page.css", "page.js"))).hexdigest()[:12]
-    assert files == "d5f809170815" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
+    assert files == "61d8b3873e71" and M.PAGE <= M.OURS, f"The page's files have changed. When they show anything differently, set PAGE in model.py to the coming version; then put {files} here"
 
 
 LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"                                  # a version of the plugin that is still to come
@@ -2101,6 +2101,23 @@ def on_the_page(js, data):
     out = subprocess.run(["node", "-e", js, str(ROOT / "reference" / "page" / "page.js")], input=json.dumps(data), capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     return [json.loads(line) for line in out.stdout.splitlines()]
+
+
+def test_a_placeholder_keeps_what_it_is():
+    """`???` says that something isn't settled, never that nobody knows what kind of thing it is: the word before it does. Up to 0.71.0 an automation was saved as a screen."""
+    from test_layout import UNSETTLED
+    m = M.parse(UNSETTLED)
+    assert M.write(m) == UNSETTLED and "caller ??? Who asks?" in M.write(M.parse(UNSETTLED.replace("screen ??? Who looks into it? (Clerk)", "caller ??? Who asks?")))
+    assert [M.kind_of(t) for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t] == ["screen", "processor", "screen"]
+    d = folder()
+    (d / "desk.md").write_text(UNSETTLED)
+    shown = cli("show", d / "desk.md", "Claims to pay")
+    assert shown.startswith("view Claims to pay\n") and "Claims to pay \u2192 \u2699 ??? Somebody has to pay calls Bank" in cli("brief", d / "desk.md") and "Desk calls Bank: \u25cb \u2699 Somebody has to pay" in cli("brief", d / "desk.md")
+    assert "- event: " not in cli("notes", d / "desk.md", "placeholder") and "command: Pay it; view: Claims to pay; screen: Who looks into it?; processor: Somebody has to pay" in cli("notes", d / "desk.md", "placeholder")
+    assert M.ends(m)["people"] == {"Clerk": [("Claims", "Agree to a claim", "Pay out", ""), ("??? Who looks into it?", "Look into it", "Pay out", "\u25cb ")]}      # nobody works in an automation
+    if shutil.which("node"):
+        (cards,), = [on_the_page("for (const texts of data) say(read(texts).flatMap(r => r.g.cards.filter(n => n.lane !== 'Findings').map(n => [n.kind, n.name, !!n.ghost])));", [[UNSETTLED]])]
+        assert cards == [["screen", "Claims", False], ["command", "Agree to claim", False], ["event", "Claim agreed", False], ["view", "Claims to pay", True], ["processor", "Somebody has to pay", True], ["command", "Pay it", True], ["event", "Claim paid", True], ["screen", "Who looks into it?", True]], cards
 
 
 def test_the_page_copies_a_slice_as_agents_are_shown_it():

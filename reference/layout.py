@@ -111,6 +111,7 @@ def names_in(mo):
             {x.get(k) for x in t for k in ("screen", "processor", "caller")}) - {None}
 
 
+gear_of = lambda t: t.get("processor") or (t["placeholder"] if t.get("kind") == "processor" and t.get("placeholder") else None)      # as in model.py
 plain = lambda name: name.replace("??? ", "", 1)                      # without the mark of a placeholder
 
 
@@ -118,7 +119,7 @@ def only_shown(m):
     """The views that only show what another system says, and so need no scenario (CHECKLIST.md -> Missing spec). One that a processor works through is its to-do list, and needs one."""
     moments, shown = [mo for wf in m["workflows"] for mo in wf["moments"]], {}
     recorded = lambda outside: {plain(e["name"]) for mo in moments for e in mo.get("events", []) if (e["lane"] in m["lanes"].get("external", [])) == outside}
-    lists = {(mo.get("trigger") or {}).get("reads") for mo in moments} | {mo.get("view") for mo in moments if (mo.get("reader") or {}).get("processor")}
+    lists = {(mo.get("trigger") or {}).get("reads") for mo in moments} | {mo.get("view") for mo in moments if gear_of(mo.get("reader") or {})}
     theirs = recorded(True) - recorded(False)
     for mo in moments:
         shown.setdefault(mo.get("view"), set()).update(map(plain, mo.get("fed_by", [])))
@@ -230,7 +231,7 @@ class Region:
             join = last and name and last["slice"] == name and last["wf"] == mo.get("_wf", wf["name"]) and not (kind and last.get(kind))
             if join and kind and last.get("view" if kind == "command" else "command"):
                 t = mo.get("trigger") or {}
-                if not (kind == "command" and t.get("processor") and t.get("reads") == last["view"]):
+                if not (kind == "command" and gear_of(t) and t.get("reads") == last["view"]):
                     join = False
                     if report:
                         self.warn("Two slices under one name", [name], f"'{name}' has the view '{mo.get('view') or last['view']}' and the command "
@@ -289,7 +290,7 @@ class Region:
             for mo in wf["moments"]:
                 if mo.get("view"):
                     feeds.setdefault(mo["view"], []).extend(plain(e) for e in mo.get("fed_by", []))
-                listed |= {t.get("reads") for t in [mo.get("trigger") or {}]} | ({mo.get("view")} if (mo.get("reader") or {}).get("processor") else set())
+                listed |= {t.get("reads") for t in [mo.get("trigger") or {}]} | ({mo.get("view")} if gear_of(mo.get("reader") or {}) else set())
         for view, fed in feeds.items():
             systems = sorted({theirs[e] for e in fed if e in theirs})
             if len(systems) > 1 and (view in listed or all(e in theirs for e in fed)):
@@ -355,8 +356,9 @@ class Region:
             r["first"] = r["slice"] is None or first.setdefault((r["wf"], r["slice"]), r) is r
 
         def trig_text(t):
-            if t.get("placeholder"):
-                return "??? " + t["placeholder"]
+            if t.get("placeholder"):                                  # an automation has its gear, also when nobody knows which it is
+                gear = t.get("kind") == "processor"
+                return "⚙ " * gear + "??? " + t["placeholder"] + (f"\ncalls {t['calls']}" if gear and t.get("calls") else "")
             if t.get("processor"):
                 return "⚙ " + t["processor"] + (f"\ncalls {t['calls']}" if t.get("calls") else "")
             return "**" + (t.get("screen") or t.get("caller") or "") + "**" + "".join("\n" + f for f in t.get("fields", []) if not t.get("image"))
@@ -516,8 +518,6 @@ class Region:
 
         def trigger_card(t, role_key):
             top, h, label = lane_y[c["lane_of"](t)] + LANE_PAD, c["trig_h"](t), c["trig_text"](t)
-            if t.get("placeholder"):                                  # nobody is known to do this
-                return self.shape(K(role_key, tag), x - 10, top, c["TRIG_W"], h, label, COLORS["placeholder"], size="small")
             if not t.get("screen"):
                 return self.shape(K(role_key, tag), x - 10, top, c["TRIG_W"], h, label, None, "rect", size="small")
             key = self.shape(K(role_key, tag), x - 10, top, c["TRIG_W"], h, "", None, "rect")      # a frame: words, picture, buttons
@@ -531,7 +531,7 @@ class Region:
             return key
 
         if mo.get("command"):
-            cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, mo["command"], COLORS["command"])
+            cmd = self.shape(K("command", tag), x, mid_y, CARD_W, CARD_H, "??? " * bool(mo.get("placeholder")) + mo["command"], COLORS["command"])
             t = mo.get("trigger")
             if t:
                 tk = trigger_card(t, "trigger")
@@ -541,9 +541,9 @@ class Region:
                     if src:
                         self.arrow(src[1], tk, "top", "left")
                     else:
-                        self.warnings.append(f"No to-do list: '{t.get('processor')}' {where} reads view '{t['reads']}', which no earlier moment of the workflow draws")
-                elif t.get("processor") and c["step"] >= 5:
-                    self.warn("No to-do list", [t["processor"], mo["command"]], f"processor '{t['processor']}' {where} reads no view")
+                        self.warnings.append(f"No to-do list: '{gear_of(t)}' {where} reads view '{t['reads']}', which no earlier moment of the workflow draws")
+                elif gear_of(t) and c["step"] >= 5:
+                    self.warn("No to-do list", [gear_of(t), mo["command"]], f"processor '{gear_of(t)}' {where} reads no view")
             else:
                 self.warn("No trigger", [mo["command"]], f"command '{mo['command']}' {where}", c["step"] >= 4)
             if not events:
@@ -551,7 +551,7 @@ class Region:
         elif mo.get("view"):
             vph = mo.get("placeholder")
             view = self.shape(K("view", tag), x, mid_y, CARD_W, CARD_H, ("??? " if vph else "") + mo["view"],
-                              COLORS["placeholder" if vph else "view"], **({"size": "small"} if vph else {}))
+                              COLORS["view"], **({"size": "small"} if vph else {}))
             self.readers.setdefault(mo["view"], set()).add((r["wf"], r["slice"]))
             prev = last_view.get(mo["view"], (-1, None))[0]
             level = c["view_cols"].index(col) % BUS_LEVELS
@@ -592,15 +592,15 @@ class Region:
                 self.warn("No source", [mo["view"]], f"view '{mo['view']}' {where} has no feeding event", c["step"] >= 5 and not mo.get("fed_by"))
             last_view[mo["view"]] = (col, view)
             t = mo.get("reader")
-            if t and (t.get("processor"), mo["view"]) not in self.senders:       # a processor is drawn once, over the command it sends
+            if t and (gear_of(t), mo["view"]) not in self.senders:       # a processor is drawn once, over the command it sends
                 self.arrow(view, trigger_card(t, "reader"), "top", "bottom")
-                if t.get("processor") and not t.get("calls") and c["step"] >= 5:
-                    self.warn("Broken chain", [t["processor"], mo["view"]], f"processor '{t['processor']}' {where} sends no command; draw it as the next moment, "
+                if gear_of(t) and not t.get("calls") and c["step"] >= 5:
+                    self.warn("Broken chain", [gear_of(t), mo["view"]], f"processor '{gear_of(t)}' {where} sends no command; draw it as the next moment, "
                               "or name the domain of yours that it calls (`calls`), where the command stands")
-                elif t.get("processor") and t.get("calls") in self.third and c["step"] >= 5:
+                elif gear_of(t) and t.get("calls") in self.third and c["step"] >= 5:
                     from model import Writer
-                    sent = Writer(self.m).who({"processor": t["processor"], "reads": mo["view"], "calls": t["calls"]}, "", r["wf"])[0][2:]      # as an outline has it, with quotes where a name needs them
-                    self.warn("Broken chain", [t["processor"], mo["view"]], f"processor '{t['processor']}' {where} calls {t['calls']}, a third party, and no command says what it asks for; draw that as the next moment, "
+                    sent = Writer(self.m).who({**{k: t[k] for k in ("processor", "placeholder", "kind") if k in t}, "reads": mo["view"], "calls": t["calls"]}, "", r["wf"])[0][2:]      # as an outline has it, with quotes where a name needs them
+                    self.warn("Broken chain", [gear_of(t), mo["view"]], f"processor '{gear_of(t)}' {where} calls {t['calls']}, a third party, and no command says what it asks for; draw that as the next moment, "
                               f"with `{sent}` and the event it ends with under it")
         else:                                                         # before inputs and outputs are identified, or events from outside
             for role_key in ("trigger", "reader"):
@@ -614,7 +614,7 @@ class Region:
         for i, e in enumerate(events):                                # each event at its own moment
             ph = e.get("placeholder")
             key = self.shape(K("event", tag, e["name"]), x_of(col + i), ev_y[e["lane"]] + LANE_PAD, CARD_W, CARD_H,
-                             ("??? " if ph else "") + e["name"], COLORS["placeholder" if ph else "event"])
+                             ("??? " if ph else "") + e["name"], COLORS["event"])
             last_event[e["name"]] = (col + i, key)
             if mo.get("command"):
                 if i == 0:
@@ -639,6 +639,11 @@ class Region:
     def spec_head(sp):
         return f"*{side_of(sp)} side*\n**{sp['title']}**"
 
+    def kind_in_spec(self, item):
+        """The colour of a spec's card: a `???` has the one of the card it names, or an event's."""
+        kind, moments = item.get("kind", "event"), [mo for w in self.m["workflows"] for mo in w["moments"]]
+        return next((k for mo in moments for k in ("command", "view") if mo.get(k) == plain(item["name"])), "event") if kind == "placeholder" else kind
+
     def spec_h(self, sp, w):
         h = line_count(self.spec_head(sp), w) * LINE + 14
         for _, items, nothing in self.spec_parts(sp):
@@ -656,7 +661,7 @@ class Region:
                 cy += math.ceil(line_count(nothing, w - 12) * LINE) + 10
             for i, item in enumerate(items):
                 h = card_h(self.spec_item(item), w - 12 - 36, 44)
-                self.note(f"{key}|{part}|{i}", x + 12, cy, w - 12, h, self.spec_item(item), item.get("kind", "event"))
+                self.note(f"{key}|{part}|{i}", x + 12, cy, w - 12, h, self.spec_item(item), self.kind_in_spec(item))
                 cy += h + 8
 
     # ---- the whole region ------------------------------------------------
@@ -691,8 +696,8 @@ class Region:
         for wf in wfs:
             for mo in wf["moments"]:
                 t = mo.get("trigger") or {}
-                if mo.get("command") and t.get("processor"):
-                    self.senders.add((t["processor"], t.get("reads")))
+                if mo.get("command") and gear_of(t):
+                    self.senders.add((gear_of(t), t.get("reads")))
                 for e in mo.get("events", []):
                     self.home.setdefault(e["name"], (wf["name"], e["lane"]))
         self.check_model()

@@ -50,13 +50,16 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.71.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.72.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
 KEY = r"[\w.\[\]-]+"
 FIELD = re.compile(rf"({KEY}):\s*(.*)$", re.S)
 plain = lambda name: name[4:] if name.startswith("??? ") else name
+kind_of = lambda t: next((k for k in ("screen", "caller", "processor") if t.get(k)), t.get("kind", "screen"))      # who or what sends or reads there, also of a `???`, whose name stands under "placeholder"
+gear_of = lambda t: t.get("processor") or (t["placeholder"] if t.get("kind") == "processor" and t.get("placeholder") else None)      # what an automation is called, also a `???`; None for anybody else
+who_is = lambda t: t.get(kind_of(t)) or "??? " + t.get("placeholder", "")
 uniq = lambda items: list(dict.fromkeys(items))
 ARROW = r" \u2192(?: |$)"                                             # what stands between a former name and the one of now
 YOURS = "- ? <<yours: {}>>"                                           # an edit's words where the board's stand in the same place (merge.py): a line without a meaning, so that no save gets past it
@@ -286,7 +289,7 @@ def parse(text, slips=None, at=None):
             ends += [r" reads ", r" calls "]
         name, rest, quoted = take_name(body, ends)
         bracketed(name, quoted, "`people:`")
-        t = {"placeholder" if name.startswith("??? ") else kind: plain(name)}
+        t = {"placeholder": plain(name), **({"kind": kind} if kind != "screen" else {})} if name.startswith("??? ") else {kind: name}
         role = re.match(rf"\(({known}|[^()]*)\)\s*", rest)             # a lane can have brackets of its own: Ordering (system)
         if role:
             t["role"], rest = role.group(1), rest[role.end():]
@@ -620,7 +623,7 @@ class Writer:
         return f"event {mark}{text}" + ("" if e.get("lane", own) == own else f" ({e['lane']})") + self.braces(name)
 
     def who(self, t, pad, wf):
-        kind = next((k for k in ("screen", "caller", "processor") if t.get(k)), "screen")
+        kind = kind_of(t)
         name = t.get(kind) or t.get("placeholder", "")
         ends = [r": ", r" \[", r" \([^()]*\)", r" reads ", r" calls "]
         known = not t.get("role") or t["role"] in self.lanes.get("roles", []) + [self.lanes.get("processors")]
@@ -741,7 +744,7 @@ WRAPPED = re.compile(r"<(untrusted-document-[\w-]+)>\n?(.*?)\n?</\1>", re.S)    
 
 
 OURS = tuple(map(int, VERSION.split(".")[:2]))                        # a third number changes nothing that a board holds
-PAGE = (0, 71)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
+PAGE = (0, 72)                                                        # the version that last changed what the page shows: a board with an older page is offered the newer one
 
 
 def stamps(html):
@@ -898,7 +901,7 @@ def facts(m):
             out |= {("in slice", n, at) for n in names_of(mo)} | {("stored by", plain(e["name"]), el, e.get("lane")) for e in mo.get("events", [])} | {("feeds", plain(e), el) for e in mo.get("fed_by", [])}
             for t in filter(None, (mo.get("trigger"), mo.get("reader"))):
                 n = next((t[k] for k in ("screen", "caller", "processor", "placeholder") if t.get(k)), None)
-                out |= {(k, n, t[k]) for k in ("role", "reads", "calls") if t.get(k)} | {(k, n, x) for k in ("fields", "actions") for x in t.get(k, [])}
+                out |= {(k, n, t[k]) for k in ("role", "reads", "calls", "kind") if t.get(k)} | {(k, n, x) for k in ("fields", "actions") for x in t.get(k, [])}
     for s in m.get("specs", []):
         out |= {("spec", s["slice"], s["title"], part, plain(x["name"]), l) for part in ("given", "when", "then") for x in s.get(part, []) for l in [None, *x.get("fields", []), *["no fields"] * has_none(x, m)]}
         out |= {("spec", s["slice"], s["title"], "refused", s["refused"])} if s.get("refused") else set()
@@ -1087,8 +1090,8 @@ def listed(names, word="or"):
 def flow(mo, slice_name=None):
     """A moment in one line: [screen] Command \u2192 Event, or Event \u21d2 View \u2192 [reader]."""
     def tag(t):
-        name = "??? " + t["placeholder"] if t.get("placeholder") else t.get("screen") or t.get("caller")
-        gear = "\u2699" if (t.get("processor") or "").lower() == (slice_name or "").lower() else "\u2699 " + (t.get("processor") or "")
+        name = kind_of(t) != "processor" and who_is(t)
+        gear = "\u2699" if (t.get("processor") or "").lower() == (slice_name or "").lower() else "\u2699 " + who_is(t)
         return (f"[{name}]" if name else gear) + (f" calls {t['calls']}" if t.get("calls") else "")
     events = ", ".join(("??? " if e.get("placeholder") else "") + e["name"] for e in mo.get("events", []))
     if mo.get("view"):
@@ -1196,7 +1199,7 @@ def ends(m):
                     stored.setdefault(e["name"], []).append(at)
             for t in (mo.get("trigger") or {}, mo.get("reader") or {}):
                 if t.get("calls"):
-                    crosses.append(("calls", t["calls"], "\u2699 " + (t.get("processor") or "?"), [], *at))
+                    crosses.append(("calls", t["calls"], "\u2699 " + (gear_of(t) or "?"), [], *at))
                 if t.get("caller"):                                   # before there are commands, its route has to do
                     kind, person = "view" if mo.get("view") else "command", by_hand(m, t)
                     what = mo.get(kind) or (t.get("fields") or ["?"])[0]
@@ -1204,8 +1207,8 @@ def ends(m):
                         people[person].append((what, *at))
                     else:
                         crosses.append((kind, t["caller"], what, [], *at))
-                if t.get("role") not in (None, "", m["lanes"].get("processors")) and (t.get("screen") or t.get("placeholder")):
-                    people.setdefault(t["role"], []).append((t.get("screen") or "??? " + t["placeholder"], *at))
+                if t.get("role") not in (None, "", m["lanes"].get("processors")) and (t.get("screen") or t.get("placeholder") and kind_of(t) != "processor"):
+                    people.setdefault(t["role"], []).append((who_is(t), *at))
     for s in m.get("specs", []):
         for x in s["then"] if s["when"] else []:
             records.setdefault(plain(x["name"]), keys(plain(x["name"])))
@@ -1439,7 +1442,7 @@ def reading(m, wanted):
     or the same letters with the words split or joined (2 to 5), or a part of the name (PARTLY, and then by its letters). An address: `order--event-order-placed--place-an-order` (page.js: whereTo)."""
     triggers = [t for w in m["workflows"] for mo in w["moments"] for t in (mo.get("trigger"), mo.get("reader")) if t]
     everything = uniq([("slice", k[1]) for k in slices_of(m)] + [("workflow", w["name"]) for w in m["workflows"]] + [(k, n) for n, k in kinds_in(m).items()] +
-                      [("screen" if k == "placeholder" else k, t[k]) for t in triggers for k in ("screen", "caller", "processor", "placeholder") if t.get(k)] + [("spec", s["title"]) for s in m.get("specs", [])])
+                      [(kind_of(t), t[k]) for t in triggers for k in ("screen", "caller", "processor", "placeholder") if t.get(k)] + [("spec", s["title"]) for s in m.get("specs", [])])
     low, called = plain(wanted).lower(), {e: [e[1], *(a for a, bs in m.get("formerly", {}).items() if e[1] in bs)] for e in everything}      # its name, then those it had
     ways = [lambda e: e[1].lower() == low, lambda e: low in map(str.lower, called[e]), *(lambda e, way=way: any(means(wanted, e[0], n, *way) for n in called[e]) for way in readings(wanted)), lambda e: low in e[1].lower(),
             lambda e: len(bare(low)) > 3 and bare(low) in bare(e[1])]
@@ -1549,10 +1552,9 @@ def links(m):
                 feeds.setdefault(plain(ev), []).append((mo["view"], name or w["name"]))
             t = mo.get("trigger") or {}
             if t.get("reads"):
-                reads.setdefault(t["reads"], []).append((t["processor"], name or w["name"]))
+                reads.setdefault(t["reads"], []).append((who_is(t), name or w["name"]))
             if mo.get("view") and mo.get("reader"):
-                r = mo["reader"]
-                reads.setdefault(mo["view"], []).append((r.get("screen") or r.get("caller") or r.get("processor") or "??? " + r.get("placeholder", ""), name or w["name"]))
+                reads.setdefault(mo["view"], []).append((who_is(mo["reader"]), name or w["name"]))
     return stored, feeds, reads
 
 
@@ -1619,7 +1621,7 @@ def at_the_edge(m, kind, name):
     """Whether something could cross the domain's edge: an event, a call, what one leads to, or a slice with one of them."""
     mine = [mo for (_, sl), s in slices_of(m).items() if kind == "slice" and sl == name for run in s["runs"] for mo in run]
     return kind in ("event", "command", "view", "processor") or any(mo.get(k) for mo in mine for k in ("events", "command", "view")) or \
-        any((t or {}).get("processor") for mo in mine for t in (mo.get("trigger"), mo.get("reader")))
+        any(gear_of(t or {}) for mo in mine for t in (mo.get("trigger"), mo.get("reader")))
 
 
 def in_address(name):
@@ -1691,7 +1693,7 @@ def shown(m, kind, name, board):
             needs = [n for n in needs if n not in own]
             if needs:
                 out += ["", "Needs, from other slices:"] + [f"- {n}{differ([], fields[n]) if fields.get(n) else ''} from slice {', '.join(uniq([s for _, s, _ in stored.get(n, [])] or lists.get(n, []))) or '??? (nothing stores it)'}" for n in needs]
-            gears = {t["processor"] for mo in mine for t in (mo.get("trigger") or {}, mo.get("reader") or {}) if t.get("calls") and t.get("processor")}
+            gears = {gear_of(t) for mo in mine for t in (mo.get("trigger") or {}, mo.get("reader") or {}) if t.get("calls") and gear_of(t)}
             used = [f"- {n} is {said}" for n, said in other_end(m, own | gears, board)]
             used += [f"- {e} is read by {named(feeds[e])}" for e in own if e and feeds.get(e)] + [f"- {v} is read by {named(reads[v])}" for v in own if v and reads.get(v) and any(s != name for _, s in reads[v])]
             out += ["", "Used by:"] + sorted(used) if used else []
@@ -1793,7 +1795,8 @@ def noted(m, kind):
     moments = [(w, mo) for w in m["workflows"] for mo in w["moments"]]
     rows = uniq(f"{e['name']} ({mo.get('slice') or w['name']})" for w, mo in moments for e in mo.get("events", []) if e.get("placeholder"))
     more = {k: uniq(mo[k] for _, mo in moments if mo.get(k) and mo.get("placeholder")) for k in ("command", "view")}
-    more["screen"] = uniq(t["placeholder"] for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("placeholder"))
+    who = [t for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t and t.get("placeholder")]
+    more.update({k: uniq(t["placeholder"] for t in who if kind_of(t) == k) for k in ("screen", "caller", "processor")})
     said = "; ".join(f"{k}{'s' * (len(names) > 1)}: {join_list(names)}" for k, names in more.items() if names)
     return len(rows) + sum(map(len, more.values())), rows + [said] * bool(said)
 
@@ -1930,7 +1933,7 @@ def doubts(m, t):
             lost = uniq(e for e in feeds.get(el, []) if e not in there)
             why.update({(el, k): f"nothing records {in_quotes(lost)}, which {'feeds' if len(lost) == 1 else 'feed'} it" if lost else "nothing feeds it"} if lost or source == [GUESS] else {})
         elif kind == "command" and not source and by and not any(s.get("caller") for s in by):
-            screens, lists = uniq(s.get("screen") or s.get("placeholder") for s in by if not s.get("processor")), uniq(s["reads"] for s in by if s.get("reads"))
+            screens, lists = uniq(s.get("screen") or s.get("placeholder") for s in by if kind_of(s) != "processor"), uniq(s["reads"] for s in by if s.get("reads"))
             has = [f.partition(": ")[0] for s in by for f in s.get("fields", [])] + [f for v in lists for f in t.usual.get(v, {})]
             if not has:
                 blind[el, k] = screens + lists or [t.of(el, k)]
@@ -2332,7 +2335,7 @@ def with_name(m, old, new, kind=None):
             return {(new if k == old and key == "fields" and card else k): v if theirs and k == "caller" else walk(v, "workflow" if k == "name" and "moments" in x else k) for k, v in x.items()}
         if isinstance(x, list):
             return [walk(v, key) for v in x]
-        if isinstance(x, str) and key != "log":
+        if isinstance(x, str) and key not in ("log", "kind"):
             y = source.sub(lambda g: g[1] + new, x) if card else x
             if key in PROSE and not isinstance(kind, tuple):
                 return whole.sub(lambda g: new if g.group() == old else g.group(), x)

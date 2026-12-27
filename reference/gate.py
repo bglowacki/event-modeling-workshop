@@ -16,7 +16,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from layout import Region, kept, only_shown, step_of
-from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, homes, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, third_parties, uniq, \
+from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, homes, join_list, key_of, kind_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, third_parties, uniq, \
     usual_fields, with_name, words_of, Writer
 
 UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name")      # the rules about a name that leads somewhere, only not to one thing
@@ -382,7 +382,7 @@ def on_screens(m):
     is compared with the command it sends there or the view it stands under, and with every view that the same screen reads elsewhere here. The fourth is empty when it is like none of
     their fields, and None when none of them has any, so that nobody can tell."""
     usual, reads, out = {n: keys(ls) for n, ls in usual_fields(m).items()}, {}, []
-    there = [(mo, mo.get("slice") or w["name"], t, name) for w in m["workflows"] for mo in w["moments"] for k, name, t in actors(mo) if k in ("screen", "placeholder")]
+    there = [(mo, mo.get("slice") or w["name"], t, name) for w in m["workflows"] for mo in w["moments"] for _, name, t in actors(mo) if kind_of(t) == "screen"]
     for mo, _, _, name in there:
         reads.setdefault(name, []).extend(filter(None, [mo.get("view")]))
     for mo, at, t, name in there:
@@ -403,7 +403,7 @@ def does(m):
     otherwise does what it did, and so does one whose event got another name (`renamed` has put that right before)."""
     out = {}
     for _, mo in Names(m).story:
-        who = [("screen" if k == "placeholder" else k, t.get("role"), t.get("reads"), t.get("calls"), len(t.get("fields", [])), len(t.get("actions", []))) for k, _, t in actors(mo)]
+        who = [(kind_of(t), t.get("role"), t.get("reads"), t.get("calls"), len(t.get("fields", [])), len(t.get("actions", []))) for _, _, t in actors(mo)]
         out.setdefault(mo.get("slice"), []).append(([(k, n, len(keys(m.get("fields", {}).get(n, [])))) for k, n in elements(mo)], sorted(map(plain, mo.get("fed_by", []))), who))
     for s in m.get("specs", []):
         out.setdefault(s["slice"], []).append(([[plain(x["name"]) for x in s[part]] for part in ("given", "when", "then")], bool(s.get("refused"))))
@@ -532,7 +532,7 @@ def leaves(old, new, board=(), remove=(), told=()):
     seen_by = {mo["view"] for _, mo in moments if mo.get("view") and mo.get("reader")} | {(mo.get("trigger") or {}).get("reads") for _, mo in moments}
     alone = uniq(mo["view"] for w, mo in moments if step_of(w) >= 5 and mo.get("view") and mo["view"] not in had and mo["view"] not in seen_by)
     out["nobody reads"] = [f"Nobody reads the view: {join_list(alone)}. Add the screen, the caller or the processor under it"] if alone else []
-    acts = lambda m: {(t[k], a) for w in m["workflows"] if step_of(w) >= 4 for mo in w["moments"] for k, _, t in actors(mo) if k in ("screen", "placeholder") for a in t.get("actions", [])}
+    acts = lambda m: {(t[k], a) for w in m["workflows"] if step_of(w) >= 4 for mo in w["moments"] for k, _, t in actors(mo) if kind_of(t) == "screen" for a in t.get("actions", [])}
     sends = {a for _, mo in moments if mo.get("command") for a in (mo.get("trigger") or {}).get("actions", [])}
     loose = sorted((s, a) for s, a in acts(new) - acts(before) if a not in sends)
     out["buttons"] = ["A button that sends no command: " + ", ".join(f"[{a}] on {s}" for s, a in loose) + ". Right when it only opens, shows or prints something"] if loose else []

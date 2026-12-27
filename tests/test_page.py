@@ -434,7 +434,7 @@ JS = r"""window.t = {
   alike() {                                                                     // the steps in the panel whose name stands there more than once, and that don't say in which slice they are, or say it of two; and those whose square doesn't tell a ⚙ from a screen
     const { now } = t.state(), rows = [...document.querySelectorAll('#panel .step')].map((r, i) => ({ n: now.shape.steps[i], name: t.text(r.querySelector('span').cloneNode(true)), small: r.querySelector('small') ? t.text(r.querySelector('small')) : '', gear: getComputedStyle(r.querySelector('.dot'), '::before').content === '"⚙"' }));
     const where = n => n.run || n.chapter, first = r => r.small.split(', ')[0];
-    return rows.filter(r => r.gear !== (r.n.kind === 'processor' && !r.n.ghost) || rows.some(o => o !== r && o.n.name === r.n.name && (!first(r).startsWith(r.n.slice || r.n.chapter) || where(o.n) !== where(r.n) && o.n.region === r.n.region && first(o) === first(r)))).map(r => r.name);
+    return rows.filter(r => r.gear !== (r.n.kind === 'processor') || rows.some(o => o !== r && o.n.name === r.n.name && (!first(r).startsWith(r.n.slice || r.n.chapter) || where(o.n) !== where(r.n) && o.n.region === r.n.region && first(o) === first(r)))).map(r => r.name);
   },
   sections: () => [...document.querySelectorAll('#panel h3')].map(h => { const w = document.createTreeWalker(h.nextElementSibling, NodeFilter.SHOW_TEXT), ink = e => getComputedStyle(e).color === getComputedStyle(document.body).color; let first; do first = w.nextNode(); while (first && !first.data.trim()); return [t.text(h), !ink(h) && ink(first.parentElement), t.strips(h)]; }),      // the headings in the panel, whether each is fainter than what stands first under it, and whether it is on a strip
   strips(e) {                                                                   // whether it stands on the grey of the lanes, from one edge of its column to the other
@@ -1521,10 +1521,39 @@ def test_a_placeholder_says_what_is_missing():
             with page(board, link=f"#{domain}") as p:
                 said = p.evaluate("""() => { const card = document.querySelector('#board .card.ghost'), find = document.querySelector('#find'), heard = card.getAttribute('aria-label'), name = t.text(card).replace('??? ', '').replace(/ \\(.*/, ''); card.click();
                   const panel = t.text(document.querySelector('#panel')), key = t.text(document.querySelector('#key .ghost').parentElement); find.value = name; find.dispatchEvent(new Event('input')); return { key, heard, panel, hits: t.hits().map(h => h[1]) }; }""")
-                assert said["key"] == f"??? {says}" and f", {says}" in said["heard"] and f"Drawn as ??? because {why}." in said["panel"] and any(h.startswith(f"{says.capitalize()} · {domain.capitalize()} · ") for h in said["hits"]), (board, domain, said)
+                assert said["key"] == f"??? {says}" and f", {says}" in said["heard"] and f"Drawn as ??? because {why}." in said["panel"] and any(re.match(rf"(View|Screen), {says} · {domain.capitalize()} · ", h) for h in said["hits"]), (board, domain, said)
         with page(board, link="#restaurant--event-restaurantorderrejectedevent") as p:      # what follows is in Order, and so is the only placeholder
             p.click("#alone")
             assert p.evaluate("[document.querySelectorAll('#board .card.ghost').length, t.text(document.querySelector('#key .ghost').parentElement)]") == [1, f"??? {words['order'][0]}"], board
+
+
+def test_a_placeholder_has_the_colour_of_what_it_is():
+    """A card's colour says what it is, also when it isn't settled: then a dashed line round it says so, and `???` before its name. So a chain that is whole looks whole. The same in the panel and in a spec; at rest and lit, in light and dark."""
+    if not browser():
+        return
+    from test_layout import UNSETTLED
+    text = UNSETTLED.replace("  - given Claim agreed\n", "  - given Claim agreed\n  - given ??? Claim checked\n").replace("- screen ??? Who looks into it? (Clerk)", "- view ??? What to look at\n  - from Claim paid\n  - screen ??? Who looks into it? (Clerk)")
+    settled = re.sub(r"\?\?\? ", "", text)
+    look = """() => { const css = e => getComputedStyle(e), of = e => [t.rgb(css(e).backgroundColor).join(), css(e).outlineStyle === 'dashed'], g = t.state().g;
+      const out = {}, dots = {}; for (const n of g.cards.filter(n => n.dom && n.lane !== 'Findings')) out[n.kind + ' ' + n.name] = of(n.dom);
+      const specs = Object.fromEntries([...document.querySelectorAll('#board .spec span')].map(e => [t.text(e).replace(/^(Given|and|When|Then) /, ''), of(e)]));
+      const names = [...document.querySelectorAll('#board .card.ghost')].map(e => t.text(e).split(' calls')[0]);
+      for (const n of g.cards.filter(n => n.dom && n.lane !== 'Findings')) { n.dom.click(); dots[n.kind + ' ' + n.name] = of(document.querySelector('#panel .top .dot')); }
+      const lit = Object.fromEntries(g.cards.filter(n => n.dom && n.lane !== 'Findings').map(n => [n.kind + ' ' + n.name, of(n.dom)[0]]));
+      return { out, dots, lit, specs, names }; }"""
+    for dark in (False, True):
+        seen = {}
+        for name, outline in (("unsettled", text), ("settled", settled)):
+            with page(written(f"{name}-{dark}", M.parse(outline)), link="#desk", dark=dark) as p:
+                p.add_style_tag(content="*{transition:none!important}")
+                seen[name] = p.evaluate(look)
+        a, b = seen["unsettled"], seen["settled"]
+        fills = lambda part: {k: v[0] for k, v in part.items()}
+        assert fills(a["out"]) == fills(b["out"]) and fills(a["dots"]) == fills(b["dots"]) and fills(a["specs"]) == fills(b["specs"]) and a["lit"] == b["lit"], (dark, a, b)
+        named_so = {"view Claims to pay", "view What to look at", "command Pay it", "processor Somebody has to pay", "event Claim paid", "screen Who looks into it?"}
+        assert {k for k, v in a["out"].items() if v[1]} == {k for k, v in a["dots"].items() if v[1]} == named_so and not any(v[1] for v in b["out"].values()), (dark, a)
+        assert {k for k, v in a["specs"].items() if v[1]} == {"Claim checked", "Pay it", "Claim paid"}, a["specs"]
+        assert set(a["names"]) == {"??? Claims to pay", "??? What to look at", "??? Pay it", "⚙ ??? Somebody has to pay", "??? Claim paid", "??? Who looks into it?"} and b["names"] == [], a["names"]
 
 
 def test_how_far_a_workflow_is_stands_in_a_sentence():

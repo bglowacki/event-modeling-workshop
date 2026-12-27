@@ -272,7 +272,7 @@ def test_board_doc_lists_the_fills_the_script_draws():
     import layout
     doc = (ROOT / "reference" / "BOARD.md").read_text()
     section = doc[doc.index("## Findings"):doc.index("## Hygiene")]
-    for kind in ("problem", "question", "assumption", "accepted", "placeholder"):
+    for kind in ("problem", "question", "assumption", "accepted"):
         assert layout.COLORS[kind] in section, kind
     printed = subprocess.run([sys.executable, str(LAYOUT), "--group", "Shop"], capture_output=True, text=True).stdout.strip()
     els = apply(run(tiny())["ops"])
@@ -607,7 +607,7 @@ def as_drawn(m):
             fed[mo["view"]], last[mo["view"]] = list(dict.fromkeys(fed.get(mo["view"], []) + mo["fed_by"])), n
         elif not mo.get("command") and mo.get("events") and all(e["lane"] in lanes["external"] for e in mo["events"]):
             mo.pop("status", None)
-    m["lanes"].pop("processors", None) if not any("processor" in t for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t) else None
+    m["lanes"].pop("processors", None) if not any("processor" in (*t, t.get("kind")) for _, mo in moments for t in (mo.get("trigger"), mo.get("reader")) if t) else None
     return m
 
 
@@ -661,6 +661,54 @@ def test_every_sample_is_read_back_from_its_drawing():
         new = dict(zip(sorted(own), names))
         mixed = {new[i]: {k: new.get(v, v) if k in ("from", "to") and isinstance(v, str) else v for k, v in e.items()} for i, e in own.items()}
         assert said(read_back(mixed, [new[i] for i in order if i in new])[0]) == said(back), name
+
+
+UNSETTLED = """# Desk
+
+- people: Clerk
+- system: Desk (system)
+- events: Desk
+- outside: Bank
+
+## Pay out
+
+### Agree to a claim [done]
+- command Agree to claim
+  - screen Claims (Clerk): claim [Agree]
+  - event Claim agreed
+
+### Pay out a claim [planned]
+- view ??? Claims to pay
+  - from Claim agreed
+- command ??? Pay it
+  - processor ??? Somebody has to pay reads Claims to pay calls Bank
+  - event ??? Claim paid
+- spec It is paid
+  - given Claim agreed
+  - when ??? Pay it
+  - then ??? Claim paid
+
+### Look into it [planned]
+- screen ??? Who looks into it? (Clerk)
+"""
+
+
+def test_a_placeholder_has_the_colour_of_its_kind():
+    """Nothing but its `???` tells it from any other card, so a chain that is whole looks whole. A board drawn up to 0.71.0 had them grey, and reads the same."""
+    m = parse(UNSETTLED)
+    els, order = drawing({"x": 0, "y": 0, **m})
+    cards = {(e["text"].split("\n")[0].strip("*"), e.get("color")) for e in els.values() if e["type"] == "shape" and "??? " in e.get("text", "")}
+    import layout
+    c = layout.COLORS
+    assert cards == {("??? Claims to pay", c["view"]), ("??? Pay it", c["command"]), ("??? Claim paid", c["event"]), ("\u2699 ??? Somebody has to pay", None), ("??? Who looks into it?", None)}, cards
+    grey = {i: {**{k: v for k, v in e.items() if k not in ("hollow", "stroke")}, "color": c["placeholder"], "text": e["text"].replace("\u2699 ", "").replace("\ncalls Bank", "")} if e["type"] == "shape" and "??? " in e.get("text", "") and "Pay it" not in e["text"] else e for i, e in els.items()}
+    told = lambda m: [(mo.get("command") or mo.get("view"), mo.get("placeholder"), [(e["name"], e.get("placeholder")) for e in mo.get("events", [])], (mo.get("trigger") or mo.get("reader") or {}).get("placeholder")) for w in m["workflows"] for mo in w["moments"]]
+    for drawn in (els, grey):
+        (group, own), = regions(drawn)[0].items()
+        back, left, unsure = read_back(own, order)
+        assert left == unsure == [] and told(back) == told(m), (left, unsure, told(back))
+        if drawn is els:                                              # in grey, nothing told an automation from a screen
+            assert said(back) == said({"x": 0, "y": 0, **as_drawn(m)})
 
 
 def test_joined_regions_keep_who_runs_what():
