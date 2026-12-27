@@ -179,7 +179,7 @@ reference/      shared by all skills, and cut by who needs what: each skill says
   GATE          what to do when something is stopped, with gate.py, which stops it
   BOARD         how a board is found, and what it has to say
   CHECKLIST     the rulebook; EXTRACTION has the rules for a model from code, SMELLS the signs of a design problem
-  PAGE          the board as a page: making it, bringing it up to date and writing a tour of it, with page/, which draws it, and tours.py; READER has what people can do on it
+  PAGE          the board as a page: making it, bringing it up to date and writing a tour of it, with page/, which draws it, tours.py, and signs.py for what an old `???` becomes; READER has what people can do on it
   WHITEBOARD    the board as a Whiteboard, with layout.py, which draws it, and read_back.py, which gets a model out of a drawing
   PICTURE       how a board is drawn, and what each mark means
 examples/       a complete model of a demo project and its board

@@ -24,12 +24,12 @@ Review one domain's region on the project board against Event Modeling's rules, 
 - **domain**: the region to review.
 - **report-only**: one review pass, no fixes; the workshop uses this so the user stays the one who changes the model.
 - **migrate**: bring the board up to date. What its models say is not changed by that: only how they are grouped and drawn. Tell the user what will look different, send them a copy of the board as it is (`BOARD.md` → Hygiene), and start when they agree. Then do what applies:
-  - **a page made by an older version** of this plugin: give it the newer one (`PAGE.md` → A newer page). It takes every domain's outline, and changes no more in them than which names are third parties and people;
+  - **a page made by an older version** of this plugin: give it the newer one (`PAGE.md` → A newer page). It takes every domain's outline, and changes no more in them than which names are third parties and people, and what stands before the name of a `???` card, once the user agrees;
   - **a Whiteboard that is to become a page:** `PAGE.md` → From a Whiteboard;
   - **domains to merge,** or one to take off the board: `PAGE.md` → Merging domains, Taking a domain off;
   - **a region in an older notation:** check its outline, fix the warnings that only regroup or rename slices, and put it on the board (`MODEL.md` → Changing it).
 
-  Then run the loop below for each region whose outline changed, unless all that changed is which names are third parties or people. That says what a name is and leaves the model as it was: `model.py check` on the folder is enough, and the review waits until the user asks for it.
+  Then run the loop below for each region whose outline changed, unless all that changed is which names are third parties or people, or the sign before a card. That says what a name is and leaves the model as it was: `model.py check` on the folder is enough, and the review waits until the user asks for it.
 
 ## The loop
 

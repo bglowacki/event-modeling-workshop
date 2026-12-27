@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.74.0: `migrate` sorts out the old `???`
+
+Since 0.73 a `???` says only that nobody knows yet. On a board from before, it also stands for what the code does without a name for it, and for what isn't built.
+
+- **`model.py signs board`** proposes what each `???` becomes in a domain that was read out of code. Where a slice with it is done, it gets a `~`. Where all of them are planned, it loses its sign. A screen, a caller or an automation, and a name that ends in `?`, stay `???`. Of a slice in progress nobody can tell, so those are to be asked about. It changes nothing.
+- **`model.py sign board "<card>"… unnamed`** (or `known`, `unknown`) puts it in, at every place where the card has a sign, and takes the sign off where a scenario uses the name. All of the cards that were named, or none.
+- **`event-model-review migrate`** goes by it: it shows the list and puts in what the user agrees to. `save` says when a board has some.
+
+### On an existing board
+
+Run `event-model-review migrate`. The page is the one of 0.73, so a board that has it already is offered none. A domain that was planned before its code keeps its `???`.
+
 ## 0.73.0: `???` is what nobody knows, and `~` what the code has no name for
 
 `???` said three things: the code does this and has no name for it, this isn't built yet, or nobody knows. On the example it stood nine times on Order, and only once was there something to decide.

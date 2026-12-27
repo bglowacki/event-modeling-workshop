@@ -23,13 +23,15 @@
     python3 model.py rename FILE OLD NEW              a name, everywhere it is used; the Log keeps the old one of what a link can lead to. Or a field's: Element.field on that element, a field alone wherever it is
     python3 model.py rename DIR OLD NEW               the same in all the outlines there, or in none: an event at both ends, a domain, a person or a system wherever the others name it
     python3 model.py mark DIR|FILE SLICE... STATE     what is built by now: planned, in progress or done, for these slices, each at every place where it stands. All of them, or none
+    python3 model.py signs BOARD                      what each `???` of a domain read out of code becomes on a board from before 0.73; it changes nothing
+    python3 model.py sign DIR|FILE NAME... WHAT       what stands before these cards from now on: unnamed (`~`), known (nothing) or unknown (`???`). All of them, or none
     python3 model.py convert FILE... [--out DIR]      the outline of a model kept as JSON, or of every region of a Whiteboard: from its saved model, or without one from its elements; printed, or a file each in DIR
     python3 model.py json FILE                        print the model as JSON, as layout.py takes it
     python3 model.py page DIR FILE... [--title T]     the board as a page, with each domain's outline beside it, ready to publish. Without a title it is called `Event model: <project>`, which is how a project's board is found
     python3 model.py page FILE.html FILE...           the same as one file, to open in a browser
 
 FILE is a domain's outline (.md), a model as JSON, `event-models` as a Whiteboard's database gave it (a file, or a folder of them), or a board made as one .html file.
-`save`, `rename` and `mark` change outlines, and nothing else.
+`save`, `rename`, `mark` and `sign` change outlines, and nothing else.
 BOARD is one FILE, several, or a DIR with a board's files: the outlines that its index.html names, and new ones. An answer says what it couldn't look into. What isn't in the outlines
 that were asked about is looked for in the others beside them that index.html names.
 `brief index.html` prints the overview a page carries for agents: every domain at once.
@@ -50,7 +52,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.73.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.74.0"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -2686,6 +2688,24 @@ def mark(path, words):
     return "\n".join(out + [f"`save {folder} --by <skill>` checks that and says what to publish."] * bool(new and folder and (folder / ".before" / "index.html").is_file()))
 
 
+def put_signs(path, words):
+    """What stands before the names of cards, in the files: signs.sign has what it does."""
+    from signs import sign
+    mine = Around([changeable(path)]).mine
+    if any(is_json(f) for f, _ in mine):
+        sys.exit(f"Nothing was changed. {path} holds models as JSON, and no outline. `convert` makes one of each.")
+    files = {}
+    for f, _ in mine:
+        with open(f, encoding="utf-8", newline="") as file:           # its line ends stay as they are
+            files[f] = file.read()
+    new, said = sign(files, words)
+    for f, text in new.items():
+        with open(f, "w", encoding="utf-8", newline="") as file:
+            file.write(text)
+    folder = in_edit(path)
+    return "\n".join(said + [f"`save {folder} --by <skill>` checks that and says what to publish."] * bool(new and folder and (folder / ".before" / "index.html").is_file()))
+
+
 # ---- the board as a page -------------------------------------------------
 LIMIT = 13500                                                         # characters: an overview stays under 4,000 tokens, with 20 domains as with three
 PIECE = re.compile(r"^## \[.*\]\(([^()]+\.md)\)", re.M)
@@ -2935,6 +2955,9 @@ def said_of(path, gave, title="", was=None):
             out.append("Don't publish this outline without the newer page: the one there can't read `third parties:`, and would leave the domain out.\n")
         if (made or (0, 0)) < (0, 73) and any(noted(m, "unnamed")):
             out.append("Don't publish this outline without the newer page: the one there takes a `~` for a part of the name.\n")
+        from signs import from_code, proposed
+        if (made or (0, 0)) < (0, 73) and from_code(m) and set(proposed(m).values()) - {"unknown"}:
+            out.append("Since 0.73, `???` says only that nobody knows yet. `signs` proposes what those here become (PAGE.md -> A newer page).\n")
     return "\n".join(out).rstrip("\n")
 
 
@@ -3012,7 +3035,7 @@ def more_to_know(around, facts, observe):
     return " ".join([f"Only {around.mine[0][1]['region']} was checked: the board's index.html isn't beside it."] * around.alone + [f"More to know: {', '.join(more)}."] * bool(more))
 
 
-CHANGES, ASKS = ("rename", "mark", "convert"), ("brief", "find", "show", "notes", "fields", "check", "json")      # the first stop at a later version's board here; `open`, `save` and `page` do so by themselves
+CHANGES, ASKS = ("rename", "mark", "sign", "convert"), ("brief", "find", "show", "notes", "fields", "check", "json", "signs")      # the first stop at a later version's board here; `open`, `save` and `page` do so by themselves
 
 
 def in_edit(path):
@@ -3093,6 +3116,12 @@ def main(argv):
         print(f"{old} \u2192 {new}: {count(n, 'place')}")
     elif what == "mark" and len(rest) > 1:
         print(mark(path, rest))
+    elif what == "signs":
+        from signs import signs
+        around = Around([path, *rest])
+        print("\n\n".join([signs([m for _, m in around.mine], path)] + [around.unread()] * bool(around.folder and around.unread())))
+    elif what == "sign" and len(rest) > 1:
+        print(put_signs(path, rest))
     elif what == "convert":
         found, notes_ = convert(argv[2:])
         together([m for m, _ in found])

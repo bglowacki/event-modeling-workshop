@@ -980,6 +980,78 @@ def test_a_slice_is_marked_wherever_it_stands():
     assert several > 5 and tried > 80, (several, tried)
 
 
+OPEN = """# Claims
+
+- people: Clerk
+- system: Claims (system)
+- events: Claims
+- outside: Bank
+
+## Pay out
+
+- status: 7 Elaborate Scenarios \u00b7 extracted \u00b7 2026-12-01 \u00b7 5143a83
+
+### Agree to a claim [done]
+- command Agree to claim
+  - screen Claims (Clerk): claim [Agree]
+  - event ??? Claim agreed {claim: c-1}
+- spec A claim is agreed to
+  - when Agree to claim
+  - then ??? Claim agreed
+
+### Pay it [done]
+- view "??? Claims to pay, by day"
+  - from Claim agreed
+- command Pay claim
+  - processor ??? What starts it reads "Claims to pay, by day"
+  - event ??? Claim paid
+- spec It is paid
+  - given Claim agreed
+  - when Pay claim
+  - then Claim paid
+
+### Look at them [in progress]
+- view ??? Claims of the month
+  - from Claim paid
+  - screen ??? Who looks at them? (Clerk)
+
+### Take it back [planned]
+- command Take back claim
+  - screen Claims (Clerk): claim [Take back]
+  - event ??? Claim paid
+  - event ??? Claim taken back
+"""
+
+
+def test_the_old_placeholders_are_sorted_out():
+    """Until 0.73 a `???` stood for three things. `signs` tells them apart by whether their slice is built and changes nothing, `sign` puts it in, and a save takes that without a flag."""
+    d = pathlib.Path(tempfile.mkdtemp())
+    (d / "claims.md").write_text(OPEN)
+    said = cli("signs", d / "claims.md")
+    assert (d / "claims.md").read_text() == OPEN and said.startswith("Claims: 7 cards with `???`\n"), said
+    for start_, names in (("- `~`, ", "Claim agreed, 'Claims to pay, by day', Claim paid"), ("- no sign, ", "Claim taken back"), ("- to ask about, ", "Claims of the month"), ("- `???` still, ", "What starts it, Who looks at them?")):
+        line = next(l for l in said.splitlines() if l.startswith(start_))
+        assert line.rsplit(": ", 1)[1].replace("'", "").replace('"', "") == names.replace("'", ""), line
+    todo = [l.split(" ", 3) for l in said.splitlines() if l.startswith("model.py sign ")]
+    assert len(todo) == 2 and all(t[2] == str(d / "claims.md") for t in todo), todo
+    for t in todo:
+        cli("sign", d / "claims.md", *shlex.split(t[3]))
+    now = (d / "claims.md").read_text()
+    want = OPEN.replace("event ??? Claim agreed", "event ~ Claim agreed").replace("then ??? Claim agreed", "then Claim agreed").replace("event ??? Claim paid", "event ~ Claim paid").replace("event ??? Claim taken", "event Claim taken")
+    assert M.parse(now) == M.parse(want.replace('"??? Claims to pay', '"~ Claims to pay')) and now.count("???") == 3, now
+    left = cli("signs", d / "claims.md")
+    assert left.startswith("Claims: 3 cards with `???`\n") and left.endswith("So there is nothing to change by itself.\n"), left
+    (d / "was.md").write_text(OPEN)
+    assert "A save would stop here" not in cli("check", d / "claims.md", "--was", d / "was.md")
+    (d / "planned.md").write_text(re.sub(r"\n- status: .*\n", "\n", OPEN))
+    assert cli("signs", d / "planned.md").startswith("Claims wasn't read out of code, so its `???` stay: ")
+    before = (d / "claims.md").read_text()
+    for words, why in ((("Claim paid", "Zebra", "known"), "No card called 'Zebra' has a sign here."), (("Agree to claim", "unnamed"), "No card called 'Agree to claim' has a sign here."), (("Claim paid", "done"), "'done' says nothing of a card.")):
+        assert why in cli("sign", d / "claims.md", *words, ok=False) and (d / "claims.md").read_text() == before, words
+    assert cli("sign", d / "claims.md", "Claim paid", "unnamed") == "Claim paid: `~` already.\n"
+    assert cli("sign", d / "claims.md", "??? Claims of the month", "known") == "Claims of the month: now no sign, 1 place in claims.md.\n" and "\n- view Claims of the month\n" in (d / "claims.md").read_text()
+
+
 def test_mark_takes_several_slices_or_none():
     d = start(SAMPLE)[1]
     out, changed = marked(d, "See the menus", "Accept the order", "Take an order", "planned")
@@ -1068,7 +1140,7 @@ def test_only_an_outline_can_be_marked():
     b = start(SAMPLE)[1]                                               # a page with its outlines beside it is no board in one file
     for what in (("mark", b / "index.html", "Place an order", "done"), ("rename", b / "index.html", "Place an order", "Order something")):
         assert cli(*what, ok=False).strip() == f"{b / 'index.html'} is the page; its outlines are the files beside it: order.md, restaurant.md, courier.md. Give their folder: {b}"
-    assert "`save`, `rename` and `mark` change outlines, and nothing else." in cli("mark", "--help") and "`mark` change" in cli("--help")
+    assert "`save`, `rename`, `mark` and `sign` change outlines, and nothing else." in cli("mark", "--help") and "`mark` and `sign` change" in cli("--help")
     assert "There is no outline in " in cli("mark", pathlib.Path(tempfile.mkdtemp()), "Place an order", "done", ok=False) and "`mark` needs more than that:" in cli("mark", d, "done", ok=False)
     (d / "order.md").write_text(SAMPLE["order.md"])
     assert cli("mark", d / "order.md", "Place an order", "in", "progress") == "Place an order: done \u2192 in progress, 1 place in order.md.\n"      # by itself, where nothing knows how it was
