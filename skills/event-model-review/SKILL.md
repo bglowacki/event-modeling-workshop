@@ -1,6 +1,7 @@
 ---
 name: "event-model-review"
 description: "Event model review: check a domain's region on the project board against Event Modeling's rules, fix what needs no business decision, and re-review until nothing fixable remains. Run after inverse-event-modeling or a workshop step. Its migrate brings a board up to date: a newer page, a Whiteboard moved onto a page, domains merged or taken off."
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**) Bash(python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py" *)
 argument-hint: "<domain> [report-only | migrate], or migrate for the whole board"
 ---
 
@@ -17,6 +18,8 @@ Review one domain's region on the project board against Event Modeling's rules, 
 - [`PAGE.md`](../../reference/PAGE.md): the run is a *migrate*, or the board is local (without artifacts).
 - [`REVIEWER.md`](../../reference/REVIEWER.md): the reviewer's instructions, when dispatching a general-purpose agent or reviewing inline.
 - [`WHITEBOARD.md`](../../reference/WHITEBOARD.md), with [`PICTURE.md`](../../reference/PICTURE.md): the board is a Whiteboard.
+
+**In Claude Code,** spell each call of the script out: `python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"` and what follows. Any other spelling asks the user again.
 
 ## Input
 

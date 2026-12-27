@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.75.3: one question instead of thirteen
+
+Claude Code asks before it reads a file outside the project, and before it runs a script. A plugin's own files and script are no exception, and this one has a lot of both. And what Claude Code offers against that, *don't ask again for `python3`*, lets any Python run.
+
+| In Claude Code's default mode, questions about the plugin's own files and script | Before | Now |
+|---|---|---|
+| Ask the board | 3 | 1 |
+| One change | 5 | 1 |
+| The first message of a workshop | 8 | 1 |
+| The first message of an extraction | 9 | 1 |
+| A review, its reviewer included | 13 | 1 |
+
+- **A skill asks once,** whether Claude may use it. Until your next message it then reads the plugin's own files and runs `reference/model.py` without asking, and so does the reviewer that it starts. *Don't ask again* is for that one skill. Started with a `/`, a skill doesn't ask at all.
+- **Nothing else is allowed by that.** Claude goes on asking about any other command, any other change to your files and what is published.
+- **The script writes over nothing of yours.** It puts a board where Claude tells it to, and now nobody is asked about the place. So `page`, `open` and `convert` stop at a file that isn't a board's, such as your own `index.html`. Until now they wrote over it. `layout.py`, which Claude still asks about, no longer empties a folder that it didn't fill.
+- **A workshop goes on over many messages,** and there Claude asks about the script again. The README has three lines for your settings that allow the plugin's own skills, files and scripts, whatever its version, and nothing else. With them it asks nothing.
+- **Where nobody can answer,** as with `claude -p`, a skill needs a permission to start now: `Skill(event-modeling-workshop:*)`. Until now it started, and then could neither read its files nor run its script without two others.
+- **Every skill spells the script's call out,** because Claude Code goes by the spelling.
+- **What only a session without Python needs** stands in `GATE.md` now. So the workshop, an extraction, a review and a smells run read less than before, though each skill says more.
+
+### On an existing board
+
+Nothing changes.
+
+### Checked, and not
+
+- **In Claude Code itself,** 2.1.358, with the plugin installed from a marketplace and a stand-in for the model that made each skill's own calls. The lines from the README were tried as they stand there, over three messages. Eight attempts to get something else past them were stopped, such as a path that climbs out of the plugin's folder.
+- **Not checked:** auto mode, whose safety check looks at the start of a skill now as well and takes a real model; Windows, where the line may not cover the plugin's files; Cowork; and an organization's own rules.
+
 ## 0.75.2: a refusal is no event
 
 An extraction made a card of every place where the code turns something down, such as a photo that is too large, and said that the method counts it as an event. The method's texts count only what changes something. The plugin disagreed with itself too: its glossary calls a refusal a scenario, `check --observe` said of such a card that it belongs in the specs, and the last step of the same extraction took it off the timeline again.

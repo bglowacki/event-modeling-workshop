@@ -971,7 +971,10 @@ def batches(items, size_of, limit):
 def write_out(out, ops, report):
     """The writes as files: from files (docs/ + files-*.json, then deletes-*.json), or in the call (ops-*.json)."""
     out = out.resolve()
-    for old in [*out.glob("ops-*.json"), *out.glob("files-*.json"), *out.glob("deletes-*.json"), *(out / "docs").glob("*.json")]:
+    olds = [*out.glob("ops-*.json"), *out.glob("files-*.json"), *out.glob("deletes-*.json"), *(out / "docs").glob("*.json")]
+    if olds and not (out / "report.json").is_file():
+        sys.exit(f"Nothing was written: {out} has JSON files that no earlier run left there. Give --out a fresh folder")
+    for old in olds:
         old.unlink()                                                  # an earlier run's writes must never be sent again
     (out / "docs").mkdir(parents=True, exist_ok=True)
     dump = lambda v: json.dumps(v, ensure_ascii=False)

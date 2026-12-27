@@ -1219,6 +1219,29 @@ def test_an_older_copy_is_kept_off_only_by_something_new():
     assert (now, found) == (was, code), f"HELD is '{now} {found}' now"
 
 
+def test_nothing_of_the_users_is_written_over():
+    """Claude Code asks about the script once a turn at most, so nobody may have looked at the folder that Claude names. A page, a stylesheet or a text of the user's own stays as it is there, whatever
+    writes; a board, an empty file and what was named to be read do not stand in the way."""
+    d, one, mine = folder(), SAMPLE[0], {"index.html": "<html>my shop</html>", "page.css": "body{}", "order.md": "# How to order\n\nCall us.\n", "tours.md": "# Tours\n\n## Rome\n\nWe went there.\n"}
+    (d / "own").mkdir()
+    for name, text in mine.items():
+        (d / "own" / name).write_text(text)
+    cli("page", d / "b", *SAMPLE)
+    cli("page", d / "one.html", *SAMPLE)
+    board = [d / "b" / "index.html", *sorted((d / "b").glob("*.md"))]
+    for names, args in (("index.html, page.css, order.md", ("page", d / "own", one)), ("index.html", ("page", d / "own" / "index.html", one)), ("index.html, tours.md, order.md", ("open", d / "own", *board))):
+        assert cli(*args, ok=False).startswith(f"Nothing was written. {names} in {d / 'own'} {'is' if names == 'index.html' else 'are'} no part of a board. Give a fresh folder"), args
+    assert "tours.md: already in" in cli("convert", ROOT / "examples" / "order-demo" / "board.html", "--out", d / "own", ok=False)
+    assert {f.name: f.read_text() for f in (d / "own").iterdir()} == mine
+    (d / "empty").mkdir()
+    (d / "empty" / "index.html").touch()
+    (d / "old").mkdir()
+    (d / "old" / "index.html").write_text('<script type="text/markdown" id="model"></script>')      # all that a page of 0.34 has of what one has today
+    (d / "old" / "page.css").write_text("body{}")
+    for args in (("page", d / "b", *board[1:]), ("page", d / "b", *SAMPLE), ("page", d / "one.html", *SAMPLE), ("page", d / "empty", one), ("page", d / "old", one), ("open", d / "b"), ("open", d / "b", *board), ("open", d / "c", *board)):
+        cli(*args)
+
+
 LATER = f"{M.OURS[0]}.{M.OURS[1] + 1}"                                  # a version of the plugin that is still to come
 
 

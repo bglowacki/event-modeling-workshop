@@ -52,7 +52,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from read_back import documents, is_json  # noqa: E402
 
-VERSION = "0.75.2"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
+VERSION = "0.75.3"                                                    # this plugin's, as plugin.json has it. A page names the version that made it, its overview the one that wrote it last, and an outline's Log each that saved it
 MARK = {"planned": "\u25cb", "in progress": "\u25d0", "done": "\u25cf"}
 NOTES = {"! ": "problem", "? ": "question", "Assumed:": "assumption", "Accepted:": "accepted"}
 ONCE = ("project", "language", "replaces", "page", "timeline")
@@ -837,6 +837,22 @@ def stop_behind(theirs):
 
 def guard(*files):
     stop_behind(ahead_at(f for f in map(pathlib.Path, files) if f.exists()))
+
+
+def spare(folder, names, given=()):
+    """Stops before a file of the user's own is written over: a page that has no place for a model, what lies beside it, a Markdown file that is no outline. Claude says where a board goes, and nobody may
+    have been asked about that. `given`: files that have been read as the board's by now."""
+    from tours import NAME, parse as tours_of
+    folder, given = pathlib.Path(folder), {pathlib.Path(g).resolve() for g in given}
+    there = {n: (folder / n).read_text(encoding="utf-8", errors="replace") for n in {"index.html", *names} if (folder / n).is_file()}
+
+    def ours(name, text):
+        if name == NAME:
+            return any(stops for _, stops in tours_of(text)[0])
+        return domain_of(text) and (FRAME.search(text) or STEPS.search(text)) if name.endswith(".md") else slots(text if name.endswith(".html") else there.get("index.html", ""))
+    theirs = [n for n in names if there.get(n, "").strip() and (folder / n).resolve() not in given and not ours(n, there[n])]
+    if theirs:
+        sys.exit(f"Nothing was written. {join_list(theirs)} in {folder} {'is' if len(theirs) == 1 else 'are'} no part of a board. Give a fresh folder, so that nothing of the user's is overwritten")
 
 
 def guarded(*texts):
@@ -2881,6 +2897,7 @@ def page(target, paths, tours=(), title=None):
     together(models)
     parts = {n: (HERE / "page" / n).read_text(encoding="utf-8") for n in ("index.html", "page.css", "page.js")}
     alone = target.suffix == ".html"
+    spare(*((target.parent, [target.name]) if alone else (target, [*parts, *names])), paths)
     text = overview(models, None if alone else names)
     parts["index.html"] = parts["index.html"].replace('content="event-modeling-workshop"', f'content="event-modeling-workshop {VERSION}"', 1)
     called = (title or text.splitlines()[0][2:]).replace("&", "&amp;").replace("<", "&lt;")
@@ -3130,16 +3147,16 @@ def main(argv):
         found, notes_ = convert(argv[2:])
         together([m for m, _ in found])
         if out:
+            from tours import NAME, beside as tours_beside, parse as tours_of, told as told_tour
+            tours = tours_beside([a for a in argv[2:] if a.endswith(".html")])
             files = [pathlib.Path(out) / f"{slug(m['region'])}.md" for m, _ in found]
-            there = [f.name for i, f in enumerate(files) if f.exists() or f in files[:i]]
+            there = [f.name for i, f in enumerate([*files, *[pathlib.Path(out) / NAME] * bool(tours)]) if f.exists() or f in files[:i]]
             if there:
-                sys.exit(f"{', '.join(there)}: already in {out}; give a fresh folder, so that no outline is overwritten")
+                sys.exit(f"{', '.join(there)}: already in {out}; give a fresh folder, so that nothing is overwritten")
             pathlib.Path(out).mkdir(parents=True, exist_ok=True)
             for f, (m, how) in zip(files, found):
                 f.write_text(write(m), encoding="utf-8")
                 print(f"{f}: {m['region']}" + (f", {how}" if how else "") + f"; {summary(m)}")
-            from tours import NAME, beside as tours_beside, parse as tours_of, told as told_tour
-            tours = tours_beside([a for a in argv[2:] if a.endswith(".html")])
             if tours:
                 (pathlib.Path(out) / NAME).write_text(tours, encoding="utf-8")
                 print(f"{pathlib.Path(out) / NAME}: {listed([told_tour(t) for t in tours_of(tours)[0]], 'and')}")

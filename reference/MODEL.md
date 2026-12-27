@@ -38,7 +38,7 @@ The numbers are for a domain of 3 workflows, 9 slices and 32 specs. The same dom
 
 One batch of changes per step or run, inside one domain.
 
-A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. (Claude Code and Cowork stop that: `GATE.md` → At the publish.) Nothing checks such an edit, and from then on the board says so to everyone who opens it, until a save has looked at it (`GATE.md` → A change past the gate). So do it only when it can't wait, and never when the overview names a newer version than `VERSION` in `model.py`; change one thing at a time, look for every other place that uses a name before you touch it, and tell the user.
+Without Python: `GATE.md` → Without Python.
 
 ## Checks
 

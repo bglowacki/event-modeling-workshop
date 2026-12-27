@@ -174,6 +174,19 @@ def test_what_to_read_stands_in_one_place():
     assert not wrong, "\n     ".join(["What to read:", *wrong])
 
 
+def test_the_plugin_reads_and_runs_its_own_without_asking():
+    """Claude Code asks before it reads a file outside the project or runs a script, and a plugin's own are no exception. This line lets a skill do both for a turn, once the user has agreed to the
+    skill. It covers the script only when the call is spelled as it is here, so each text that an agent begins with has to say so."""
+    call = 'python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"'
+    grant, say = f"allowed-tools: Read(/${{CLAUDE_PLUGIN_ROOT}}/**) Bash({call} *)", f"the script out: `{call}` and what follows."
+    for file in SKILLS.glob("*/SKILL.md"):
+        text = file.read_text(encoding="utf-8")
+        top, body = re.fullmatch(r"---\n(.*?)\n---\n(.*)", text, re.S).groups()
+        assert re.findall(r"^allowed-tools:.*$", top, re.M) == [grant] and body.count(say) == 1, name_of(file)
+    wrapper = (ROOT / ".claude-plugin" / "agents" / "event-model-reviewer.md").read_text(encoding="utf-8")
+    assert f"its script out: `{call}` and what follows." in wrapper, wrapper
+
+
 def test_every_file_is_reached():
     """What no skill and no reviewer names, nobody will ever read."""
     named = set().union(*(files_named(f.read_text(encoding="utf-8")) for f in AGENTS_READ if f.parent != REFERENCE))
@@ -275,6 +288,8 @@ def test_the_packages_for_claude_ai_hold_all_they_link_to():
             for text in sorted(own.rglob("*.md")):
                 for to in [(text.parent / t).resolve() for t in re.findall(r"\]\(([^)\s]+)\)", text.read_text(encoding="utf-8")) if not re.match(r"https?:|_blob/|#", t)]:
                     dead += [] if to.exists() and own in to.parents else [f"{text.relative_to(own.parent)} links to {to}"]
+            top = (own / "SKILL.md").read_text(encoding="utf-8")
+            assert "CLAUDE_PLUGIN_ROOT" not in top and top.count('python3 "${CLAUDE_SKILL_DIR}/reference/model.py"') == 2 and (own / "reference" / "model.py").is_file(), own
         assert len(packages) == len([*SKILLS.glob("*/SKILL.md")]) and not dead, dead
 
 
