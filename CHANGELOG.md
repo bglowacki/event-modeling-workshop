@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.75.4: a whole model in the first session
+
+A workshop takes one step per session. By its own estimate that is eight to ten sessions until a model is finished, and until the last of them nobody has anything to build from.
+
+- **A first pass** takes one small workflow, three to six slices, through all seven steps in one session. There are five rounds with a question or two each, and Claude's own suggestion beside them. The board shows what has been settled after every round. The steps and their order are the method's, and only the workflow is small.
+- **What the user decides, and what follows from it.** They say what happens, who sees what, whose it is and what can stand in the way. The commands behind the buttons and the views behind the screens follow from that, so Claude draws them and has them checked.
+- **It ends with the check,** as any model does: no warnings, and no field without a source. What the pass left out stands at the top of the board as a question.
+- **Setup offers it** where nothing of a domain is modeled yet. Everything after that goes on one step a session, as before.
+
+### On an existing board
+
+Nothing changes.
+
+### Checked, and not
+
+- **Gone through by hand** once, with the script alone: a library that lends books, in five rounds. No save stopped for something that was right, and the check found a field on a screen that nothing brought there.
+- **Not checked:** what an agent makes of the text, and what a user thinks of it.
+
 ## 0.75.3: one question instead of thirteen
 
 Claude Code asks before it reads a file outside the project, and before it runs a script. A plugin's own files and script are no exception, and this one has a lot of both. And what Claude Code offers against that, *don't ask again for `python3`*, lets any Python run.

@@ -33,7 +33,7 @@ They come with five questions:
 
 One says what one wants, or points at the code, and out of that comes a model that the team agrees on and an agent can build from.
 
-- **Making it:** a workshop with Claude, one step a session, from the first events to the rules; or a model worked out from the code, a workflow at a time, that its user then goes through.
+- **Making it:** a workshop with Claude, from the first events to the rules: one small workflow in the first session, then one step a session; or a model worked out from the code, a workflow at a time, that its user then goes through.
 - **Keeping it true:** a review against the method's rules, a look for signs of design problems, a save that stops what doesn't hold together, and runs that bring in what has changed in the code.
 - **Using it:** the team reads the board, anybody asks it, and a slice with its specs is handed over to be built.
 
