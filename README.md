@@ -116,7 +116,7 @@ The skills follow Event Modeling as its author describes it, and say so rule by 
 
 - **You propose, Claude critiques** (Coach mode, the default), or Claude drafts and you attack it (Pair), or you dictate (Scribe).
 - **One step per session**, following Event Modeling's seven steps (Brainstorming → The Plot → The Story Board → Identify Inputs → Identify Outputs → Apply Conway's Law → Elaborate Scenarios), plus Setup and an optional Model → code, each ending on an explicit completion criterion.
-- **Coaching in rounds, assumptions and reversals:** in Coach mode Claude drafts its own answer privately, then leads each step through small rounds of questions, one lens at a time (what goes right, what goes wrong, validation, what matters to the business…), with an expected range instead of a minimum count, and shows its reference at the end of the step; blocking questions can get a marked assumption; a reversed decision triggers a knock-on check.
+- **Coaching in rounds, assumptions and reversals:** in Coach mode Claude drafts its own answer privately, then leads each step through small rounds of questions, one lens at a time (what goes right, what goes wrong, what gets turned down, what matters to the business…), with an expected range instead of a minimum count, and shows its reference at the end of the step; blocking questions can get a marked assumption; a reversed decision triggers a knock-on check.
 - **A durable record**: the board, a session log, and a glossary and ADRs via `domain-modeling`, kept in the system's repo or in claude.ai Project docs.
 
 ## inverse-event-modeling

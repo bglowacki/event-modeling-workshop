@@ -31,7 +31,7 @@ The prompt that dispatches you gives:
 
    On a Whiteboard, the outline was made from the saved model, and the board's elements lie beside it; where they differ, the board counts. There, give `check` the folder alone: no page names the other domains, and without them no end is compared.
 3. **Then read the domain's outline whole;** it is short, and it is what you review. Go through every element within the steps in scope for what takes a reader:
-   - each event, those that only a scenario's *then* shows included: something changed (a read, a lookup or a log line is **Not a state change**), and its name says what happened, in business words (else **Not business language**);
+   - each event, those that only a scenario's *then* shows included: something changed (a read, a lookup, a refusal or a log line is **Not a state change**), and its name says what happened, in business words (else **Not business language**);
    - each outside event: a view of ours reads it or, when it is another domain's, a scenario is given it (else **No destination**);
    - each command: it asks for a change, in business words (one that only reads is **Read as command**);
    - each screen: every field on it is one that a view shows there, or that somebody enters for the command (else **Untraced field**), and every action sends a command, unless it changes nothing (else **Unlinked action**);

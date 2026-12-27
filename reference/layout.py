@@ -741,7 +741,8 @@ class Region:
                 apart = [n for n in names[1:] if n not in read and any(n in t for t in thens) and any(names[0] in t for t in thens) and not any(n in t and names[0] in t for t in thens)]
                 if apart:
                     out.append(f"Command '{mo['command']}': {', '.join(apart)} never appear in a scenario together with {names[0]}. "
-                               "Alternative outcomes belong in the specs; the timeline shows one path")
+                               "Alternative outcomes belong in the specs; the timeline shows one path. "
+                               "One that only says that the command was refused is no event: `then refused: <why>`")
             if step_of(wf) >= 7 and bare:
                 self.told.update(bare)
                 out.append(f"No scenario yet in '{wf['name']}': {', '.join(bare)}")
