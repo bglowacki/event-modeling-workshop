@@ -37,7 +37,7 @@ When a skill offers more at its end, such as a review, leave that out: the demo 
 
 ## The end
 
-- **Their own system.** `/event-modeling-workshop:inverse-event-modeling <domain>`, in its repository, makes the first model of what is there, a workflow at a time. What isn't built yet begins with *let's model <it>*.
+- **Their own system.** `/event-modeling-workshop:inverse-event-modeling <domain>` (or `/inverse-event-modeling <domain>` in Antigravity), in its repository, makes the first model of what is there, a workflow at a time. What isn't built yet begins with *let's model <it>*.
 - **The board.** Ask whether it can go, or stays to play with. Delete it only on their word, and nothing else.
 
 Where this skill was added by itself, the others aren't there: [`MODEL.md`](../../reference/MODEL.md) says how a board is asked and changed, [`SMELLS.md`](../../reference/SMELLS.md) what to look for.

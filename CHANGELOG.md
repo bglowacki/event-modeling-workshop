@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.75.0: the plugin runs in Google Antigravity
+
+Contributed by [@qarol](https://github.com/qarol) in [#50](https://github.com/bglowacki/event-modeling-workshop/pull/50).
+
+- **Antigravity installs it as a plugin of its own,** with all seven skills and the reviewer (README → Install (Antigravity)).
+- **A board can be local.** Without artifacts, it is a folder or one HTML file in the repository. `PAGE.md` → Local board says how it is found, changed and made again.
+- **The reviewer's instructions** are in `reference/REVIEWER.md`. Claude Code and Antigravity each have a short agent file that leads there, with only the tools that read.
+- **`model.py`** says how a copy in Antigravity gets its update.
+
+### On an existing board
+
+Nothing changes.
+
 ## 0.74.0: `migrate` sorts out the old `???`
 
 Since 0.73 a `???` says only that nobody knows yet. On a board from before, it also stands for what the code does without a name for it, and for what isn't built.

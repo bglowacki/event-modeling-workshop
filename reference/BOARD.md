@@ -8,7 +8,7 @@ One artifact per project holds the event models of its domains. The board shows 
 
 Before creating anything, find the project board, in this order:
 
-1. **A link** the user gives, or one the project keeps: in the repository's `CLAUDE.md` or `AGENTS.md`, or in the docs of a claude.ai Project (search them for `event model`). Where those notes say which of several boards counts, that one counts.
+1. **A link or local path** the user gives, or one kept in `CLAUDE.md`, `AGENTS.md`, or claude.ai Project docs (search for `event model`; where those say which board counts, it counts). Without artifacts: `PAGE.md` → Local board.
 2. **Search:** have Artifact list the artifacts whose title or description holds `event model`, and those that hold the name of the domain, the project or the system. One clear match: use it. Several, or an unclear one: ask the user which one.
 3. **Ask before creating:** when there are event model boards and none of them has this domain, ask whether it joins one. One board holds the models of many systems, from many repositories, so a repository that is new to it is no reason for a second board.
 4. **Create:** only when there is none, or the user wants a separate one. `PAGE.md` → Making it says how, and what else there is to do then.

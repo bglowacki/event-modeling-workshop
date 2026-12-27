@@ -360,8 +360,12 @@ def test_it_is_asked_before_whatever_publishes():
 
 def test_the_reviewer_can_only_read():
     """Its tools are named one by one, so that no tool it wasn't meant to have gets in, whatever a session offers."""
-    head = (ROOT / "agents" / "event-model-reviewer.md").read_text().split("---")[1]
-    assert set(re.search(r"^tools: (.*)$", head, re.M)[1].split(", ")) == {"Read", "Grep", "Glob", "Bash", "PowerShell"} and "disallowedTools" not in head
+    claude = (ROOT / ".claude-plugin" / "agents" / "event-model-reviewer.md").read_text().split("---")[1]
+    assert set(re.search(r"^tools: (.*)$", claude, re.M)[1].split(", ")) == {"Read", "Grep", "Glob", "Bash", "PowerShell"} and "disallowedTools" not in claude
+    assert json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["agents"] == ["./.claude-plugin/agents/event-model-reviewer.md"]
+    agy = (ROOT / "agents" / "event-model-reviewer.md").read_text().split("---")[1]
+    tools = set(re.findall(r"^  - (\S+)$", agy.split("\ntools:\n", 1)[1], re.M))
+    assert tools == {"read_file", "run_command"} and "inheritMcp: false" in agy
 
 
 if __name__ == "__main__":

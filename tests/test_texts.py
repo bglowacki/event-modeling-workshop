@@ -9,8 +9,8 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-REFERENCE, SKILLS, REVIEWER = ROOT / "reference", ROOT / "skills", ROOT / "agents" / "event-model-reviewer.md"
-AGENTS_READ = [*sorted(REFERENCE.glob("*.md")), *sorted(SKILLS.rglob("*.md")), REVIEWER]
+REFERENCE, SKILLS, REVIEWER = ROOT / "reference", ROOT / "skills", ROOT / "reference" / "REVIEWER.md"
+AGENTS_READ = [*sorted(REFERENCE.glob("*.md")), *sorted(SKILLS.rglob("*.md"))]
 TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md", "site/README.md"))]      # not the changelog: it tells of the texts as they were
 PAGES = "https://bglowacki.github.io/event-modeling-workshop/"      # where GitHub Pages serves this repository, file by file, as it is on main
 SCRIPTS = [*sorted(REFERENCE.glob("*.py")), *sorted((ROOT / "hooks").glob("*.py")), *sorted((ROOT / "tests").glob("*.py"))]
@@ -91,7 +91,7 @@ steps = lambda file: [*file.parent.glob("steps/*.md"), *file.parent.glob("stages
 def reads(job):
     """The whole files that a job makes an agent read before it can start: its skill, or the reviewer's instructions; the longest of its steps; and what those say to read first."""
     name, _, code = job.partition(", ")
-    file = REVIEWER if name == REVIEWER.stem else SKILLS / name / "SKILL.md"
+    file = REVIEWER if name == "event-model-reviewer" else SKILLS / name / "SKILL.md"
     first = files_named(said(file, "Read first"))
     assert first, f"{name_of(file)} doesn't say what to read first"
     assert not code or "EXTRACTION.md" in said(file, "Only when needed")
@@ -178,6 +178,9 @@ def test_every_file_is_reached():
     """What no skill and no reviewer names, nobody will ever read."""
     named = set().union(*(files_named(f.read_text(encoding="utf-8")) for f in AGENTS_READ if f.parent != REFERENCE))
     assert not {f.name for f in REFERENCE.glob("*.md")} - named, {f.name for f in REFERENCE.glob("*.md")} - named
+    for wrapper in (ROOT / "agents" / "event-model-reviewer.md", ROOT / ".claude-plugin" / "agents" / "event-model-reviewer.md"):
+        lines = wrapper.read_text(encoding="utf-8").splitlines()
+        assert "REVIEWER.md" in "\n".join(lines) and len(lines) <= 20, wrapper
 
 
 def test_the_readme_lists_what_is_there():

@@ -1164,7 +1164,7 @@ def stamped(folder, made=None, wrote=None):
 
 
 def test_a_board_names_the_version_that_made_it():
-    assert M.VERSION == json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+    assert M.VERSION == json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"] == json.loads((ROOT / ".antigravity-plugin" / "plugin.json").read_text())["version"]
     d = folder()
     cli("page", d / "b", *SAMPLE)
     cli("page", d / "one.html", *SAMPLE)
@@ -1302,6 +1302,9 @@ def test_how_a_copy_gets_its_update():
     assert M.update(At(home / "cache" / "event-modeling-workshop" / "event-modeling-workshop" / "0.68.0")) == code
     assert M.update(At(home / "cache" / "our-tools" / "event-modeling-workshop" / "0.68.0")) == "`/plugin marketplace update our-tools` in Claude Code"      # handed on by a marketplace of somebody else
     assert M.update(At(home / "synced" / "da302ca6" / "event-modeling-workshop")) == web
+    repo = json.loads((ROOT / ".antigravity-plugin" / "plugin.json").read_text())["repository"]
+    assert M.update(At("/home/ann/.gemini/config/plugins/event-modeling-workshop")) == f"`agy plugin install {repo}` in Antigravity"
+    assert M.update(At("/home/ann/proj/.agents/plugins/event-modeling-workshop")) == f"replace the workspace copy in `.agents/plugins/event-modeling-workshop` (or install globally with `agy plugin install {repo}`)"
     assert M.update(At("/home/ann/event-modeling-workshop")) == f"{code}, or {web}, wherever it was added"
     assert "uploaded" in M.update(package) and "Customize > Skills" in M.update(package)
     assert json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())["name"] == "event-modeling-workshop"      # which is what the command names
