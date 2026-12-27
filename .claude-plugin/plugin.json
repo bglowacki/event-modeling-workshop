@@ -7,6 +7,9 @@
   },
   "repository": "https://github.com/bglowacki/event-modeling-workshop",
   "license": "MIT",
+  "agents": [
+    "./.claude-plugin/agents/event-model-reviewer.md"
+  ],
   "keywords": [
     "event-modeling",
     "event-sourcing",

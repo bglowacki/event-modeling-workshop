@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "event-modeling-workshop",
+  "displayName": "Event Modeling Workshop",
+  "version": "0.70.0",
+  "description": "Event Modeling for real systems: collaborative workshop, inverse modeling from code and OpenSpec, rule review, smell checks, edits, and board queries.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Let's model how our town gives out parking permits.",
+    "/inverse-event-modeling",
+    "/demo"
+  ],
+  "author": {
+    "name": "Bartosz Glowacki"
+  },
+  "homepage": "https://github.com/bglowacki/event-modeling-workshop#install-antigravity",
+  "repository": "https://github.com/bglowacki/event-modeling-workshop",
+  "license": "MIT",
+  "keywords": [
+    "event-modeling",
+    "event-sourcing",
+    "cqrs",
+    "ddd",
+    "workshop",
+    "modeling",
+    "openspec"
+  ]
+}

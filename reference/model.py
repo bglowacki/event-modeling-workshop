@@ -802,6 +802,10 @@ def update(home=HERE.parent):
     installed in Claude Code hides the one from claude.ai."""
     if (home / "SKILL.md").is_file():
         return "this copy is a single skill that was uploaded to claude.ai and gets none, so remove it there under Customize > Skills, and add the plugin"
+    if "/.gemini/config/plugins/" in home.as_posix():
+        return "`agy plugin install https://github.com/bglowacki/event-modeling-workshop` in Antigravity"
+    if "/.agents/plugins/" in home.as_posix():
+        return "replace the workspace copy in `.agents/plugins/event-modeling-workshop` (or install globally with `agy plugin install https://github.com/bglowacki/event-modeling-workshop`)"
     at = re.search(r"/plugins/(?:cache/([^/]+)|synced)/", home.as_posix())
     code, web = f"`/plugin marketplace update {at and at[1] or 'event-modeling-workshop'}` in Claude Code", "*Check for updates* under Customize > Plugins on claude.ai"
     return f"{code}, or {web}, wherever it was added" if not at else code if at[1] else web

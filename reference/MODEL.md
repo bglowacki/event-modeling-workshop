@@ -34,7 +34,7 @@ The numbers are for a domain of 3 workflows, 9 slices and 32 specs. The same dom
 
    **It was refused:** somebody has changed the board since. Get the files again and `open` them into the same folder, with their version. Your edit is put on them, and what changed meanwhile is said (where both changed the same line: `GATE.md` → When the board has changed meanwhile). Read that, save, and publish; refused once more, do the same once more. Never send the files you have over a newer version: claude.ai compares only the number, so what the other one changed would be gone, and the board would look whole.
 
-**A Whiteboard** has no `index.html` to open. Keep the outline as it is before you change it, `cp ordering.md was.md`, save it with `model.py save ordering.md --was was.md --by <skill>`, and draw it (`WHITEBOARD.md` → Drawing it).
+**A Whiteboard** has no `index.html` to open: `cp ordering.md was.md`, `model.py save ordering.md --was was.md --by <skill>`, then draw (`WHITEBOARD.md` → Drawing it). **A local board** (no artifacts): `PAGE.md` → Local board.
 
 One batch of changes per step or run, inside one domain.
 
