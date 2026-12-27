@@ -80,7 +80,7 @@ Each kind has a fill of its own and a fixed start to its text:
 | Assumption | `#D0BFFF` | `Assumed:` |
 | Accepted smell | `#DEE2E6` | `Accepted:` |
 
-A `???` placeholder (`#ADB5BD`) is a card in the blueprint, not a note; it is listed here because a reader looking for what is unsettled wants it too.
+A `???` placeholder is a card in the blueprint, in the colour of its kind, not a note; it is listed here because a reader looking for what is unsettled wants it too.
 
 **What people add themselves** is theirs: comments on a page, sticky notes and votes on a Whiteboard. Read them when a session starts and when asked what is open, and carry what they settle or ask into the model as a decision or an open question. Leave the originals for the person to remove. Reply in a thread or resolve it only when the user asks.
 

@@ -4,7 +4,7 @@
   --ground:light-dark(#fff,#131417);--band:light-dark(#f2f2f0,#1d1f23);--ink:light-dark(#15171a,#f6f5f1);
   --soft:light-dark(#5b5f66,#a6aab0);--line:light-dark(#868b91,#666b73);--rule:light-dark(#dcdcd9,#33363c);--bad:light-dark(#c2121a,#ff7a7a);
   --sent:light-dark(#d97400,#ffa94d);--called:light-dark(#1f86dc,#74c0fc);
-  --event:#ffa94d;--command:#74c0fc;--view:#8ce99a;--ui:light-dark(#fff,#e8e8e4);--action:#99e9f2;--question:#ffe066;--problem:#f783ac;--ghost:#adb5bd;--on:#15171a;
+  --event:#ffa94d;--command:#74c0fc;--view:#8ce99a;--ui:light-dark(#fff,#e8e8e4);--action:#99e9f2;--question:#ffe066;--problem:#f783ac;--on:#15171a;
   --narrow:"Barlow Semi Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -64,7 +64,7 @@ main{flex:1;min-height:0;display:flex}
 .land #key,.stage:has(#board:empty) #key{display:none}
 #key:not(.set){visibility:hidden}      /* until its typeface has come: in another one its lines break elsewhere, and its entries would jump */
 #key b{display:inline-grid;place-items:center;min-width:17px;height:17px;margin-inline-end:5px;border-radius:15px;background:var(--question);color:var(--on);font:600 13px/1 var(--narrow)}
-#key b.problem{background:var(--problem);padding:0}#key b.gap{background:#c2121a;color:#fff}#key b.ghost{padding:0 3px;border-radius:4px;background:var(--ghost);outline:1.5px dashed var(--on);outline-offset:-1.5px}
+#key b.problem{background:var(--problem);padding:0}#key b.gap{background:#c2121a;color:#fff}#key b.ghost{padding:0 3px;border-radius:4px;background:none;color:var(--ink);outline:1.5px dashed;outline-offset:-1.5px}
 #key .dot{display:inline-grid;margin-bottom:3px;margin-inline-end:5px;vertical-align:middle}#key>:has(.processor){margin-inline-end:8px}      /* what comes after the automation is the page's own */
 #key svg{position:static;width:22px;height:12px;margin-inline-end:5px;vertical-align:-2px}#key path.rule{stroke:var(--ink);stroke-width:2.6;stroke-dasharray:1 6;stroke-linecap:round}
 #key .ways{display:flex;gap:10px}#key .keys{display:flex;gap:12px;margin-inline-start:auto}#key kbd{margin-inline-end:4px;padding:0 4px;border:1px solid var(--line);border-radius:4px;color:var(--ink);font:600 13px var(--narrow)}
@@ -117,7 +117,7 @@ path.miss{stroke-dasharray:5 5}
 .card{padding:9px 11px 10px;color:var(--on);font:600 16px/1.14 var(--narrow);font-variant-ligatures:none}
 .event{--fill:var(--event);background:var(--fill)}.command{--fill:var(--command);background:var(--fill)}.view{--fill:var(--view);background:var(--fill)}
 .screen,.caller,.processor{--fill:var(--ui);background:var(--fill);box-shadow:inset 0 0 0 1.5px var(--on)}
-.card.ghost{--fill:var(--ghost);background:var(--fill);outline:1.5px dashed var(--on);outline-offset:-1.5px}.card.ghost:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+.card.ghost{box-shadow:none;outline:1.5px dashed var(--on);outline-offset:-1.5px}.card.ghost:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 .card span{display:block;font-weight:500;font-size:14px;line-height:1.24;margin-top:4px}
 .card u{text-decoration:none;border:1px solid var(--on);border-radius:4px;padding:0 4px}
 .card span.does{margin-top:0}      /* what a person does there stands under the screen's name, not against it */
@@ -132,12 +132,12 @@ path.miss{stroke-dasharray:5 5}
 .spec span{display:block;margin-top:3px;border-radius:4px;padding:3px 6px 4px;font-size:14px;line-height:1.16;color:var(--on)}
 .spec span:first-of-type{margin-top:7px}
 .spec i{font-style:normal;font-weight:500}.spec small{display:block;font-size:13px;font-weight:500;margin-top:1px}
-.spec .ghost{--fill:var(--ghost);background:var(--fill)}.spec .no,.spec .none{color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.spec .ghost,.chip.ghost{box-shadow:none;outline:1px dashed;outline-offset:-1px}.spec .no,.spec .none{color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
 
 /* Around what is lit only the fills fade, on two levels: the neighbours of it, and everything else. No text does. */
 .lit :is(.card,.chip):not(.core){color:var(--soft);background:color-mix(in srgb,var(--fill) 16%,var(--ground))}
 .lit :is(.card,.chip).far:not(.core){color:var(--ink);background:color-mix(in srgb,var(--fill) 45%,var(--ground))}
-.lit :is(.card,.chip):not(.core):is(.screen,.caller,.processor):not(.ghost){background:var(--ground);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 45%,var(--ground))}
+.lit :is(.card,.chip):not(.core):is(.screen,.caller,.processor){background:var(--ground)}.lit :is(.card,.chip):not(.core,.ghost):is(.screen,.caller,.processor){box-shadow:inset 0 0 0 1.5px color-mix(in srgb,currentColor 45%,var(--ground))}
 .lit .card.ghost:not(.core):not(:focus-visible){outline-color:currentColor}
 .lit .card:not(.core) em{background:color-mix(in srgb,var(--action) 16%,var(--ground))}.lit .card:not(.core) u{border-color:currentColor}
 .lit .card:not(.core)[data-mark]::after{background:var(--band);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--soft)}
@@ -177,7 +177,6 @@ path.miss{stroke-dasharray:5 5}
 .marks .late{color:var(--ink)}.open{border-radius:4px;padding:0 5px;background:var(--question);color:var(--on);font:600 13px/1.2 var(--narrow)}
 #ruler .open{display:none;margin-top:3px}.marked #ruler .open{display:block}
 .tile>.chip{display:block;width:fit-content;max-width:100%;margin-top:3px;border-radius:4px;padding:2px 6px 3px;color:var(--on);font:500 13px/1.12 var(--narrow);font-variant-ligatures:none;transition:background-color .14s,color .14s}
-.chip.ghost{--fill:var(--ghost);background:var(--fill)}
 .lit .chip.core{box-shadow:0 0 0 2.5px var(--ink)}
 :is(.lit,.alone) .chip.cur{position:relative;z-index:1;box-shadow:0 0 0 2px var(--ground),0 0 0 5px var(--ink)}
 
@@ -285,7 +284,7 @@ button.row:hover,.now,.row[aria-pressed=true]{background:var(--band)}
 .row b{font-weight:500}.row b.lead{font:700 16px/1.25 var(--narrow)}.row strong{font-weight:600}      /* a name; that of a workflow; and the first words of a line that goes on */
 .no{color:var(--bad)!important;font-weight:600}
 .step{display:flex;align-items:center;gap:10px;min-height:40px;padding-block:5px;font-weight:500}.step.now{font-weight:600}.step small{font-weight:400}
-.dot{flex:none;width:14px;height:14px;border-radius:4px}.dot.screen,.dot.caller,.dot.processor{background:var(--ui);box-shadow:inset 0 0 0 1.5px var(--soft)}.dot.ghost{background:var(--ghost)}
+.dot{flex:none;width:14px;height:14px;border-radius:4px}.dot.screen,.dot.caller,.dot.processor{background:var(--ui);box-shadow:inset 0 0 0 1.5px var(--soft)}.dot.ghost{box-shadow:none;outline:1.5px dashed var(--on);outline-offset:-1.5px}
 .dot.processor{display:inline-grid;place-items:center;color:var(--on)}.dot.processor::before{content:"⚙";font:500 13px/1 var(--narrow)}
 .gwt{margin:14px 0 0}
 .gwt dt{margin-block:14px 3px}

@@ -93,7 +93,7 @@ A comment, or on a Whiteboard a sticky note or a vote, that a person put on the 
 _Avoid_: finding
 
 **Placeholder**:
-A grey `???` card at the moment in the story where something is missing, has no name yet, or happens in the code without one, so it can be discussed there; the one extension mark that stands in for a method element.
+A `???` card at the moment in the story where something is missing, has no name yet, or happens in the code without one, so it can be discussed there. Its colour says what it is, as every card's does; the `???` and a dashed line say that it isn't settled.
 _Avoid_: stub, ghost card
 
 **Status strip**:

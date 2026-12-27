@@ -30,7 +30,7 @@ What it shows of the plugin's rules:
 
 - **One slice per pattern instance:** *Accept the order* is a whole translation: the restaurant's event in its own lane, the to-do list it feeds, the processor, our command and our event, under one name.
 - **A processor that calls another domain:** *Place the restaurant order* and *Create the shipment* send a command that stands in Restaurant's and in Courier's outline. So here the ⚙ only says whom it calls, and the answer comes back as that system's event. Had somebody else run those two, the command would stand here.
-- **To-do lists the code doesn't name:** the saga keeps them as its own state, so they are grey `???` views, with one naming note.
+- **To-do lists the code doesn't name:** the saga keeps them as its own state, so they are `???` views, with one naming note.
 - **A refusal:** an order already rejected can't be accepted, and the scenario says why.
 - **Findings the code really has:** a command nothing sends (`MarkOrderAsPayedCommand`, with a `???` trigger), rejected orders still shown as placed, collected orders shown as prepared, a manager page that says TODO.
 - **Specs from the project's own tests,** and one note for all the scenarios no test covers.

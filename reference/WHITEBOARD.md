@@ -67,7 +67,7 @@ What the marks mean is in `PICTURE.md` → Notation; the script draws them, and 
 | Problem | `shape`, `kind: "rounded"`, `color: "#F783AC"`, `size: "small"`, `textAlign: "left"` |
 | Open question | `shape`, `kind: "rounded"`, `color: "#FFE066"`, `size: "small"`, `textAlign: "left"` |
 | Assumption | `shape`, `kind: "rounded"`, `color: "#D0BFFF"`, `size: "small"`, `textAlign: "left"` |
-| Placeholder | `shape`, `kind: "rounded"`, `color: "#ADB5BD"`, text starting with `??? ` |
+| Placeholder | as its kind above, text starting with `??? `, an automation's with `⚙ ??? `. Up to 0.71.0 it was grey (`#ADB5BD`); such a board reads as before |
 | Accepted smell | `shape`, `kind: "rounded"`, `color: "#DEE2E6"`, `size: "small"`, `textAlign: "left"` |
 | Status strip | `shape`, `color: "#DEE2E6"`, `size: "small"` |
 | Summary card | `shape`, `kind: "rect"`, `color: "#FFFFFF"`, `size: "small"`, `textAlign: "left"` |

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.72.0: a `???` card has the colour of what it is
+
+A `???` card was grey, whatever it stood for. On the example, the to-do lists that the code gives no name are views, and each stands between an event and an automation. In grey, nine chains that are whole looked broken.
+
+- **The colour says what a card is,** always: a `???` view is green, an event orange, a command blue, a screen and an automation white. The `???` and a dashed line round the card say that it isn't settled. It is so on the timeline, on the slice map, in specs, in the panel and in the search, and on a Whiteboard, which has no dashed line.
+- **An automation stays one.** `processor ???` and `caller ???` were read without their kind and saved as `screen ???`. An edit of anything else in the outline was enough for that. A slice whose unnamed automation reads a to-do list also stopped `show` with an error.
+- **A command shows its `???`.** The outline kept it, and both the page and the Whiteboard drew the command as if it were settled.
+- **The search and a screen reader** say the kind first: *View, not in code*. `notes` tells screens, callers and automations apart.
+
+### On an existing board
+
+`save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is, but for an automation or a caller that was saved as a screen before: nothing tells it from a screen any more, so put `processor` back by hand. A Whiteboard gets the colours when it is drawn the next time, and one with grey cards reads as before, but for a caller, which a Whiteboard can't tell from a screen.
+
 ## 0.71.0: a heading can be told from a name
 
 Beside the board, a heading was hard to tell from what stands under it. In the panels of the example and the made-up shop, 1,308 of 1,427 section headings were in grey over text in ink. In the Contents, a workflow began further left than the domain it belongs to.

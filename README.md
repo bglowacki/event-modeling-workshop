@@ -84,7 +84,7 @@ They work together, step by step: extract a step (which reviews and fixes itself
 The skills follow Event Modeling as its author describes it, and say so rule by rule: [`reference/PATTERNS.md`](reference/PATTERNS.md) holds the method, each rule with its source ([*What is it?*](https://eventmodeling.org/posts/what-is-event-modeling/), [*Traditional Systems*](https://eventmodeling.org/posts/event-modeling-traditional-systems/), the [cheat sheet](https://eventmodeling.org/posts/event-modeling-cheatsheet/)). Whatever we add is in [`reference/CHECKLIST.md`](reference/CHECKLIST.md) → Extension, with the reason we keep it, and is drawn apart from the model:
 
 - **a region per domain** on one project board, with a **Landscape** that draws what crosses between them and who works in each, and a check that both ends agree;
-- **findings** (problems, open questions, assumptions) in a band of their own, and grey `???` **placeholders** for what is missing or has no name yet;
+- **findings** (problems, open questions, assumptions) in a band of their own, and `???` **placeholders**, in the colour of what they are, for what is missing or has no name yet;
 - a **workflow index** with each step's state, and a **summary card** per workflow;
 - **slice status**, and the action **pills** on the wireframes;
 - for models built from code: **drift** between specs and code, **watermarks**, and names and part lanes taken from the code until the workshop settles them;

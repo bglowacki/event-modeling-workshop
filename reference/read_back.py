@@ -10,7 +10,7 @@ import json
 import pathlib
 import re
 
-from layout import COLORS, STATUS
+from layout import COLORS, STATUS, gear_of
 
 KIND = {COLORS[k]: k for k in ("command", "event", "view", "placeholder", "action", "problem", "question", "assumption", "summary")}      # the grey of a status row is an accepted smell's too
 KIND.update(blue="command", orange="event", peach="event", green="view", gray="placeholder", pink="problem", yellow="question", purple="assumption")      # as a person picks them from the palette
@@ -322,7 +322,8 @@ class Drawing:
                 owner[e.id] = by[0].id
         moments, sent = [], set()
         for c in commands:
-            mo = {"command": called(c)[0]}
+            name, ghost = called(c)
+            mo = {"command": name, **({"placeholder": True} if ghost else {})}
             t = next((a for a in actors if c.id in self.out.get(a.id, [])), None)
             if t:
                 sent.add(t.id)
@@ -339,7 +340,7 @@ class Drawing:
             mo = {"view": name, **({"placeholder": True} if ghost else {}), "fed_by": [called(e)[0] for e in self.fed_by(v, events + copies)]}
             read = [a for a in actors if a.id in self.out.get(v.id, []) and a.id not in sent]
             readers |= {a.id for a in read}
-            read = [a for a in read if not any(o["trigger"].get("processor") and o["trigger"].get("processor") == who[a.id].get("processor") and o["trigger"].get("reads") == name for _, o in moments if o.get("trigger"))]
+            read = [a for a in read if not any(gear_of(o["trigger"]) and gear_of(o["trigger"]) == gear_of(who[a.id]) and o["trigger"].get("reads") == name for _, o in moments if o.get("trigger"))]
             if read:                                                  # before 0.33.0 a processor stood over its to-do list too
                 mo["reader"] = who[read[0].id]
             moments.append((v, mo))
@@ -398,7 +399,8 @@ class Drawing:
         first, *more = words.split("\n")
         name, ghost = named(first) if bare(first) else ("no name", True)
         if name.startswith("\u2699"):
-            t = {"processor": name[1:].strip()}
+            name, ghost = named(name[1:])
+            t = {"placeholder": name, "kind": "processor"} if ghost else {"processor": name}
             calls = next((l[6:] for l in more if l.startswith("calls ")), None)
             t.update({"calls": calls} if calls else {})
         elif ghost:
@@ -434,7 +436,8 @@ class Drawing:
                     sp["refused"] = e.text[7:].lstrip(": ")
                 elif e.type == "shape" and e.text:
                     name, *fields = e.text.split("\n")
-                    sp[part].append({"name": bare(name), **({"kind": e.kind} if e.kind != "event" else {}), **({"fields": fields} if fields else {})})
+                    kind = "placeholder" if named(name)[1] else e.kind      # up to 0.71.0 its colour said so too
+                    sp[part].append({"name": bare(name), **({"kind": kind} if kind != "event" else {}), **({"fields": fields} if fields else {})})
             self.m["specs"].append(sp)
             self.used |= {h.id} | {e.id for e in mine}
 
@@ -456,7 +459,7 @@ class Drawing:
 
     def lanes(self):
         """Whose each lane is. People's stand above the axis, with the system's own; below it, a lane is another system's when no command stores an event there."""
-        lanes, gears = self.m["lanes"], [lane.text for lane, t in self.screens if "processor" in t]
+        lanes, gears = self.m["lanes"], [lane.text for lane, t in self.screens if gear_of(t)]
         guests = [lane.text for lane, t in self.screens if "caller" in t and lane.text != t["caller"]]
         system = max(dict.fromkeys(gears or guests), key=(gears or guests).count, default=None)
         for lane, t in self.screens:
