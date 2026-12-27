@@ -1073,7 +1073,7 @@ def test_a_wrong_word_is_told_the_right_one():
 def test_every_command_says_how_it_goes():
     """An agent that asks for help gets it, and so does one that only guesses a command."""
     listed = [l.split()[2] for l in M.__doc__.splitlines() if l.startswith("    python3 model.py ")]
-    assert len(M.uniq(listed)) == 14, listed
+    assert len(M.uniq(listed)) == 16, listed
     for c in M.uniq(listed):
         for ask in ((c, "--help"), (c, "-h"), ("help", c)):
             said = cli(*ask)
