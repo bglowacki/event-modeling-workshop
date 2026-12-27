@@ -90,6 +90,6 @@ A `???` placeholder (`#ADB5BD`) is a card in the blueprint, not a note; it is li
 - One batch of changes per step or run, inside one region.
 - The model is kept with the board (a page's files, a Whiteboard's own database). Nothing goes to the repository unless the user asks for a copy there.
 - A resolved note comes off the board once its decision is recorded, with any placeholder it alone needed: the save takes `--remove` for each (`GATE.md` → The save gate).
-- **Where one story runs through two domains,** the method's own form serves better: one region with a swimlane for each part (`PAGE.md` → Merging domains). Offer it when a region's story makes no sense without the other's.
+- **Where one story runs through two domains,** the method's own form serves better: one region with a swimlane for each part (`PAGE.md` → Merging domains). Offer it when a region's story makes no sense without the other's, or its rules keep resting on the other's events.
 - A publicly shared, read-only board: say so, start a new working board seeded from it, and name the replaced board in the new one.
 - **Before a migration,** send the user a copy of the board as it was: the outlines, and on a Whiteboard its listing (`WHITEBOARD.md` → Hygiene).

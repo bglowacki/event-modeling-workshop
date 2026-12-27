@@ -7,7 +7,7 @@ import re
 NAME = r'(?:"(?P<q>[^"]+)"|(?P<n>.+?))'
 POINTS = {                                                            # where a line names something that stands elsewhere
     "a typo after `from`, `given`, `when` or `then`": rf"\s+- (?:from|given|when|then) (?!refused|nothing|no events){NAME}(?= \{{|$)",
-    "a typo after `reads`": rf"\s+- processor .*? reads {NAME}$",
+    "a typo after `reads`": rf"\s+- processor .*? reads {NAME}(?= calls |$)",
     "a typo after `calls`": rf"\s+- processor .* calls {NAME}$",
     "a typo in who calls": rf"\s+- caller {NAME}(?=: |$)",
     "a typo in whose screen it is": r"\s*- screen .*? \((?P<n>[^()]+)\)(?=:| \[|$)",

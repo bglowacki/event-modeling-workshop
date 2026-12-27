@@ -8,7 +8,9 @@ The method draws one blueprint of a system and divides its events into swimlanes
 
 - the user asked for one board per project, with a region per domain;
 - a region is small enough to verify, and to hand to the team that owns it;
-- another domain's events are treated as an outside system's are, so they reach this one through a translation, and with both ends on one board, `model.py check` can tell whether they agree.
+- with both ends of what crosses on one board, `model.py check` can tell whether they agree.
+
+**What stays as the method has it:** domains of ours are parts of one system, and so swimlanes of one blueprint. Another domain's events stand in a lane of their own at the bottom, feed our views, and may be a *given* of our rules like any event that happened before. Only what a third party says has to be taken in first, by a translation. Between two systems of ours that are to stay apart one can do the same, but that is a choice and no rule. A processor that calls another domain has its command there; what we ask a third party for is a command here. When one story runs through two regions, one region with a swimlane for each part serves better (`BOARD.md` → Hygiene).
 
 Work happens in one region at a time.
 
@@ -32,7 +34,7 @@ A Whiteboard can also draw a block per workflow, when the user asks for it (`WHI
 - **Middle:** commands and views, between their triggers and their events.
 - **Bottom:** the events. Before Apply Conway's Law, in one swimlane for the domain; after it, one swimlane per autonomous part a team owns. Below them, a swimlane per other domain or outside system whose events this one reads, named after it.
 - **Connections** follow the patterns (`PATTERNS.md` → The four patterns): trigger → command → event; event → view → screen or ⚙ → command. An outside event goes into a view of ours, and from there to a screen, or through ⚙ and a command into an event of ours.
-- **Slices:** each pattern instance is a vertical slice, named in business terms, its name over a bar as wide as the slice: one moment for a command or a view, two or three for an automation or a translation (the outside event, the to-do list, the command with its events). A later use of the same command or view within the workflow is that slice repeated, under the same name [WEM: Flat Cost Curve].
+- **Slices:** each pattern instance is a vertical slice, named in business terms, its name over a bar as wide as the slice: one moment for a command or a view, two or three for an automation or a translation (the outside event, the to-do list, the command with its events), whose to-do list may also have a slice of its own. A later use of the same command or view within the workflow is that slice repeated, under the same name [WEM: Flat Cost Curve].
 - **Cards carry names only** on the blueprint; the fields are in the specs (`PATTERNS.md` → Fields).
 
 ### Specs (the method's Given/When/Then)

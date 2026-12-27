@@ -7,7 +7,7 @@ A rule is broken by **what the model shows**. A sign that needs looking into fir
 Two parts, never mixed:
 
 - **The method:** rules that follow from [`PATTERNS.md`](PATTERNS.md); each cites its source there.
-- **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map and its Focus, the reports), with four exceptions that sit in the blueprint and are drawn so they can't be mistaken for the method's elements: `???` placeholders, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They never change how the method's elements connect.
+- **Extension:** what the skills add because they extract from code and specs, because a workshop keeps decisions with the user, and because one board serves a whole project. These are not Event Modeling. They live outside the model (the findings, the status strip, summary cards, the Landscape, a page's slice map and its Focus, the reports), with four exceptions that sit in the blueprint and are drawn so they can't be mistaken for the method's elements: `???` placeholders, action pills on wireframes, reference copies of another workflow's events, and `(from code)` on a lane's name. They don't change how the method's elements connect, but for one rule, *Direct read* (`GATE.md`).
 
 Some rules of the extension stand where they are needed: those that only the script judges, about names and about both ends of what crosses, in [`GATE.md`](GATE.md); those for a model from code in [`EXTRACTION.md`](EXTRACTION.md); a Whiteboard's in [`WHITEBOARD.md`](WHITEBOARD.md) → Board tooling.
 
@@ -16,7 +16,7 @@ Some rules of the extension stand where they are needed: those that only the scr
 `model.py` knows these rules, so nobody has to go through a change for them:
 
 - **Stopped:** a change that breaks one of these doesn't get through the save gate (`GATE.md`), once its workflow has come to that step: No trigger, Broken chain, No to-do list, Bypassed to-do list, No source, Screen without view, Untraced field (of a view), Implausible order, Several state changes in one slice, More than one command per processor, Split step, Missing translation, Two sources in one translation, Lane by card type, Spec not tied to one element, Wrong spec form. Branching can't be written at all.
-- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, a view that nobody reads (Broken chain), an event's field that no command brings and a screen's that is like nothing there (Untraced field), a scenario that tells another story than the arrows, and what the change took out of something that is still there.
+- **Pointed out** after the save, where the change brought it: No destination, Missing spec, Unlinked action, a view that nobody reads (Broken chain), an event's field that no command brings and a screen's that is like nothing there (Untraced field), a scenario that tells another story than the arrows, automations drawn in two ways, a rule that rests on another domain's event, and what the change took out of something that is still there.
 
 These take a reader: Not a state change, Not business language, Read as command, Events not split by ownership. So does whatever stood there before a change, because that stops nobody: `model.py check` warns of it, its `--observe` points it out, and `model.py fields` names each field without a source.
 
@@ -45,16 +45,16 @@ These take a reader: Not a state change, Not business language, Read as command,
 - **No to-do list:** a processor that reads no view. [CS]
 - **Bypassed to-do list:** an event wired straight into a processor instead of through the view it reads. [CS]
 - **More than one command per processor:** a ⚙ sending several commands. The pattern has one, so a processor that does several things appears once per command, each in its own slice. [CS]
-- **Missing translation:** an outside system's event used as a *given* in our scenarios, or wired straight into a command or a ⚙. A view of ours that only shows it, or passes its values on as parameters, is the method's simple translation and breaks nothing. [WEM: Translation], [CS]
-- **Two sources in one translation:** a translation's view reading events from more than one source system. [CS]
+- **Missing translation:** a third party's event used as a *given* in our scenarios, or wired straight into a command or a ⚙. A view of ours that only shows it, or passes its values on as parameters, is the method's simple translation and breaks nothing. [WEM: Translation], [CS] Another domain of ours isn't one: the method has it as a swimlane of the same blueprint [WEM: 6], so a rule may rest on its event.
+- **Two sources in one translation:** a translation's view reading events of more than one third party. [CS]
 
 ### Slices and timeline
 
 - **Several state changes in one slice:** one slice holding more than one command or more than one view. [CS], [WEM: 3.1]
-- **Split step:** the same command drawn as several slices (one per trigger, per outcome or per screen state), when a later use is that step repeated [WEM: Flat Cost Curve]; or one automation cut into a slice for its to-do list and another for its command [CS]. One view read under several slice names is the smell *Shared view*.
+- **Split step:** the same command drawn as several slices (one per trigger, per outcome or per screen state), when a later use is that step repeated [WEM: Flat Cost Curve]. One view read under several slice names is the smell *Shared view*.
 - **Implausible order:** an element before what it depends on, or an arrow pointing back in time (a retry wired back to an earlier command); the step is repeated forward, or the retry stays in the command's specs. [WEM: 2]
 - **Branching:** a workflow's timeline splits; a workflow tells one story, and what doesn't follow from it is another workflow. [WEM: The Model That Works]
-- **Broken chain:** an element not connected as its pattern requires: a command with no event, an event no command or translation produces, a processor with no command (its own, or the outside system it calls). [CS], [WEM: Completeness Check]
+- **Broken chain:** an element not connected as its pattern requires: a command with no event, an event no command or translation produces, a processor with no command, unless it calls another domain of ours, where the command stands. [CS], [WEM: Automation, Completeness Check]
 
 ### Swimlanes
 

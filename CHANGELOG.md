@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.70.0: three rules as the method has them
+
+An audit held the plugin against Event Modeling's own texts once more. What `PATTERNS.md` calls the method is the method, but three rules weren't: two stopped what it allows, and one let a gap through.
+
+- **An automation may be two slices.** Its to-do list had to stand in the slice of its command, and a save stopped when it had one of its own. The cheat sheet does see each pattern as one slice. But the method's article ties every step of a workflow to a command or to a view, and by the notes to his podcast its author draws the ⚙ between the two. Now both get through. Only a model that has it both ways is told so, once, because one way throughout is easier to read. The templates and an extraction make one slice, as before. *Split step* is about one command drawn as several slices, and about nothing else.
+- **What we ask a third party for is a command.** `processor <name> calls <system>` under a to-do list was enough. So nothing on the board said what we send there, no check asked where that comes from, and nothing took the row off the list. Now that is a *Broken chain*, and a new one stops the save. The command goes under the list, sent by `processor <name> reads <list> calls <system>`, with the event that it ends with. Another domain of ours has the command at its own end, so there the short form stays.
+- **A rule may rest on another domain's event.** That each domain has a region of its own is our choice, and it stays. But the rules took the other regions for outside systems: one of their events as a *given* was a *Missing translation* and stopped the save, while the same story told in one region with two swimlanes was fine. To the method, both are parts of one system. Now only a third party's event has to be taken in first, and a view may read events of several domains of ours. The first rule that rests on another domain's event is pointed out, because then it is time to ask whether the two are one domain. Setup and the survey ask that before they make a region.
+- **A to-do list with a slice of its own is known everywhere.** The brief of its command's slice, and the panel on the page, said of the list that *nothing stores it*. Now they name the slice that it comes from, also before there are scenarios, and in the overview the line of that slice begins with the list.
+- ***Direct read* is our rule,** and is no longer said to be by the book: in the method's one blueprint, a screen may read any view. The rule itself stays as it is.
+
+### On an existing board
+
+- `check` may name calls to third parties that have no command. They hold up nobody, for only a new one stops a save.
+- What it said of an automation in two slices is gone, and so are *Missing translation* and *Two sources in one translation* between domains of ours.
+- Whether somebody else runs a system, only `third parties:` says. Where one of these still stands in `outside:`, a rule that rests on its event is pointed out now, and no longer stopped.
+- `save` offers the newer page, and `event-model-review migrate` brings it. What the models say stays as it is.
+
 ## 0.69.0: an older plugin keeps off a newer board
 
 People who share a board don't all update on the same day, and an older version of the plugin would drop what a newer one has put there. Since 0.41.0 an older one refuses to open, save or rebuild such a board. Tried with real older versions, that stop had gaps, and all it said was "update the plugin", not how, and to Claude alone.

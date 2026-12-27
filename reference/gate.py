@@ -16,7 +16,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from layout import Region, kept, only_shown, step_of
-from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, uniq, \
+from model import ACTORS, AS, ELEMENTS, FIELD, MARK, Trail, addressed, all_names, bare, count, ends, flow, former, homes, join_list, key_of, kinds_in, links, loose_ends, meant, names_of, nearest, plain, runs_of, says, slices_of, taken_back, third_parties, uniq, \
     usual_fields, with_name, words_of, Writer
 
 UNCLEAR = ("Two under one name", "One thing, two names", "One system, two names", "Unclear name")      # the rules about a name that leads somewhere, only not to one thing
@@ -343,13 +343,14 @@ def gone(old, new, names, remove=()):
 
 
 # ---- what a slice holds --------------------------------------------------
-def drawn(m):
-    return Region(json.loads(json.dumps(m))).build()
+def drawn(m, third=None):
+    return Region(json.loads(json.dumps(m)), third=third).build()
 
 
-def breaks(m, before=False):
-    """The rules of the method that a model breaks, each as (by what one tells it from those of another version of the model, [the names in it], in words). `before`: as untraced has it."""
-    out = [((rule, *names), names, f"{rule}: {said}") for rule, names, said in drawn(m).breaks]
+def breaks(m, before=False, third=None):
+    """The rules of the method that a model breaks, each as (by what one tells it from those of another version of the model, [the names in it], in words). `before`: as untraced has it.
+    `third`: the systems that somebody else runs, as the board says now. An edit that only says so of one brings no mistake, so a model from before it is asked with the same."""
+    out = [((rule, *names), names, f"{rule}: {said}") for rule, names, said in drawn(m, third).breaks]
     return out + [(("Untraced field", f"{v}.{k}"), [f"{v}.{k}", k, v], f"Untraced field: nothing that feeds the view '{v}' has the value of '{k}'. Write where it comes from: `{line} \u2190 <event>.<field>`, "
                    f"`\u2190 <how it is worked out>`, or `\u2190 ?` with a question") for v, k, line in untraced(m, before)]
 
@@ -430,6 +431,32 @@ def at_odds(m):
         for e in then if when and when[0] in stores else []:
             others = [c for c, es in stores.items() if e in es]
             out += [("then", s["title"], f"'{s['title']}' ends with '{e}', and on the timeline only {in_quotes(others)} stores that", e, others)] if others and when[0] not in others else []
+    return out
+
+
+def ways(m):
+    """How the automations of a model are drawn, as {True: the slices that hold the to-do list and its command, False: those whose list has a slice of its own}. The method has both (PATTERNS.md ->
+    Slices). One whose list a screen or another automation reads as well doesn't count: that list has to stand alone."""
+    moments, reads, out = [mo for w in m["workflows"] if step_of(w) >= 5 for mo in w["moments"]], links(m)[2], {True: [], False: []}
+    for mo in moments:
+        v = mo.get("command") and (mo.get("trigger") or {}).get("reads")
+        at = {x.get("slice") for x in moments if v and x.get("view") == v}
+        if at and mo.get("slice") and len(set(reads.get(v, []))) == 1 and mo["slice"] not in out[mo["slice"] in at]:
+            out[mo["slice"] in at].append(mo["slice"])
+    return out
+
+
+def rests(m, third):
+    """The rules of a model that rest on an event of another domain of ours, as {that domain: [(the scenario, the event)]}. A third party's event is none of these: that takes a translation (layout.py)."""
+    external, home, out = set(m["lanes"].get("external", [])) - set(third), {}, {}
+    for w in m["workflows"]:
+        for mo in w["moments"]:
+            for e in mo.get("events", []):
+                home.setdefault(plain(e["name"]), []).append(e["lane"])
+    for s in m.get("specs", []):
+        for n in uniq(plain(x["name"]) for x in s["given"]) if s["when"] else []:
+            if home.get(n) and set(home[n]) <= external:              # an event of ours may well be called like theirs
+                out.setdefault(home[n][0], []).append((s["title"], n))
     return out
 
 
@@ -515,6 +542,15 @@ def leaves(old, new, board=(), remove=(), told=()):
     odd, stood = at_odds(new), Counter(t[2] for t in at_odds(before))
     odd = [t[2] for t in odd if not stood[t[2]]]
     out["differ"] = [f"The scenarios and the arrows differ: {'; '.join(odd)}. One of the two is wrong, or an outcome is missing under its command"] if odd else []
+    both, was_both = ways(new), ways(before)
+    out["two ways"] = [f"Automations are drawn in two ways: in {in_quotes(both[True][:3])} the to-do list and the command are one slice, and in {in_quotes(both[False][:3])} the list has a slice of its own. "
+                       "Both are right. One way throughout is easier to read"] if all(both.values()) and not all(was_both.values()) else []
+    third, home = third_parties(board or [ends(new)]), homes(board)
+    leans, leant = rests(new, third), rests(before, third)
+    out["rests on another"] = [f"A rule rests on an event of {x}: '{on[0][0]}' is given '{on[0][1]}'" + (f", and {count(len(on) - 1, 'other')}" if len(on) > 1 else "") + (
+        ". Right between two parts of one system. Where many rules do that, one domain with a swimlane for each part tells the story better (PAGE.md -> Merging domains)" if x in home else
+        f". {x} has no outline here. Right when it is a part of your own system. When somebody else runs it, it belongs in `third parties:`, and its event is taken in first (`model.py template translation`)")
+        for x, on in leans.items() if x not in leant]
     changed = taken_out(before, new) if old else []
     out["taken out"] = [f"Taken out of what stood there: {'; '.join(changed[:6])}" + (f"; and {len(changed) - 6} more" if len(changed) > 6 else "") + ". Right when that was asked for. Otherwise put it back"] if changed else []
     born = Trail(new).born
@@ -590,10 +626,11 @@ def gate(new, slips, board, old=None, remove=(), leave=(), missed=None, spare=No
             there[rule, n] -= 1
         else:
             loose.append(([n], f"{rule}: {said}"))
-    broken, stood, now_a = [], [key for key, *_ in breaks(before, True)] if before else [], {}
+    third = third_parties(board)
+    broken, stood, now_a = [], [key for key, *_ in breaks(before, True, third)] if before else [], {}
     for t, c in pairs if before else []:                              # a slice and its processor may have had one name, and each got another
         now_a.setdefault(t[1], {t[1]}).add(c[1])
-    for key, ns, said in breaks(new) if before or missed is None else []:
+    for key, ns, said in breaks(new, third=third) if before or missed is None else []:
         same_one = next((k for k in stood if k[0] == key[0] and len(k) == len(key) and all(b in now_a.get(a, {a}) for a, b in zip(k[1:], key[1:]))), None)
         if same_one:                                                  # it was so before, maybe under its old name
             stood.remove(same_one)

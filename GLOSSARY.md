@@ -205,7 +205,7 @@ What a person changed on a Whiteboard since the script last drew it: a card rena
 _Avoid_: drift (that is between code and model), manual change
 
 **Moment**:
-One step of the story, a line at the margin of the outline: a command with its trigger and events, a view with its reader, or an outside event arriving. An automation or a translation is one slice of two or three moments.
+One step of the story, a line at the margin of the outline: a command with its trigger and events, a view with its reader, or an outside event arriving. An automation or a translation is one slice of two or three moments, or its to-do list has a slice of its own.
 _Avoid_: column (as a modeling term), step instance
 
 **Smell**:
@@ -237,7 +237,7 @@ A run of `inverse-event-modeling` that reads the code changes since the watermar
 _Avoid_: resync, refresh
 
 **Slice**:
-One pattern instance on the board, a vertical slice from top to bottom, holding everything needed to build it: a command with its trigger and events, a view with its reader, or an automation or translation with its to-do list. The smallest unit of work a developer can take, named in business terms (**Enable repository**).
+One pattern instance on the board, a vertical slice from top to bottom, holding everything needed to build it: a command with its trigger and events, a view with its reader, or an automation or translation with its to-do list (which may also be a slice of its own). The smallest unit of work a developer can take, named in business terms (**Enable repository**).
 _Avoid_: feature, story, ticket
 
 **Repeat**:
@@ -253,7 +253,7 @@ A scenario in which the command can't succeed: its *then* says *refused* and why
 _Avoid_: error event, validation (as a scenario title)
 
 **Processor**:
-The automated trigger: reads a view (its to-do list) and sends one command per row, or calls an outside system with it, drawn as `⚙` at the top. In extraction, any code that sends commands without a person maps to processors.
+The automated trigger: reads a view (its to-do list) and sends one command per row, to a third party too, or calls another domain, where the command stands; drawn as `⚙` at the top. In extraction, any code that sends commands without a person maps to processors.
 _Avoid_: saga, service, handler (as card names)
 
 **Log**:

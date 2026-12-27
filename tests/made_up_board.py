@@ -30,9 +30,11 @@ def hears(name, status, sender, event, command, ours):
     return head(name, status) + f"- event {event} ({sender})\n- view To do: {low(name)}\n  - from {event}\n- command {command}\n  - processor {name} reads \"To do: {low(name)}\"\n  - event {ours}\n"
 
 
-def asks(name, status, event, system, sender=None):
-    """An event, ours or another system's, makes us call a system."""
-    return head(name, status) + (f"- event {event} ({sender})\n" if sender else "") + f"- view To do: {low(name)}\n  - from {event}\n  - processor {name} calls {system}\n"
+def asks(name, status, event, system, sender=None, sends=None):
+    """An event, ours or another system's, makes us call a system. In another domain the command stands there; what we ask a third party for is one of ours, and `sends` has it with the event it ends with."""
+    todo = f"To do: {low(name)}"
+    return head(name, status) + (f"- event {event} ({sender})\n" if sender else "") + f"- view {todo}\n  - from {event}\n" + (
+        f"- command {sends[0]}\n  - processor {name} reads \"{todo}\" calls {system}\n  - event {sends[1]}\n" if sends else f"  - processor {name} calls {system}\n")
 
 
 def serves(name, status, caller, command, event):
@@ -58,7 +60,7 @@ SHOP = {
             hears("Say that the parcel is on its way", "done", "Shipping", "Parcel sent", "Write shipping note", "Shipping note written"),
             hears("Say sorry for a lost parcel", "done", "Shipping", "Parcel lost", "Write apology", "Apology written"),
             hears("Welcome a customer", "done", "Customers", "Customer registered", "Write welcome", "Welcome written"),
-            asks("Send the mail", "done", "Confirmation written", "Mail provider"),
+            asks("Send the mail", "done", "Confirmation written", "Mail provider", sends=("Send mail", "Mail sent")),
             hears("Note a mail that bounced", "done", "Mail provider", "Mail bounced", "Note bounce", "Address found wrong")]}),
     "Orders": ("Customer", "Payments, Stock, Shipping", {
         "Buy something": [
@@ -74,7 +76,7 @@ SHOP = {
             shows("Let Support see the orders", "done", "Orders of a customer", ["Order placed", "Order sent", "Order completed"], "caller Support: GET /orders")]}),
     "Payments": ("Accountant, Operator", "Orders, Card processor", {
         "Take a payment": [
-            asks("Charge the customer", "done", "Order placed", "Card processor", "Orders"),
+            asks("Charge the customer", "done", "Order placed", "Card processor", "Orders", sends=("Charge card", "Charge requested")),
             hears("Record the payment", "done", "Card processor", "Card charged", "Record payment", "Payment taken {order: o-1, amount: 120}"),
             hears("Record a failed payment", "done", "Card processor", "Card declined", "Record failure", "Payment failed"),
             serves("Try a card again", "done", "Operator", "Repeat charge", "Charge repeated"),
@@ -82,7 +84,7 @@ SHOP = {
         "Give money back": [
             serves("Keep the money ready", "done", "Returns", "Set money aside", "Money set aside"),
             serves("Take a refund request", "planned", "Returns", "Request refund", "Refund requested"),
-            asks("Pay the refund", "planned", "Refund requested", "Card processor")]}),
+            asks("Pay the refund", "planned", "Refund requested", "Card processor", sends=("Send refund", "Refund sent"))]}),
     "Reports": ("Manager", "Orders, Payments, Stock", {
         "See how the shop is doing": [
             head("See the orders of a day", "done") + "- event Order placed (Orders)\n- view Orders of a day\n  - from Order placed\n  - screen Dashboard (Manager): orders\n",
@@ -99,7 +101,7 @@ SHOP = {
     "Shipping": ("Packer", "Stock, Carrier", {
         "Send a parcel": [
             hears("Pack the parcel", "done", "Stock", "Items reserved", "Pack parcel", "Parcel packed"),
-            asks("Book a pickup", "done", "Parcel packed", "Carrier"),
+            asks("Book a pickup", "done", "Parcel packed", "Carrier", sends=("Book pickup", "Pickup booked")),
             hears("Hand the parcel over", "done", "Carrier", "Parcel picked up", "Hand parcel over", "Parcel sent")],
         "Follow a parcel": [
             hears("Record the delivery", "done", "Carrier", "Parcel arrived", "Record delivery", "Parcel delivered"),
