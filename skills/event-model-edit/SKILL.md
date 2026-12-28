@@ -1,12 +1,15 @@
 ---
 name: "event-model-edit"
 description: "Event model edit: bring one request onto an event model board: add a feature, a rule, a field, a screen or an open question, change, rename or take off what is there, mark what is built by now, or write a tour of the board for a new colleague or a meeting. Use for direct requests such as \"add this to the board\", \"it's called X now\", \"this is done\". To model a workflow with the user step by step use event-modeling-workshop, to build one from code inverse-event-modeling."
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**) Bash(python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py" *)
 argument-hint: "<what to add, change or take off>"
 ---
 
 # Event model edit
 
 Bring one request onto the board, whatever steps of the method it touches. The user's request is their agreement for what it says; what you add to it shows as an assumption or a question. All you need is here and in what the script prints: it knows the method's rules, stops a change that breaks one, and says how to put it right. The other reference files are for longer work.
+
+**In Claude Code,** spell each call of the script out: `python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"` and what follows. Any other spelling asks the user again.
 
 1. **Find the board:** the link or local path the user gives, or the one the project keeps (the repository's `CLAUDE.md` or `AGENTS.md`, the docs of a claude.ai Project). Otherwise list the artifacts whose title or description holds `event model` or the system's name (or look under `docs/event-model/` when there are no artifacts). Several, or none: ask. A Whiteboard is changed as [`WHITEBOARD.md`](../../reference/WHITEBOARD.md) → Drawing it says; steps 3 to 6 here take the place of its fourth.
 2. **Open its files in a fresh folder.** Get `index.html`, the outline of the domain, and those of the domains it talks to, with a read that saves them to disk, and note the version they came with. Then `model.py open board <the files> --version <that version>`, with [`model.py`](../../reference/model.py) from this plugin. It gives each file its own name and keeps how they came, so you make no copies. For a local board without artifacts (a folder or single `board.html`), follow [`PAGE.md`](../../reference/PAGE.md) → Local board.
@@ -29,4 +32,4 @@ Bring one request onto the board, whatever steps of the method it touches. The u
 8. **Publish** what the save lists at its end, all of it and nothing else, in one call to the same artifact: the files, and the version they go over (for a local board without artifacts, write them back or rebuild `board.html` as [`PAGE.md`](../../reference/PAGE.md) → Local board says, and ask the user to reload it). Give it a short label of your own (`Kitchen: + rate a dish`). When it is refused, somebody changed the board since. Get the files again and `open` them into the same folder, with their version: your edit is put on them. Read what came meanwhile, save, and publish. Where both of you changed the same line, `open` shows it, and the user decides which holds. Never send the files you have over a newer version, or what the other one changed is gone. When it went through and there is more to change, first `model.py open board --published <the new version>`.
 9. **Tell the user** what the board says now, what you assumed and what is open. One request needs no session log, no review and no pass for smells; after more than three new slices, offer `event-model-review`.
 
-Without Python, write by [`TEMPLATES.md`](../../reference/TEMPLATES.md) and change the outline on the board as [`MODEL.md`](../../reference/MODEL.md) → Changing it says.
+Without Python, write by [`TEMPLATES.md`](../../reference/TEMPLATES.md) and change the outline on the board as [`GATE.md`](../../reference/GATE.md) → Without Python says.

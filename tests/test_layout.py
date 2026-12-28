@@ -531,6 +531,10 @@ def test_writes_come_as_files_the_board_takes():
         load = lambda kind: [json.loads(f.read_text()) for f in sorted((d / "ops").glob(f"{kind}-*.json"))]
         by_call = [o for b in load("ops") for o in b]
         by_file = [{**{k: v for k, v in o.items() if k != "file_path"}, "data": json.loads(pathlib.Path(o["file_path"]).read_text())} for b in load("files") for o in b]
+        (d / "app" / "docs").mkdir(parents=True)
+        (d / "app" / "docs" / "api.json").write_text("{}")             # the user's own, in a folder that no run has filled
+        wrong = subprocess.run([sys.executable, str(LAYOUT), str(d / "m.json"), "--out", str(d / "app")], capture_output=True, text=True)
+        assert wrong.returncode and "Give --out a fresh folder" in wrong.stderr and [f.name for f in (d / "app").rglob("*")] == ["docs", "api.json"], wrong
         assert by_call and all(len(b) <= 50 and len(json.dumps(b)) < 64_000 for kind in ("ops", "files", "deletes") for b in load(kind))
         key = lambda o: o["path"]
         assert sorted(by_file + [o for b in load("deletes") for o in b], key=key) == sorted(by_call, key=key)   # nothing left of the first run

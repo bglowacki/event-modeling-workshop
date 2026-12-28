@@ -1,6 +1,7 @@
 ---
 name: "inverse-event-modeling"
 description: "Inverse Event Modeling: build the event model from OpenSpec specs, code and other knowledge sources, for one domain, workflow by workflow and one Event Modeling step per run, then keep it current with drift runs against the commit it was built from."
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**) Bash(python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py" *)
 argument-hint: "<domain> [workflow] [step | all | drift] [hints: paths, app URL, layout, naming]"
 ---
 
@@ -19,6 +20,8 @@ Every element you draw rests on **evidence**; every disagreement between the sou
 - [`GATE.md`](../../reference/GATE.md): an outline was changed without a save, or a message that stops a save or a publish isn't clear from its own words.
 - [`PAGE.md`](../../reference/PAGE.md): a board or a new domain has to be made, or a page brought up to date.
 - [`WHITEBOARD.md`](../../reference/WHITEBOARD.md), with [`PICTURE.md`](../../reference/PICTURE.md): the board is a Whiteboard.
+
+**In Claude Code,** spell each call of the script out: `python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"` and what follows. Any other spelling asks the user again.
 
 ## Input
 

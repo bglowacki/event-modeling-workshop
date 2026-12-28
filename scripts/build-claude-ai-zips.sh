@@ -19,6 +19,8 @@ for dir in "$root"/skills/*/; do
   find "$tmp/$name" -maxdepth 1 -name '*.md' -exec sed -i.bak -E 's#\.\./\.\./(reference|examples)/#\1/#g' {} \;
   # An upload to claude.ai refuses what it doesn't know at the top of a skill.
   sed -i.bak -E '2,/^---$/{/^(argument-hint|disable-model-invocation):/d;}' "$tmp/$name/SKILL.md"
+  # On its own, a skill has the script in its own folder.
+  sed -i.bak 's#\${CLAUDE_PLUGIN_ROOT}#${CLAUDE_SKILL_DIR}#g' "$tmp/$name/SKILL.md"
   sed -i.bak 's#(\.\./examples/#(https://github.com/bglowacki/event-modeling-workshop/tree/main/examples/#g' "$tmp/$name"/reference/*.md
   find "$tmp/$name" -name '*.bak' -delete
   (cd "$tmp" && zip -qr "$out/$name.zip" "$name")

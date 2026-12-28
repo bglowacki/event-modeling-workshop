@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "event-modeling-workshop",
   "displayName": "Event Modeling Workshop",
-  "version": "0.75.2",
+  "version": "0.75.3",
   "description": "Event Modeling for real systems: collaborative workshop, inverse modeling from code and OpenSpec, rule review, smell checks, edits, and board queries.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

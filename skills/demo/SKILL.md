@@ -1,6 +1,7 @@
 ---
 name: "demo"
 description: "A demo of the event modeling skills: a private board made from an example, and five requests to try on it, one at a time. The user starts it."
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**) Bash(python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py" *)
 argument-hint: "[1-5, to begin with that request]"
 disable-model-invocation: true
 ---
@@ -15,6 +16,8 @@ The example is a food delivery, modeled from the code of three real systems: [Or
 - **One request at a time.** Give them its words to say, and wait. "Go on" or a number is as good as the words. Never do two in one turn, and none before they have asked.
 - **Say little.** Before a request, a sentence on what it is for. After it, what came of it, in five lines at most, and the link to the very place: `<link>#<address>`, such as `#order--slice-place-an-order` (domain, kind, name). An open page follows by itself. Speak their language; the board stays in English. How the page looks isn't yours to check here.
 - **Whatever else they ask,** answer it, or do it on this board. Then come back to the next request.
+
+**In Claude Code,** spell each call of the script out: `python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"` and what follows. Any other spelling asks the user again.
 
 ## Begin
 

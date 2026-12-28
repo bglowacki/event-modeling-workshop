@@ -41,6 +41,24 @@ To update: `/plugin marketplace update event-modeling-workshop`. To have that do
 
 The plugin has one hook. Before Claude publishes an artifact, Claude Code and Cowork run `hooks/before_publish.py` with the `python3` on that computer. It reads the files that are about to be published, and what the conversation has shown of the artifact. It sends nothing anywhere, writes nothing, and stays silent about anything that isn't an event model board. When your plugin is older than the board, it tells you so itself.
 
+**What it asks you.** Each skill asks once whether Claude may use it. Until your next message, it then reads the plugin's own files and runs the plugin's own script, `reference/model.py`, without asking again. *Don't ask again* keeps that for the project, and allows this one skill and nothing else. Started with a `/`, a skill doesn't ask at all. The script writes a board where Claude tells it to, and stops before it would write over a file that isn't a board's. About any other command, any other change to your files and what is published, Claude goes on asking.
+
+A workshop goes on over many messages, so there Claude asks about the script again. Don't answer that with *don't ask again for `python3`*, which lets any Python run. These three lines in `~/.claude/settings.json` allow the plugin's own skills, files and scripts, and nothing else. Put your home folder in place of `/Users/you`. The `*` in the path stands for the version. (A plugin added on claude.ai lies in `plugins/synced/` instead.)
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Skill(event-modeling-workshop:*)",
+      "Read(~/.claude/plugins/cache/event-modeling-workshop/**)",
+      "Bash(python3 \"/Users/you/.claude/plugins/cache/event-modeling-workshop/event-modeling-workshop/*/reference/model.py\" *)"
+    ]
+  }
+}
+```
+
+Where nobody can answer, as with `claude -p`, a skill needs the first of these lines to start.
+
 ## Install (claude.ai)
 
 Add the whole plugin: on the [Plugins page](https://claude.ai/plugins), **Add** › **Add marketplace**, enter `bglowacki/event-modeling-workshop`, then add the plugin from it. New versions sync from the repository, [by themselves with **Sync automatically**, and at once with **Check for updates**](https://claude.com/docs/plugins/overview#manage-installed-plugins). It then works in chat and, on the same account, in Cowork and Claude Code. [Chat doesn't load a plugin's agents and hooks](https://claude.com/docs/plugins/platform-support): there the review gives the reviewer's instructions to a general agent, or does the review itself and says so, and nothing looks at a publish beforehand.

@@ -50,6 +50,10 @@ In Claude Code and Cowork, which run a plugin's hooks, this plugin looks at ever
 
 The answer says what is wrong and how to go on, most often: save, then publish what the save lists in one call. Do that; don't look for another way in. It goes by the files, their fingerprints and what the opened folder knows, and can't see the board, so start from the files as the board has them. Where no hooks run, as in chat, claude.ai still refuses files that say an older version; what no save has checked, only the board itself tells, and only afterwards (A change past the gate).
 
+## Without Python
+
+A session without Python can edit the outline in the artifact directly (a text edit on that file's path) and leave the overview to the next save. (Claude Code and Cowork stop that: At the publish.) Nothing checks such an edit, and from then on the board says so to everyone who opens it, until a save has looked at it (A change past the gate). So do it only when it can't wait, and never when the overview names a newer version than `VERSION` in `model.py`; change one thing at a time, look for every other place that uses a name before you touch it, and tell the user.
+
 ## A change past the gate
 
 Every save leaves a **fingerprint** of the outline in the page's overview, a short code worked out from its text. Whoever changes the outline on the board without a save leaves the old one there, and nothing has checked that change. From then on the page tells everybody who opens it, every command that reads the outline tells you, and `save` takes no change of yours on top of it. See to that change before you make your own:

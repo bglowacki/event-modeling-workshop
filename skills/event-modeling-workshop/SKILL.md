@@ -1,6 +1,7 @@
 ---
 name: "event-modeling-workshop"
 description: "Event Modeling workshop: model a real system with the user step by step on the project board, from events to slices, GWT specs and code. Use to start or continue an event model."
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**) Bash(python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py" *)
 ---
 
 # Event Modeling Workshop
@@ -17,6 +18,8 @@ You facilitate an Event Modeling workshop (Adam Dymitruk's method) for a real pi
 - [`PICTURE.md`](../../reference/PICTURE.md): the user asks what a mark on the board means.
 - [`READER.md`](../../reference/READER.md): the user asks how the page works, or for a link to something on it.
 - [`WHITEBOARD.md`](../../reference/WHITEBOARD.md), with `PICTURE.md`: the board is a Whiteboard.
+
+**In Claude Code,** spell each call of the script out: `python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"` and what follows. Any other spelling asks the user again.
 
 ## Core principles
 

@@ -20,7 +20,7 @@ import sys
 import tempfile
 
 import tours as T
-from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, listed, parse, save, slices_in, slices_of, slots, slug, summary, told_of, uniq, with_tours
+from model import FRAME, PIECE, STEPS, UNKNOWN, WRAPPED, Bad, advised, as_read, as_saved, changes, count, domain_of, ends, fingerprint, guarded, held, join_list, listed, parse, save, slices_in, slices_of, slots, slug, spare, summary, told_of, uniq, with_tours
 
 HOW = "Get index.html and the outlines from the board, and give them all, whatever the tool called its copies: `open {} FILE... --version <the version they came with>`"
 LONG = 16000                                                          # characters, some 4,000 tokens: an outline longer than that is cheaper to ask than to read
@@ -141,6 +141,8 @@ def open_(folder, files=(), version=None, published=None):
         sys.exit(f"There is no board in {folder}. {HOW.format(folder)}")
     page, outlines = came(files or [at.path / "index.html", *(at.path / n for n in here)], page_before)
     guarded(page, *outlines.values())
+    if files and not at.open:
+        spare(at.path, ["index.html", T.NAME, *outlines], files)
     seen, given = held(page, "overview"), [pathlib.Path(f).resolve() for f in files]
     inside = [n for n in outlines if n in here and (not files or (at.path / n).resolve() in given)]
     if at.open and not files and page in (page_before, page_saved):   # these are no new files

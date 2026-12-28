@@ -1,6 +1,7 @@
 ---
 name: "event-model-smells"
 description: "Event model smells: look at a domain's event model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), investigate each before raising it, and turn what stands into questions for the team. Runs after inverse-event-modeling or a workshop step, or by itself."
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/**) Bash(python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py" *)
 argument-hint: "<domain> [workflow] [category | smell name]"
 ---
 
@@ -17,6 +18,8 @@ This is different from `event-model-review`. The review checks what the model it
 - [`GATE.md`](../../reference/GATE.md): an outline was changed without a save, or a message that stops a save or a publish isn't clear from its own words.
 - [`PATTERNS.md`](../../reference/PATTERNS.md): a smell turns on what the method itself allows, and the catalogue doesn't settle it.
 - [`WHITEBOARD.md`](../../reference/WHITEBOARD.md): the board is a Whiteboard.
+
+**In Claude Code,** spell each call of the script out: `python3 "${CLAUDE_PLUGIN_ROOT}/reference/model.py"` and what follows. Any other spelling asks the user again.
 
 ## Input
 
