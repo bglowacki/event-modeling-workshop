@@ -1032,15 +1032,16 @@ def test_the_old_placeholders_are_sorted_out():
     for start_, names in (("- `~`, ", "Claim agreed, 'Claims to pay, by day', Claim paid"), ("- no sign, ", "Claim taken back"), ("- to ask about, ", "Claims of the month"), ("- `???` still, ", "What starts it, Who looks at them?")):
         line = next(l for l in said.splitlines() if l.startswith(start_))
         assert line.rsplit(": ", 1)[1].replace("'", "").replace('"', "") == names.replace("'", ""), line
+    hint = "only says that a command was refused, after which all is as it was, becomes a scenario of that command instead"
     todo = [l.split(" ", 3) for l in said.splitlines() if l.startswith("model.py sign ")]
-    assert len(todo) == 2 and all(t[2] == str(d / "claims.md") for t in todo), todo
+    assert hint in said and len(todo) == 2 and all(t[2] == str(d / "claims.md") for t in todo), todo
     for t in todo:
         cli("sign", d / "claims.md", *shlex.split(t[3]))
     now = (d / "claims.md").read_text()
     want = OPEN.replace("event ??? Claim agreed", "event ~ Claim agreed").replace("then ??? Claim agreed", "then Claim agreed").replace("event ??? Claim paid", "event ~ Claim paid").replace("event ??? Claim taken", "event Claim taken")
     assert M.parse(now) == M.parse(want.replace('"??? Claims to pay', '"~ Claims to pay')) and now.count("???") == 3, now
     left = cli("signs", d / "claims.md")
-    assert left.startswith("Claims: 3 cards with `???`\n") and left.endswith("So there is nothing to change by itself.\n"), left
+    assert left.startswith("Claims: 3 cards with `???`\n") and left.endswith("So there is nothing to change by itself.\n") and hint not in left, left
     (d / "was.md").write_text(OPEN)
     assert "A save would stop here" not in cli("check", d / "claims.md", "--was", d / "was.md")
     (d / "planned.md").write_text(re.sub(r"\n- status: .*\n", "\n", OPEN))

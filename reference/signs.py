@@ -40,6 +40,7 @@ def signs(models, path):
     if not out:
         return f"Nothing in {listed([m['region'] for m in models])} has a `???`."
     said = [f"model.py sign {path} {' '.join(quoted(n) for n in uniq(names))} {word}" for word, names in todo.items() if names]
+    out += ["An event among these that only says that a command was refused, after which all is as it was, becomes a scenario of that command instead: `then refused: <why>` (EXTRACTION.md -> Refusal).", ""] * bool(todo.get("unnamed"))
     return "\n".join(out + (["Nothing was changed. Show the user what each becomes, and when they agree:", *said] if said else ["So there is nothing to change by itself."]))
 
 

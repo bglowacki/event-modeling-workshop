@@ -24,7 +24,7 @@ These take a reader: Not a state change, Not business language, Read as command,
 
 ### Events
 
-- **Not a state change:** a read, lookup, view or telemetry (logs, metrics, alerts) drawn as an event. [WEM: 1] Having seen something is an event only where someone must be able to prove it (who opened a medical record).
+- **Not a state change:** a read, lookup, view, refusal or telemetry (logs, metrics, alerts) drawn as an event. [WEM: 1] It is one only where someone must be able to prove it (who opened a medical record) or something follows from it (the third wrong PIN locks the card).
 - **Not business language:** an event, command or view named in technical terms (`WebhookReceived`, `RowInserted`) rather than for the business. [CS]
 - **No destination:** an event whose information goes nowhere: no view reads it, and no scenario has it as a *given*. An outcome that appears only in a scenario's *then* counts too, and another domain on the board that takes the event in is a destination. [WEM: Completeness Check] Keeping one for audit is a decision, recorded as such: `Accepted: <event> · nothing reads it · <why>`.
 

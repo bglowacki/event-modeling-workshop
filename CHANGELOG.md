@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.75.2: a refusal is no event
+
+An extraction made a card of every place where the code turns something down, such as a photo that is too large, and said that the method counts it as an event. The method's texts count only what changes something. The plugin disagreed with itself too: its glossary calls a refusal a scenario, `check --observe` said of such a card that it belongs in the specs, and the last step of the same extraction took it off the timeline again.
+
+- **What changes nothing gets no card.** The first step of an extraction leaves refusals alone, and Elaborate Scenarios finds them in the checks of each command: `then refused: <why>`. Where the business may want to know of one, a question asks whether it should be recorded.
+- **What does change something keeps its card,** also when nothing stores it: a booking that ran out, a code that was sent, changes discarded. So does a decision against something: a clerk turns a request down, and it is closed.
+- **The rule is in the rulebook.** *Not a state change* names refusals beside reads and log lines, so a review finds the old cards and makes them scenarios. An event stays where something follows from it: the third wrong PIN locks the card.
+- **In a workshop,** the round on what gets turned down asks for decisions, and leaves the checks to the scenarios.
+
+### On an existing board
+
+Nothing changes by itself. A model that was read out of code may have refusals as events, most of them with a `~`. `event-model-review` finds them, and `migrate` says so before it gives a `???` one.
+
 ## 0.75.1: a release that leaves boards alone keeps nobody off
 
 An older copy of the plugin stops at a board that a newer one has written, because it would drop what is new there. It goes by the first two numbers of the version. 0.74 and 0.75 raised the second one and had changed nothing on a board. So as soon as somebody saved with them, everybody who hadn't updated yet was kept off for nothing.

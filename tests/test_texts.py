@@ -220,6 +220,18 @@ def test_every_rule_stands_in_one_place():
     assert len(names) > 50, len(names)
 
 
+def test_a_refusal_is_no_event_in_any_text():
+    """A command that is turned down, after which all is as it was, is a scenario: `then refused: <why>`. Until 0.75 the extraction made a card of it, and the glossary, the workshop and the checker
+    said otherwise. What gets a card without having a class in the code must not name one, and whoever looks at a finished model has to know that it is none."""
+    item = lambda file, name: next(text[a:b] for text in [read(file)] for n, a, b, i in marks(text) if i and n == name)
+    first = SKILLS / "inverse-event-modeling" / "stages" / "1-brainstorming.md"
+    drawn = [item(REFERENCE / "EXTRACTION.md", "As-is fact without a class"), item(first, "Code"), item(first, "What happens counts, not what is stored"),
+             *re.findall(r"^- .*`~` facts.*$", read(REFERENCE / "SMELLS.md"), re.M)]
+    assert len(drawn) == 5 and not [d for d in drawn if re.search(r"refus|reject|denie|turn\w* down|error response", d, re.I)], drawn
+    judged = [item(REFERENCE / "CHECKLIST.md", "Not a state change"), next(l for l in read(REVIEWER).splitlines() if "is **Not a state change**" in l)]
+    assert all("refusal" in j for j in judged) and ("Refusal", "EXTRACTION.md") in rules(), judged
+
+
 def test_every_rule_that_a_message_names_has_its_place():
     """The names that a warning of the scripts begins with, as the scripts write them."""
     given = re.compile(r'(?:\bwarn\(|\bloose\(|\byield |\(\(|"rule": |if first is None else )"([A-Z][a-z][^".:]{4,40})"')

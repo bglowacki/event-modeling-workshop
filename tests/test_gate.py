@@ -729,7 +729,8 @@ def test_what_a_rule_excepts_is_not_put_forward():
 
     two = till.replace("  - event Money taken {sale: s-1, amount: 12}\n    - ? Does a tip count?\n", "  - event Money taken {sale: s-1, amount: 12}\n  - event Money missing {sale: s-1}\n") \
         .replace("  - then refused: an amount is needed", "  - then Money missing")
-    apart = "Command 'Take money': Money missing never appear in a scenario together with Money taken. Alternative outcomes belong in the specs; the timeline shows one path"
+    apart = "Command 'Take money': Money missing never appear in a scenario together with Money taken. Alternative outcomes belong in the specs; the timeline shows one path. " \
+        "One that only says that the command was refused is no event: `then refused: <why>`"
     assert seen(two, SHOP["books.md"]) == [apart, bare, idle + "Money brought, Money missing"]
     assert not any("Money missing never" in x for x in seen(two.replace("  - from Money taken\n  - screen Sales", "  - from Money taken\n  - from Money missing\n  - screen Sales")))
     takes = SHOP["books.md"].rstrip("\n") + "\n\n### See what is missing [planned]\n- event Money missing (Till) {sale: s-1}\n- view Losses {sale: s-1}\n  - from Money missing\n  - screen Ledger (Accountant): sale\n"
