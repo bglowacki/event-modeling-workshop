@@ -18,7 +18,7 @@ SCRIPTS = [*sorted(REFERENCE.glob("*.py")), *sorted((ROOT / "hooks").glob("*.py"
 # What a job may make an agent read of these texts, in tokens (characters / 4). Agents read whole files, so whole files count: the skill, its longest step, and all that it says to read
 # first. The last one is for each skill by itself: after a conversation was compacted, Claude Code brings back only the first 5,000 tokens of a skill. The reviewer's two were 9,000 and
 # 10,000, until its report had to show what it found for each workflow and each lane.
-LIMITS = {"event-modeling-workshop": 16000, "inverse-event-modeling": 19000, "event-model-review": 10000, "event-model-smells": 14000,
+LIMITS = {"event-modeling-workshop": 16000, "event-modeling-workshop, a first pass": 18000, "inverse-event-modeling": 19000, "event-model-review": 10000, "event-model-smells": 14000,
           "event-model-reviewer": 9300, "event-model-reviewer, for a model from code": 10300, "a SKILL.md": 4700}
 
 # Where the rules stand that a model is checked against, each as an item of a list: the file and its sections.
@@ -89,13 +89,16 @@ steps = lambda file: [*file.parent.glob("steps/*.md"), *file.parent.glob("stages
 
 
 def reads(job):
-    """The whole files that a job makes an agent read before it can start: its skill, or the reviewer's instructions; the longest of its steps; and what those say to read first."""
+    """The whole files that a job makes an agent read before it can start: its skill, or the reviewer's instructions; the longest of its steps, or for a first pass that one and the seven it goes
+    through; and what those say to read first."""
     name, _, code = job.partition(", ")
+    whole, code = code == "a first pass", code.endswith("code")
     file = REVIEWER if name == "event-model-reviewer" else SKILLS / name / "SKILL.md"
     first = files_named(said(file, "Read first"))
     assert first, f"{name_of(file)} doesn't say what to read first"
     assert not code or "EXTRACTION.md" in said(file, "Only when needed")
-    return [file, *sorted(steps(file), key=tokens)[-1:], *(REFERENCE / n for n in sorted(first | ({"EXTRACTION.md"} if code else set())))]
+    taken = [f for f in sorted(steps(file)) if whole and re.match(r"[1-7]-|first-pass", f.name)] or sorted([f for f in steps(file) if f.name != "first-pass.md"], key=tokens)[-1:]
+    return [file, *taken, *(REFERENCE / n for n in sorted(first | ({"EXTRACTION.md"} if code else set())))]
 
 
 def section(file, name):

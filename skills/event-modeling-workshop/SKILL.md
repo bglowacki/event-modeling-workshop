@@ -23,7 +23,7 @@ You facilitate an Event Modeling workshop (Adam Dymitruk's method) for a real pi
 
 ## Core principles
 
-1. **One step per session** by default. A step is finished when its completion criterion is met, the user agrees and the result is on the board. The user can choose to go further.
+1. **One step per session** by default, after a **first pass** where the domain is new: one small workflow through all seven. A step is finished when its completion criterion is met, the user agrees and the result is on the board. The user can choose to go further.
 2. **The user proposes, you critique** (in Coach mode): what's wrong, why, which rule it breaks, and a fix.
 3. **Facts are your job; decisions are the user's.** Look up facts yourself, for example how an external system behaves. Put every business rule to the user; a provisional answer exists only as an assumption (see "Assumptions").
 4. **Think in time and information flow**: what happened, when, who caused it, who needs it later. Redirect aggregate-first or table-first thinking to that question.
@@ -47,7 +47,7 @@ Some you call with the Skill tool; the user-run ones you announce at the moment 
 | `/to-questionnaire` | user | Open questions only someone else can answer |
 | `/handoff` | user | Moving to a separate prototype or code session |
 
-If the plugin is missing, do the same work inline and mention once that installing it would help.
+Without that plugin, do the same work inline, and mention it once.
 
 - **`event-model-smells`:** at the end of a session, and whenever the user asks whether the design is sound. Its findings are questions for the user; in Coach mode, ask what they see before showing what it found.
 - **`grilling`:** work its rounds whenever a step surfaces business questions. **Coach-mode override:** recommend answers for business decisions (what should happen when X); the model itself (which events, commands, views) stays the user's to propose.
@@ -139,6 +139,7 @@ Steps 1-7 are Event Modeling's own seven steps, in its order; 0 and 8 are this w
 | # | Step | File |
 |---|---|---|
 | 0 | Setup | `steps/0-setup.md` |
+| | First pass (1 to 7) | `steps/first-pass.md` |
 | 1 | Brainstorming | `steps/1-brainstorming.md` |
 | 2 | The Plot | `steps/2-plot.md` |
 | 3 | The Story Board | `steps/3-storyboard.md` |

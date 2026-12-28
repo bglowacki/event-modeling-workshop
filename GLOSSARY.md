@@ -16,6 +16,10 @@ _Avoid_: module, lesson
 One step of the workshop: Setup, Event Modeling's seven steps (Brainstorming, The Plot, The Story Board, Identify Inputs, Identify Outputs, Apply Conway's Law, Elaborate Scenarios), then Model → code; finished only when its completion criterion is met.
 _Avoid_: phase, module
 
+**First pass**:
+One small workflow taken through Event Modeling's seven steps in one session, so that a new domain has something whole on the board early. What it leaves out stands there as a question.
+_Avoid_: draft, quick mode
+
 **Completion criterion**:
 The checkable "done when" condition that closes a step.
 _Avoid_: goal, exit condition

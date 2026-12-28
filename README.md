@@ -12,7 +12,7 @@ Add the plugin ([Claude Code](#install-claude-code), [claude.ai](#install-claude
 
   > Let's model how our town gives out parking permits.
 
-  Claude asks, you decide, and your board grows with every step: what happens, in which order, on which screens, by which rules. One step a session.
+  Claude asks, you decide, and your board grows with every step: what happens, in which order, on which screens, by which rules. The first session can take one small part of it through all the steps, so that you have a model that is whole. After that it's one step a session.
 
 - **A system that exists.** Name a part of it, in its repository:
 
@@ -109,7 +109,7 @@ Seven, plus a reviewer agent:
 
 | Skill | What it does |
 |---|---|
-| `event-modeling-workshop` | You and Claude build the model together, one step per session, on one board that grows incrementally. |
+| `event-modeling-workshop` | You and Claude build the model together, on one board that grows: a first pass over one small workflow, then one step per session. |
 | `/inverse-event-modeling <domain> [workflow] [step \| all \| drift] [hints]` | Claude builds the as-is model of **one domain** from its OpenSpec specs and code, **workflow by workflow and one Event Modeling step per run**, records the commit it was built from, and later proposes updates from what changed since. |
 | `event-model-review <domain> [report-only \| migrate]` | An independent reviewer agent checks the region against Event Modeling's rules; what needs no business decision is fixed, then reviewed again, until nothing fixable remains. Runs automatically after an extraction step (with `all`, after the third, the fifth and the seventh), and report-only at the end of each workshop session. `migrate` brings a board up to date: the page of a newer version, a Whiteboard moved onto a page, domains merged or taken off. |
 | `event-model-smells <domain> [workflow] [category]` | Claude looks at a domain's model for signs of design problems (a command with several intentions, data-change events, a processor that decides…), **investigates each one before raising it**, and turns what stands into questions for the team. Runs after extraction or a workshop session, or by itself. |
@@ -133,7 +133,8 @@ The skills follow Event Modeling as its author describes it, and say so rule by 
 ## event-modeling-workshop
 
 - **You propose, Claude critiques** (Coach mode, the default), or Claude drafts and you attack it (Pair), or you dictate (Scribe).
-- **One step per session**, following Event Modeling's seven steps (Brainstorming → The Plot → The Story Board → Identify Inputs → Identify Outputs → Apply Conway's Law → Elaborate Scenarios), plus Setup and an optional Model → code, each ending on an explicit completion criterion.
+- **A first pass** takes one small workflow through all seven steps in one session, with a question or two for each. What it leaves out stands on the board as a question.
+- **Then one step per session**, following Event Modeling's seven steps (Brainstorming → The Plot → The Story Board → Identify Inputs → Identify Outputs → Apply Conway's Law → Elaborate Scenarios), plus Setup and an optional Model → code, each ending on an explicit completion criterion.
 - **Coaching in rounds, assumptions and reversals:** in Coach mode Claude drafts its own answer privately, then leads each step through small rounds of questions, one lens at a time (what goes right, what goes wrong, what gets turned down, what matters to the business…), with an expected range instead of a minimum count, and shows its reference at the end of the step; blocking questions can get a marked assumption; a reversed decision triggers a knock-on check.
 - **A durable record**: the board, a session log, and a glossary and ADRs via `domain-modeling`, kept in the system's repo or in claude.ai Project docs.
 
