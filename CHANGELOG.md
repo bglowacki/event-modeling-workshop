@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.75.1: a release that leaves boards alone keeps nobody off
+
+An older copy of the plugin stops at a board that a newer one has written, because it would drop what is new there. It goes by the first two numbers of the version. 0.74 and 0.75 raised the second one and had changed nothing on a board. So as soon as somebody saved with them, everybody who hadn't updated yet was kept off for nothing.
+
+- **The second number goes up only when a board holds something new:** in its page, in its overview, or in what an outline can say. Any other release raises the third, and older copies go on working on the board.
+- **A test holds that.** It makes a board out of an outline that has some of everything, and knows what came of it in the last release that changed a board. When that and the version don't go together, it says which number to raise.
+
+### On an existing board
+
+Nothing changes. A copy from before 0.75 still stops at a board that 0.75 has saved.
+
 ## 0.75.0: the plugin runs in Google Antigravity
 
 Contributed by [@qarol](https://github.com/qarol) in [#50](https://github.com/bglowacki/event-modeling-workshop/pull/50).
