@@ -11,7 +11,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REFERENCE, SKILLS, REVIEWER = ROOT / "reference", ROOT / "skills", ROOT / "reference" / "REVIEWER.md"
 AGENTS_READ = [*sorted(REFERENCE.glob("*.md")), *sorted(SKILLS.rglob("*.md"))]
-TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md", "site/README.md"))]      # not the changelog: it tells of the texts as they were
+TEXTS = [*AGENTS_READ, *(ROOT / n for n in ("README.md", "GLOSSARY.md", "PRODUCT.md", "DESIGN.md", "examples/README.md", "site/README.md", "evals/README.md"))]      # not the changelog: it tells of the texts as they were
 PAGES = "https://bglowacki.github.io/event-modeling-workshop/"      # where GitHub Pages serves this repository, file by file, as it is on main
 SCRIPTS = [*sorted(REFERENCE.glob("*.py")), *sorted((ROOT / "hooks").glob("*.py")), *sorted((ROOT / "tests").glob("*.py"))]
 
